@@ -42,3 +42,11 @@ describe('getFinancialYear', () => {
     expect(getFinancialYear('2099-06-01')).toBe('2099-00');
   });
 });
+
+describe('getFinancialYear with a bad date', () => {
+  it('refuses text that is not a business date, so NaN never reaches a bill number', () => {
+    for (const text of ['', '22-12-2026', '2026-12-22T10:00:00Z', 'abc']) {
+      expect(() => getFinancialYear(text)).toThrow();
+    }
+  });
+});

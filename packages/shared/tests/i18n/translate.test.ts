@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import { buildErrorBody } from '../../src/errors';
 import {
   createTranslator,
+  en,
   getErrorTranslationKey,
   translate,
+  translateApiError,
 } from '../../src/i18n';
 
 describe('translate', () => {
@@ -31,6 +34,38 @@ describe('getErrorTranslationKey', () => {
     );
     expect(getErrorTranslationKey('nothing.here')).toBe(
       'errors.server.internal',
+    );
+  });
+});
+
+describe('translateApiError', () => {
+  it('fills the numbers from details into the sentence', () => {
+    expect(
+      translateApiError(
+        'en',
+        buildErrorBody('auth.pin_locked', 'Locked', { minutes: 5 }),
+      ),
+    ).toBe('Too many wrong PINs. Try again in 5 minutes.');
+  });
+
+  it('ignores details that are not plain text or numbers, like a whole setting', () => {
+    const body = buildErrorBody('setting.changed_elsewhere', 'English', {
+      key: 'tax.setup',
+      value: { gstScheme: 'regular' },
+      version: 3,
+    });
+
+    expect(translateApiError('en', body)).toBe(
+      en['errors.setting.changed_elsewhere'],
+    );
+  });
+
+  it('uses the general error for a code nobody knows, and works without details', () => {
+    expect(translateApiError('en', buildErrorBody('made.up', 'x'))).toBe(
+      en['errors.server.internal'],
+    );
+    expect(translateApiError('en', buildErrorBody('auth.forbidden', 'x'))).toBe(
+      en['errors.auth.forbidden'],
     );
   });
 });

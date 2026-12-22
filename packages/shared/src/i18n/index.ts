@@ -1,3 +1,4 @@
+import type { TApiErrorBody } from '../errors';
 import { en, type TTranslationKey } from './en';
 
 export { en, type TTranslationKey };
@@ -42,4 +43,27 @@ export function getErrorTranslationKey(code: string): TTranslationKey {
   const key = `errors.${code}`;
 
   return key in en ? (key as TTranslationKey) : 'errors.server.internal';
+}
+
+/**
+ * The text of a server error in the person's language. The server sends a code (and `details` for
+ * the numbers inside the sentence, like `{ minutes: 5 }`), never a translated message. Only plain
+ * text and number values of `details` are used, so a 409 that carries a whole setting is safe.
+ */
+export function translateApiError(
+  language: TLanguage,
+  body: TApiErrorBody,
+): string {
+  const { code, details } = body.error;
+  const params: TTranslationParams = {};
+
+  if (typeof details === 'object' && details !== null) {
+    for (const [name, value] of Object.entries(details)) {
+      if (typeof value === 'string' || typeof value === 'number') {
+        params[name] = value;
+      }
+    }
+  }
+
+  return translate(language, getErrorTranslationKey(code), params);
 }
