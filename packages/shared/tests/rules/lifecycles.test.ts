@@ -151,5 +151,12 @@ describe('a status the lifecycle does not know', () => {
     expect(orderLifecycle.canMove(unknown, 'billed')).toBe(false);
     expect(orderLifecycle.nextStatuses(unknown)).toEqual([]);
     expect(orderLifecycle.isFinal(unknown)).toBe(false);
+
+    // names every object has must not count as statuses
+    for (const name of ['toString', 'constructor', '__proto__'] as never[]) {
+      expect(orderLifecycle.canMove(name, 'billed')).toBe(false);
+      expect(orderLifecycle.nextStatuses(name)).toEqual([]);
+      expect(orderLifecycle.isFinal(name)).toBe(false);
+    }
   });
 });

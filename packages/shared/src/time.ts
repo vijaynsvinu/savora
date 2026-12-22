@@ -15,7 +15,14 @@ export function parseUtcIso(text: string): Date | null {
 
   const date = new Date(text);
 
-  return Number.isNaN(date.getTime()) ? null : date;
+  if (Number.isNaN(date.getTime())) return null;
+
+  // 2026-02-31 would roll over to March 3, and 24:00 to the next day: refuse both
+  const [datePart = '', timePart = ''] = text.split('T');
+  const sameDay = date.toISOString().startsWith(datePart);
+  const sameHour = date.toISOString().slice(11, 13) === timePart.slice(0, 2);
+
+  return sameDay && sameHour ? date : null;
 }
 
 /** The branch's calendar date (`2026-12-22`) at the moment of `date`. */

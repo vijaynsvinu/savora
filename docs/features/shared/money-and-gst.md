@@ -86,6 +86,14 @@ GST must split into **two equal halves**. Take ₹1.05 including 5% GST: the tax
 
 Amounts are written with Indian grouping: `123456789` paise shows as **₹12,34,567.89**.
 
+### Typing an amount
+
+A typed amount may have the ₹ sign and commas, but the commas must sit where Indian (`12,34,567`) or Western (`1,234,567`) grouping puts them. A slip like `1,00` or `5,0` is **refused** instead of being read as ₹100 or ₹50, so a cashier never takes the wrong amount without noticing.
+
+### Bad numbers stop loudly
+
+The bill calculation refuses a negative price or quantity, a tax rate over 100%, a percent discount over 100%, and a line too big to add up exactly. Sharing a discount over the lines and printing an amount also refuse anything that is not a whole number of paise. The API checks the same things first; this is the second lock.
+
 ## Tested automatically
 
 (`packages/shared/tests/money/`)
@@ -93,7 +101,7 @@ Amounts are written with Indian grouping: `123456789` paise shows as **₹12,34,
 - the examples above and more, checked to the paisa
 - 400 random bills in both price modes, checking every time that the pieces add up exactly, CGST equals SGST, and the total is a whole rupee
 - rounding of halves (50 paise goes up), negative and zero amounts, and fractions refused with a clear error
-- reading typed rupees (`₹1,234.50`) and refusing nonsense
+- reading typed rupees (`₹1,234.50`), refusing nonsense and misplaced commas, and refusing impossible dates
 
 I also **broke the rounding on purpose** to prove the tests notice: 7 tests failed straight away.
 

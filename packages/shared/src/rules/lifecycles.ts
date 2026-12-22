@@ -37,9 +37,13 @@ export const createLifecycle = <TStatus extends string>(
   transitions: TTransitions<TStatus>,
 ): ILifecycle<TStatus> => ({
   statuses,
-  canMove: (from, to) => transitions[from]?.includes(to) ?? false,
-  nextStatuses: (from) => transitions[from] ?? [],
-  isFinal: (status) => transitions[status]?.length === 0,
+  // hasOwn, so a value like "toString" is an unknown status, not a function
+  canMove: (from, to) =>
+    Object.hasOwn(transitions, from) && transitions[from].includes(to),
+  nextStatuses: (from) =>
+    Object.hasOwn(transitions, from) ? transitions[from] : [],
+  isFinal: (status) =>
+    Object.hasOwn(transitions, status) && transitions[status].length === 0,
 });
 
 // ---- Order (the working cart) ----

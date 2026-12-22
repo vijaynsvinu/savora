@@ -59,17 +59,39 @@ const assertWholeNumber = (value: number, name: string): void => {
   }
 };
 
+const assertInRange = (value: number, name: string, max: number): void => {
+  assertWholeNumber(value, name);
+
+  if (value < 0 || value > max) {
+    throw new Error(`${name} must be between 0 and ${max}, got ${value}`);
+  }
+};
+
+const assertDiscount = (discount: IDiscount, name: string): void => {
+  // A percent discount is in basis points, so 100% is 10000
+  assertInRange(
+    discount.value,
+    name,
+    discount.type === 'percent' ? 10000 : Number.MAX_SAFE_INTEGER,
+  );
+};
+
 const assertBillInput = (input: IBillTotalsInput): void => {
   for (const line of input.lines) {
-    assertWholeNumber(line.unitPricePaise, 'unitPricePaise');
-    assertWholeNumber(line.quantity, 'quantity');
-    assertWholeNumber(line.rateBasisPoints, 'rateBasisPoints');
+    assertInRange(
+      line.unitPricePaise,
+      'unitPricePaise',
+      Number.MAX_SAFE_INTEGER,
+    );
+    assertInRange(line.quantity, 'quantity', Number.MAX_SAFE_INTEGER);
+    assertInRange(line.rateBasisPoints, 'rateBasisPoints', 10000);
+    assertWholeNumber(line.unitPricePaise * line.quantity, 'line amount');
 
-    if (line.discount) assertWholeNumber(line.discount.value, 'discount value');
+    if (line.discount) assertDiscount(line.discount, 'discount value');
   }
 
   if (input.billDiscount) {
-    assertWholeNumber(input.billDiscount.value, 'bill discount value');
+    assertDiscount(input.billDiscount, 'bill discount value');
   }
 };
 
