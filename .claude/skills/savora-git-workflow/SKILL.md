@@ -20,7 +20,7 @@ main      ← only Vijay, at milestones (develop → main PR). Never touch.
 ## The rules
 
 1. **One feature = one child branch = one pull request.** Don't mix two features in a branch, and don't start the next feature on the same branch.
-2. A child branch is always created from the **latest `develop`**.
+2. A child branch is created from the **latest `develop`**, or from one waiting child branch when it depends on it (see "Stacked pull requests").
 3. The PR's **base is `develop`**, never `main`.
 4. Keep PRs small enough to review in one sitting (aim for under about 400 changed lines, excluding lockfiles, generated files and migrations). If a feature is bigger, **split it into vertical slices** (for example: 1 schema + shared types, 2 server module, 3 web screen) and say the plan to Vijay first.
 5. Don't push, merge or force-push anything except your own child branch.
@@ -99,11 +99,16 @@ The PR body follows `.github/pull_request_template.md` (it is filled in automati
 - **Decisions needed / left out**: anything you assumed, anything marked Later that you skipped.
 - Screenshots for any UI change (desktop, and phone when the phone view is touched).
 
-### 5. Review
+### 5. Review and the review loop
 
-- Vijay reviews. **Claude does not merge, approve, or push to `develop`.**
-- Fix review comments with **new commits on the same child branch**. No force-push, no history rewrite once the PR is open. Re-run `pnpm check`, push, and reply with a short list of what changed per comment.
-- If Vijay asks for a change that belongs to a different feature, say so and put it on its own branch.
+- Vijay reviews and comments on GitHub. **Claude does not merge, approve, or push to `develop`.**
+- **Check for comments at the start of every session, and before starting any new item.** For every open PR of ours, read the new review comments, inline comments and requested changes:
+  - With the GitHub CLI: `gh pr list --state open`, then `gh pr view <n> --comments` and `gh api repos/vijaynsvinu/savora/pulls/<n>/comments`.
+  - The repo is private, so the web API does not work without a sign-in. If `gh` is missing or not signed in (`gh auth status`), say so, and ask Vijay to either install and sign in (`winget install GitHub.cli`, then `gh auth login`) or paste the comments. Do not take a token from the git credential store without asking.
+- Fix each comment as a **new commit on that PR's own child branch** (switch to it, fix, `pnpm format`, `pnpm check`, push). No force-push and no history rewrite once the PR is open.
+- Then tell Vijay, per comment, what changed and in which commit (or why nothing changed). If `gh` works, also reply on the PR. Leave resolving the conversations to Vijay.
+- Fix review comments **before** starting new work. If a comment would change a PR that other branches are stacked on, fix it first, then merge that branch into the stacked ones.
+- If Vijay asks for something that belongs to a different feature, say so and put it on its own branch.
 
 ### 6. After Vijay merges
 
@@ -116,9 +121,15 @@ git push origin --delete <child-branch>   # only if GitHub didn't auto-delete it
 
 Start the next feature again from step 1. **Never reuse a merged child branch.**
 
-### Features that depend on an unmerged one
+### Stacked pull requests (one deep)
 
-Prefer to wait for the merge. If you must continue, branch from the first child (`git switch -c feature/b feature/a`), open PR B with **base = feature/a**, and say so in the PR. After A is merged, retarget B to `develop` and merge `develop` into it.
+Work does not stop while a PR waits for review. Vijay allowed **one PR stacked on another**:
+
+- Start the next item from the waiting child branch (`git switch -c feature/b feature/a`) and open PR B with **base = feature/a**. Say so at the top of PR B.
+- **Never stack on a stack.** If A and B are both waiting, wait for A to be merged before starting C.
+- Review comments on A are fixed first. Then merge A into B (`git switch feature/b && git merge feature/a`) and push B.
+- When A is merged into `develop`: `git fetch`, `git switch feature/b`, `git merge origin/develop`, then retarget PR B to `develop` (on GitHub, or `gh pr edit <n> --base develop`). Squash-merging A means B shows A's commits again until the merge of `develop` into B, so do that merge before asking for B's review.
+- Items that are not related to a waiting PR start from `develop`, not from the waiting branch.
 
 ### Releasing
 
