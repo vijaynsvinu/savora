@@ -1,0 +1,202 @@
+import {
+  DEVICE_PIN_LOCK_MINUTES,
+  MAX_WRONG_PINS,
+  MAX_WRONG_PINS_PER_DEVICE,
+  PIN_LOCK_MINUTES,
+  type TErrorCode,
+} from '@savora/shared';
+
+import { AppError } from '../../lib/AppError';
+import type { TDb } from '../../lib/db';
+
+interface ILockRule {
+  maxTries: number;
+  lockMinutes: number;
+  code: TErrorCode;
+  describe: (minutes: string) => string;
+}
+
+/**
+ * A wrong-try counter with a lock, kept on one row: a person (their name) or a device (its PIN pad).
+ * Every write is a single conditional update, so tries arriving at the same moment count correctly.
+ */
+export interface ITryCounter {
+  rule: ILockRule;
+  readLockedUntil: () => Promise<Date | null>;
+  /** The lock has ended: start counting from zero again. */
+  restartAfterLock: (now: Date) => Promise<void>;
+  /** Adds one try and returns the new count. */
+  addTry: () => Promise<number>;
+  /** Only the first one in sets the time, so tries arriving together do not push it later. */
+  lockUntil: (until: Date) => Promise<void>;
+  /** A right answer clears the tries, but never a lock that was set while it was being checked. */
+  clearTries: () => Promise<void>;
+}
+
+const NAME_LOCK: ILockRule = {
+  maxTries: MAX_WRONG_PINS,
+  lockMinutes: PIN_LOCK_MINUTES,
+  code: 'auth.pin_locked',
+  describe: (minutes) => `Too many wrong tries. Try again in ${minutes}.`,
+};
+
+const DEVICE_LOCK: ILockRule = {
+  maxTries: MAX_WRONG_PINS_PER_DEVICE,
+  lockMinutes: DEVICE_PIN_LOCK_MINUTES,
+  code: 'auth.device_pin_locked',
+  describe: (minutes) =>
+    `Too many wrong PINs on this device. Try again in ${minutes}.`,
+};
+
+export function staffTryCounter(db: TDb, staffId: string): ITryCounter {
+  return {
+    rule: NAME_LOCK,
+    readLockedUntil: async () => {
+      const row = await db.staff.findUniqueOrThrow({
+        where: { id: staffId },
+        select: { pinLockedUntil: true },
+      });
+
+      return row.pinLockedUntil;
+    },
+    restartAfterLock: async (now) => {
+      await db.staff.updateMany({
+        where: { id: staffId, pinLockedUntil: { lte: now } },
+        data: { failedPinCount: 0, pinLockedUntil: null },
+      });
+    },
+    addTry: async () => {
+      const row = await db.staff.update({
+        where: { id: staffId },
+        data: { failedPinCount: { increment: 1 } },
+        select: { failedPinCount: true },
+      });
+
+      return row.failedPinCount;
+    },
+    lockUntil: async (until) => {
+      await db.staff.updateMany({
+        where: { id: staffId, pinLockedUntil: null },
+        data: { pinLockedUntil: until },
+      });
+    },
+    clearTries: async () => {
+      await db.staff.updateMany({
+        where: { id: staffId, pinLockedUntil: null },
+        data: { failedPinCount: 0 },
+      });
+    },
+  };
+}
+
+export function deviceTryCounter(db: TDb, deviceId: string): ITryCounter {
+  return {
+    rule: DEVICE_LOCK,
+    readLockedUntil: async () => {
+      const row = await db.device.findUniqueOrThrow({
+        where: { id: deviceId },
+        select: { pinLockedUntil: true },
+      });
+
+      return row.pinLockedUntil;
+    },
+    restartAfterLock: async (now) => {
+      await db.device.updateMany({
+        where: { id: deviceId, pinLockedUntil: { lte: now } },
+        data: { failedPinCount: 0, pinLockedUntil: null },
+      });
+    },
+    addTry: async () => {
+      const row = await db.device.update({
+        where: { id: deviceId },
+        data: { failedPinCount: { increment: 1 } },
+        select: { failedPinCount: true },
+      });
+
+      return row.failedPinCount;
+    },
+    lockUntil: async (until) => {
+      await db.device.updateMany({
+        where: { id: deviceId, pinLockedUntil: null },
+        data: { pinLockedUntil: until },
+      });
+    },
+    clearTries: async () => {
+      await db.device.updateMany({
+        where: { id: deviceId, pinLockedUntil: null },
+        data: { failedPinCount: 0 },
+      });
+    },
+  };
+}
+
+function getMinutesLeft(lockedUntil: Date, now: Date): number {
+  return Math.max(
+    1,
+    Math.ceil((lockedUntil.getTime() - now.getTime()) / 60_000),
+  );
+}
+
+/** Answers 429 with the minutes left, which the screens fill into their own translation of the code. */
+export function throwLocked(
+  rule: ILockRule,
+  lockedUntil: Date,
+  now: Date,
+): never {
+  const minutes = getMinutesLeft(lockedUntil, now);
+
+  throw new AppError(
+    429,
+    rule.code,
+    rule.describe(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`),
+    { minutes },
+  );
+}
+
+export function isLocked(lockedUntil: Date | null, now: Date): boolean {
+  return lockedUntil !== null && lockedUntil > now;
+}
+
+/** Sets the lock if this wrong try was the last one allowed, and returns when the lock ends. */
+export async function recordWrongTry(
+  counter: ITryCounter,
+  tryNumber: number,
+  now: Date,
+): Promise<Date | null> {
+  if (tryNumber < counter.rule.maxTries) return null;
+
+  const lockedUntil = new Date(
+    now.getTime() + counter.rule.lockMinutes * 60_000,
+  );
+
+  await counter.lockUntil(lockedUntil);
+
+  return (await counter.readLockedUntil()) ?? lockedUntil;
+}
+
+/**
+ * Uses up one try BEFORE the PIN or password is checked, in one step that cannot be split. So a
+ * hundred guesses sent at the same moment get only as many real checks as the rule allows, and the
+ * rest are told it is locked. Returns which try this is.
+ */
+export async function claimTry(
+  counter: ITryCounter,
+  lockedUntil: Date | null,
+  now: Date,
+): Promise<number> {
+  if (lockedUntil && isLocked(lockedUntil, now)) {
+    throwLocked(counter.rule, lockedUntil, now);
+  }
+
+  if (lockedUntil) await counter.restartAfterLock(now);
+
+  const tryNumber = await counter.addTry();
+
+  if (tryNumber > counter.rule.maxTries) {
+    const until = await recordWrongTry(counter, tryNumber, now);
+
+    throwLocked(counter.rule, until ?? now, now);
+  }
+
+  return tryNumber;
+}

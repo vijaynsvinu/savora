@@ -223,18 +223,22 @@ model Device {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  branchId   String
-  branch     Branch       @relation(fields: [branchId], references: [id])
-  name       String
-  platform   String
+  branchId       String
+  branch         Branch       @relation(fields: [branchId], references: [id])
+  name           String
+  platform       String
   // What the screen is used for: counter, kitchen, captain, owner, token_screen or kiosk.
   // A CHECK in the migration keeps it to that list (Prisma does not make one).
-  kind       String       @default("counter")
+  kind           String       @default("counter")
   // SHA-256 of the device secret (the secret itself is random and shown once, so a fast hash is enough).
-  tokenHash  String?      @unique
-  status     DeviceStatus @default(pending)
-  lastSeenAt DateTime?
-  events     Event[]
+  tokenHash      String?      @unique
+  status         DeviceStatus @default(pending)
+  lastSeenAt     DateTime?
+  // Wrong PINs in a row on this device, whoever's name was picked. Ten lock its PIN pad for 15 minutes,
+  // so trying one name after another cannot get past the lock on each name.
+  failedPinCount Int          @default(0)
+  pinLockedUntil DateTime?
+  events         Event[]
 
   @@index([branchId, status])
 }

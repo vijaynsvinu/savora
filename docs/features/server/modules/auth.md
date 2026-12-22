@@ -6,7 +6,7 @@
 
 Staff prove who they are with a **PIN** (counter, kitchen, phones) or a **username and password** (owner and managers). The server answers with a **token**. The token says who the person is and what they may do, and lasts **12 hours** (one shift). After that they sign in again.
 
-Three wrong tries in a row **lock that person for 5 minutes**.
+Three wrong tries in a row **lock that person for 5 minutes**. Ten wrong PINs in a row on **one device**, whichever names were picked, **lock that device's PIN pad for 15 minutes**, so nobody can get round the first lock by trying one name after another.
 
 A PIN sign-in must come from an **approved device** (see [devices.md](devices.md)). The sample counter that `pnpm db:seed` adds is one, and `auth.http` already sends its secret. The owner's password sign-in works without a device, so the owner can always get in and approve one.
 
@@ -78,12 +78,23 @@ Also try: two wrong tries, then the right PIN (signs in, and the count starts ag
 
 The password sign-in uses the **same** counter. Three wrong passwords for the owner lock the owner's PIN too.
 
+### 6. The 15 minute device lock
+
+1. On the sample counter, send a wrong PIN (`0000`) twice for Asha, twice for Ravi and twice for the owner. Each gives **401** (no name is locked yet, because none had three).
+2. Send a PIN four more times for a staff id that does not exist (`00000000-0000-7000-8000-000000000000`). Those count for the device too, and still give **401**, so nobody can tell a missing name from a wrong PIN.
+3. The **tenth** wrong PIN in a row gives **429** `auth.device_pin_locked` "Too many wrong PINs on this device. Try again in 15 minutes."
+4. Now send Asha's **right** PIN (`1234`) from this device. It is **still refused with 429**: the whole PIN pad is locked, not one name.
+5. The owner's password sign-in still works (it needs no device). Run `pnpm db:seed` to put the sample counter back to normal.
+
+A right PIN before the tenth wrong one starts the device's count again from zero.
+
 ## Tested automatically
 
-You can skip retesting these (28 tests, in `apps/server/tests/modules/auth.test.ts` and `tests/lib/credentials.test.ts`):
+You can skip retesting these (30 tests, in `apps/server/tests/modules/auth.test.ts` and `tests/lib/credentials.test.ts`):
 
 - right and wrong PIN and password, inactive people, removed people, people whose role was removed, people with no PIN
 - the lock: exact timing (3rd wrong try, minutes left counting down, free again after 5 minutes), counted correctly when tries arrive at the same moment
+- the device lock: the 10th wrong PIN across five names locks the PIN pad for 15 minutes (even for another name's right PIN), other devices still work, unknown and other-branch names count, a right PIN clears the count, a name already locked does not count
 - a token that is changed, signed with another secret, signed another way, made with a permission that does not exist, or past 12 hours is refused
 - the PIN is stored only as a salted hash, never the PIN itself
 

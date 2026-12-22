@@ -1,10 +1,20 @@
 import {
+  DEVICE_PIN_LOCK_MINUTES,
   MAX_WRONG_PINS,
+  MAX_WRONG_PINS_PER_DEVICE,
   type IStaffContext,
   type ISignInResponse,
   type TApiErrorBody,
 } from '@savora/shared';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import * as passwords from '../../src/lib/passwords';
 
@@ -41,6 +51,11 @@ beforeAll(async () => {
   testDb = await createTestDb();
   server = await startTestServer(createTestApp(testDb.db));
   branchId = await createBranch(testDb.db);
+  device = await createDevice(testDb.db, branchId);
+});
+
+// A fresh device for each test, so the wrong PINs of one test never lock the PIN pad for the next
+beforeEach(async () => {
   device = await createDevice(testDb.db, branchId);
 });
 
@@ -310,8 +325,12 @@ describe('three wrong PINs', () => {
     );
 
     expect(checkSpy).toHaveBeenCalledTimes(MAX_WRONG_PINS);
+    // The rest are told the name is locked, or, past ten tries, that the device is
     expect(
-      results.filter((result) => result === 'auth.pin_locked').length,
+      results.filter(
+        (result) =>
+          result === 'auth.pin_locked' || result === 'auth.device_pin_locked',
+      ).length,
     ).toBeGreaterThanOrEqual(30 - MAX_WRONG_PINS);
 
     checkSpy.mockRestore();
@@ -335,6 +354,153 @@ describe('three wrong PINs', () => {
     });
 
     expect(after.pinLockedUntil).not.toBeNull();
+  });
+});
+
+describe('ten wrong PINs on one device', () => {
+  const secret = testEnv.JWT_SECRET;
+  const now = new Date('2026-12-22T10:00:00Z');
+
+  // Two wrong PINs each for five names: no name is locked, but the device has seen ten in a row
+  async function tryNamesOneAfterAnother(): Promise<string[]> {
+    const codes: string[] = [];
+    const namesNeeded = MAX_WRONG_PINS_PER_DEVICE / (MAX_WRONG_PINS - 1);
+
+    for (let name = 0; name < namesNeeded; name += 1) {
+      const staff = await createStaff(testDb.db, { branchId });
+
+      for (let attempt = 1; attempt < MAX_WRONG_PINS; attempt += 1) {
+        codes.push(
+          await signInWithPin(
+            testDb.db,
+            secret,
+            pinBody(staff.id, '0000'),
+            now,
+          ).then(
+            () => 'signed-in',
+            (error: { code: string }) => error.code,
+          ),
+        );
+      }
+    }
+
+    return codes;
+  }
+
+  it('lock its PIN pad for 15 minutes, even for another name with the right PIN', async () => {
+    const codes = await tryNamesOneAfterAnother();
+    const honest = await createStaff(testDb.db, { branchId });
+
+    expect(
+      codes.slice(0, -1).every((code) => code === 'auth.invalid_pin'),
+    ).toBe(true);
+    // The tenth wrong PIN answers that the device is locked
+    expect(codes.at(-1)).toBe('auth.device_pin_locked');
+
+    await expect(
+      signInWithPin(testDb.db, secret, pinBody(honest.id, '1234'), now),
+    ).rejects.toMatchObject({
+      statusCode: 429,
+      code: 'auth.device_pin_locked',
+      message: `Too many wrong PINs on this device. Try again in ${DEVICE_PIN_LOCK_MINUTES} minutes.`,
+      details: { minutes: DEVICE_PIN_LOCK_MINUTES },
+    });
+
+    // Another device is not affected
+    const otherDevice = await createDevice(testDb.db, branchId);
+    const session = await signInWithPinOnDevice(
+      testDb.db,
+      secret,
+      pinBody(honest.id, '1234'),
+      otherDevice.request,
+      now,
+    );
+
+    expect(session.staff.id).toBe(honest.id);
+
+    // After 15 minutes this device works again, and its count starts from zero
+    const later = new Date(
+      now.getTime() + DEVICE_PIN_LOCK_MINUTES * 60_000 + 1000,
+    );
+
+    await signInWithPin(testDb.db, secret, pinBody(honest.id, '1234'), later);
+
+    const after = await testDb.db.device.findUniqueOrThrow({
+      where: { id: device.id },
+    });
+
+    expect(after.failedPinCount).toBe(0);
+    expect(after.pinLockedUntil).toBeNull();
+  });
+
+  it('count names that do not exist or belong to another branch', async () => {
+    const otherBranchId = await createBranch(testDb.db);
+    const stranger = await createStaff(testDb.db, { branchId: otherBranchId });
+    const missingId = '019b4a00-0000-7000-8000-000000000000';
+
+    for (
+      let attempt = 0;
+      attempt < MAX_WRONG_PINS_PER_DEVICE / 2;
+      attempt += 1
+    ) {
+      await signInWithPin(
+        testDb.db,
+        secret,
+        pinBody(stranger.id, '1234'),
+        now,
+      ).catch(() => undefined);
+      await signInWithPin(
+        testDb.db,
+        secret,
+        pinBody(missingId, '1234'),
+        now,
+      ).catch(() => undefined);
+    }
+
+    const after = await testDb.db.device.findUniqueOrThrow({
+      where: { id: device.id },
+    });
+
+    expect(after.pinLockedUntil).not.toBeNull();
+  });
+
+  it('are forgotten after a right PIN', async () => {
+    const staff = await createStaff(testDb.db, { branchId });
+
+    await signInWithPin(
+      testDb.db,
+      secret,
+      pinBody(staff.id, '0000'),
+      now,
+    ).catch(() => undefined);
+    await signInWithPin(testDb.db, secret, pinBody(staff.id, '1234'), now);
+
+    const after = await testDb.db.device.findUniqueOrThrow({
+      where: { id: device.id },
+    });
+
+    expect(after.failedPinCount).toBe(0);
+  });
+
+  it('do not count a name that is already locked', async () => {
+    const staff = await createStaff(testDb.db, { branchId });
+
+    for (let attempt = 0; attempt < MAX_WRONG_PINS + 5; attempt += 1) {
+      await signInWithPin(
+        testDb.db,
+        secret,
+        pinBody(staff.id, '0000'),
+        now,
+      ).catch(() => undefined);
+    }
+
+    const after = await testDb.db.device.findUniqueOrThrow({
+      where: { id: device.id },
+    });
+
+    // Only the tries that reached the PIN check count; the rest were refused by the name's lock
+    expect(after.failedPinCount).toBe(MAX_WRONG_PINS);
+    expect(after.pinLockedUntil).toBeNull();
   });
 });
 

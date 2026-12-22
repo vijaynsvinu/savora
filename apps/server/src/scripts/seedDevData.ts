@@ -265,7 +265,7 @@ async function writeSampleData(db: TTx): Promise<void> {
     pin: SAMPLE.cook.pin,
   });
 
-  // Put the sample counter back as an approved device, even if it was blocked
+  // Put the sample counter back as an approved device, even if it was blocked or its PIN pad locked
   const sampleDevice = {
     branchId: SAMPLE.branchId,
     name: SAMPLE.device.name,
@@ -273,6 +273,8 @@ async function writeSampleData(db: TTx): Promise<void> {
     kind: 'counter',
     tokenHash: hashDeviceSecret(SAMPLE.device.secret),
     status: 'approved' as const,
+    failedPinCount: 0,
+    pinLockedUntil: null,
     deletedAt: null,
   };
 

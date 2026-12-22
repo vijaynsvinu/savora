@@ -96,6 +96,7 @@ the owner's phone outside and cloud backups.
 | Id    | Rule                                                                                                  |
 | ----- | ----------------------------------------------------------------------------------------------------- |
 | SI-01 | Three wrong PINs in a row lock that name for 5 minutes; 30 guesses at once still check only 3 (built) |
+| SI-05 | Ten wrong PINs in a row on one device, across any names, lock its PIN pad for 15 minutes (built)      |
 | SI-02 | A deactivated person is refused on their next request and their sockets close, not 12 hours later     |
 | SI-03 | A blocked device is cut off at once                                                                   |
 | SI-04 | A role change takes effect at the person's next sign in                                               |

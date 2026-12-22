@@ -7,6 +7,12 @@ export const PIN_PATTERN = /^\d{4,6}$/;
 /** Wrong tries in a row before the name is locked. */
 export const MAX_WRONG_PINS = 3;
 export const PIN_LOCK_MINUTES = 5;
+/**
+ * Wrong PINs in a row on one device, whichever names were picked, before its PIN pad is locked.
+ * It stops someone trying one name after another to get past the lock on each name.
+ */
+export const MAX_WRONG_PINS_PER_DEVICE = 10;
+export const DEVICE_PIN_LOCK_MINUTES = 15;
 /** A sign-in lasts one shift. There is no refresh token: after that, sign in again. */
 export const TOKEN_LIFETIME_HOURS = 12;
 
