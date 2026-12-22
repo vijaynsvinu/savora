@@ -129,3 +129,37 @@ describe('rules in the tables', () => {
     await expect(testDb.db.numberSequence.create({ data })).rejects.toThrow();
   });
 });
+
+describe('links from the ER diagram', () => {
+  it('links an event to its device and refuses an unknown device', async () => {
+    const branch = await createBranch();
+    const data = {
+      branchId: branch.id,
+      type: 'bill.created',
+      entity: 'bill',
+      entityId: 'b1',
+      payload: '{}',
+    };
+
+    await expect(
+      testDb.db.event.create({ data: { ...data, deviceId: 'missing' } }),
+    ).rejects.toThrow();
+
+    const device = await testDb.db.device.create({
+      data: { branchId: branch.id, name: 'Phone', platform: 'android' },
+    });
+    const event = await testDb.db.event.create({
+      data: { ...data, deviceId: device.id },
+    });
+
+    expect(event.deviceId).toBe(device.id);
+  });
+
+  it('stores a tax rate in basis points', async () => {
+    const rate = await testDb.db.taxRate.create({
+      data: { name: 'GST 5%', rateBp: 500 },
+    });
+
+    expect(rate.rateBp).toBe(500);
+  });
+});

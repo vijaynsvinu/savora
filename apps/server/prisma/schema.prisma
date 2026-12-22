@@ -94,8 +94,8 @@ model TaxRate {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  name            String
-  rateBasisPoints Int // 5% = 500
+  name   String
+  rateBp Int // 5% = 500
 }
 
 model Station {
@@ -147,6 +147,8 @@ model Event {
   entityId String
   payload  String // JSON text
   deviceId String?
+  device   Device? @relation(fields: [deviceId], references: [id])
+  // Staff arrive in 1.4. This becomes a link then.
   userId   String?
 
   @@index([branchId, seq])
@@ -218,6 +220,7 @@ model Device {
   tokenHash  String?
   status     DeviceStatus @default(pending)
   lastSeenAt DateTime?
+  events     Event[]
 
   @@index([branchId, status])
 }

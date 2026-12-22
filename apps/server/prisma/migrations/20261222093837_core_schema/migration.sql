@@ -32,7 +32,7 @@ CREATE TABLE "TaxRate" (
     "updatedAt" DATETIME NOT NULL,
     "deletedAt" DATETIME,
     "name" TEXT NOT NULL,
-    "rateBasisPoints" INTEGER NOT NULL
+    "rateBp" INTEGER NOT NULL
 );
 
 -- CreateTable
@@ -71,7 +71,8 @@ CREATE TABLE "Event" (
     "payload" TEXT NOT NULL,
     "deviceId" TEXT,
     "userId" TEXT,
-    CONSTRAINT "Event_branchId_fkey" FOREIGN KEY ("branchId") REFERENCES "Branch" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "Event_branchId_fkey" FOREIGN KEY ("branchId") REFERENCES "Branch" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "Event_deviceId_fkey" FOREIGN KEY ("deviceId") REFERENCES "Device" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
