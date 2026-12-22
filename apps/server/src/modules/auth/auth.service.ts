@@ -108,10 +108,11 @@ async function startSession(
   staff: TStaff,
   now: Date,
 ): Promise<ISignInResponse> {
-  // A right answer clears the tries, whatever was counted before
-  await db.staff.update({
-    where: { id: staff.id },
-    data: { failedPinCount: 0, pinLockedUntil: null },
+  // A right answer clears the tries. A lock that was set while this check was running stays,
+  // so a right answer cannot undo a lock the guesses just earned.
+  await db.staff.updateMany({
+    where: { id: staff.id, pinLockedUntil: null },
+    data: { failedPinCount: 0 },
   });
 
   const permissions = staff.role.permissions
