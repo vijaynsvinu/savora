@@ -3,6 +3,7 @@ import { Router } from 'express';
 import type { Env } from './env';
 import type { TDb } from './lib/db';
 import { createAuthRouter } from './modules/auth/auth.routes';
+import { createDevicesRouter } from './modules/devices/devices.routes';
 import { createHealthRouter } from './modules/health/health.routes';
 
 interface IApiOptions {
@@ -17,6 +18,7 @@ export function createApiRouter({ db, env, version }: IApiOptions): Router {
 
   router.use(createHealthRouter(db, version));
   router.use(createAuthRouter(db, env.JWT_SECRET));
+  router.use(createDevicesRouter(db, env.JWT_SECRET));
 
   return router;
 }

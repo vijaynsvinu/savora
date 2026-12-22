@@ -54,6 +54,8 @@ If you prefer the terminal, every guide also shows the same call with `curl`.
 | Asha (cashier) | PIN `1234`                                                   | billing, payments, tables, expenses |
 | Ravi (cook)    | PIN `5678`                                                   | kitchen tickets, sold-out dishes    |
 
+The seed also adds one approved device, **Sample counter**, which PIN sign-in and `pnpm live:listen` need (a PIN sign-in must come from an approved device since item 1.5). Its secret is in [docs/api/auth.http](../api/auth.http).
+
 Their ids, which the PIN sign-in needs, are printed by `pnpm db:seed` and used in [docs/api/auth.http](../api/auth.http).
 
 ## How we test (and what you do not have to)

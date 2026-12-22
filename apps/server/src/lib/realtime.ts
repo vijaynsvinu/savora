@@ -35,12 +35,33 @@ export function getBranchRoom(branchId: string): string {
   return `branch:${branchId}`;
 }
 
+function getDeviceRoom(deviceId: string): string {
+  return `device:${deviceId}`;
+}
+
+export type TDeviceDisconnecter = (deviceId: string) => void;
+
+// Set once at start by index.ts, like the event emitter. Until then (and in tests) nothing is cut.
+let disconnectDeviceSockets: TDeviceDisconnecter = () => {};
+
+export function setDeviceDisconnecter(disconnecter: TDeviceDisconnecter): void {
+  disconnectDeviceSockets = disconnecter;
+}
+
+/** Cuts every live connection of a device at once (a blocked or lost phone). */
+export function disconnectDevice(deviceId: string): void {
+  disconnectDeviceSockets(deviceId);
+}
+
 /** Sets up the live connection: a room per branch, catch-up after a drop, and who is connected. */
 export function registerRealtime({
   io,
   db,
   authenticate,
-}: IRegisterRealtimeOptions): { emitToBranch: TEventEmitter } {
+}: IRegisterRealtimeOptions): {
+  emitToBranch: TEventEmitter;
+  disconnectDevice: TDeviceDisconnecter;
+} {
   async function sendPresence(branchId: string): Promise<void> {
     // Called without waiting, so a failure here must be caught or it would stop the server
     try {
@@ -104,6 +125,7 @@ export function registerRealtime({
     const identity = socket.data.identity as ISocketIdentity;
 
     void socket.join(getBranchRoom(identity.branchId));
+    if (identity.deviceId) void socket.join(getDeviceRoom(identity.deviceId));
     handleEventsSince(socket);
 
     socket.on('disconnect', () => {
@@ -116,6 +138,9 @@ export function registerRealtime({
   return {
     emitToBranch: (branchId, event) => {
       io.to(getBranchRoom(branchId)).emit(SOCKET_EVENTS.event, event);
+    },
+    disconnectDevice: (deviceId) => {
+      io.in(getDeviceRoom(deviceId)).disconnectSockets(true);
     },
   };
 }

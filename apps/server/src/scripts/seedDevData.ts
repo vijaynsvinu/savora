@@ -1,6 +1,7 @@
 import { PERMISSIONS, type TPermission } from '@savora/shared';
 
 import type { TDb } from '../lib/db';
+import { hashDeviceSecret } from '../lib/deviceSecret';
 import { hashSecret, verifySecret } from '../lib/passwords';
 import { runInTransaction, type TTx } from '../lib/transaction';
 
@@ -28,6 +29,13 @@ export const SAMPLE = {
     staffId: '00000000-0000-4000-8000-000000000103',
     roleId: '00000000-0000-4000-8000-000000000203',
     pin: '5678',
+  },
+  // An approved counter, so the sample people can sign in and the live listener can connect.
+  // Its secret is public on purpose: this is sample data, never a real restaurant.
+  device: {
+    id: '00000000-0000-4000-8000-000000000301',
+    name: 'Sample counter',
+    secret: 'sample-counter-secret-for-trying-things-out-only',
   },
 } as const;
 
@@ -155,7 +163,10 @@ async function assertOnlySampleData(db: TTx): Promise<void> {
         },
       }),
     ],
-    ['device', await db.device.count()],
+    [
+      'device',
+      await db.device.count({ where: { id: { not: SAMPLE.device.id } } }),
+    ],
   ] as const;
 
   for (const [name, count] of checks) {
@@ -252,6 +263,23 @@ async function writeSampleData(db: TTx): Promise<void> {
     name: 'Ravi (cook)',
     staffCode: 'COOK1',
     pin: SAMPLE.cook.pin,
+  });
+
+  // Put the sample counter back as an approved device, even if it was blocked
+  const sampleDevice = {
+    branchId: SAMPLE.branchId,
+    name: SAMPLE.device.name,
+    platform: 'web',
+    kind: 'counter',
+    tokenHash: hashDeviceSecret(SAMPLE.device.secret),
+    status: 'approved' as const,
+    deletedAt: null,
+  };
+
+  await db.device.upsert({
+    where: { id: SAMPLE.device.id },
+    create: { id: SAMPLE.device.id, ...sampleDevice },
+    update: sampleDevice,
   });
 
   const passwordHash = await hashSecret(SAMPLE.owner.password);

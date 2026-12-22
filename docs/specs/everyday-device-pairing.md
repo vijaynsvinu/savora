@@ -6,7 +6,7 @@
 | Build plan | 1.5 `feature/device-pairing`, W1 and M0 (screens)                        |
 | Screens    | Devices `set-devices`, pair this phone `common-ph-pair`                  |
 | Depends on | [Sign in](everyday-sign-in.md), [Live updates](everyday-live-updates.md) |
-| Status     | Not built                                                                |
+| Status     | Server built in 1.5 (PR for 1.5). Not built: the screens (W1, M0)        |
 
 ## What it does
 
@@ -100,8 +100,10 @@ interface IPairingCode {
 }
 ```
 
-Every later request sends the device secret (header name to decide) and,
-after sign in, the staff token.
+Every later request sends the device secret in `X-Device-Token` and, after
+sign in, the staff token in `Authorization: Bearer`. A blocked device is
+refused (403 `device.not_approved`) even when the staff token on it is still
+valid, because the token carries the device id and the server checks it.
 
 ## Data
 
@@ -137,17 +139,19 @@ after sign in, the staff token.
 
 ## Done when
 
-- [ ] A code works once and only for 10 minutes.
-- [ ] A pending or blocked device is refused on every route and socket
+- [x] A code works once and only for 10 minutes.
+- [x] A pending or blocked device is refused on every route and socket
       (403 `device.not_approved`).
-- [ ] Approve lets the device sign in; block disconnects it within a second.
-- [ ] The secret is never stored or returned in plain form after the join.
-- [ ] `devSocketAuth.ts` is removed.
+- [x] Approve lets the device sign in; block disconnects it within a second.
+- [x] The secret is never stored or returned in plain form after the join.
+- [x] `devSocketAuth.ts` is removed.
+- [ ] The Devices screen and the pairing screens (web W1, phone M0).
 
 ## Open questions
 
-- **The header name** for the device secret (for example `X-Device-Token`).
-- **Web counters:** does a browser counter pair with a QR too, or with a code
-  typed on the main computer?
-- **The main computer itself** (the browser on the mini PC): approved by
-  default?
+None. Answered while building 1.5 (decisions.md, Devices 17 to 19):
+
+- **The header name** is `X-Device-Token`.
+- **Web counters** pair the same way, by QR or by typing the code.
+- **The main computer's browser** is not approved by default. The owner signs in
+  there with the password (no device needed), pairs it and approves it.

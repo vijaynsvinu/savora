@@ -23,24 +23,18 @@ The server also keeps a list of **who is connected** (counters, kitchen screen, 
 You need three terminals. Do the one-time steps in the [README](../../README.md#before-you-try-anything-one-time-about-5-minutes) first.
 
 1. **Terminal 1:** `pnpm dev` (the server).
-2. **Terminal 2:** run `pnpm live:listen counter "Counter 1"`. It prints:
+2. **Terminal 2:** run `pnpm live:listen`. It connects with the secret of the **Sample counter** (an approved device made by `pnpm db:seed`) and prints:
 
    ```text
-   Connected to http://localhost:3000 as "Counter 1" (counter).
-   Connected now (1): Counter 1 [counter]
+   Connected to http://localhost:3000 with an approved device.
+   Connected now (1): Sample counter [counter]
    ```
 
-3. **Terminal 3:** run `pnpm live:listen kitchen "Kitchen screen"`. It prints `Connected now (2): ...` and, in **Terminal 2**, a new line appears by itself:
+3. **Terminal 3:** pair a second device as in [devices.md](../modules/devices.md) (code, join, approve), then run it with its secret: `DEVICE_TOKEN=<secret> pnpm live:listen` (in PowerShell: `$env:DEVICE_TOKEN="<secret>"; pnpm live:listen`). It prints `Connected now (2): ...` and, in **Terminal 2**, a new line appears by itself.
 
-   ```text
-   Connected now (2): Counter 1 [counter], Kitchen screen [kitchen]
-   ```
+4. Press **Ctrl+C** in Terminal 3. Terminal 2 prints `Connected now (1): Sample counter [counter]`.
 
-4. Press **Ctrl+C** in Terminal 3. Terminal 2 prints `Connected now (1): Counter 1 [counter]`.
-
-That is the live list working: it changes the moment someone joins or leaves, with no refresh.
-
-The kinds you can pass are `counter`, `kitchen`, `captain`, `owner`, `token_screen` and `kiosk`. Any other word is refused.
+That is the live list working: it changes the moment someone joins or leaves, with no refresh. The name and kind come from the device, as the owner approved them.
 
 ## Tested automatically
 
@@ -53,10 +47,11 @@ The kinds you can pass are `counter`, `kitchen`, `captain`, `owner`, `token_scre
 - an event reaches every screen of its branch and **no screen of another branch**
 - catching up: only the events after your number, oldest first, one page at a time (1000), "there is more" when the gap is bigger, and a clear error for a wrong number
 - who is connected updates on joining and leaving, and never shows another branch's screens
-- a screen with no branch, an unknown branch or a wrong kind is refused
+- a connection with no secret, an unknown secret, a waiting device or a blocked device is refused, and a branch sent by the screen opens nothing
+- the branch, name and kind come from the device, and a blocked device is cut at once
 
 ## Good to know, and not built yet
 
-- **Live connections are not properly protected yet.** Device and staff sign-in for live connections come in item 1.5. Until then the server trusts the branch a screen says it belongs to, and **refuses every live connection when `NODE_ENV` is `production`**. Nothing sensitive is sent yet, so this is safe for now.
+- **Live connections need an approved device** (item 1.5). The temporary sign-in is gone, so live updates now also work in production.
 - Event numbers go up across all branches, so one branch sees gaps in its own numbers. This is harmless.
 - "Offline" and the local queue of a phone's own changes are part of the web and phone apps, not the server.

@@ -9,7 +9,8 @@ Mirrors `apps/server/`. Each guide sits where its code sits, so to read about a 
 | `src/lib/` (`events`, `realtime`, `transaction`)                     | [lib/live-events.md](lib/live-events.md)               | Events, who is connected, catching up after a drop       |
 | `src/modules/health/`                                                | [modules/health.md](modules/health.md)                 | The health check                                         |
 | `src/modules/auth/`, `src/lib/auth.ts`, `jwt.ts`, `passwords.ts`     | [modules/auth.md](modules/auth.md)                     | PIN and password sign-in, the 5 minute lock, permissions |
+| `src/modules/devices/`, `src/lib/deviceAuth.ts`, `permissions.ts`    | [modules/devices.md](modules/devices.md)               | Pairing, approving and blocking devices, the PIN pad     |
 
-Request files for trying calls by hand are in [docs/api/](../../api/), one per module (`auth.http`, `health.http`).
+Request files for trying calls by hand are in [docs/api/](../../api/), one per module (`auth.http`, `devices.http`, `health.http`).
 
 New server features add a guide in the matching folder: a new module `src/modules/menu/` gets `modules/menu.md`.

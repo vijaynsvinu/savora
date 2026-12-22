@@ -1,0 +1,355 @@
+import {
+  PAIRING_CODE_MINUTES,
+  clientKindSchema,
+  type IDevice,
+  type IJoinDeviceResponse,
+  type IPairingCode,
+  type IPairingQrPayload,
+  type TJoinDeviceBody,
+  type TUpdateDeviceBody,
+} from '@savora/shared';
+import { deviceLifecycle } from '@savora/shared';
+
+import { AppError } from '../../lib/AppError';
+import type { TDb } from '../../lib/db';
+import {
+  hashDeviceSecret,
+  hashPairingCode,
+  newDeviceSecret,
+  newPairingCode,
+} from '../../lib/deviceSecret';
+import { disconnectDevice } from '../../lib/realtime';
+import { saveAndEmitEvent } from '../../lib/events';
+import { afterCommit, runInTransaction, type TTx } from '../../lib/transaction';
+
+type TDeviceRow = Awaited<ReturnType<TDb['device']['findFirstOrThrow']>>;
+
+export function toDevice(row: TDeviceRow): IDevice {
+  return {
+    id: row.id,
+    name: row.name,
+    platform: row.platform,
+    kind: clientKindSchema.parse(row.kind),
+    status: row.status,
+    lastSeenAt: row.lastSeenAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+// A setting holds JSON text. These two say how the main computer is reached (settings screen, item 1.7)
+async function readAddressSetting(
+  db: TDb,
+  branchId: string,
+  key: 'network.localUrl' | 'network.tunnelUrl',
+): Promise<string | null> {
+  const rows = await db.setting.findMany({
+    where: {
+      key,
+      deletedAt: null,
+      OR: [{ branchId }, { branchId: null }],
+    },
+  });
+  // The branch's own value wins over the business default
+  const row = rows.find((item) => item.branchId === branchId) ?? rows[0];
+
+  try {
+    const value: unknown = row ? JSON.parse(row.value) : null;
+
+    return typeof value === 'string' && value ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+const LOCAL_HOST_PATTERN =
+  /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[^.]+|[^.]+\.local)$/i;
+
+/**
+ * The address the owner is using counts as the Wi-Fi address only when it looks like one (an address
+ * inside the restaurant, or a plain computer name). If the code is made through the tunnel, a public
+ * name is not the Wi-Fi address, so it is left out and the setting must say it.
+ */
+export function getLocalOrigin(origin: string): string | null {
+  try {
+    const { hostname } = new URL(origin);
+
+    return LOCAL_HOST_PATTERN.test(hostname) ? origin : null;
+  } catch {
+    return null;
+  }
+}
+
+interface IPairingCodeInput {
+  staffId: string;
+  branchId: string;
+  /** Where the owner is reading this from. Used as the local address when no setting says otherwise. */
+  requestOrigin: string;
+}
+
+/** Makes a one-time code, valid for 10 minutes, and the QR text that carries it with both addresses. */
+export async function makePairingCode(
+  db: TDb,
+  input: IPairingCodeInput,
+  now: Date = new Date(),
+): Promise<IPairingCode> {
+  const code = newPairingCode();
+  const expiresAt = new Date(now.getTime() + PAIRING_CODE_MINUTES * 60_000);
+
+  await runInTransaction(db, async (tx) => {
+    const row = await tx.pairingCode.create({
+      data: {
+        branchId: input.branchId,
+        createdById: input.staffId,
+        codeHash: hashPairingCode(code),
+        expiresAt,
+      },
+    });
+
+    // The code itself is never written down, only who made one and when it ends
+    await tx.auditLog.create({
+      data: {
+        branchId: input.branchId,
+        entity: 'pairing_code',
+        entityId: row.id,
+        action: 'device.pairing_code',
+        userId: input.staffId,
+        after: JSON.stringify({ expiresAt: expiresAt.toISOString() }),
+      },
+    });
+  });
+
+  const payload: IPairingQrPayload = {
+    localUrl:
+      (await readAddressSetting(db, input.branchId, 'network.localUrl')) ??
+      getLocalOrigin(input.requestOrigin),
+    tunnelUrl: await readAddressSetting(
+      db,
+      input.branchId,
+      'network.tunnelUrl',
+    ),
+    code,
+  };
+
+  return {
+    qr: JSON.stringify(payload),
+    code,
+    expiresAt: expiresAt.toISOString(),
+  };
+}
+
+async function announce(tx: TTx, row: TDeviceRow, userId?: string) {
+  await saveAndEmitEvent(tx, {
+    branchId: row.branchId,
+    type: 'device.changed',
+    entity: 'device',
+    entityId: row.id,
+    payload: toDevice(row),
+    ...(userId ? { userId } : {}),
+  });
+}
+
+async function audit(
+  tx: TTx,
+  row: TDeviceRow,
+  action: string,
+  userId: string | null,
+  before: unknown,
+) {
+  await tx.auditLog.create({
+    data: {
+      branchId: row.branchId,
+      entity: 'device',
+      entityId: row.id,
+      action,
+      ...(userId ? { userId } : {}),
+      ...(before ? { before: JSON.stringify(before) } : {}),
+      after: JSON.stringify(toDevice(row)),
+    },
+  });
+}
+
+/** A new device asks to join with a code. It stays pending until the owner approves it. */
+export async function requestJoin(
+  db: TDb,
+  body: TJoinDeviceBody,
+  now: Date = new Date(),
+): Promise<IJoinDeviceResponse> {
+  return runInTransaction(db, async (tx) => {
+    const codeHash = hashPairingCode(body.code);
+
+    // One step that cannot be split, so a code works once even when two phones use it together
+    const claimed = await tx.pairingCode.updateMany({
+      where: {
+        codeHash,
+        usedAt: null,
+        deletedAt: null,
+        expiresAt: { gt: now },
+      },
+      data: { usedAt: now },
+    });
+
+    const pairing =
+      claimed.count === 1
+        ? await tx.pairingCode.findUnique({ where: { codeHash } })
+        : null;
+
+    if (!pairing) {
+      throw new AppError(
+        400,
+        'device.code_invalid',
+        'That code is not valid or has run out.',
+      );
+    }
+
+    const secret = newDeviceSecret();
+    const device = await tx.device.create({
+      data: {
+        branchId: pairing.branchId,
+        name: body.name,
+        platform: body.platform,
+        kind: body.kind,
+        tokenHash: hashDeviceSecret(secret),
+        status: 'pending',
+      },
+    });
+
+    // Nobody signed in made this one: the pairing code is the permission, so there is no person to record
+    await audit(tx, device, 'device.join', null, null);
+    await announce(tx, device);
+
+    return { deviceId: device.id, secret };
+  });
+}
+
+export async function listDevices(
+  db: TDb,
+  branchId: string,
+): Promise<IDevice[]> {
+  const rows = await db.device.findMany({
+    where: { branchId, deletedAt: null },
+    orderBy: { id: 'asc' },
+  });
+
+  return rows.map(toDevice);
+}
+
+async function findInBranch(
+  tx: TTx | TDb,
+  branchId: string,
+  deviceId: string,
+): Promise<TDeviceRow> {
+  const row = await tx.device.findFirst({
+    where: { id: deviceId, branchId, deletedAt: null },
+  });
+
+  if (!row) throw new AppError(404, 'request.not_found', 'Device not found.');
+
+  return row;
+}
+
+export async function getDevice(
+  db: TDb,
+  branchId: string,
+  deviceId: string,
+): Promise<IDevice> {
+  return toDevice(await findInBranch(db, branchId, deviceId));
+}
+
+interface IActor {
+  staffId: string;
+  branchId: string;
+}
+
+/** A waiting device is approved, and a blocked one can be approved again (a phone that was found). */
+export async function approveDevice(
+  db: TDb,
+  actor: IActor,
+  deviceId: string,
+): Promise<IDevice> {
+  return runInTransaction(db, async (tx) => {
+    const before = await findInBranch(tx, actor.branchId, deviceId);
+
+    if (!deviceLifecycle.canMove(before.status, 'approved')) {
+      throw new AppError(
+        409,
+        'request.conflict',
+        'This device is already approved.',
+      );
+    }
+
+    // Only if it still has the status we just read, so two owners acting together cannot clash
+    const changed = await tx.device.updateMany({
+      where: { id: deviceId, status: before.status },
+      data: { status: 'approved' },
+    });
+
+    if (changed.count !== 1) {
+      throw new AppError(
+        409,
+        'request.conflict',
+        'The device was changed by someone else. Look again.',
+      );
+    }
+
+    const row = await findInBranch(tx, actor.branchId, deviceId);
+
+    await audit(tx, row, 'device.approve', actor.staffId, toDevice(before));
+    await announce(tx, row, actor.staffId);
+
+    return toDevice(row);
+  });
+}
+
+/**
+ * Blocks a device (or declines one that is waiting). Its secret stops working on the next request, a
+ * sign-in token it holds stops working too, and its live connections are cut as soon as this saves.
+ */
+export async function blockDevice(
+  db: TDb,
+  actor: IActor,
+  deviceId: string,
+): Promise<IDevice> {
+  return runInTransaction(db, async (tx) => {
+    const before = await findInBranch(tx, actor.branchId, deviceId);
+
+    await tx.device.update({
+      where: { id: deviceId },
+      data: { status: 'blocked' },
+    });
+
+    const row = await findInBranch(tx, actor.branchId, deviceId);
+
+    await audit(tx, row, 'device.block', actor.staffId, toDevice(before));
+    await announce(tx, row, actor.staffId);
+    afterCommit(tx, () => disconnectDevice(deviceId));
+
+    return toDevice(row);
+  });
+}
+
+export async function updateDevice(
+  db: TDb,
+  actor: IActor,
+  deviceId: string,
+  body: TUpdateDeviceBody,
+): Promise<IDevice> {
+  return runInTransaction(db, async (tx) => {
+    const before = await findInBranch(tx, actor.branchId, deviceId);
+
+    await tx.device.update({
+      where: { id: deviceId },
+      data: { name: body.name, kind: body.kind },
+    });
+
+    const row = await findInBranch(tx, actor.branchId, deviceId);
+
+    await audit(tx, row, 'device.update', actor.staffId, toDevice(before));
+    await announce(tx, row, actor.staffId);
+
+    // A different kind means different live updates, so it connects again with the new kind
+    if (before.kind !== row.kind)
+      afterCommit(tx, () => disconnectDevice(deviceId));
+
+    return toDevice(row);
+  });
+}

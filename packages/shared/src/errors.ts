@@ -13,6 +13,7 @@ export const ERROR_CODES = [
   'auth.invalid_credentials',
   'auth.pin_locked',
   'device.not_approved',
+  'device.code_invalid',
   'request.not_found',
   'request.conflict',
   'server.internal',

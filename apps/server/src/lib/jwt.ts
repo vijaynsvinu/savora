@@ -13,6 +13,7 @@ const claimsSchema = z.object({
   branchId: z.string(),
   roleId: z.string(),
   permissions: z.array(permissionSchema),
+  deviceId: z.string().optional(),
 });
 
 function toKey(secret: string): Uint8Array {
@@ -32,6 +33,7 @@ export async function signStaffToken(
     branchId: context.branchId,
     roleId: context.roleId,
     permissions: context.permissions,
+    ...(context.deviceId ? { deviceId: context.deviceId } : {}),
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(context.staffId)
@@ -60,6 +62,7 @@ export async function verifyStaffToken(
       branchId: claims.branchId,
       roleId: claims.roleId,
       permissions: claims.permissions,
+      ...(claims.deviceId ? { deviceId: claims.deviceId } : {}),
     };
   } catch {
     // Why it failed (ended, changed, wrong secret) is not the caller's business

@@ -88,6 +88,7 @@ model Branch {
   auditLogs       AuditLog[]
   numberSequences NumberSequence[]
   devices         Device[]
+  pairingCodes    PairingCode[]
   notifications   Notification[]
   staff           Staff[]
 
@@ -224,7 +225,11 @@ model Device {
   branch     Branch       @relation(fields: [branchId], references: [id])
   name       String
   platform   String
-  tokenHash  String?
+  // What the screen is used for: counter, kitchen, captain, owner, token_screen or kiosk.
+  // A CHECK in the migration keeps it to that list (Prisma does not make one).
+  kind       String       @default("counter")
+  // SHA-256 of the device secret (the secret itself is random and shown once, so a fast hash is enough).
+  tokenHash  String?      @unique
   status     DeviceStatus @default(pending)
   lastSeenAt DateTime?
   events     Event[]
@@ -312,12 +317,32 @@ model Staff {
   events        Event[]
   auditLogs     AuditLog[]
   notifications Notification[]
+  pairingCodes  PairingCode[]
 
   @@unique([branchId, staffCode])
   @@index([branchId, status])
 }
 
 // Login accounts are separate from staff, since cooks and helpers may only need a PIN.
+/// A one-time code that lets a new device ask to join. It lasts 10 minutes and works once.
+model PairingCode {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  branchId    String
+  branch      Branch    @relation(fields: [branchId], references: [id])
+  // SHA-256 of the code. The code itself is shown once, on the main computer.
+  codeHash    String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdById String
+  createdBy   Staff     @relation(fields: [createdById], references: [id])
+
+  @@index([branchId, expiresAt])
+}
+
 model UserAccount {
   id        String    @id @default(uuid(7))
   createdAt DateTime  @default(now())

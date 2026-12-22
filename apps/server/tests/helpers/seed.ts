@@ -1,6 +1,8 @@
-import type { TPermission } from '@savora/shared';
+import type { TClientKind, TPermission } from '@savora/shared';
 
 import type { TDb } from '../../src/lib/db';
+import type { IRequestDevice } from '../../src/lib/deviceAuth';
+import { hashDeviceSecret, newDeviceSecret } from '../../src/lib/deviceSecret';
 import { hashSecret } from '../../src/lib/passwords';
 
 let counter = 0;
@@ -69,4 +71,38 @@ export async function createStaff(db: TDb, options: ICreateStaffOptions) {
   }
 
   return staff;
+}
+
+interface ICreateDeviceOptions {
+  status?: 'pending' | 'approved' | 'blocked';
+  kind?: TClientKind;
+  name?: string;
+}
+
+/** A paired device. `secret` is what it sends in X-Device-Token; `request` is what the server reads from it. */
+export async function createDevice(
+  db: TDb,
+  branchId: string,
+  options: ICreateDeviceOptions = {},
+) {
+  const secret = newDeviceSecret();
+  const row = await db.device.create({
+    data: {
+      branchId,
+      name: options.name ?? `Device ${nextNumber()}`,
+      platform: 'web',
+      kind: options.kind ?? 'counter',
+      status: options.status ?? 'approved',
+      tokenHash: hashDeviceSecret(secret),
+    },
+  });
+  const request: IRequestDevice = {
+    id: row.id,
+    branchId,
+    name: row.name,
+    kind: options.kind ?? 'counter',
+    status: row.status,
+  };
+
+  return { id: row.id, secret, request };
 }

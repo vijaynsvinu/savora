@@ -1,0 +1,62 @@
+@baseUrl = http://localhost:3000/api/v1
+# Needs the REST Client extension for VS Code. Click "Send Request" above a call.
+# Guide: docs/features/server/modules/devices.md
+# Run `pnpm db:seed` and `pnpm dev` first. Send the calls from top to bottom.
+
+### 1. The owner signs in (the password needs no device)
+# @name owner
+POST {{baseUrl}}/auth/password
+Content-Type: application/json
+
+{ "username": "owner", "password": "owner-password-1" }
+
+### 2. Make a pairing code: it works once and lasts 10 minutes
+# 201 { qr, code, expiresAt }
+# @name pairing
+POST {{baseUrl}}/devices/pairing-code
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 3. A new phone asks to join with that code (no sign-in needed, the code is the permission)
+# 201 { deviceId, secret }. The secret is shown only this once: keep it.
+# @name joined
+POST {{baseUrl}}/devices/join
+Content-Type: application/json
+
+{ "code": "{{pairing.response.body.$.code}}", "name": "Asha phone", "platform": "android", "kind": "captain" }
+
+### 4. The waiting phone asks who it is (status is "pending")
+GET {{baseUrl}}/devices/me
+X-Device-Token: {{joined.response.body.$.secret}}
+
+### 5. REFUSED: the waiting phone asks for the PIN pad
+# 403 device.not_approved
+GET {{baseUrl}}/auth/pin-pad
+X-Device-Token: {{joined.response.body.$.secret}}
+
+### 6. The owner sees the request, then approves it
+GET {{baseUrl}}/devices
+Authorization: Bearer {{owner.response.body.$.token}}
+
+###
+POST {{baseUrl}}/devices/{{joined.response.body.$.deviceId}}/approve
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 7. Now the phone sees the names on the PIN pad
+GET {{baseUrl}}/auth/pin-pad
+X-Device-Token: {{joined.response.body.$.secret}}
+
+### 8. Block the lost phone: its secret and its live connections stop at once
+POST {{baseUrl}}/devices/{{joined.response.body.$.deviceId}}/block
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9. REFUSED after the block
+# 403 device.not_approved
+GET {{baseUrl}}/auth/pin-pad
+X-Device-Token: {{joined.response.body.$.secret}}
+
+### Rename a device or change what it is used for
+PUT {{baseUrl}}/devices/{{joined.response.body.$.deviceId}}
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "name": "Front counter", "kind": "counter" }
