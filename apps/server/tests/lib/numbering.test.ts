@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
-  formatBillNumber,
   getPeriodKey,
   peekNextNumber,
   takeNextNumber,
@@ -147,53 +146,5 @@ describe('the period a number belongs to', () => {
     expect(await take({ branchId, series: 'bill', periodKey: oldYear })).toBe(
       3,
     );
-  });
-});
-
-describe('writing a bill number', () => {
-  const format = {
-    prefix: 'MN',
-    yearPart: 'financial_year',
-    digits: 5,
-  } as const;
-
-  it('writes the branch code, the financial year and the padded number', () => {
-    expect(formatBillNumber(format, '2026-27', 1)).toBe('MN/26-27/00001');
-    expect(formatBillNumber(format, '2026-27', 18343)).toBe('MN/26-27/18343');
-  });
-
-  it('leaves out the year or the prefix when asked', () => {
-    expect(
-      formatBillNumber({ ...format, yearPart: 'none' }, '2026-27', 7),
-    ).toBe('MN/00007');
-    expect(formatBillNumber({ ...format, prefix: '' }, '2026-27', 7)).toBe(
-      '26-27/00007',
-    );
-  });
-
-  it('allows exactly 16 characters and refuses 17', () => {
-    const wide = {
-      prefix: 'ABCD',
-      yearPart: 'financial_year',
-      digits: 5,
-    } as const;
-
-    expect(formatBillNumber(wide, '2026-27', 1)).toHaveLength(16);
-    // The number itself outgrows its 5 digits
-    expect(() => formatBillNumber(wide, '2026-27', 100_000)).toThrow(
-      'not allowed',
-    );
-    expect(() =>
-      formatBillNumber({ ...wide, digits: 6 }, '2026-27', 1),
-    ).toThrow('not allowed');
-  });
-
-  it('refuses a character GST does not allow', () => {
-    expect(() =>
-      formatBillNumber({ ...format, prefix: 'M N' }, '2026-27', 1),
-    ).toThrow('not allowed');
-    expect(() =>
-      formatBillNumber({ ...format, prefix: 'M#' }, '2026-27', 1),
-    ).toThrow('not allowed');
   });
 });

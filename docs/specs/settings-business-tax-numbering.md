@@ -97,10 +97,12 @@ settingSchemas = {
     priceMode: z.enum(['inclusive', 'exclusive']),
     roundOff: z.enum(['none', 'nearest_rupee']),
   }),
+  // bill.prefix, yearPart and digits must pass isBillNumberFormatAllowed (packages/shared):
+  // the widest number must stay within 16 characters (GST Rule 46)
   numbering: z.object({
     bill: z.object({
       prefix: z.string().max(4),
-      yearPart: z.enum(['financial_year', 'none']),
+      yearPart: z.enum(['financial_year', 'date', 'none']),
       digits: z.number().int().min(4).max(6),
       restart: z.enum(['financial_year', 'never']),
     }),

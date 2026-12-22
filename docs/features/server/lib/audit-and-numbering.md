@@ -11,7 +11,7 @@
 - `takeNextNumber` gives the next number of a series with one database statement, so two payments at the same moment never get the same number.
 - It runs inside the transaction that uses the number. If that transaction fails, the number is given back, so there is **no gap**. (A bill that is cancelled after it was made keeps its number. That is a different case and is billing's job.)
 - Each series counts inside a **period**: bills use the financial year (1 April to 31 March, India time), KOTs and tokens use the day, a shift or nothing, as the owner chooses in Settings (item 1.7). `getPeriodKey` gives the key.
-- `formatBillNumber` writes the number like `MN/26-27/00001` and **refuses anything GST would not accept**: more than 16 characters, or a character other than letters, digits, hyphens and slashes.
+- `formatBillNumber` (in `packages/shared`) writes the number like `MN/26-27/00001` and **refuses anything GST would not accept**: more than 16 characters, or a character other than letters, digits, hyphens and slashes. `isBillNumberFormatAllowed` checks a format **before it is saved**: even the widest number (all nines) must fit, so a payment never meets a number it cannot write. The settings screen (1.7) uses it.
 - `peekNextNumber` shows the next number without using it, for the Settings preview.
 
 ## What you can try by hand today, and what you cannot
@@ -23,17 +23,17 @@
 
 (`apps/server/tests/lib/audit.test.ts` and `numbering.test.ts`)
 
-- an audit row keeps the person, the action, the reason and the before and after as JSON, works with nobody signed in, and is **not saved when the change fails** (NU-01)
+- an audit row keeps the person, the action, the reason and the before and after as JSON, works with nobody signed in, and is **not saved when the change fails**
 - numbers count 1, 2, 3 in order, and each series, branch and period counts on its own (NU-01)
 - **fifty payments at the same moment get fifty different numbers, 1 to 50 with no gap and no repeat** (NU-02)
 - **a transaction that fails after taking a number gives it back**, so the next one is not skipped (PM-02)
 - the financial year changes at midnight **India time** on 31 March, not at midnight UTC, and never changes daily (NU-03, TD-03)
 - the day, shift and never restarts give the right key, and a shift restart with no shift is refused
-- a bill number is written as `MN/26-27/00001`, can leave out the year or the prefix, allows exactly 16 characters, and refuses 17 or a forbidden character
+- (in `packages/shared/tests/billNumber.test.ts`) a bill number is written as `MN/26-27/00001`, can use the date or leave out the year or the prefix, allows exactly 16 characters, and refuses 17 or a forbidden character; a format whose widest number passes 16 characters is refused before it is saved
 
 ## Good to know, and not built yet
 
 - **One series for all order types** (the default in the Indian billing rules). If you want a separate series for counter, table and parcel bills, tell me before billing is built.
-- The **year in a bill number** is the financial year or nothing. The spec also listed "date", which was dropped (decision 28).
+- The **year in a bill number** is the financial year (`26-27`), the date of the bill (`261222`) or nothing, as in the prototype (decision 28). The date format is my choice; tell me if you want it written differently.
 - The settings that choose the prefix, digits and restart rule come with item 1.7. `getPeriodKey` and `formatBillNumber` take them as plain arguments until then.
 - No `SyncOutbox` row is written yet. Sync is a later phase.

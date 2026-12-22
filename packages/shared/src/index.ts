@@ -1,5 +1,6 @@
 // Shared code for the server, web and mobile apps (Zod schemas, types, money and tax helpers, permission keys, translations) goes here.
 export * from './auth';
+export * from './billNumber';
 export * from './devices';
 export * from './errors';
 export * from './events';
