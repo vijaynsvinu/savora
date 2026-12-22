@@ -98,7 +98,10 @@ saveComboBodySchema = z.object({
   taxRateId: z.uuid(),
   isOnSale: z.boolean(),
   fixedParts: z.array(
-    z.object({ variantId: z.uuid(), quantity: z.number().int().min(1) }),
+    z.object({
+      variantId: z.uuid(),
+      quantity: z.number().int().min(1).max(99),
+    }),
   ),
   choiceGroups: z.array(
     z.object({

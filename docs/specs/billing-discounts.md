@@ -84,10 +84,10 @@ sequenceDiagram
 
 ## API
 
-| Method | Path                                     | Permission                                             | Body                    | Answer       |
-| ------ | ---------------------------------------- | ------------------------------------------------------ | ----------------------- | ------------ |
-| POST   | `/orders/:orderId/discounts`             | `bill.edit`, then `bill.discount` (caller or approver) | `addDiscountBodySchema` | `201 IOrder` |
-| DELETE | `/orders/:orderId/discounts/:discountId` | `bill.edit`, then `bill.discount` (caller or approver) | none                    | `IOrder`     |
+| Method | Path                                            | Permission                                             | Body                       | Answer       |
+| ------ | ----------------------------------------------- | ------------------------------------------------------ | -------------------------- | ------------ |
+| POST   | `/orders/:orderId/discounts`                    | `bill.edit`, then `bill.discount` (caller or approver) | `addDiscountBodySchema`    | `201 IOrder` |
+| POST   | `/orders/:orderId/discounts/:discountId/remove` | `bill.edit`, then `bill.discount` (caller or approver) | `removeDiscountBodySchema` | `IOrder`     |
 
 ```ts
 addDiscountBodySchema = z
@@ -101,6 +101,13 @@ addDiscountBodySchema = z
     approverPin: z.string().regex(PIN_PATTERN).optional(),
   })
   .refine((d) => d.type !== 'percent' || d.value <= 10000, 'At most 100%');
+
+removeDiscountBodySchema = z.object({
+  // the person who gave the discount, or anyone with bill.discount, may remove
+  // it; anyone else sends a manager's PIN
+  approverStaffId: z.uuid().optional(),
+  approverPin: z.string().regex(PIN_PATTERN).optional(),
+});
 
 interface IOrderDiscount {
   id: string;
@@ -171,7 +178,8 @@ interface IOrderDiscount {
       limit gives 400.
 - [ ] A cashier without `bill.discount` can give a discount with a manager's
       PIN (the route does not refuse them).
-- [ ] Removing a discount brings the totals back.
+- [ ] Removing a discount brings the totals back; the person who gave it, or
+      a manager's PIN, can remove it.
 - [ ] Each change writes AuditLog with before and after, and sends
       `bill.updated`.
 

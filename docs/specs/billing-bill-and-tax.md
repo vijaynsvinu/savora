@@ -72,7 +72,11 @@ sequenceDiagram
     SVC-->>UI: 409 order.unsent_items, screen offers Send to kitchen first
   end
   SVC->>SVC: calculateBillTotals
-  SVC->>DB: Transaction: DiningTable.status = wants_bill, AuditLog, Event
+  alt Table order
+    SVC->>DB: Transaction: DiningTable.status = wants_bill, AuditLog, Event
+  else Token, parcel or delivery (no table)
+    SVC->>DB: Transaction: AuditLog only (no table, no table event)
+  end
   SVC-)PR: After commit: print the pre-bill (no bill number, UPI QR)
   SVC-->>UI: 200 IOrder
   SVC-)RT: After commit: table.status
@@ -195,6 +199,8 @@ interface IBill {
 - [ ] A reprint increases `printCount` and the print says "Duplicate".
 - [ ] A pre-bill with unsent lines gives 409 `order.unsent_items`.
 - [ ] A pre-bill turns the table `wants_bill` and sends `table.status`.
+- [ ] A pre-bill of a token, parcel or delivery order only prints, and touches
+      no table.
 
 ## Open questions
 

@@ -160,7 +160,10 @@ captainSendBodySchema = z.object({
         quantity: z.number().int().min(1).max(999),
         note: z.string().max(200).optional(),
         addons: z.array(
-          z.object({ addonId: z.uuid(), quantity: z.number().int().min(1) }),
+          z.object({
+            addonId: z.uuid(),
+            quantity: z.number().int().min(1).max(99),
+          }),
         ),
         choices: z.array(z.uuid()),
       }),

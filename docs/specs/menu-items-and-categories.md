@@ -110,7 +110,7 @@ sequenceDiagram
 | GET    | `/categories`                           | `menu.view`   | none                     | `ICategory[]`         |
 | POST   | `/categories`                           | `menu.manage` | `saveCategoryBodySchema` | `201 ICategory`       |
 | PUT    | `/categories/:categoryId`               | `menu.manage` | `saveCategoryBodySchema` | `ICategory`           |
-| PUT    | `/categories/order`                     | `menu.manage` | `reorderBodySchema`      | `ICategory[]`         |
+| PUT    | `/category-order`                       | `menu.manage` | `reorderBodySchema`      | `ICategory[]`         |
 | DELETE | `/categories/:categoryId`               | `menu.manage` | none                     | `204`                 |
 | GET    | `/menu-items?categoryId=&stationId=&q=` | `menu.view`   | none                     | `IMenuItemRow[]`      |
 | GET    | `/menu-items/:itemId`                   | `menu.view`   | none                     | `IMenuItemDetail`     |

@@ -113,10 +113,10 @@ sequenceDiagram
   C->>UI: Checks the count
   UI->>API: closeShiftBodySchema (counts, countedCashPaise, floatLeftPaise, reason, checkedById)
   API->>SVC: closeShift(staff, shiftId, body)
-  SVC->>DB: Read open and held orders of the branch
+  SVC->>DB: Begin one transaction, read open and held orders of the branch inside it
   alt Bills still open or held
     SVC-->>UI: 409 shift.open_bills with the list
-  else Counted differs and no reason
+  else Counted differs and no reason, or the float is more than the cash counted
     SVC-->>UI: 400 validation.failed
   end
   SVC->>DB: Transaction: Shift closed (counted, float, reason, closedBy, closedAt), Notification to the owner, AuditLog, Event
@@ -145,7 +145,7 @@ closeShiftBodySchema = z.object({
   counts: z.array(
     z.object({
       notePaise: z.number().int().positive().max(MAX_AMOUNT_PAISE),
-      count: z.number().int().min(0),
+      count: z.number().int().min(0).max(100000),
     }),
   ),
   coinsPaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
@@ -207,6 +207,8 @@ is an open question: no permission key for it exists yet.
 - **Expected cash** = opening cash + cash parts of payments − cash expenses −
   cash given back on cancels, all in paise, worked out from the rows, not
   only from the running `expectedCashPaise` column.
+- **The float can't be more than the cash counted** (400), so "take to the
+  bank" is never negative.
 - **Counts must add up:** `countedCashPaise` must equal the note counts plus
   coins, or 400.
 - **Closing with open bills** is refused, so no bill straddles two days.

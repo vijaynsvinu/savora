@@ -83,20 +83,23 @@ sequenceDiagram
   P->>UI: Cash, given 500 for a 420 bill, Done
   UI->>API: payOrderBodySchema (payments, print, sendWhatsApp, expectedTotalPaise)
   API->>SVC: payOrder(staff, orderId, body)
-  SVC->>DB: Read Order, open Shift
-  alt Already billed (paid on another counter)
-    SVC-->>UI: 409 order.closed, with who paid and where
+  SVC->>DB: Begin one transaction (every step below is inside it)
+  SVC->>DB: Set Order.status open to billed only if it is still open (conditional update), read the open Shift
+  alt No row changed: already billed on another counter
+    SVC-->>UI: 409 order.closed with who paid and where, transaction rolled back
   else Held, or lines not sent at a table
-    SVC-->>UI: 409 order.held or order.unsent_items
+    SVC-->>UI: 409 order.held or order.unsent_items, rolled back
+  else Status changed to billed
+    SVC->>BILL: issueBill(tx, staff, orderId)
+    BILL-->>SVC: IBill (number, totals)
+    alt Payments do not add up, or expectedTotalPaise differs
+      SVC-->>UI: 409 payment.amount_mismatch, rolled back (bill number not used)
+    else Amounts match
+      SVC->>DB: Payment rows, Shift.expectedCash, table free, token KOT if pay first, AuditLog, Events
+      DB-->>SVC: Committed
+      SVC-->>UI: 201 IBill with changePaise
+    end
   end
-  SVC->>BILL: issueBill(tx, staff, orderId)
-  BILL-->>SVC: IBill (number, totals)
-  alt Payments do not add up to the total, or expectedTotalPaise differs
-    SVC-->>UI: 409 payment.amount_mismatch, nothing saved
-  end
-  SVC->>DB: Transaction: Bill, Payment rows, Order billed, Shift.expectedCash, table free, token KOT if pay first, AuditLog, Events
-  DB-->>SVC: Saved
-  SVC-->>UI: 201 IBill with changePaise
   SVC-)PR: After commit: print the bill (and the token KOT)
   SVC-)RT: After commit: payment.taken, table.status, kot.created
   RT-)O: Bill locks and leaves open bills, table turns free, owner today and cash book go up, kitchen gets the token
@@ -109,27 +112,31 @@ sequenceDiagram
 | POST   | `/orders/:orderId/pay` | `payment.take` | `payOrderBodySchema` | `201 IBill` |
 
 ```ts
-payOrderBodySchema = z.object({
-  payments: z
-    .array(
-      z.object({
-        method: paymentMethodSchema, // cash, upi, card
-        amountPaise: z.number().int().positive().max(MAX_AMOUNT_PAISE), // what goes against the bill
-        tenderedPaise: z
-          .number()
-          .int()
-          .positive()
-          .max(MAX_AMOUNT_PAISE)
-          .optional(), // cash given
-        reference: z.string().max(60).optional(), // UPI or card reference
-      }),
-    )
-    .min(1)
-    .max(2),
-  expectedTotalPaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE), // the total the cashier saw
-  print: z.boolean(),
-  sendWhatsApp: z.boolean(),
-});
+payOrderBodySchema = z
+  .object({
+    payments: z
+      .array(
+        z.object({
+          method: paymentMethodSchema, // cash, upi, card
+          amountPaise: z.number().int().positive().max(MAX_AMOUNT_PAISE), // what goes against the bill
+          tenderedPaise: z
+            .number()
+            .int()
+            .positive()
+            .max(MAX_AMOUNT_PAISE)
+            .optional(), // cash given
+          reference: z.string().max(60).optional(), // UPI or card reference
+        }),
+      )
+      .max(2), // empty only for a bill whose total is 0
+    expectedTotalPaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE), // the total the cashier saw
+    print: z.boolean(),
+    sendWhatsApp: z.boolean(),
+  })
+  .refine(
+    (b) => b.payments.length > 0 || b.expectedTotalPaise === 0,
+    'Add a payment',
+  );
 
 interface IPayment {
   id: string;
@@ -170,6 +177,8 @@ printed as a pre-bill.
 
 ## Rules and edge cases
 
+- **A ₹0 bill** (100% discount) is paid with no payment rows: the panel shows
+  "Nothing to pay" and Done issues the bill.
 - **The sum must match:** the payments' `amountPaise` add up to exactly the
   bill total. Cash `tenderedPaise` may be more; the change is tendered minus
   amount and is never stored as income.
@@ -200,6 +209,7 @@ printed as a pre-bill.
 
 - [ ] Cash, UPI, card and cash plus UPI payments each issue one bill and the
       right Payment rows.
+- [ ] A bill with a total of 0 is issued with no payments.
 - [ ] Payments that do not add up give 409 and save nothing, and the bill
       number is not used.
 - [ ] A changed total since the cashier looked gives 409 with the new total.

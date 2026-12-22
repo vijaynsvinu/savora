@@ -156,14 +156,14 @@ The plan names the roles but not what each may do, and only owner, cashier
 and cook exist in the sample data. This is a proposal for Vijay to confirm
 before first-run setup (1.7) makes the roles.
 
-| Role    | Permission keys                                                                                                                                                                 |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Owner   | Everything (locked)                                                                                                                                                             |
-| Manager | Everything except `role.manage` (so managers may approve devices and change settings, as the settings and device specs say)                                                     |
-| Cashier | `bill.create`, `bill.edit`, `bill.reprint`, `payment.take`, `table.manage`, `customer.manage`, `expense.add`, `menu.view`, `dish.availability` (the sample data, plus sold out) |
-| Captain | `bill.create`, `bill.edit`, `table.manage`, `menu.view`, `dish.availability`, `kot.view`                                                                                        |
-| Cook    | `kot.view`, `kot.update`, `dish.availability` (the sample data), plus `menu.view`                                                                                               |
-| Helper  | None (attendance only, with a PIN)                                                                                                                                              |
+| Role    | Permission keys                                                                                                                                                                                                                          |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Owner   | Everything (locked)                                                                                                                                                                                                                      |
+| Manager | Everything except `role.manage` (so managers may approve devices and change settings, as the settings and device specs say)                                                                                                              |
+| Cashier | `bill.create`, `bill.edit`, `bill.discount` (within the cashier limit), `bill.reprint`, `payment.take`, `table.manage`, `customer.manage`, `expense.add`, `menu.view`, `dish.availability` (the sample data, plus discount and sold out) |
+| Captain | `bill.create`, `bill.edit`, `table.manage`, `menu.view`, `dish.availability`, `kot.view`                                                                                                                                                 |
+| Cook    | `kot.view`, `kot.update`, `dish.availability` (the sample data), plus `menu.view`                                                                                                                                                        |
+| Helper  | None (attendance only, with a PIN)                                                                                                                                                                                                       |
 
 ## Open questions across specs
 

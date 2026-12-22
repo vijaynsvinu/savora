@@ -105,13 +105,13 @@ sequenceDiagram
   UI->>UI: Makes the order id (a UUID) on the device
   UI->>API: createOrderBodySchema (id, orderType, tableId, guests)
   API->>SVC: createOrder(staff, body)
-  SVC->>DB: Read the open Shift, the table and its currentOrderId
-  alt No open shift
-    SVC-->>UI: 409 shift.not_open, screen opens Start of shift
-  else Table already has an open order
-    SVC-->>UI: 409 table.occupied, screen opens that order instead
-  else Order id already saved (a resend)
+  SVC->>DB: First: is this order id already saved?
+  alt Order id already saved (a resend)
     SVC-->>UI: 200 the saved IOrder, nothing new is written
+  else No open shift
+    SVC-->>UI: 409 shift.not_open, screen opens Start of shift
+  else Table already has another open order
+    SVC-->>UI: 409 table.occupied, screen opens that order instead
   end
   SVC->>DB: Transaction: Order, DiningTable (currentOrderId, status ordering), NumberSequence for a token, AuditLog, Event, SyncOutbox
   DB-->>SVC: Saved
@@ -186,7 +186,7 @@ addOrderLineBodySchema = z.object({
   quantity: z.number().int().min(1).max(999),
   note: z.string().max(200).optional(),
   addons: z.array(
-    z.object({ addonId: z.uuid(), quantity: z.number().int().min(1) }),
+    z.object({ addonId: z.uuid(), quantity: z.number().int().min(1).max(99) }),
   ),
   choices: z.array(z.uuid()), // ComboChoiceOption ids
 });
@@ -271,9 +271,11 @@ Every payload is the whole `IOrder`, so screens replace the bill in place.
   price mode (with or without tax) and round-off from the tax settings. The
   screen shows its own preview with the same helper, then takes the server's
   answer.
-- **Same dish again:** tapping a dish that already has an unsent line with the
-  same variant, add-ons, choices and no note raises that line's quantity
-  instead of adding a new line.
+- **Same dish again:** when a dish already has an unsent line with the same
+  variant, add-ons, choices and no note, the screen raises that line with
+  `PATCH .../lines/:lineId` (an absolute quantity, so a resend changes
+  nothing). The server never merges on `POST .../lines`: each POST is one line
+  with its own `lineId`, so a resent POST is recognised and saved once.
 - **Quantity:** whole dishes, 1 to 999. An empty box goes back to the last
   number.
 - **Sent lines:** a line's quantity can't go below `sentQuantity` here.
@@ -308,7 +310,10 @@ Every payload is the whole `IOrder`, so screens replace the bill in place.
 - [ ] A sold-out dish gives 409 `dish.unavailable`.
 - [ ] Add-on and combo picks outside the group's min and max are refused.
 - [ ] Totals match `calculateBillTotals` for inclusive and exclusive prices.
-- [ ] Sending the same order id or line id twice saves it once.
+- [ ] Sending the same order id or line id twice saves it once, including a
+      table order (the resend answers 200, not 409 `table.occupied`).
+- [ ] A resent quantity change (PATCH) leaves the quantity as set, never
+      added twice.
 - [ ] A billed order refuses every change with 409 `order.closed`.
 - [ ] Each change writes one AuditLog row and one Event, and a failed change
       writes neither.

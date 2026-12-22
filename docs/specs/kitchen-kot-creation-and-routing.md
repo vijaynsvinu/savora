@@ -112,7 +112,7 @@ sendToKitchenBodySchema = z.object({ requestId: z.uuid() }); // safe resend
 
 cancelOrderLineBodySchema = z.object({
   requestId: z.uuid(),
-  quantity: z.number().int().min(1), // how many of the sent dishes to cancel
+  quantity: z.number().int().min(1).max(999), // how many of the sent dishes to cancel
   reason: z.string().trim().min(1).max(200),
 });
 
