@@ -30,5 +30,7 @@ Older ids made before this change (version 4, random) still work everywhere.
 ## Good to know
 
 - Use `newId()` from `@savora/shared` in code, never `crypto.randomUUID()`.
+- Only v7 ids sort by time. Older v4 ids and the fixed sample ids do not, so on a database that already holds older rows, page by `createdAt` and use the id to break ties.
+- `isUuid` agrees with the API's Zod check, so an odd id like all zeros with a 1 at the end is refused by both.
 - The sample people from `pnpm db:seed` keep their fixed ids (`...0101` and so on) so the guides can name them. Those are not time-ordered, on purpose.
 - The phone app needs `react-native-get-random-values` when it is built.
