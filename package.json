@@ -20,6 +20,7 @@
     "db:migrate": "pnpm --filter @savora/server db:migrate",
     "db:seed": "pnpm --filter @savora/server db:seed",
     "live:listen": "pnpm --filter @savora/server live:listen",
+    "screenshots": "node scripts/prototype-screenshots.mjs",
     "docker:build": "docker build -f docker/Dockerfile -t savora:local .",
     "docker:up": "docker compose -f docker/docker-compose.yml up -d",
     "clean": "turbo run clean && rm -rf node_modules .turbo",
@@ -31,6 +32,7 @@
     "eslint": "10.17.0",
     "husky": "9.1.7",
     "lint-staged": "17.7.1",
+    "playwright": "1.66.1",
     "prettier": "3.10.3",
     "turbo": "2.11.17",
     "typescript": "6.0.3"
