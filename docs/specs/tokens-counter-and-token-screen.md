@@ -85,8 +85,12 @@ sequenceDiagram
   RT-)K: Token 26 in New
   RT-)T: 26 under Being prepared
   K->>SVC: Ready (see the kitchen screen spec)
-  SVC-)RT: kot.status ready
-  RT-)T: 26 moves to Now calling, with a chime
+  SVC-)RT: kot.status ready (the KOT says whether every KOT of its order is ready)
+  alt Every KOT of token 26 is ready
+    RT-)T: 26 moves to Now calling, with a chime
+  else Another station is still cooking
+    RT-)T: 26 stays under Being prepared
+  end
   K->>API: Call token again
   API->>SVC: callToken(staff, kotId)
   SVC->>DB: Transaction: AuditLog, Event

@@ -110,12 +110,14 @@ sequenceDiagram
   UI->>API: GET /shifts/:shiftId/summary
   API-->>UI: opening, cash sales, cash spent, expected, sales by method, bill count
   P->>UI: Counts notes, picks float, types a reason if different
-  C->>UI: Checks the count
-  UI->>API: closeShiftBodySchema (counts, countedCashPaise, floatLeftPaise, reason, checkedById)
+  C->>UI: Checks the count, picks their name, types their PIN
+  UI->>API: closeShiftBodySchema (counts, countedCashPaise, floatLeftPaise, reason, checkedById, checkerPin)
   API->>SVC: closeShift(staff, shiftId, body)
   SVC->>DB: Begin one transaction, read open and held orders of the branch inside it
   alt Bills still open or held
     SVC-->>UI: 409 shift.open_bills with the list
+  else Checker's PIN wrong (counts toward their lock)
+    SVC-->>UI: 401 auth.invalid_pin
   else Counted differs and no reason, or the float is more than the cash counted
     SVC-->>UI: 400 validation.failed
   end
@@ -153,6 +155,7 @@ closeShiftBodySchema = z.object({
   floatLeftPaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
   reason: z.string().max(300).optional(), // required when counted differs
   checkedById: z.uuid().optional(),
+  checkerPin: z.string().regex(PIN_PATTERN).optional(), // required with checkedById
   printSummary: z.boolean(),
 });
 
@@ -224,6 +227,8 @@ is an open question: no permission key for it exists yet.
 - [ ] Close refuses open or held bills (409) and a difference without a
       reason (400).
 - [ ] Counts that do not add up to the counted total give 400.
+- [ ] A checker is recorded only with their right PIN; a wrong PIN gives 401
+      and counts toward their lock.
 - [ ] Opening with a different amount notifies the owner with the note.
 - [ ] `shift.opened` and `shift.closed` reach the owner phone.
 

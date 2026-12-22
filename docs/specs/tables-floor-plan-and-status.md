@@ -78,6 +78,11 @@ stateDiagram-v2
   eating --> late: A KOT waits past the late time
   late --> food_ready: The late KOT is marked Ready
   wants_bill --> free: Paid
+  ordering --> free: Paid
+  eating --> free: Paid (no pre-bill printed)
+  food_ready --> free: Paid
+  late --> free: Paid
+  late --> wants_bill: Print bill
   ordering --> free: Bill cancelled
   eating --> free: Bill cancelled
 ```
@@ -119,11 +124,12 @@ sequenceDiagram
   P->>UI: Move T4 to T9
   UI->>API: moveOrderBodySchema (toTableId)
   API->>SVC: moveOrder(staff, orderId, body)
-  SVC->>DB: Read the order and table T9
-  alt T9 is not free
-    SVC-->>UI: 409 table.occupied
+  SVC->>DB: Begin one transaction: claim T9 with a conditional update (only where status is free and no current order)
+  alt No row changed: T9 is not free (or was just taken)
+    SVC-->>UI: 409 table.occupied, rolled back
+  else T9 claimed
+    SVC->>DB: Order.tableId = T9, T9 takes the status and currentOrderId, T4 free and currentOrderId cleared, AuditLog, Event, commit
   end
-  SVC->>DB: Transaction: Order.tableId = T9, T4 free and currentOrderId cleared, T9 takes the status and currentOrderId, AuditLog, Event
   SVC-->>UI: 200 IOrder
   SVC-)RT: After commit: table.moved
   RT-)O: T4 turns free and T9 shows the party, open KOTs show T9
@@ -131,15 +137,17 @@ sequenceDiagram
 
 ## API
 
-| Method | Path                      | Permission     | Body                  | Answer           |
-| ------ | ------------------------- | -------------- | --------------------- | ---------------- |
-| GET    | `/tables`                 | `table.manage` | none                  | `IFloorPlanView` |
-| POST   | `/tables/:tableId/seat`   | `table.manage` | `seatTableBodySchema` | `201 IOrder`     |
-| POST   | `/orders/:orderId/move`   | `table.manage` | `moveOrderBodySchema` | `IOrder`         |
-| POST   | `/tables/:tableId/served` | `table.manage` | none                  | `ITableView`     |
+| Method | Path                      | Permission                       | Body                  | Answer           |
+| ------ | ------------------------- | -------------------------------- | --------------------- | ---------------- |
+| GET    | `/tables`                 | `bill.create`                    | none                  | `IFloorPlanView` |
+| POST   | `/tables/:tableId/seat`   | `table.manage` and `bill.create` | `seatTableBodySchema` | `201 IOrder`     |
+| POST   | `/orders/:orderId/move`   | `table.manage`                   | `moveOrderBodySchema` | `IOrder`         |
+| POST   | `/tables/:tableId/served` | `table.manage`                   | none                  | `ITableView`     |
 
 `seat` is a short form of `POST /orders` with `orderType: table` (see
-[New bill](billing-new-bill.md)); it takes the same device-made order id.
+[New bill](billing-new-bill.md)): it takes the same device-made order id,
+needs the same `bill.create`, and runs the same checks (resend first, then
+`shift.not_open`, then `table.occupied`).
 
 ```ts
 seatTableBodySchema = z.object({
@@ -233,6 +241,9 @@ see the plan.
       no other.
 - [ ] Late shows when a KOT passes the late time and clears when it is ready.
 - [ ] Move to a busy table gives 409; move to a free one frees the old table.
+- [ ] Two moves to the same free table at the same moment: one wins, the other
+      gets 409.
+- [ ] Payment frees the table from any busy status, with or without a pre-bill.
 - [ ] Two seats of one table at the same moment make one order.
 - [ ] `table.*` events reach other devices and the counts band matches.
 

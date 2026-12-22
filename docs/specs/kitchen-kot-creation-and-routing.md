@@ -68,12 +68,15 @@ sequenceDiagram
   P->>UI: Send to kitchen (4 items waiting)
   UI->>API: sendToKitchenBodySchema (requestId)
   API->>SVC: sendToKitchen(staff, orderId, body)
-  SVC->>DB: Read Order, lines where quantity > sentQuantity, each dish's station
-  alt Nothing waiting
-    SVC-->>UI: 409 order.nothing_to_send
+  SVC->>DB: First: is this requestId already saved?
+  alt requestId already saved (a resend)
+    SVC-->>UI: 200 the saved result, nothing new written
   else Order held or closed
     SVC-->>UI: 409 order.held or order.closed
+  else Nothing waiting
+    SVC-->>UI: 409 order.nothing_to_send
   end
+  SVC->>DB: Read lines where quantity > sentQuantity, each dish's station
   SVC->>SVC: Group waiting quantities by station, type new (first) or additional
   loop Each station
     SVC->>NUM: nextKotNumber(tx, branchId, businessDate)
@@ -141,6 +144,7 @@ interface IKot {
   readyAt: string | null;
   pickedUpAt: string | null;
   isLate: boolean;
+  orderAllReady: boolean; // every KOT of this order is ready (token screen, food ready)
 }
 ```
 

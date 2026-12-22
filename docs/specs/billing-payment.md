@@ -84,11 +84,13 @@ sequenceDiagram
   UI->>API: payOrderBodySchema (payments, print, sendWhatsApp, expectedTotalPaise)
   API->>SVC: payOrder(staff, orderId, body)
   SVC->>DB: Begin one transaction (every step below is inside it)
-  SVC->>DB: Set Order.status open to billed only if it is still open (conditional update), read the open Shift
-  alt No row changed: already billed on another counter
+  SVC->>DB: Read the order's status inside the transaction, then set it from open to billed only if it is still open (conditional update), read the open Shift
+  alt Status is billed (paid on another counter), or the update changed no row
     SVC-->>UI: 409 order.closed with who paid and where, transaction rolled back
-  else Held, or lines not sent at a table
-    SVC-->>UI: 409 order.held or order.unsent_items, rolled back
+  else Status is held
+    SVC-->>UI: 409 order.held, rolled back
+  else Table lines not yet sent
+    SVC-->>UI: 409 order.unsent_items, rolled back
   else Status changed to billed
     SVC->>BILL: issueBill(tx, staff, orderId)
     BILL-->>SVC: IBill (number, totals)
