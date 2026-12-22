@@ -2,20 +2,22 @@ import { saveSettingBodySchema } from '@savora/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 
-import { createAuthenticateStaff } from '../../lib/auth';
+import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
 import type { TDb } from '../../lib/db';
 import { requirePermission } from '../../lib/permissions';
 import { listSettings, saveSetting } from './settings.service';
 
 const settingKeySchema = z.string().min(1).max(60);
 
-export function createSettingsRouter(db: TDb, jwtSecret: string): Router {
+export function createSettingsRouter(
+  db: TDb,
+  { requireStaff }: IRouteAuth,
+): Router {
   const router = Router();
-  const requireStaff = createAuthenticateStaff(db, jwtSecret);
 
   // Everyone signed in reads the settings their screens need
   router.get('/settings', requireStaff, async (req, res) => {
-    res.json(await listSettings(db, req.staff!.branchId));
+    res.json(await listSettings(db, getSignedInStaff(req).branchId));
   });
 
   router.put(
@@ -26,7 +28,7 @@ export function createSettingsRouter(db: TDb, jwtSecret: string): Router {
       const key = settingKeySchema.parse(req.params.key);
       const body = saveSettingBodySchema.parse(req.body);
 
-      res.json(await saveSetting(db, req.staff!, key, body));
+      res.json(await saveSetting(db, getSignedInStaff(req), key, body));
     },
   );
 

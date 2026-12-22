@@ -1,5 +1,5 @@
 import { isPermission, type IStaffContext } from '@savora/shared';
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 
 import { AppError } from './AppError';
 import type { TDb } from './db';
@@ -10,7 +10,7 @@ declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
-      /** Who is signed in, with their role and permissions as they are in the database now. Set by `authenticateStaff`, never from the body. */
+      /** Who is signed in, with their role and permissions as they are in the database now. Set by `requireStaff`, never from the body. */
       staff?: IStaffContext;
     }
   }
@@ -86,4 +86,28 @@ export function createAuthenticateStaff(
     };
     next();
   };
+}
+
+/**
+ * The signed-in person of a request. Use it in a route instead of `req.staff!`: when a route forgot
+ * `requireStaff`, this answers 401 instead of crashing with a 500.
+ */
+export function getSignedInStaff(req: Request): IStaffContext {
+  if (!req.staff)
+    throw new AppError(401, 'auth.unauthorized', 'Please sign in.');
+
+  return req.staff;
+}
+
+/**
+ * The sign-in checks every router gets from `createApiRouter`, built once there. A router never
+ * builds its own from the JWT secret.
+ */
+export interface IRouteAuth {
+  /** A signed-in person (PIN or password). Sets `req.staff`. */
+  requireStaff: RequestHandler;
+  /** An approved device (`X-Device-Token`). Sets `req.device`. */
+  requireDevice: RequestHandler;
+  /** A paired device, even one still waiting for approval. Only for `GET /devices/me`. */
+  requireDeviceEvenIfPending: RequestHandler;
 }
