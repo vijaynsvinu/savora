@@ -40,6 +40,19 @@ function toErrorResponse(error: unknown): IErrorResponse {
     };
   }
 
+  // The body reader refused the request: too big, wrong encoding. That is the sender's problem.
+  const status = (error as { status?: unknown }).status;
+
+  if (typeof status === 'number' && status >= 400 && status < 500) {
+    return {
+      statusCode: status,
+      body: buildErrorBody(
+        'validation.failed',
+        'The request could not be read.',
+      ),
+    };
+  }
+
   // A bug or a broken dependency. The client gets nothing it could use.
   return {
     statusCode: 500,

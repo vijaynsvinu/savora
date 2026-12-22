@@ -108,6 +108,21 @@ describe('errorHandler', () => {
     expect(logSpy).not.toHaveBeenCalled();
   });
 
+  it('answers a body that is too big with a 413, not a 500', async () => {
+    const logSpy = vi.spyOn(logger, 'error');
+    const response = await fetch(`${server.baseUrl}/json`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'x'.repeat(200_000) }),
+    });
+
+    expect(response.status).toBe(413);
+    expect((await readErrorBody(response)).error.code).toBe(
+      'validation.failed',
+    );
+    expect(logSpy).not.toHaveBeenCalled();
+  });
+
   it('answers an unknown path with the JSON 404', async () => {
     const response = await fetch(`${server.baseUrl}/nowhere`);
 

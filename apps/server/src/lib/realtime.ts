@@ -42,14 +42,19 @@ export function registerRealtime({
   authenticate,
 }: IRegisterRealtimeOptions): { emitToBranch: TEventEmitter } {
   async function sendPresence(branchId: string): Promise<void> {
-    const sockets = await io.in(getBranchRoom(branchId)).fetchSockets();
-    const clients: IPresenceClient[] = sockets.map((socket) => {
-      const identity = socket.data.identity as ISocketIdentity;
+    // Called without waiting, so a failure here must be caught or it would stop the server
+    try {
+      const sockets = await io.in(getBranchRoom(branchId)).fetchSockets();
+      const clients: IPresenceClient[] = sockets.map((socket) => {
+        const identity = socket.data.identity as ISocketIdentity;
 
-      return { id: socket.id, name: identity.name, kind: identity.kind };
-    });
+        return { id: socket.id, name: identity.name, kind: identity.kind };
+      });
 
-    io.to(getBranchRoom(branchId)).emit(SOCKET_EVENTS.presence, clients);
+      io.to(getBranchRoom(branchId)).emit(SOCKET_EVENTS.presence, clients);
+    } catch (error) {
+      logger.error('Could not send who is connected.', error);
+    }
   }
 
   function handleEventsSince(socket: Socket): void {
