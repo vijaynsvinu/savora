@@ -30,20 +30,14 @@ export interface ITryCounter {
   addTry: (now: Date) => Promise<number>;
   /** Only the first one in sets the time, so tries arriving together do not push it later. */
   lockUntil: (until: Date) => Promise<void>;
+  /** Gives back one try that was claimed but never ended in a wrong answer. */
+  releaseTry: () => Promise<void>;
 }
 
 /** A name counts wrong tries in a row: a right answer clears them. */
 export interface IStaffTryCounter extends ITryCounter {
   /** A right answer clears the tries, but never a lock that was set while it was being checked. */
   clearTries: () => Promise<void>;
-}
-
-/**
- * A device counts wrong PINs within a time window, and a right PIN only gives back its own try.
- * If a right PIN cleared the count, a person could reset it with their own PIN between guesses.
- */
-export interface IDeviceTryCounter extends ITryCounter {
-  releaseTry: () => Promise<void>;
 }
 
 const NAME_LOCK: ILockRule = {
@@ -93,6 +87,12 @@ export function staffTryCounter(db: TDb, staffId: string): IStaffTryCounter {
         data: { pinLockedUntil: until },
       });
     },
+    releaseTry: async () => {
+      await db.staff.updateMany({
+        where: { id: staffId, pinLockedUntil: null, failedPinCount: { gt: 0 } },
+        data: { failedPinCount: { decrement: 1 } },
+      });
+    },
     clearTries: async () => {
       await db.staff.updateMany({
         where: { id: staffId, pinLockedUntil: null },
@@ -102,7 +102,12 @@ export function staffTryCounter(db: TDb, staffId: string): IStaffTryCounter {
   };
 }
 
-export function deviceTryCounter(db: TDb, deviceId: string): IDeviceTryCounter {
+/**
+ * A device counts wrong PINs in a 15 minute window that starts at the first try, and a right PIN only
+ * gives back its own try. If a right PIN cleared the count, a person could reset it with their own
+ * PIN between guesses.
+ */
+export function deviceTryCounter(db: TDb, deviceId: string): ITryCounter {
   return {
     rule: DEVICE_LOCK,
     readLockedUntil: async () => {
@@ -211,7 +216,9 @@ export async function recordWrongTry(
 /**
  * Uses up one try BEFORE the PIN or password is checked, in one step that cannot be split. So a
  * hundred guesses sent at the same moment get only as many real checks as the rule allows, and the
- * rest are told it is locked. Returns which try this is.
+ * rest are refused as locked. A refused one gives its try back and sets no lock itself: only a
+ * wrong answer locks (`recordWrongTry`), so right answers still being checked never cause a lock.
+ * Returns which try this is.
  */
 export async function claimTry(
   counter: ITryCounter,
@@ -227,9 +234,15 @@ export async function claimTry(
   const tryNumber = await counter.addTry(now);
 
   if (tryNumber > counter.rule.maxTries) {
-    const until = await recordWrongTry(counter, tryNumber, now);
+    await counter.releaseTry();
 
-    throwLocked(counter.rule, until ?? now, now);
+    // The tries still being checked will set the lock if they are wrong; until then, say how long
+    // a lock would last
+    const until =
+      (await counter.readLockedUntil()) ??
+      new Date(now.getTime() + counter.rule.lockMinutes * 60_000);
+
+    throwLocked(counter.rule, until, now);
   }
 
   return tryNumber;

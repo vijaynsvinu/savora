@@ -146,7 +146,13 @@ export async function signInWithPin(
     staff && staffTries
       ? await claimTry(staffTries, staff.pinLockedUntil, now)
       : 0;
-  const deviceTry = await claimTry(deviceTries, deviceLockedUntil, now);
+  const deviceTry = await claimTry(deviceTries, deviceLockedUntil, now).catch(
+    async (error: unknown) => {
+      // The device refused before the PIN was checked: the name's try was never used, so give it back
+      await staffTries?.releaseTry();
+      throw error;
+    },
+  );
 
   const isCorrect = staff?.pinHash
     ? await verifySecret(body.pin, staff.pinHash)

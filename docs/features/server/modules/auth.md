@@ -81,20 +81,20 @@ The password sign-in uses the **same** counter. Three wrong passwords for the ow
 ### 6. The 15 minute device lock
 
 1. On the sample counter, send a wrong PIN (`0000`) twice for Asha, twice for Ravi and twice for the owner. Each gives **401** (no name is locked yet, because none had three).
-2. Send a PIN four more times for a staff id that does not exist (`00000000-0000-7000-8000-000000000000`). Those count for the device too, and still give **401**, so nobody can tell a missing name from a wrong PIN.
-3. The **tenth** wrong PIN in a row gives **429** `auth.device_pin_locked` "Too many wrong PINs on this device. Try again in 15 minutes."
+2. Send a PIN three more times for a staff id that does not exist (`00000000-0000-7000-8000-000000000000`). Those count for the device too, and still give **401**, so nobody can tell a missing name from a wrong PIN.
+3. Send it once more. That is the **tenth** wrong PIN, and it gives **429** `auth.device_pin_locked` "Too many wrong PINs on this device. Try again in 15 minutes."
 4. Now send Asha's **right** PIN (`1234`) from this device. It is **still refused with 429**: the whole PIN pad is locked, not one name.
 5. The owner's password sign-in still works (it needs no device). Run `pnpm db:seed` to put the sample counter back to normal.
 
-A right PIN in between does **not** clear the device's count (it only gives back its own try), so nobody can reset it with their own PIN. The count starts again 15 minutes after the first wrong PIN.
+A right PIN in between does **not** clear the device's count (it only gives back its own try), so nobody can reset it with their own PIN. The count starts again 15 minutes after the first wrong PIN (a fixed window, not a sliding one).
 
 ## Tested automatically
 
-You can skip retesting these (32 tests, in `apps/server/tests/modules/auth.test.ts` and `tests/lib/credentials.test.ts`):
+You can skip retesting these (33 tests, in `apps/server/tests/modules/auth.test.ts` and `tests/lib/credentials.test.ts`):
 
 - right and wrong PIN and password, inactive people, removed people, people whose role was removed, people with no PIN
 - the lock: exact timing (3rd wrong try, minutes left counting down, free again after 5 minutes), counted correctly when tries arrive at the same moment
-- the device lock: the 10th wrong PIN across five names locks the PIN pad for 15 minutes (even for another name's right PIN), other devices still work, unknown and other-branch names count, a right PIN in between does not clear the count, the count starts again after 15 minutes, a burst of guesses on one name does not lock the device, a name already locked does not count
+- the device lock: the 10th wrong PIN across five names locks the PIN pad for 15 minutes (even for another name's right PIN), other devices still work, unknown and other-branch names count, a right PIN in between does not clear the count, the count starts again after 15 minutes, a burst of guesses on one name does not lock the device, a sign-in refused over the limit sets no lock and costs the name nothing, a name already locked does not count
 - a token that is changed, signed with another secret, signed another way, made with a permission that does not exist, or past 12 hours is refused
 - the PIN is stored only as a salted hash, never the PIN itself
 

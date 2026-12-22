@@ -534,6 +534,35 @@ describe('ten wrong PINs within 15 minutes on one device', () => {
     expect(after.failedPinCount).toBe(1);
   });
 
+  it('refuse a sign-in over the limit without locking, and give the name its try back', async () => {
+    const staff = await createStaff(testDb.db, { branchId });
+
+    // As if ten tries were still being checked: the count is full but nothing is locked yet
+    await testDb.db.device.update({
+      where: { id: device.id },
+      data: { failedPinCount: MAX_WRONG_PINS_PER_DEVICE, pinTriesSince: now },
+    });
+
+    await expect(
+      signInWithPin(testDb.db, secret, pinBody(staff.id, '1234'), now),
+    ).rejects.toMatchObject({
+      statusCode: 429,
+      code: 'auth.device_pin_locked',
+    });
+
+    const deviceAfter = await testDb.db.device.findUniqueOrThrow({
+      where: { id: device.id },
+    });
+    const staffAfter = await testDb.db.staff.findUniqueOrThrow({
+      where: { id: staff.id },
+    });
+
+    // Only a wrong answer locks, and the PIN that was never checked costs the name nothing
+    expect(deviceAfter.pinLockedUntil).toBeNull();
+    expect(deviceAfter.failedPinCount).toBe(MAX_WRONG_PINS_PER_DEVICE);
+    expect(staffAfter.failedPinCount).toBe(0);
+  });
+
   it('are not used up by a burst of guesses on one name', async () => {
     const staff = await createStaff(testDb.db, { branchId });
 

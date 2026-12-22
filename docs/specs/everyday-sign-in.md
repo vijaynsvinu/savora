@@ -14,8 +14,8 @@ At the counter, staff pick their name on a PIN pad and type their PIN; the
 owner signs in with a password. On phones, staff sign in with a PIN. The
 server answers with a sign-in token that lasts one shift (12 hours) and
 carries the person's permissions. Three wrong tries lock that name for 5
-minutes, and ten wrong PINs within 15 minutes on one device, whichever names
-were picked, lock that device's PIN pad for 15 minutes. Everything a person does is saved under their name.
+minutes, and ten wrong PINs on one device within 15 minutes of the first one,
+whichever names were picked, lock that device's PIN pad for 15 minutes. Everything a person does is saved under their name.
 
 ## User flow
 
@@ -113,13 +113,13 @@ interface IPinPadPerson {
 
 ## Data
 
-| Table                | Reads or writes | What changes                                            |
-| -------------------- | --------------- | ------------------------------------------------------- |
-| Staff                | reads, writes   | `failedPinCount`, `pinLockedUntil`                      |
-| UserAccount          | reads           | Username and password hash                              |
-| Role, RolePermission | reads           | Permissions for the token                               |
-| Device               | reads, writes   | Approved (from 1.5); `failedPinCount`, `pinLockedUntil` |
-| Attendance           | reads           | Who is on shift now                                     |
+| Table                | Reads or writes | What changes                                                             |
+| -------------------- | --------------- | ------------------------------------------------------------------------ |
+| Staff                | reads, writes   | `failedPinCount`, `pinLockedUntil`                                       |
+| UserAccount          | reads           | Username and password hash                                               |
+| Role, RolePermission | reads           | Permissions for the token                                                |
+| Device               | reads, writes   | Approved (from 1.5); `failedPinCount`, `pinTriesSince`, `pinLockedUntil` |
+| Attendance           | reads           | Who is on shift now                                                      |
 
 ## Live events
 
