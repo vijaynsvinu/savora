@@ -56,7 +56,7 @@ enum SyncOperation {
 // ---------------------------------------------------------------------------
 
 model Business {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid(7))
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -68,7 +68,7 @@ model Business {
 }
 
 model Branch {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid(7))
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -95,7 +95,7 @@ model Branch {
 }
 
 model TaxRate {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid(7))
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -105,7 +105,7 @@ model TaxRate {
 }
 
 model Station {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid(7))
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -121,7 +121,7 @@ model Station {
 }
 
 model Setting {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid(7))
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -174,7 +174,7 @@ model SyncOutbox {
 }
 
 model AuditLog {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid(7))
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -195,7 +195,7 @@ model AuditLog {
 }
 
 model NumberSequence {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid(7))
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -215,7 +215,7 @@ model NumberSequence {
 // ---------------------------------------------------------------------------
 
 model Device {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid(7))
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -233,7 +233,7 @@ model Device {
 }
 
 model Notification {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid(7))
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -257,7 +257,7 @@ model Notification {
 // ---------------------------------------------------------------------------
 
 model Role {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid(7))
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -268,7 +268,7 @@ model Role {
 }
 
 model RolePermission {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid(7))
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -282,7 +282,7 @@ model RolePermission {
 }
 
 model Staff {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid(7))
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -319,7 +319,7 @@ model Staff {
 
 // Login accounts are separate from staff, since cooks and helpers may only need a PIN.
 model UserAccount {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid(7))
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?

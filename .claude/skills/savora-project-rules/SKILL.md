@@ -43,7 +43,7 @@ Rule: **a rule that two apps need is written once, in `packages/shared`.** Never
 
 - **Money** = integer paise. **Quantities** = integer thousandths of a base unit (2.5 g = 2500). **Tax rates** = basis points (5% = 500). No floats for any of them. Convert only for display, through the shared helpers.
 - **Times** = UTC (ISO strings or epoch ms). Convert to the branch's time zone only for display.
-- **Ids** = UUID text. **Every table** has `id`, `createdAt`, `updatedAt`, `deletedAt` (soft delete, so reads filter `deletedAt: null`). **Branch data** has `branchId`, and every query for it filters by the caller's branch.
+- **Ids** = UUID v7 text (time-ordered: sorting v7 ids sorts by creation; older v4 ids and the fixed sample ids do not). Make one with `newId()` from `@savora/shared`; the database makes them with `@default(uuid(7))`. Never `crypto.randomUUID()` (it does not exist on plain http pages) and never a v4 for a new row. **Every table** has `id`, `createdAt`, `updatedAt`, `deletedAt` (soft delete, so reads filter `deletedAt: null`). **Branch data** has `branchId`, and every query for it filters by the caller's branch.
 - **Enum-like columns** get a CHECK constraint. **Booleans** are 0/1 in SQLite (Prisma handles it).
 - **ORM only.** No SQLite-only raw SQL or JSON functions, so a move to Postgres stays easy.
 - **SQLite is in WAL mode and only the Express process writes.** Don't open the database file from another process or script.

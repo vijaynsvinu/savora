@@ -1,4 +1,4 @@
-import { PERMISSIONS } from '@savora/shared';
+import { newId, PERMISSIONS } from '@savora/shared';
 import {
   afterAll,
   afterEach,
@@ -100,7 +100,7 @@ describe('seedDevData on a database with real data', () => {
 
   it('refuses, and changes nothing, when a real business exists', async () => {
     await realDb.db.business.create({
-      data: { id: crypto.randomUUID(), name: 'Real Restaurant' },
+      data: { id: newId(), name: 'Real Restaurant' },
     });
 
     await expect(seedDevData(realDb.db)).rejects.toBeInstanceOf(
@@ -114,7 +114,7 @@ describe('seedDevData on a database with real data', () => {
     await seedDevData(realDb.db);
     await realDb.db.staff.create({
       data: {
-        id: crypto.randomUUID(),
+        id: newId(),
         branchId: SAMPLE.branchId,
         roleId: SAMPLE.cashier.roleId,
         name: 'Real Person',
@@ -163,7 +163,7 @@ describe('seedDevData on a database with real data', () => {
     await seedDevData(realDb.db);
     await realDb.db.userAccount.create({
       data: {
-        id: crypto.randomUUID(),
+        id: newId(),
         staffId: SAMPLE.cashier.staffId,
         username: 'asha',
         passwordHash: await hashSecret('another-password'),
