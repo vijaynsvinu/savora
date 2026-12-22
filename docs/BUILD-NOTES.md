@@ -68,6 +68,7 @@ The app must work like a chat app: when anyone does something on one device, eve
 | staff.checkin, staff.checkout                    | Check-in kiosk                             | Staff team, attendance, owner today, side menu count                        |
 | expense.added                                    | Phone                                      | Expenses, cash book, owner today                                            |
 | layout.saved, setting.changed, design.saved      | Settings                                   | Every device, at once                                                       |
+| business.changed                                 | Settings                                   | Business and tax settings, bill preview                                     |
 | device.changed                                   | Settings, Devices                          | The Devices list and who is connected                                       |
 
 The full list, with every event the specs add, what each one carries and the screens that react, is the [live event catalogue](rules/live-events.md).

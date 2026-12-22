@@ -9,6 +9,7 @@ Mirrors `apps/server/`. Each guide sits where its code sits, so to read about a 
 | `src/lib/` (`events`, `realtime`, `transaction`)                     | [lib/live-events.md](lib/live-events.md)                 | Events, who is connected, catching up after a drop         |
 | `src/lib/` (`audit`, `numbering`)                                    | [lib/audit-and-numbering.md](lib/audit-and-numbering.md) | The audit log, and bill, KOT and token numbers with no gap |
 | `src/modules/settings/`                                              | [modules/settings.md](modules/settings.md)               | Saving settings with versions, defaults, 409 on a clash    |
+| `src/modules/business/`                                              | [modules/business.md](modules/business.md)               | Business, branch, GST rates and the numbering preview      |
 | `src/modules/health/`                                                | [modules/health.md](modules/health.md)                   | The health check                                           |
 | `src/modules/auth/`, `src/lib/auth.ts`, `jwt.ts`, `passwords.ts`     | [modules/auth.md](modules/auth.md)                       | PIN and password sign-in, the 5 minute lock, permissions   |
 | `src/modules/devices/`, `src/lib/deviceAuth.ts`, `permissions.ts`    | [modules/devices.md](modules/devices.md)                 | Pairing, approving and blocking devices, the PIN pad       |
