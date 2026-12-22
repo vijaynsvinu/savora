@@ -333,6 +333,31 @@ describe('three wrong PINs', () => {
     checkSpy.mockRestore();
   });
 
+  it('end a count left full by a request that failed half way, after 5 minutes', async () => {
+    const staff = await createStaff(testDb.db, { branchId });
+    const secret = testEnv.JWT_SECRET;
+    const now = new Date('2026-12-22T10:00:00Z');
+
+    // As if the third try had crashed before it was recorded: full count, no lock
+    await testDb.db.staff.update({
+      where: { id: staff.id },
+      data: { failedPinCount: MAX_WRONG_PINS },
+    });
+
+    await expect(
+      signInWithPin(testDb.db, secret, pinBody(staff.id, '1234'), now),
+    ).rejects.toMatchObject({ statusCode: 429, code: 'auth.pin_locked' });
+
+    const session = await signInWithPin(
+      testDb.db,
+      secret,
+      pinBody(staff.id, '1234'),
+      new Date('2026-12-22T10:05:01Z'),
+    );
+
+    expect(session.staff.id).toBe(staff.id);
+  });
+
   it('count correctly when the wrong tries arrive at the same time', async () => {
     const staff = await createStaff(testDb.db, { branchId });
     const secret = testEnv.JWT_SECRET;
@@ -354,7 +379,7 @@ describe('three wrong PINs', () => {
   });
 });
 
-describe('ten wrong PINs within 15 minutes on one device', () => {
+describe('ten wrong PINs within 15 minutes on one device (SI-05)', () => {
   const secret = testEnv.JWT_SECRET;
   const now = new Date('2026-12-22T10:00:00Z');
 

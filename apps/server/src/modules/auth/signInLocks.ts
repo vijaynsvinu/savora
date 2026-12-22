@@ -13,6 +13,12 @@ import type { TDb } from '../../lib/db';
 interface ILockRule {
   maxTries: number;
   lockMinutes: number;
+  /**
+   * Whether a try over the limit sets the lock itself. A name does, so a count left full by a request
+   * that crashed half way still ends after 5 minutes. A device does not, so right PINs still being
+   * checked never lock the whole PIN pad; its 15 minute window empties a stuck count by itself.
+   */
+  locksWhenOverLimit: boolean;
   code: TErrorCode;
   describe: (minutes: string) => string;
 }
@@ -43,6 +49,7 @@ export interface IStaffTryCounter extends ITryCounter {
 const NAME_LOCK: ILockRule = {
   maxTries: MAX_WRONG_PINS,
   lockMinutes: PIN_LOCK_MINUTES,
+  locksWhenOverLimit: true,
   code: 'auth.pin_locked',
   describe: (minutes) => `Too many wrong tries. Try again in ${minutes}.`,
 };
@@ -50,6 +57,7 @@ const NAME_LOCK: ILockRule = {
 const DEVICE_LOCK: ILockRule = {
   maxTries: MAX_WRONG_PINS_PER_DEVICE,
   lockMinutes: DEVICE_PIN_LOCK_MINUTES,
+  locksWhenOverLimit: false,
   code: 'auth.device_pin_locked',
   describe: (minutes) =>
     `Too many wrong PINs on this device. Try again in ${minutes}.`,
@@ -216,9 +224,8 @@ export async function recordWrongTry(
 /**
  * Uses up one try BEFORE the PIN or password is checked, in one step that cannot be split. So a
  * hundred guesses sent at the same moment get only as many real checks as the rule allows, and the
- * rest are refused as locked. A refused one gives its try back and sets no lock itself: only a
- * wrong answer locks (`recordWrongTry`), so right answers still being checked never cause a lock.
- * Returns which try this is.
+ * rest are refused as locked. For a name, a try over the limit sets the lock; for a device it only
+ * gives its try back, and only a wrong answer locks (`recordWrongTry`). Returns which try this is.
  */
 export async function claimTry(
   counter: ITryCounter,
@@ -234,15 +241,22 @@ export async function claimTry(
   const tryNumber = await counter.addTry(now);
 
   if (tryNumber > counter.rule.maxTries) {
-    await counter.releaseTry();
+    const lockFrom = new Date(
+      now.getTime() + counter.rule.lockMinutes * 60_000,
+    );
 
-    // The tries still being checked will set the lock if they are wrong; until then, say how long
-    // a lock would last
-    const until =
-      (await counter.readLockedUntil()) ??
-      new Date(now.getTime() + counter.rule.lockMinutes * 60_000);
+    if (counter.rule.locksWhenOverLimit) {
+      await counter.lockUntil(lockFrom);
+    } else {
+      // The tries still being checked will set the lock if they are wrong
+      await counter.releaseTry();
+    }
 
-    throwLocked(counter.rule, until, now);
+    throwLocked(
+      counter.rule,
+      (await counter.readLockedUntil()) ?? lockFrom,
+      now,
+    );
   }
 
   return tryNumber;

@@ -90,10 +90,10 @@ A right PIN in between does **not** clear the device's count (it only gives back
 
 ## Tested automatically
 
-You can skip retesting these (33 tests, in `apps/server/tests/modules/auth.test.ts` and `tests/lib/credentials.test.ts`):
+You can skip retesting these (34 tests, in `apps/server/tests/modules/auth.test.ts` and `tests/lib/credentials.test.ts`):
 
 - right and wrong PIN and password, inactive people, removed people, people whose role was removed, people with no PIN
-- the lock: exact timing (3rd wrong try, minutes left counting down, free again after 5 minutes), counted correctly when tries arrive at the same moment
+- the lock: exact timing (3rd wrong try, minutes left counting down, free again after 5 minutes), counted correctly when tries arrive at the same moment, and a count left full by a request that failed half way still ends after 5 minutes
 - the device lock: the 10th wrong PIN across five names locks the PIN pad for 15 minutes (even for another name's right PIN), other devices still work, unknown and other-branch names count, a right PIN in between does not clear the count, the count starts again after 15 minutes, a burst of guesses on one name does not lock the device, a sign-in refused over the limit sets no lock and costs the name nothing, a name already locked does not count
 - a token that is changed, signed with another secret, signed another way, made with a permission that does not exist, or past 12 hours is refused
 - the PIN is stored only as a salted hash, never the PIN itself
