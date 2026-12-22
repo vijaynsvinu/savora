@@ -84,7 +84,12 @@ sequenceDiagram
   UI->>API: payOrderBodySchema (payments, print, sendWhatsApp, expectedTotalPaise)
   API->>SVC: payOrder(staff, orderId, body)
   SVC->>DB: Begin one transaction (every step below is inside it)
-  SVC->>DB: Read the order's status inside the transaction, then set it from open to billed only if it is still open (conditional update), read the open Shift
+  SVC->>DB: First: is this paymentId already saved? Then read the order's status inside the transaction, set it from open to billed only if still open (conditional update), read the open Shift
+  alt paymentId already saved (a resend after a lost reply)
+    SVC-->>UI: 201 the saved IBill, nothing new written
+  else No open shift
+    SVC-->>UI: 409 shift.not_open, rolled back
+  end
   alt Status is billed (paid on another counter), or the update changed no row
     SVC-->>UI: 409 order.closed with who paid and where, transaction rolled back
   else Status is held
@@ -116,6 +121,7 @@ sequenceDiagram
 ```ts
 payOrderBodySchema = z
   .object({
+    paymentId: z.uuid(), // made on the device: a resend returns the saved bill
     payments: z
       .array(
         z.object({
@@ -138,6 +144,23 @@ payOrderBodySchema = z
   .refine(
     (b) => b.payments.length > 0 || b.expectedTotalPaise === 0,
     'Add a payment',
+  )
+  .refine(
+    (b) =>
+      b.payments.every(
+        (p) =>
+          p.tenderedPaise === undefined ||
+          (p.method === 'cash' && p.tenderedPaise >= p.amountPaise),
+      ),
+    'Cash given is only for cash, and at least the amount',
+  )
+  .refine(
+    (b) =>
+      b.payments.length < 2 ||
+      (new Set(b.payments.map((p) => p.method)).size === 2 &&
+        b.payments.some((p) => p.method === 'cash') &&
+        b.payments.some((p) => p.method === 'upi')),
+    'A split is cash plus UPI',
   );
 
 interface IPayment {
@@ -216,6 +239,10 @@ printed as a pre-bill.
       number is not used.
 - [ ] A changed total since the cashier looked gives 409 with the new total.
 - [ ] Two payments of one order at the same moment make one bill.
+- [ ] Resending the same `paymentId` after a lost reply returns the same bill.
+- [ ] Cash given below the amount, cash given on UPI or card, and a split
+      other than cash plus UPI give 400.
+- [ ] A payment with no open shift gives 409 `shift.not_open`.
 - [ ] The table turns free and `currentOrderId` is cleared.
 - [ ] The shift's expected cash goes up by the cash part only.
 - [ ] A pay-first token makes its KOT in the same transaction.

@@ -79,17 +79,17 @@ sequenceDiagram
 
 ## API
 
-| Method | Path                         | Permission        | Body                                            | Answer           |
-| ------ | ---------------------------- | ----------------- | ----------------------------------------------- | ---------------- |
-| GET    | `/backups`                   | `settings.manage` | none                                            | `IBackupStatus`  |
-| POST   | `/backups`                   | `settings.manage` | none (back up now)                              | `201 IBackupRow` |
-| POST   | `/backups/:backupId/restore` | `settings.manage` | `restoreBodySchema`                             | `IBackupRow`     |
-| POST   | `/backups/restore-file`      | `settings.manage` | backup file (multipart) and `restoreBodySchema` | `IBackupRow`     |
-| PUT    | `/settings/backups`          | `settings.manage` | `{ value, version }`                            | `ISetting`       |
+| Method | Path                         | Permission                            | Body                                            | Answer           |
+| ------ | ---------------------------- | ------------------------------------- | ----------------------------------------------- | ---------------- |
+| GET    | `/backups`                   | `settings.manage`                     | none                                            | `IBackupStatus`  |
+| POST   | `/backups`                   | `settings.manage`                     | none (back up now)                              | `201 IBackupRow` |
+| POST   | `/backups/:backupId/restore` | owner only, with the owner's password | `restoreBodySchema`                             | `IBackupRow`     |
+| POST   | `/backups/restore-file`      | owner only, with the owner's password | backup file (multipart) and `restoreBodySchema` | `IBackupRow`     |
+| PUT    | `/settings/backups`          | `settings.manage`                     | `{ value, version }`                            | `ISetting`       |
 
 ```ts
 settingSchemas['backups'] = z.object({
-  localFolder: z.string(),
+  localFolder: z.string().max(200), // a folder under BACKUP_BASE_DIR only (checked on the server)
   dailyTime: z.string().regex(/^\d{2}:\d{2}$/), // branch local time
   keepDays: z.number().int().min(7).max(365),
   copyToUsb: z.boolean(),
@@ -103,7 +103,8 @@ settingSchemas['backups'] = z.object({
 });
 restoreBodySchema = z.object({
   confirm: z.literal(true),
-  password: z.string().optional(),
+  ownerPassword: z.string().min(1).max(200), // the owner types it again
+  backupPassword: z.string().optional(), // for a locked backup
 });
 ```
 
@@ -126,7 +127,11 @@ restoreBodySchema = z.object({
 
 ## Permissions
 
-`settings.manage` (owner).
+`settings.manage` for the backup settings and Back up now. **Restoring is owner
+only** and needs the owner's password typed again (`restoreBodySchema.ownerPassword`
+checks it), because a restored file replaces every role and password: a
+manager with `settings.manage` must not be able to make themselves owner by
+restoring an edited backup.
 
 ## Rules and edge cases
 
@@ -140,6 +145,9 @@ restoreBodySchema = z.object({
 - **Unsent phone changes** made before the restore are sent after it; the
   server treats them as new (their ids may not exist any more, and are
   refused with a plain message if so).
+- **The backup folder** is always under `BACKUP_BASE_DIR` (a setting in
+  `.env`); the server refuses any other path, so nobody can make it write
+  elsewhere on the mini PC.
 - **Cloud credentials** live in `.env`, never in the database or a backup.
 
 ## Done when
@@ -151,6 +159,9 @@ restoreBodySchema = z.object({
 - [ ] Restore makes a backup of now first, then swaps, and devices reload.
 - [ ] A backup from a newer app version is refused.
 - [ ] A locked backup needs its password.
+- [ ] A manager (not owner) gets 403 on both restore routes; the owner needs
+      their password.
+- [ ] A local folder outside `BACKUP_BASE_DIR` (or with `..`) is refused.
 
 ## Open questions
 

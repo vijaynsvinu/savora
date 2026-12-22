@@ -144,6 +144,11 @@ saveRoleBodySchema = z.object({
   removed; there is always at least one active person in it.
 - **Deactivated staff** can't sign in or check in, keep their history and are
   left out of payroll after their exit date.
+- **Deactivation cuts at once:** the auth middleware checks, on every request
+  and socket message, that the token's staff member is still active (a small
+  in-memory cache cleared by `staff.changed`), so a person let go at 10:00 is
+  refused at 10:00, not when their 12 hour token runs out. Their open sockets
+  are disconnected.
 - **Staff codes** are unique in the branch so the kiosk search finds one
   person.
 - **Permission changes** take effect at the person's next sign in (up to 12
@@ -157,10 +162,15 @@ saveRoleBodySchema = z.object({
 - [ ] The owner role can't be changed (409 `role.locked`).
 - [ ] An unknown permission key is refused.
 - [ ] A deactivated person's PIN sign in gives 401 like any wrong PIN.
+- [ ] A deactivated person's existing token is refused (401) on the next
+      request, and their sockets are closed.
 - [ ] Every change writes an audit row and sends `staff.changed`.
 
 ## Open questions
 
+- **Role changes before the next sign in:** should a role change also cut
+  existing tokens at once (a token version per staff member), or wait for
+  the next sign in as decisions.md, sign in 5 says?
 - **Default permissions for manager, captain and helper** are not written down
   anywhere (the sample data has owner, cashier and cook only). See the
   proposal in [the index](README.md#default-roles-proposal).

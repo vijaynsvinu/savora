@@ -141,6 +141,16 @@ there and to the BUILD-NOTES table in the same pull request.
 A socket joins only its own branch's room, after the device secret (1.5)
 and, for staff screens, a staff token are checked.
 
+Devices with no staff sign in get a narrow stream, never the branch room:
+
+| Device kind    | Room                 | Events it gets                                                                                       | `events.since`    |
+| -------------- | -------------------- | ---------------------------------------------------------------------------------------------------- | ----------------- |
+| `token_screen` | `branch:<id>:tokens` | `kot.created`, `kot.status` and `token.called` for token orders, with only the token number and lane | Only those events |
+| `kiosk`        | `branch:<id>:kiosk`  | `staff.checkin`, `staff.checkout`, `staff.changed` with only name, staff code and in or out          | Only those events |
+
+The server builds these small payloads itself; a full bill, a customer's
+phone, payroll or settings never reach these devices.
+
 ## Rules and edge cases
 
 - Built rules (decisions.md, live events): after-commit sending, a rolled-back
@@ -155,7 +165,8 @@ and, for staff screens, a staff token are checked.
 - **Pop-ups** like "Imran K sent KOT 118 for table T6" can be turned off per
   device.
 - **Ids made on the device** make every resend safe (D6).
-- **No secrets** and no other branch's data in a payload.
+- **No secrets** and no other branch's data in a payload, and nothing beyond
+  the narrow stream for token screens and kiosks.
 
 ## Done when
 
@@ -165,6 +176,9 @@ and, for staff screens, a staff token are checked.
       `hasMore` or a restored server.
 - [ ] The outbox keeps offline changes in order, survives an app restart on
       phones, and stops on a 409 to ask the person.
+- [ ] A `token_screen` or `kiosk` device never receives `bill.*`,
+      `payment.taken`, `payroll.changed` or customer data, and its catch-up
+      holds only its own events.
 - [ ] A test with many devices shows every device gets each event within a
       second (10.3 load test).
 

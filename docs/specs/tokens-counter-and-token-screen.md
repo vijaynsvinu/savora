@@ -110,9 +110,11 @@ sequenceDiagram
 
 The token screen is an approved device of kind `token_screen` (see
 [Device pairing](everyday-device-pairing.md)). Nobody signs in on it, so the
-board route accepts that device's secret on its own, with no staff token; a
-`token_screen` device can call this route and nothing else. Staff screens
-reach the same route with `kot.view`.
+board route accepts that device's secret on its own, with no staff token.
+A `token_screen` device may use exactly three things: this route, the
+Socket.IO room `branch:<id>:tokens`, and `events.since` on that room (only
+token events, see [Live updates](everyday-live-updates.md)). Everything else
+answers 403. Staff screens reach the same route with `kot.view`.
 
 ```ts
 interface ITokenBoard {
@@ -124,13 +126,13 @@ interface ITokenBoard {
 
 ## Data
 
-| Table           | Reads or writes | What changes                                                                      |
-| --------------- | --------------- | --------------------------------------------------------------------------------- |
-| NumberSequence  | writes          | `token` series, period = business date                                            |
-| Order           | reads           | `tokenNo`, `tokenKind`                                                            |
-| Kot             | reads           | Lane gives being made, ready and picked up                                        |
-| Setting         | reads           | `service.style` token options (first number, restart daily, screen on, pay first) |
-| AuditLog, Event | writes          | Call token                                                                        |
+| Table           | Reads or writes | What changes                                                                                         |
+| --------------- | --------------- | ---------------------------------------------------------------------------------------------------- |
+| NumberSequence  | writes          | `token` series: period = business date when restart daily is on, else one period that never restarts |
+| Order           | reads           | `tokenNo`, `tokenKind`                                                                               |
+| Kot             | reads           | Lane gives being made, ready and picked up                                                           |
+| Setting         | reads           | `service.style` token options (first number, restart daily, screen on, pay first)                    |
+| AuditLog, Event | writes          | Call token                                                                                           |
 
 ## Live events
 
@@ -167,8 +169,8 @@ interface ITokenBoard {
 - [ ] The board shows being made, ready and now calling from the KOT lanes.
 - [ ] A two-station token is ready only when both KOTs are ready.
 - [ ] Call token sends `token.called`; ready tokens drop after 10 minutes.
-- [ ] A `token_screen` device with no staff token reads the board, and gets
-      403 on any other route.
+- [ ] A `token_screen` device with no staff token reads the board, joins the
+      token room, catches up there, and gets 403 on any other route or room.
 
 ## Open questions
 
