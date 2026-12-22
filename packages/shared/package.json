@@ -5,7 +5,8 @@
   "description": "Code shared by the server, web and mobile apps: Zod schemas, types, money and tax helpers, permission keys and translations.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./fixtures": "./src/fixtures/index.ts"
   },
   "scripts": {
     "lint": "eslint .",

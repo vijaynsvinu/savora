@@ -39,6 +39,14 @@ pnpm workspaces with Turborepo. Node and pnpm versions are pinned (`.nvmrc`, `pa
 - Follow the look and spacing in BUILD-NOTES and the rules in decisions.md: no search in the top bar (search icon on each list's heading row), phone view as approved, desktop fits 1280 x 620, one back button style, no visible scrollbars, billing's bill panel always in view.
 - No secrets in the repo: settings go in `.env` files, which git ignores; document new settings in `.env.example`.
 
+## Business rules and helpers
+
+- [docs/rules/](docs/rules/README.md): the rules that cross features, with real numbers: worked bill examples (GST, discounts, combos, round-off, split payment), status lifecycles, who can do what, clash and failure rules, the live event catalogue, full-day walkthroughs and Indian billing rules (GSTIN, FSSAI, bill numbers). Each rule has an id; use it in the test's name.
+- [docs/glossary.md](docs/glossary.md): what each word means (KOT, token, parcel, captain, service style) and its name in code.
+- `packages/shared`: `src/rules/` (lifecycles, default roles, rule settings with defaults) and `src/schemas/` (stored record shapes and money limits). Use them; never write a second copy.
+- `@savora/shared/fixtures`: the sample restaurant (menu, tables, staff, three days of bills) for the seed and for tests.
+- [docs/claude-code.md](docs/claude-code.md): the hooks that lint, typecheck and test after edits, the `/build-feature <spec>` command, and `pnpm screenshots` for prototype pictures in [docs/screens/](docs/screens/README.md).
+
 ## Commands
 
 - `pnpm install`, then `cp apps/server/.env.example apps/server/.env`

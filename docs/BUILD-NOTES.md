@@ -69,6 +69,8 @@ The app must work like a chat app: when anyone does something on one device, eve
 | expense.added                                    | Phone                                      | Expenses, cash book, owner today                                            |
 | layout.saved, setting.changed, design.saved      | Settings                                   | Every device, at once                                                       |
 
+The full list, with every event the specs add, what each one carries and the screens that react, is the [live event catalogue](rules/live-events.md).
+
 ## Flow: New bill and payment
 
 **Who:** Cashier at the counter

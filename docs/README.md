@@ -9,6 +9,13 @@
 - [specs/](specs/README.md): one spec per version 1 feature, written before it is built, each with a flow diagram and a data flow diagram, the API, data, permissions, edge cases and a test checklist. Read a feature's spec to check it without reading code.
 - [prototype/restaurant-app-prototype.html](prototype/restaurant-app-prototype.html): the clickable prototype. Download it and open it in a browser; it is the source of truth for how each screen looks. `prototype/source/` holds the files it is built from (`python3 build.py` in that folder rebuilds it as `index.html`).
 
+## Rules and helpers for building
+
+- [rules/](rules/README.md): the business rules that cross features, with worked numbers: bill examples, status lifecycles, permissions, clashes and failures, live events, full-day walkthroughs and Indian billing rules.
+- [glossary.md](glossary.md): what each word means, and its name in code.
+- [screens/](screens/README.md): every prototype screen by id, with pictures once `pnpm screenshots` is run.
+- [claude-code.md](claude-code.md): what Claude Code reads, the checks that run by themselves, and the `/build-feature` command.
+
 ## Earlier design pages
 
 These are the design rounds on claude.ai that led to the prototype. They open only for the project owner's Claude account.
