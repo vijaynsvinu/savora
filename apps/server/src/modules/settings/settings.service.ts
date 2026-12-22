@@ -1,0 +1,207 @@
+import {
+  isSettingKey,
+  SETTING_DEFINITIONS,
+  SETTING_KEYS,
+  type ISetting,
+  type ISettingChangedPayload,
+  type ISettings,
+  type IStaffContext,
+  type TSaveSettingBody,
+  type TSettingKey,
+} from '@savora/shared';
+import type { z } from 'zod';
+
+import { AppError } from '../../lib/AppError';
+import { writeAuditLog } from '../../lib/audit';
+import type { TDb } from '../../lib/db';
+import { saveAndEmitEvent } from '../../lib/events';
+import { runInTransaction, type TTx } from '../../lib/transaction';
+
+interface ISettingRow {
+  id: string;
+  branchId: string | null;
+  key: string;
+  value: string;
+  version: number;
+}
+
+interface IDefinition {
+  schema: z.ZodType;
+  defaultValue: unknown;
+}
+
+function getDefinition(key: TSettingKey): IDefinition {
+  return SETTING_DEFINITIONS[key];
+}
+
+// A value that no longer fits its schema (a hand-edited database) falls back to the default
+// instead of breaking every screen
+function readValue(key: TSettingKey, row: ISettingRow): unknown {
+  const definition = getDefinition(key);
+
+  try {
+    const parsed = definition.schema.safeParse(JSON.parse(row.value));
+
+    return parsed.success ? parsed.data : definition.defaultValue;
+  } catch {
+    return definition.defaultValue;
+  }
+}
+
+/** What a branch sees: its own row, else the business default, else the built-in default. */
+function toSetting(
+  key: TSettingKey,
+  branchRow: ISettingRow | undefined,
+  businessRow: ISettingRow | undefined,
+): ISetting {
+  if (branchRow) {
+    return {
+      key,
+      value: readValue(key, branchRow),
+      version: branchRow.version,
+      scope: 'branch',
+    };
+  }
+
+  // The version stays 0 until the branch saves its own row, so the first save sends 0
+  if (businessRow) {
+    return {
+      key,
+      value: readValue(key, businessRow),
+      version: 0,
+      scope: 'business',
+    };
+  }
+
+  return {
+    key,
+    value: getDefinition(key).defaultValue,
+    version: 0,
+    scope: 'default',
+  };
+}
+
+async function findRows(db: TDb | TTx, branchId: string, keys: TSettingKey[]) {
+  return db.setting.findMany({
+    where: {
+      key: { in: keys },
+      deletedAt: null,
+      OR: [{ branchId }, { branchId: null }],
+    },
+    select: { id: true, branchId: true, key: true, value: true, version: true },
+  });
+}
+
+function pickSetting(
+  key: TSettingKey,
+  branchId: string,
+  rows: ISettingRow[],
+): ISetting {
+  const ofKey = rows.filter((row) => row.key === key);
+
+  return toSetting(
+    key,
+    ofKey.find((row) => row.branchId === branchId),
+    ofKey.find((row) => row.branchId === null),
+  );
+}
+
+/** Every setting a screen needs, with its current version. A setting nobody saved shows its default. */
+export async function listSettings(
+  db: TDb,
+  branchId: string,
+): Promise<ISettings> {
+  const rows = await findRows(db, branchId, SETTING_KEYS);
+
+  return Object.fromEntries(
+    SETTING_KEYS.map((key) => [key, pickSetting(key, branchId, rows)]),
+  ) as ISettings;
+}
+
+/**
+ * Saves one setting for the person's branch. The body carries the version the screen was showing;
+ * if someone saved since, nothing is written and the answer is 409 with the current value.
+ */
+export async function saveSetting(
+  db: TDb,
+  actor: IStaffContext,
+  key: string,
+  body: TSaveSettingBody,
+): Promise<ISetting> {
+  if (!isSettingKey(key)) {
+    throw new AppError(404, 'setting.unknown', 'We do not know that setting.');
+  }
+
+  const value = getDefinition(key).schema.parse(body.value);
+  const json = JSON.stringify(value);
+
+  return runInTransaction(db, async (tx) => {
+    const rows = await findRows(tx, actor.branchId, [key]);
+    const before = pickSetting(key, actor.branchId, rows);
+    const ownRow = rows.find((row) => row.branchId === actor.branchId);
+
+    if (body.version !== before.version) throw conflict(before);
+
+    let saved: { id: string; version: number };
+
+    if (ownRow) {
+      // Only if nobody changed the row since it was read just above
+      const changed = await tx.setting.updateMany({
+        where: { id: ownRow.id, version: ownRow.version },
+        data: { value: json, version: { increment: 1 } },
+      });
+
+      if (changed.count === 0) throw conflict(before);
+
+      saved = { id: ownRow.id, version: ownRow.version + 1 };
+    } else {
+      const created = await tx.setting.create({
+        data: { branchId: actor.branchId, key, value: json },
+        select: { id: true, version: true },
+      });
+
+      saved = created;
+    }
+
+    const after: ISetting = {
+      key,
+      value,
+      version: saved.version,
+      scope: 'branch',
+    };
+    const payload: ISettingChangedPayload = {
+      key,
+      value,
+      version: saved.version,
+    };
+
+    await writeAuditLog(tx, {
+      branchId: actor.branchId,
+      entity: 'setting',
+      entityId: saved.id,
+      action: 'setting.save',
+      userId: actor.staffId,
+      before: { key, value: before.value, version: before.version },
+      after: payload,
+    });
+    await saveAndEmitEvent(tx, {
+      branchId: actor.branchId,
+      type: 'setting.changed',
+      entity: 'setting',
+      entityId: saved.id,
+      payload,
+      userId: actor.staffId,
+    });
+
+    return after;
+  });
+}
+
+function conflict(current: ISetting): AppError {
+  return new AppError(
+    409,
+    'setting.changed_elsewhere',
+    'Someone else saved this setting. Check their change and try again.',
+    current,
+  );
+}

@@ -1,0 +1,62 @@
+@baseUrl = http://localhost:3000/api/v1
+# Needs the REST Client extension for VS Code. Click "Send Request" above a call.
+# Guide: docs/features/server/modules/settings.md
+# Run `pnpm db:seed` and `pnpm dev` first. Send the calls from top to bottom.
+
+### 1. The owner signs in
+# @name owner
+POST {{baseUrl}}/auth/password
+Content-Type: application/json
+
+{ "username": "owner", "password": "owner-password-1" }
+
+### 2. Read every setting (version 0 and "default" until it is saved)
+GET {{baseUrl}}/settings
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 3. Save tax.setup, sending the version you saw (0)
+# 200 { key, value, version: 1, scope: "branch" }
+PUT {{baseUrl}}/settings/tax.setup
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "value": { "gstScheme": "regular", "priceMode": "inclusive", "roundOff": "nearest_rupee" }, "version": 0 }
+
+### 4. REFUSED: the same save again with the old version
+# 409 setting.changed_elsewhere, error.details is the current setting
+PUT {{baseUrl}}/settings/tax.setup
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "value": { "gstScheme": "regular", "priceMode": "exclusive", "roundOff": "none" }, "version": 0 }
+
+### 5. REFUSED: a bill number that could pass 16 characters
+# 400 validation.failed
+PUT {{baseUrl}}/settings/numbering
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "value": { "bill": { "prefix": "ABCD", "yearPart": "financial_year", "digits": 6, "restart": "financial_year" }, "kot": { "prefix": "K", "restart": "day" } }, "version": 0 }
+
+### 6. REFUSED: a setting nobody knows
+# 404 setting.unknown
+PUT {{baseUrl}}/settings/made.up
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "value": 1, "version": 0 }
+
+### 7. REFUSED: an address that is not http or https
+# 400 validation.failed
+PUT {{baseUrl}}/settings/network.tunnelUrl
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "value": "javascript:alert(1)", "version": 0 }
+
+### 8. Save the tunnel address: the next pairing code's QR holds it
+PUT {{baseUrl}}/settings/network.tunnelUrl
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "value": "https://savora.example.com", "version": 0 }

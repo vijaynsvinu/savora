@@ -14,5 +14,6 @@ export * from './money/tax';
 export * from './permissions';
 export * from './rules';
 export * from './schemas';
+export * from './settings';
 export * from './status';
 export * from './time';

@@ -14,7 +14,7 @@ function toErrorResponse(error: unknown): IErrorResponse {
   if (error instanceof AppError) {
     return {
       statusCode: error.statusCode,
-      body: buildErrorBody(error.code, error.message),
+      body: buildErrorBody(error.code, error.message, error.details),
     };
   }
 
