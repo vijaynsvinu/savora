@@ -4,17 +4,17 @@ Rules Vijay set while reviewing the designs (Dec 20 to 22, 2026). The prototype 
 
 ## Chosen design for each screen
 
-| Screen                | Chosen design                                                         |
-| --------------------- | --------------------------------------------------------------------- |
-| Billing (counter)     | The "most used" billing design, with dish search by name or code      |
-| Captain order (phone) | First design, with search by dish name or code                        |
-| Kitchen screen        | Three lanes, so every order stays in view from arrival to pick up     |
-| Payment               | The "most used" payment design, inside billing (not a separate page)  |
-| Table map             | Floor plan with seats per table, adjustable, plus a floor plan editor |
-| Owner's day (phone)   | First design                                                          |
-| Sold out items        | First design                                                          |
-| Staff check-in        | First design, with search by name or staff ID                         |
-| Add expense           | "Repeat a usual one" (Vijay left this choice to Claude)               |
+| Screen                | Chosen design                                                                 |
+| --------------------- | ----------------------------------------------------------------------------- |
+| Billing (counter)     | The "most used" billing design, with dish search by name or code              |
+| Captain order (phone) | First design, with search by dish name or code                                |
+| Kitchen screen        | Three lanes (New, Cooking, Ready), so every order stays in view until pick up |
+| Payment               | The "most used" payment design, inside billing (not a separate page)          |
+| Table map             | Floor plan with seats per table, adjustable, plus a floor plan editor         |
+| Owner's day (phone)   | First design                                                                  |
+| Sold out items        | First design                                                                  |
+| Staff check-in        | First design, with search by name or staff ID                                 |
+| Add expense           | "Repeat a usual one" (Vijay left this choice to Claude)                       |
 
 ## Look
 
