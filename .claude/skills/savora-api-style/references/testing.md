@@ -1,44 +1,49 @@
 # Testing (Vitest)
 
-The source repo tests Services and Controllers with `vi.spyOn`. Keep that, with these changes: services throw now, so tests assert on thrown `AppError`s instead of comparing returned envelopes.
+Server tests run against a **real temporary SQLite database** with every migration applied, not mocks. That is what proves the transactions, the conditional updates, the CHECKs and the "two at once" rules. Each test file gets its own database, so files run in parallel.
 
-Full example: [../code/src/tests/Task/TaskService.test.ts](../code/src/tests/Task/TaskService.test.ts).
+## Helpers (apps/server/tests/helpers/)
+
+| Helper                                                    | Gives you                                                                                                                                           |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createTestDb()`                                          | `{ db, url, cleanup }`: a fresh database in a temp folder, migrations applied                                                                       |
+| `createTestApp(db)`                                       | the real Express app with `testEnv` (a fixed test JWT secret)                                                                                       |
+| `startTestServer(app)`                                    | `{ baseUrl, close }` on a free port; call it with `fetch`                                                                                           |
+| `readErrorBody(response)`                                 | the answer read as `TApiErrorBody`                                                                                                                  |
+| `createBranch`, `createStaff`, `createDevice` (`seed.ts`) | rows to test with; `createStaff` takes permissions and an optional account, `createDevice` returns its secret and the `IRequestDevice` for services |
 
 ## What to test
 
-| Layer                  | Test?                                          | How                                                           |
-| ---------------------- | ---------------------------------------------- | ------------------------------------------------------------- |
-| **Service**            | **Yes, always.** Happy path + every `AppError` | `vi.spyOn(repo, "findX").mockResolvedValue(...)`, no database |
-| **Controller / route** | One happy path and one `400` per endpoint      | `supertest` against `app` from `app.ts`, mock the **service** |
-| **Repo**               | Only complex queries                           | Against a test database, not mocks                            |
-| **Helper functions**   | Yes, pure and cheap                            | plain `expect`                                                |
+| What                   | How                                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- |
+| Each route             | `fetch` against `startTestServer`: the happy path, 400, 401 without sign-in, 403 without the permission |
+| Each rule in a service | call the service function directly with the test `db` and a fixed `now`                                 |
+| "Two at once" rules    | `Promise.all` of the same call, then check what was saved (one row, one number, one lock)               |
+| Failures roll back     | make the change fail half way, then check nothing was saved (no audit row, no event, no number)         |
+| lib helpers            | `tests/lib/<helper>.test.ts`                                                                            |
+| Pure helpers in shared | `packages/shared/tests/`, plain `expect`                                                                |
+
+Every "Done when" line in the spec becomes a test, and a test for a rule in `docs/rules/` puts the rule id in its name.
 
 ## Rules
 
-- Files go in `src/tests/<Feature>/<Feature>Service.test.ts`.
-- Test names say the **situation and the result**: `"email already registered, throws 409 and never inserts"`.
-- Assert on the thrown error: `await expect(fn()).rejects.toMatchObject({ statusCode: 409 })`.
-- Also assert what must **not** happen (`expect(insertSpy).not.toHaveBeenCalled()`).
-- Build test data with a small `buildX(overrides)` function at the top, not copy-pasted objects in every test (the source repeats the same `user` in each test).
-- `afterEach(() => vi.restoreAllMocks())`.
-- No real network, database or Redis in unit tests. Mock `utils/redis.js` where a repo imports it.
+- One file per module or helper: `tests/modules/settings.test.ts`, `tests/lib/clientRequests.test.ts`.
+- `beforeAll` makes the database and server, `afterAll` closes them. Make fresh rows per test (a new person, a new device) so tests don't depend on each other's counters.
+- Names say the situation and the result: `'lock its PIN pad for 15 minutes, even for another name with the right PIN'`, `'answers a resend with the saved answer and writes nothing (PM-01)'`.
+- Assert thrown errors by status and code: `await expect(fn()).rejects.toMatchObject({ statusCode: 409, code: 'setting.changed_elsewhere' })`.
+- Also assert what must **not** happen: no second row, the work not called, nothing saved after a failure.
+- Time: pass a fixed `now` to the service instead of faking the clock.
+- `vi.spyOn` only to count calls to a slow or outside step (like `verifySecret`), and restore it.
+- No real network. `setEventEmitter` lets a test catch the live events a change sends.
 
-## Controller test with supertest
+## Example: a route test
 
 ```ts
-import request from 'supertest';
-import { app } from '../../app.js';
-import * as taskService from '../../Task/TaskService.js';
+it('refuses a wrong PIN with 401 and the shared error body', async () => {
+  const staff = await createStaff(testDb.db, { branchId });
+  const response = await post('/auth/pin', { staffId: staff.id, pin: '0000' });
 
-test('POST /tasks with an empty title returns 400', async () => {
-  const response = await request(app)
-    .post('/tasks')
-    .set('Authorization', `Bearer ${buildTestToken()}`)
-    .send({ title: '' });
-
-  expect(response.status).toBe(400);
-  expect(response.body.data).toBeNull();
+  expect(response.status).toBe(401);
+  expect((await readErrorBody(response)).error.code).toBe('auth.invalid_pin');
 });
 ```
-
-`buildTestToken()` signs a JWT with the test `JWT_SECRET` (set it in `vitest.config.ts` `test.env`).

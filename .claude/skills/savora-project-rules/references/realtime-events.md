@@ -7,27 +7,22 @@ Rule from the docs: **every change is saved as a numbered event, then pushed to 
 An `Event` table (in the Prisma schema, from the plan): `seq` (autoincrement, ever-increasing), `branchId`, `type`, `payload` (JSON text), `createdAt`.
 
 ```ts
-// lib/events.ts
-export async function saveAndEmitEvent(
-  tx: Prisma.TransactionClient,
-  branchId: string,
-  type: TLiveEventType, // the union lives in packages/shared
-  payload: object,
-): Promise<void> {
-  const event = await tx.event.create({
-    data: { branchId, type, payload: JSON.stringify(payload) },
-  });
-
-  // Emit only after the transaction commits, otherwise a device could see a change that rolls back
-  afterCommit(tx, () => {
-    io.to(`branch:${branchId}`).emit('event', toLiveEvent(event));
-  });
-}
+// inside a service, in the change's transaction (lib/events.ts)
+await saveAndEmitEvent(tx, {
+  branchId: actor.branchId,
+  type: 'setting.changed', // TLiveEventType, the union lives in packages/shared
+  entity: 'setting',
+  entityId: saved.id,
+  payload, // the new state the screens need
+  userId: actor.staffId,
+});
 ```
+
+`saveAndEmitEvent` writes the `Event` row and queues the Socket.IO emit with `afterCommit(tx, ...)` from `lib/transaction.ts`, so it is sent only once `runInTransaction` has committed.
 
 - The event row is written **in the same transaction** as the data change. If the save fails, no event exists.
 - Each branch is a Socket.IO room (`branch:<id>`). A socket joins it after authentication.
-- `afterCommit` is a small helper in `lib/events.ts` that queues callbacks and runs them once `$transaction` resolves. If it is not built yet, build it with the first module.
+- `afterCommit` (in `lib/transaction.ts`) queues callbacks and runs them once `runInTransaction` has committed. Use it for any work after the save (printing, WhatsApp), never before.
 - The payload is the **new state the screens need** (the updated bill with totals), not just an id, so clients update in place without refetching.
 - Event types and payload types are defined once in `packages/shared`, used by the server and the clients.
 
