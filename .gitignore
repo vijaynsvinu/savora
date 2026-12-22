@@ -43,3 +43,6 @@ Thumbs.db
 !.vscode/extensions.json
 !.vscode/settings.json
 .idea/
+
+# Prototype pictures: made on your own machine with `pnpm screenshots`
+docs/screens/*.png
