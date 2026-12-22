@@ -1,4 +1,6 @@
-/* Savora design tokens as CSS variables. Keep in sync with src/index.ts. */
+/* Savora design tokens as CSS variables. Keep in sync with src/index.ts.
+   Breakpoints can't be CSS variables: phone up to 900px, tablet 901 to 1180px,
+   desktop from 1181px (see docs/design-system.md). */
 :root {
   --bg: #f4f4f1;
   --surface: #ffffff;
@@ -30,16 +32,89 @@
   --space-3: 12px;
   --space-4: 16px;
   --space-6: 24px;
-  --radius-card: 12px;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
   --radius-control: 8px;
+  --radius-tile: 10px;
+  --radius-card: 12px;
+  --radius-dialog: 14px;
+  --radius-sheet: 16px;
+  --radius-pill: 999px;
+
+  --border-thin: 1px;
+  --border-strong-width: 1.5px;
+  --border-focus: 2px;
+
   --header: 56px;
   --section-tabs: 40px;
   --side-menu: 216px;
   --button: 36px;
   --pay-button: 44px;
+  --touch-target: 44px;
 
   --font-sans: Inter, 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --weight-regular: 400;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --text-xs: 11px;
+  --text-xs-line: 16px;
+  --text-sm: 12px;
+  --text-sm-line: 16px;
+  --text-base: 13px;
+  --text-base-line: 18px;
+  --text-md: 14px;
+  --text-md-line: 20px;
+  --text-lg: 16px;
+  --text-lg-line: 22px;
+  --text-xl: 18px;
+  --text-xl-line: 24px;
+  --text-2xl: 20px;
+  --text-2xl-line: 26px;
+  --text-3xl: 24px;
+  --text-3xl-line: 28px;
+  --text-4xl: 28px;
+  --text-4xl-line: 32px;
+
+  --icon-stroke: 1.8;
+  --icon-sm: 16px;
+  --icon-md: 18px;
+  --icon-lg: 20px;
+  --icon-xl: 22px;
+
+  --shadow-popup: 0 12px 30px rgba(20, 20, 20, 0.12);
+
+  --motion-fast: 120ms;
+  --motion-base: 150ms;
+  --motion-enter: 160ms;
+  --motion-slow: 200ms;
+  --motion-easing: ease-out;
+
+  /* Table status on the floor plan. Free tables use a dashed border. */
+  --table-free-bg: var(--surface);
+  --table-free-border: var(--border-strong);
+  --table-ordering-bg: var(--p-soft);
+  --table-ordering-border: var(--p-text);
+  --table-eating-bg: var(--surface);
+  --table-eating-border: var(--border);
+  --table-ready-bg: var(--ok-soft);
+  --table-ready-border: var(--ok);
+  --table-bill-bg: var(--warn-soft);
+  --table-bill-border: var(--warn);
+  --table-late-bg: var(--danger-soft);
+  --table-late-border: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-enter: 0ms;
+    --motion-slow: 0ms;
+  }
 }
 
 [data-theme='dark'] {
