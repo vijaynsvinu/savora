@@ -182,8 +182,9 @@ captainSendBodySchema = z.object({
 | DiningTable                          | writes          | Status eating                                       |
 | AuditLog, Event, SyncOutbox          | writes          | One each                                            |
 
-The `sendId` is saved (on the audit row or a small `ClientRequest` table) so a
-resend is recognised.
+The `sendId` is saved in the `ClientRequest` table, with the answer, by
+`runOnce` in `apps/server/src/lib/clientRequests.ts`, so a resend is
+recognised and gets the saved answer.
 
 ## Live events
 
@@ -242,8 +243,9 @@ turns free).
 
 ## Open questions
 
-- **Where `sendId` is kept:** a small new table (`ClientRequest` with the id
-  and the saved answer) or the audit log. The plan has neither.
+- **Where `sendId` is kept:** settled in the API review PR: the
+  `ClientRequest` table (the id, the kind and the saved answer), written by
+  `runOnce` in `lib/clientRequests.ts`.
 - **Do captains see prices?** The prototype shows them; confirm they should.
 - **Which captain is "the table's captain"** for ready alerts: the one who
   seated it, or anyone who sent dishes?

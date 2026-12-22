@@ -19,6 +19,7 @@ export const ERROR_CODES = [
   'setting.changed_elsewhere',
   'request.not_found',
   'request.conflict',
+  'request.id_reused',
   'server.internal',
 ] as const;
 

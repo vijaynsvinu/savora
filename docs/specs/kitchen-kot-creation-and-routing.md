@@ -184,7 +184,10 @@ interface IKot {
 - **Printer down:** the KOT is still saved and shows on the kitchen screen;
   printing goes to the backup printer and the counter gets an alert (see
   [Printing](everyday-printing.md)).
-- **Resend:** a repeated `requestId` answers the saved result.
+- **Resend:** a repeated `requestId` answers the saved result. The route wraps
+  the send in `runOnce` (`lib/clientRequests.ts`), which keeps the id and the
+  answer in `ClientRequest`; the same id for another change is 409
+  `request.id_reused`.
 - **Cancelling a dish that is already cooking:** allowed, with a reason; the
   Cancelled KOT tells the station to stop. If it was already cooked, stock
   treats it as wastage when the order is billed or cancelled.

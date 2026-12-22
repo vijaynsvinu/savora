@@ -280,6 +280,7 @@ The cash book is a report built from payments, expenses and shifts, with no tabl
 | Device                   | branchId, name, platform, tokenHash, status (pending, approved, blocked), lastSeenAt                                                                                                                                                                             |
 | Notification             | branchId, optional staffId (none = everyone with the right role), kind (kitchen, stock, system, staff), title, body, link, readAt                                                                                                                                |
 | Event                    | seq (always increasing), branchId, type (like kot.created), entity, entityId, payload JSON, deviceId, userId; written in each change’s transaction and pushed to every connected device; a device that reconnects asks for every event after the last seq it saw |
+| ClientRequest            | the id a device made for a change with no row of its own (a send to the kitchen, a cancel), its kind and the saved answer; a resend gets the saved answer (`runOnce` in `lib/clientRequests.ts`)                                                                 |
 | SyncOutbox               | table name, rowId, operation, timestamp; written in each change’s transaction for later branch sync                                                                                                                                                              |
 
 ## Entity relationship diagrams

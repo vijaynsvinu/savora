@@ -1,0 +1,98 @@
+import { Prisma } from '../generated/prisma/client';
+import { AppError } from './AppError';
+import type { TDb } from './db';
+import { runInTransaction, type TTx } from './transaction';
+
+export interface IClientRequest {
+  /** The id the device made for this change (UUID). The same id sent again is a resend. */
+  id: string;
+  branchId: string;
+  /** What the change is, like `kot.send`. Keeps one id from being used for two different changes. */
+  kind: string;
+}
+
+export interface IRunOnceResult<T> {
+  /** The answer: new, or the one saved the first time. */
+  result: T;
+  /** True for a resend. Routes answer 200 then, instead of the 201 of the first time. */
+  isRepeat: boolean;
+}
+
+async function findSavedAnswer<T>(
+  db: TDb | TTx,
+  request: IClientRequest,
+): Promise<IRunOnceResult<T> | null> {
+  const saved = await db.clientRequest.findUnique({
+    where: { id: request.id },
+    select: { branchId: true, kind: true, response: true },
+  });
+
+  if (!saved) return null;
+
+  // Another branch's id, or the same id for another change: never hand back someone else's answer
+  if (saved.branchId !== request.branchId || saved.kind !== request.kind) {
+    throw new AppError(
+      409,
+      'request.id_reused',
+      'This request id was already used for something else.',
+    );
+  }
+
+  return { result: JSON.parse(saved.response) as T, isRepeat: true };
+}
+
+function isDuplicateIdError(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002'
+  );
+}
+
+/**
+ * Runs a change at most once for an id the device made (decision D6, rule 3 in
+ * docs/rules/clashes-and-failures.md). The first time, `work` runs in one transaction and its answer
+ * is saved with the id, in that same transaction. A resend of the same id gets the saved answer and
+ * writes nothing, so a phone that lost the reply can safely send again.
+ *
+ * Use it for a change that makes no row of its own with the device's id, like a send to the kitchen
+ * or a cancel. Where the device's id is the new row's id (an order, a payment), the service looks
+ * that row up first instead.
+ *
+ * The answer must be what the route sends as JSON: it is saved as JSON text, so a resend gets dates
+ * as strings, exactly like the first reply did on the wire.
+ */
+export async function runOnce<T>(
+  db: TDb,
+  request: IClientRequest,
+  work: (tx: TTx) => Promise<T>,
+): Promise<IRunOnceResult<T>> {
+  try {
+    return await runInTransaction(db, async (tx) => {
+      const saved = await findSavedAnswer<T>(tx, request);
+
+      if (saved) return saved;
+
+      const result = await work(tx);
+
+      await tx.clientRequest.create({
+        data: {
+          id: request.id,
+          branchId: request.branchId,
+          kind: request.kind,
+          response: JSON.stringify(result),
+        },
+      });
+
+      return { result, isRepeat: false };
+    });
+  } catch (error) {
+    // Two copies of one request in flight together: the other one saved first, so answer with its result
+    if (!isDuplicateIdError(error)) throw error;
+
+    const saved = await findSavedAnswer<T>(db, request);
+
+    if (!saved) throw error;
+
+    return saved;
+  }
+}

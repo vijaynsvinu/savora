@@ -90,6 +90,7 @@ model Branch {
   devices         Device[]
   pairingCodes    PairingCode[]
   notifications   Notification[]
+  clientRequests  ClientRequest[]
   staff           Staff[]
 
   @@unique([businessId, code])
@@ -161,6 +162,26 @@ model Event {
   user     Staff?  @relation(fields: [userId], references: [id])
 
   @@index([branchId, seq])
+}
+
+// One row per change a device sent with an id it made itself (decision D6), like a send to the kitchen.
+// A resend after a dropped connection finds the row and gets the saved answer, so nothing is done twice.
+// Written by `runOnce` in lib/clientRequests.ts, in the same transaction as the change.
+model ClientRequest {
+  // The id the device made (UUID v7), not one made here.
+  id        String    @id
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  branchId String
+  branch   Branch @relation(fields: [branchId], references: [id])
+  // What the request was, like kot.send. The same id for a different kind is refused.
+  kind     String
+  // The answer that was sent the first time, as JSON text.
+  response String
+
+  @@index([branchId, createdAt])
 }
 
 // Append-only. Rows written in each change's transaction for the later branch sync.

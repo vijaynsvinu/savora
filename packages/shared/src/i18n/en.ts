@@ -25,6 +25,8 @@ export const en = {
   'errors.request.not_found': 'We could not find that.',
   'errors.request.conflict':
     'Someone else changed this. Please check and try again.',
+  'errors.request.id_reused':
+    'This was already sent as something else. Please try again.',
   'errors.server.internal': 'Something went wrong. Please try again.',
 } as const;
 
