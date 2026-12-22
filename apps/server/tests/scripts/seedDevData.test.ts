@@ -228,3 +228,53 @@ describe('the sample counter device', () => {
     ).toBe('approved');
   });
 });
+
+describe('seedDevData after a sample person or role was removed', () => {
+  let realDb: ITestDb;
+
+  beforeEach(async () => {
+    realDb = await createTestDb();
+    await seedDevData(realDb.db);
+  });
+
+  afterEach(async () => {
+    await realDb.cleanup();
+  });
+
+  it('refuses when a sample person was removed, and does not bring them back', async () => {
+    await realDb.db.staff.update({
+      where: { id: SAMPLE.cashier.staffId },
+      data: { deletedAt: new Date() },
+    });
+
+    await expect(seedDevData(realDb.db)).rejects.toThrow(
+      /removed or switched off/,
+    );
+
+    const staff = await realDb.db.staff.findUniqueOrThrow({
+      where: { id: SAMPLE.cashier.staffId },
+    });
+
+    expect(staff.deletedAt).not.toBeNull();
+  });
+
+  it('refuses when a sample person was switched off', async () => {
+    await realDb.db.staff.update({
+      where: { id: SAMPLE.cook.staffId },
+      data: { status: 'inactive' },
+    });
+
+    await expect(seedDevData(realDb.db)).rejects.toThrow(/switched off/);
+  });
+
+  it('refuses when a sample role was removed', async () => {
+    await realDb.db.role.update({
+      where: { id: SAMPLE.cook.roleId },
+      data: { deletedAt: new Date() },
+    });
+
+    await expect(seedDevData(realDb.db)).rejects.toThrow(
+      /role that was removed/,
+    );
+  });
+});

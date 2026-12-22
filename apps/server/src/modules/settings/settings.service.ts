@@ -3,6 +3,7 @@ import {
   formatKotNumber,
   getBusinessDate,
   isSettingKey,
+  numberingSettingSchema,
   SETTING_DEFINITIONS,
   SETTING_KEYS,
   type ISetting,
@@ -138,6 +139,8 @@ export async function saveSetting(
     throw new AppError(404, 'setting.unknown', 'We do not know that setting.');
   }
 
+  assertMayChange(actor, key);
+
   const value = getDefinition(key).schema.parse(body.value);
   const json = JSON.stringify(value);
 
@@ -147,6 +150,8 @@ export async function saveSetting(
     const ownRow = rows.find((row) => row.branchId === actor.branchId);
 
     if (body.version !== before.version) throw conflict(before);
+
+    await assertNumberingNotRepeated(tx, actor, key, before.value, value);
 
     let saved: { id: string; version: number };
 
@@ -201,6 +206,65 @@ export async function saveSetting(
 
     return after;
   });
+}
+
+/** Settings only the owner may change, because they change what other roles may do. */
+const OWNER_ONLY_SETTINGS: readonly string[] = ['discount.limits'];
+
+/**
+ * Discount limits are what each role may give away, so a manager (settings.manage) must not raise
+ * their own: saving them needs role.manage, like changing a role does. Checked before anything is
+ * read, so a person who may not save never sees the current value in a 409.
+ */
+function assertMayChange(actor: IStaffContext, key: string): void {
+  if (
+    OWNER_ONLY_SETTINGS.includes(key) &&
+    !actor.permissions.includes('role.manage')
+  ) {
+    throw new AppError(
+      403,
+      'auth.forbidden',
+      'You are not allowed to do this.',
+    );
+  }
+}
+
+/**
+ * Once a bill has a number, the bill series cannot start from 1 again, or a new bill would get the
+ * same number as an old one (a repeated GST invoice number).
+ */
+async function assertNumberingNotRepeated(
+  tx: TTx,
+  actor: IStaffContext,
+  key: string,
+  current: unknown,
+  next: unknown,
+): Promise<void> {
+  if (key !== 'numbering') return;
+
+  const was = numberingSettingSchema.safeParse(current);
+  const now = numberingSettingSchema.safeParse(next);
+
+  if (!was.success || !now.success) return;
+  if (was.data.bill.restart === now.data.bill.restart) return;
+
+  const used = await tx.numberSequence.findFirst({
+    where: {
+      branchId: actor.branchId,
+      series: 'bill',
+      lastNumber: { gt: 0 },
+      deletedAt: null,
+    },
+    select: { id: true },
+  });
+
+  if (used) {
+    throw new AppError(
+      409,
+      'setting.numbering_locked',
+      'Bills already have numbers, so the yearly restart cannot change.',
+    );
+  }
 }
 
 function conflict(current: ISetting): AppError {

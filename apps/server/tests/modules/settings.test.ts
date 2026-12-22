@@ -13,6 +13,8 @@ import {
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { setEventEmitter } from '../../src/lib/events';
+import { getPeriodKey, takeNextNumber } from '../../src/lib/numbering';
+import { runInTransaction } from '../../src/lib/transaction';
 import { createBranch, createStaff } from '../helpers/seed';
 import {
   createTestApp,
@@ -128,7 +130,7 @@ describe('saving a setting', () => {
   it('stops a person at once when settings.manage is taken from their role', async () => {
     const manager = await createStaff(testDb.db, {
       branchId,
-      permissions: ['settings.manage'],
+      permissions: ['settings.manage', 'role.manage'],
       account: { username: 'mgr', password: 'mgr-password-1' },
     });
     const token = await signIn('mgr', 'mgr-password-1');
@@ -355,5 +357,86 @@ describe('the address that phones are sent to', () => {
     expect(JSON.parse(code.qr)).toMatchObject({
       tunnelUrl: 'https://savora.example.com',
     });
+  });
+});
+
+describe('settings that need more than settings.manage', () => {
+  it('keeps the discount limits for a person who may also manage roles', async () => {
+    const manager = await save('discount.limits', {}, 0);
+    const error = await readErrorBody(manager);
+
+    expect(manager.status).toBe(403);
+    expect(error.error.code).toBe('auth.forbidden');
+
+    await createStaff(testDb.db, {
+      branchId,
+      permissions: ['settings.manage', 'role.manage'],
+      account: { username: 'owner2', password: 'owner2-password-1' },
+    });
+
+    const version = (await getAll())['discount.limits'].version;
+    const owner = await save(
+      'discount.limits',
+      {},
+      version,
+      await signIn('owner2', 'owner2-password-1'),
+    );
+
+    expect(owner.status).toBe(200);
+  });
+});
+
+describe('changing the yearly restart of bill numbers', () => {
+  const never = {
+    ...DEFAULT_NUMBERING,
+    bill: { ...DEFAULT_NUMBERING.bill, restart: 'never' as const },
+  };
+
+  async function newBranchToken(name: string): Promise<[string, string]> {
+    const id = await createBranch(testDb.db);
+
+    await createStaff(testDb.db, {
+      branchId: id,
+      permissions: ['settings.manage'],
+      account: { username: name, password: `${name}-password-1` },
+    });
+
+    return [id, await signIn(name, `${name}-password-1`)];
+  }
+
+  it('is allowed while no bill has a number', async () => {
+    const [, token] = await newBranchToken('fresh');
+
+    expect((await save('numbering', never, 0, token)).status).toBe(200);
+  });
+
+  it('is refused once a bill has a number, so no number is repeated', async () => {
+    const [id, token] = await newBranchToken('busy');
+
+    await runInTransaction(testDb.db, (tx) =>
+      takeNextNumber(tx, {
+        branchId: id,
+        series: 'bill',
+        periodKey: getPeriodKey('financial_year', new Date()),
+      }),
+    );
+
+    const refused = await save('numbering', never, 0, token);
+    const sameRestart = await save(
+      'numbering',
+      {
+        ...DEFAULT_NUMBERING,
+        bill: { ...DEFAULT_NUMBERING.bill, prefix: 'MN' },
+      },
+      0,
+      token,
+    );
+
+    expect(refused.status).toBe(409);
+    expect((await readErrorBody(refused)).error.code).toBe(
+      'setting.numbering_locked',
+    );
+    // A prefix change keeps the same series, so it is fine
+    expect(sameRestart.status).toBe(200);
   });
 });

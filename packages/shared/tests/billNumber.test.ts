@@ -34,6 +34,12 @@ describe('writing a bill number', () => {
     ).toBe('MN/00007');
   });
 
+  it('refuses a number below 1 or one that is not a whole number', () => {
+    for (const number of [0, -1, 1.5, Number.NaN]) {
+      expect(() => formatBillNumber(format, '2026-12-22', number)).toThrow();
+    }
+  });
+
   it('leaves out an empty prefix', () => {
     expect(formatBillNumber({ ...format, prefix: '' }, '2026-12-22', 7)).toBe(
       '26-27/00007',

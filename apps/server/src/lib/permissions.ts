@@ -5,7 +5,8 @@ import { AppError } from './AppError';
 
 /**
  * Needs a signed-in person (run `authenticateStaff` first) who has every one of these permissions.
- * The permissions come from the sign-in token, so a change to a role applies at the next sign-in.
+ * `req.staff.permissions` are read from the database on every request, so a change to a role
+ * applies on the person's next request.
  */
 export function requirePermission(...needed: TPermission[]): RequestHandler {
   return (req, _res, next) => {

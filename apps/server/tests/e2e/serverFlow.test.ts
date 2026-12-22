@@ -65,7 +65,12 @@ beforeAll(async () => {
   // The first-run setup screen is a later item, so the owner is made here
   await createStaff(testDb.db, {
     branchId,
-    permissions: ['settings.manage', 'device.manage', 'bill.create'],
+    permissions: [
+      'settings.manage',
+      'role.manage',
+      'device.manage',
+      'bill.create',
+    ],
     account: { username: 'owner', password: 'owner-password-1' },
   });
 

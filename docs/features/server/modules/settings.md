@@ -9,6 +9,7 @@ Every choice the owner makes in Settings is saved as a **setting**: a name (like
 - **Everyone signed in can read** all settings. A setting nobody saved yet shows its **default**.
 - **Only the owner and manager** (`settings.manage`) can save one.
 - Each setting has a **version**. A screen sends the version it was showing. If someone saved in the meantime, the save is refused with **409** and the answer carries the current value, so nobody overwrites another person's change without seeing it.
+- **Two settings are guarded.** `discount.limits` also needs `role.manage` (only the owner), because it decides what each role may give away. The bill numbering `restart` cannot change once a bill has a number (409 `setting.numbering_locked`), so a number is never repeated.
 - A save is written to the **audit log** and sends a **`setting.changed`** live event, so every other screen updates at once.
 - The value is checked against its own schema. A wrong value is **400**, an unknown setting name is **404**.
 
