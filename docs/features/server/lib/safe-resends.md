@@ -9,7 +9,7 @@ A phone on the restaurant Wi-Fi can lose the answer to a request even though the
 So a device makes an id for each change it sends (decision D6, rule 3 in [clashes and failures](../../../rules/clashes-and-failures.md)). For a change that makes a new row, the row's own id is that id: an order or a payment that is already saved is simply found and returned. For a change that makes no row with the device's id, like **Send to kitchen**, the server uses `runOnce`:
 
 - The first time, the change runs in one transaction, and its answer is saved in `ClientRequest` with the id, in that same transaction.
-- When the same id comes again, the saved answer comes back and **nothing is written**. The route answers 200 instead of 201.
+- When the same id comes again, the saved answer comes back and **nothing is written**. The route answers 200 instead of 201. The first answer and the resend have exactly the same shape.
 - If the change fails, nothing is saved, so the device can send it again.
 - The same id for a different kind of change, or from another branch, is refused with **409** `request.id_reused`.
 
@@ -22,6 +22,7 @@ So a device makes an id for each change it sends (decision D6, rule 3 in [clashe
 (`apps/server/tests/lib/clientRequests.test.ts`)
 
 - the first time runs the change and says it is new
+- the first answer and a resend have the same JSON shape, and a change with no answer saves nothing but `null`
 - **a resend gets the saved answer and writes nothing** (PM-01)
 - **two copies arriving at the same moment do the change once**
 - a change that fails saves nothing, and the same id works on the next try

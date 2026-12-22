@@ -255,9 +255,10 @@ model Device {
   tokenHash      String?      @unique
   status         DeviceStatus @default(pending)
   lastSeenAt     DateTime?
-  // Wrong PINs in a row on this device, whoever's name was picked. Ten lock its PIN pad for 15 minutes,
-  // so trying one name after another cannot get past the lock on each name.
+  // Wrong PINs on this device since pinTriesSince, whoever's name was picked. Ten within 15 minutes
+  // lock its PIN pad for 15 minutes, so trying one name after another cannot get past each name's lock.
   failedPinCount Int          @default(0)
+  pinTriesSince  DateTime?
   pinLockedUntil DateTime?
   events         Event[]
 

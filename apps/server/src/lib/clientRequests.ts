@@ -12,7 +12,7 @@ export interface IClientRequest {
 }
 
 export interface IRunOnceResult<T> {
-  /** The answer: new, or the one saved the first time. */
+  /** The answer as JSON sends it: new, or the one saved the first time. The same shape either way. */
   result: T;
   /** True for a resend. Routes answer 200 then, instead of the 201 of the first time. */
   isRepeat: boolean;
@@ -58,8 +58,9 @@ function isDuplicateIdError(error: unknown): boolean {
  * or a cancel. Where the device's id is the new row's id (an order, a payment), the service looks
  * that row up first instead.
  *
- * The answer must be what the route sends as JSON: it is saved as JSON text, so a resend gets dates
- * as strings, exactly like the first reply did on the wire.
+ * The answer is saved as JSON text and BOTH calls return it read back from that text, so the first
+ * call and a resend get the same shape (dates as ISO strings, as on the wire). Type `T` as the shared
+ * answer type the route sends, not as Prisma rows with `Date`s. A change with no answer saves `null`.
  */
 export async function runOnce<T>(
   db: TDb,
@@ -72,18 +73,18 @@ export async function runOnce<T>(
 
       if (saved) return saved;
 
-      const result = await work(tx);
+      const response = JSON.stringify((await work(tx)) ?? null);
 
       await tx.clientRequest.create({
         data: {
           id: request.id,
           branchId: request.branchId,
           kind: request.kind,
-          response: JSON.stringify(result),
+          response,
         },
       });
 
-      return { result, isRepeat: false };
+      return { result: JSON.parse(response) as T, isRepeat: false };
     });
   } catch (error) {
     // Two copies of one request in flight together: the other one saved first, so answer with its result

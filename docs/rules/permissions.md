@@ -13,9 +13,9 @@ confirmed yet.
 - **The server is the guard.** Every route checks its permission key with
   `requirePermission`. The apps use the same keys only to hide what the server
   would refuse, never as the real check.
-- **The sign-in token carries the permissions**, so a change to a role takes
-  effect at that person's next sign in (up to 12 hours). Deactivating a person
-  or blocking a device cuts them off at once.
+- **Permissions are read from the database on every request** (decision 43),
+  so a change to a role takes effect on that person's next request.
+  Deactivating a person or blocking a device cuts them off at once too.
 - **Owner is locked:** it always has every permission, can't be edited or
   removed, and there is always at least one active owner.
 - **Manager PIN on the spot:** for the actions in `APPROVABLE_PERMISSIONS`

@@ -118,8 +118,8 @@ export async function listPinPadStaff(
 
 /**
  * PIN sign-in on an approved device. Three wrong PINs in a row lock the name for 5 minutes, and ten
- * wrong PINs in a row on one device, whichever names were picked, lock that device's PIN pad for 15
- * minutes. A person of another branch cannot sign in on this device: that is the same 401 as a wrong
+ * wrong PINs within 15 minutes on one device, whichever names were picked, lock that device's PIN
+ * pad for 15 minutes. A person of another branch cannot sign in on this device: that is the same 401 as a wrong
  * PIN, and it counts against the device too.
  */
 export async function signInWithPin(
@@ -133,47 +133,42 @@ export async function signInWithPin(
   const staff = found?.branchId === device.branchId ? found : null;
   const deviceTries = deviceTryCounter(db, device.id);
   const staffTries = staff ? staffTryCounter(db, staff.id) : null;
+  const deviceLockedUntil = await deviceTries.readLockedUntil();
 
-  // A name that is already locked is refused before it can use up one of the device's tries
-  if (
-    staffTries &&
-    staff?.pinLockedUntil &&
-    isLocked(staff.pinLockedUntil, now)
-  ) {
-    throwLocked(staffTries.rule, staff.pinLockedUntil, now);
+  // A locked PIN pad refuses before anything is counted, so waiting people do not lock their names
+  if (deviceLockedUntil && isLocked(deviceLockedUntil, now)) {
+    throwLocked(deviceTries.rule, deviceLockedUntil, now);
   }
 
-  const deviceTry = await claimTry(
-    deviceTries,
-    await deviceTries.readLockedUntil(),
-    now,
-  );
+  // The name's try first: a burst of guesses on one name is stopped by its own lock and never
+  // reaches the device's count
   const staffTry =
     staff && staffTries
       ? await claimTry(staffTries, staff.pinLockedUntil, now)
       : 0;
+  const deviceTry = await claimTry(deviceTries, deviceLockedUntil, now);
 
   const isCorrect = staff?.pinHash
     ? await verifySecret(body.pin, staff.pinHash)
     : await spendTimeLikeARealCheck(body.pin).then(() => false);
 
   if (!staff || !isCorrect) {
-    const nameLockedUntil = staffTries
+    const nameLockEnds = staffTries
       ? await recordWrongTry(staffTries, staffTry, now)
       : null;
-    const deviceLockedUntil = await recordWrongTry(deviceTries, deviceTry, now);
+    const deviceLockEnds = await recordWrongTry(deviceTries, deviceTry, now);
 
     // The device lock says more: no name can sign in here until it ends
-    if (deviceLockedUntil)
-      throwLocked(deviceTries.rule, deviceLockedUntil, now);
-    if (staffTries && nameLockedUntil) {
-      throwLocked(staffTries.rule, nameLockedUntil, now);
+    if (deviceLockEnds) throwLocked(deviceTries.rule, deviceLockEnds, now);
+    if (staffTries && nameLockEnds) {
+      throwLocked(staffTries.rule, nameLockEnds, now);
     }
 
     throw new AppError(401, 'auth.invalid_pin', 'That PIN is not correct.');
   }
 
-  await deviceTries.clearTries();
+  // A right PIN gives back only its own try, so nobody can wipe the device's count with their PIN
+  await deviceTries.releaseTry();
 
   return startSession(db, jwtSecret, staff, now, device.id);
 }

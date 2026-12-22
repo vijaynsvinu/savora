@@ -101,6 +101,25 @@ describe('runOnce (safe resends, rule 3 in clashes-and-failures)', () => {
     expect(retry.isRepeat).toBe(false);
   });
 
+  it('gives the first call and a resend the same JSON shape, and saves null for no answer', async () => {
+    const request = { id: newId(), branchId, kind: 'kot.send' };
+    const sentAt = new Date('2026-12-22T10:00:00Z');
+
+    const first = await runOnce(testDb.db, request, async () => ({ sentAt }));
+    const resend = await runOnce(testDb.db, request, async () => ({ sentAt }));
+
+    expect(first.result).toEqual({ sentAt: '2026-12-22T10:00:00.000Z' });
+    expect(resend.result).toEqual(first.result);
+
+    const empty = await runOnce(
+      testDb.db,
+      { id: newId(), branchId, kind: 'order.line_cancel' },
+      async () => undefined,
+    );
+
+    expect(empty).toEqual({ result: null, isRepeat: false });
+  });
+
   it('refuses the same id for another kind of change, or from another branch', async () => {
     const request = { id: newId(), branchId, kind: 'kot.send' };
     const otherBranchId = await createBranch(testDb.db);

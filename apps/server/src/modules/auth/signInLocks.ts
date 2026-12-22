@@ -1,5 +1,6 @@
 import {
   DEVICE_PIN_LOCK_MINUTES,
+  DEVICE_PIN_WINDOW_MINUTES,
   MAX_WRONG_PINS,
   MAX_WRONG_PINS_PER_DEVICE,
   PIN_LOCK_MINUTES,
@@ -26,11 +27,23 @@ export interface ITryCounter {
   /** The lock has ended: start counting from zero again. */
   restartAfterLock: (now: Date) => Promise<void>;
   /** Adds one try and returns the new count. */
-  addTry: () => Promise<number>;
+  addTry: (now: Date) => Promise<number>;
   /** Only the first one in sets the time, so tries arriving together do not push it later. */
   lockUntil: (until: Date) => Promise<void>;
+}
+
+/** A name counts wrong tries in a row: a right answer clears them. */
+export interface IStaffTryCounter extends ITryCounter {
   /** A right answer clears the tries, but never a lock that was set while it was being checked. */
   clearTries: () => Promise<void>;
+}
+
+/**
+ * A device counts wrong PINs within a time window, and a right PIN only gives back its own try.
+ * If a right PIN cleared the count, a person could reset it with their own PIN between guesses.
+ */
+export interface IDeviceTryCounter extends ITryCounter {
+  releaseTry: () => Promise<void>;
 }
 
 const NAME_LOCK: ILockRule = {
@@ -48,7 +61,7 @@ const DEVICE_LOCK: ILockRule = {
     `Too many wrong PINs on this device. Try again in ${minutes}.`,
 };
 
-export function staffTryCounter(db: TDb, staffId: string): ITryCounter {
+export function staffTryCounter(db: TDb, staffId: string): IStaffTryCounter {
   return {
     rule: NAME_LOCK,
     readLockedUntil: async () => {
@@ -89,7 +102,7 @@ export function staffTryCounter(db: TDb, staffId: string): ITryCounter {
   };
 }
 
-export function deviceTryCounter(db: TDb, deviceId: string): ITryCounter {
+export function deviceTryCounter(db: TDb, deviceId: string): IDeviceTryCounter {
   return {
     rule: DEVICE_LOCK,
     readLockedUntil: async () => {
@@ -103,10 +116,27 @@ export function deviceTryCounter(db: TDb, deviceId: string): ITryCounter {
     restartAfterLock: async (now) => {
       await db.device.updateMany({
         where: { id: deviceId, pinLockedUntil: { lte: now } },
-        data: { failedPinCount: 0, pinLockedUntil: null },
+        data: { failedPinCount: 0, pinTriesSince: null, pinLockedUntil: null },
       });
     },
-    addTry: async () => {
+    addTry: async (now) => {
+      const windowStart = new Date(
+        now.getTime() - DEVICE_PIN_WINDOW_MINUTES * 60_000,
+      );
+
+      // A window that has ended starts again from zero. Only the first one in resets it.
+      await db.device.updateMany({
+        where: {
+          id: deviceId,
+          pinLockedUntil: null,
+          OR: [
+            { pinTriesSince: null },
+            { pinTriesSince: { lte: windowStart } },
+          ],
+        },
+        data: { failedPinCount: 0, pinTriesSince: now },
+      });
+
       const row = await db.device.update({
         where: { id: deviceId },
         data: { failedPinCount: { increment: 1 } },
@@ -121,10 +151,14 @@ export function deviceTryCounter(db: TDb, deviceId: string): ITryCounter {
         data: { pinLockedUntil: until },
       });
     },
-    clearTries: async () => {
+    releaseTry: async () => {
       await db.device.updateMany({
-        where: { id: deviceId, pinLockedUntil: null },
-        data: { failedPinCount: 0 },
+        where: {
+          id: deviceId,
+          pinLockedUntil: null,
+          failedPinCount: { gt: 0 },
+        },
+        data: { failedPinCount: { decrement: 1 } },
       });
     },
   };
@@ -190,7 +224,7 @@ export async function claimTry(
 
   if (lockedUntil) await counter.restartAfterLock(now);
 
-  const tryNumber = await counter.addTry();
+  const tryNumber = await counter.addTry(now);
 
   if (tryNumber > counter.rule.maxTries) {
     const until = await recordWrongTry(counter, tryNumber, now);

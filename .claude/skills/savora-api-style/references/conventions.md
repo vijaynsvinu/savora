@@ -45,7 +45,7 @@ Plain words, no vague `data`, `item` or `result` alone, booleans as questions (`
 
 - Two layers. **Device:** the `X-Device-Token` header, a random secret stored as a SHA-256 hash. `requireDevice` refuses an unknown secret (401) and a waiting or blocked device (403 `device.not_approved`). **Staff:** a PIN on an approved device, or the owner's password, gives a 12 hour JWT. `requireStaff` checks the token and then the database on every request, so removing a person, a role or a permission, or blocking their device, works at once.
 - PINs and passwords are scrypt hashes (`lib/passwords.ts`). Every failure gets the same 401 (wrong PIN, unknown name, other branch), and a missing name takes as long to check as a wrong PIN.
-- Wrong tries: 3 in a row lock a name for 5 minutes; 10 in a row on one device lock its PIN pad for 15 minutes. The try is claimed before the slow check (`modules/auth/signInLocks.ts`).
+- Wrong tries: 3 in a row lock a name for 5 minutes; 10 within 15 minutes on one device lock its PIN pad for 15 minutes (a right PIN never clears the device's count). The try is claimed before the slow check (`modules/auth/signInLocks.ts`).
 - Never log, return, audit or emit a PIN, password, hash, token or device secret.
 
 ## Settings (environment)

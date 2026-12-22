@@ -8,10 +8,12 @@ export const PIN_PATTERN = /^\d{4,6}$/;
 export const MAX_WRONG_PINS = 3;
 export const PIN_LOCK_MINUTES = 5;
 /**
- * Wrong PINs in a row on one device, whichever names were picked, before its PIN pad is locked.
- * It stops someone trying one name after another to get past the lock on each name.
+ * Wrong PINs on one device within `DEVICE_PIN_WINDOW_MINUTES`, whichever names were picked, before
+ * its PIN pad is locked. It stops someone trying one name after another to get past the lock on each
+ * name. A right PIN does not clear it, so a person cannot reset it with their own PIN between guesses.
  */
 export const MAX_WRONG_PINS_PER_DEVICE = 10;
+export const DEVICE_PIN_WINDOW_MINUTES = 15;
 export const DEVICE_PIN_LOCK_MINUTES = 15;
 /** A sign-in lasts one shift. There is no refresh token: after that, sign in again. */
 export const TOKEN_LIFETIME_HOURS = 12;
