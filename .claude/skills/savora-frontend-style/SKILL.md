@@ -24,7 +24,7 @@ The mobile app uses the same rules. See `savora-mobile-style`. The API server is
 - Open the file you will change and one or two files next to it. Match their indentation, quotes and structure.
 - Look for something to reuse first: shared UI components, `utils/`, the API client.
 - Change only what the task needs. Don't reformat, rename or restructure code the task doesn't touch. If you notice a bug outside the task, mention it instead of fixing it.
-- Before pushing, run `pnpm format` and `pnpm check` (lint, typecheck, build). Don't start dev servers in the background unless Vijay asks.
+- Before pushing, run `pnpm format` and `pnpm check` (lint, typecheck, build, test). Don't start dev servers in the background unless Vijay asks.
 
 ## 1. Readable functions (core rules)
 

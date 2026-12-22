@@ -40,5 +40,5 @@ pnpm workspaces with Turborepo. Node and pnpm versions are pinned (`.nvmrc`, `pa
 
 - `pnpm install`, then `cp apps/server/.env.example apps/server/.env`
 - `pnpm dev` (server and web), `pnpm dev:mobile` (Expo)
-- `pnpm check` runs lint, typecheck and build, the same as CI. Run it before every push.
+- `pnpm check` runs lint, typecheck, build and the Vitest tests, the same as CI. Run it before every push. `pnpm test` runs only the tests.
 - `pnpm db:generate`, `pnpm db:migrate` for Prisma.

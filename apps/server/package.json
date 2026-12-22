@@ -13,7 +13,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "clean": "rm -rf dist .turbo src/generated"
+    "clean": "rm -rf dist .turbo src/generated",
+    "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "7.10.1",
@@ -31,6 +32,7 @@
     "eslint": "10.17.0",
     "tsup": "9.0.0",
     "tsx": "4.23.16",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
   }
 }
