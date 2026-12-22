@@ -274,6 +274,7 @@ async function writeSampleData(db: TTx): Promise<void> {
     tokenHash: hashDeviceSecret(SAMPLE.device.secret),
     status: 'approved' as const,
     failedPinCount: 0,
+    pinTriesSince: null,
     pinLockedUntil: null,
     deletedAt: null,
   };
