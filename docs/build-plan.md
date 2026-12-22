@@ -11,13 +11,17 @@ How we build Savora version 1: the server first, then the web app, then the phon
 **Definition of done for every server pull request** (there is no screen to look at yet, so we prove it another way):
 
 1. `pnpm format` and `pnpm check` pass.
-2. Automated tests cover the rules in the slice (money, tax, state changes, permission checks, error codes). The test setup comes in Phase 0.
+2. Automated tests cover the rules in the slice (money, tax, state changes, permission checks, error codes). The test setup (Vitest) comes in Phase 0.
 3. A request file `docs/api/<module>.http` has a working example call for each new endpoint, so Vijay can try it by hand.
 4. Every state change writes an audit row (where the plan asks) and emits its live event inside the same transaction.
 5. The matching function is added to `packages/api-client` and the schemas to `packages/shared` in the same pull request, so the web and phone apps get typed calls from the first day.
 6. New settings are in `loadEnv()` and `.env.example`. `docs/BUILD-NOTES.md` lists any new live event.
 
 **Rules that never bend** (from `CLAUDE.md`): money in paise, quantities in thousandths, tax in basis points, times in UTC, UUID ids, `createdAt`/`updatedAt`/`deletedAt` on every table, `branchId` on branch data, ORM only, build only what is marked V1.
+
+**Review loop** (decided). Vijay reviews and comments on GitHub. Before starting any new item, and at the start of every session, Claude checks every open pull request for new comments and requested changes, and fixes them as new commits on that pull request's own branch, then pushes and summarises what changed for each comment. While a pull request waits for review, the next item may be built on top of it (one deep only): its pull request uses the waiting branch as its base, and is retargeted to `develop` once the first one is merged. Reading comments needs the GitHub command line tool signed in (see `savora-git-workflow`), or Vijay pasting the comments.
+
+**Merge order for the first three pull requests:** skills (`chore/add-claude-skills`), then this plan (`docs/build-plan`), then `chore/prettier-print-width-80`, because the last one reformats every file that exists.
 
 ## 2. The order, at a glance
 
@@ -32,13 +36,14 @@ The server phases follow the build order in `CLAUDE.md`: schema, sign-in and set
 
 ## 3. Phase 0: ground work (before any feature)
 
-| #   | Branch                           | What                                                                                                                                                                            | Size |
-| --- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 0.1 | `chore/add-claude-skills`        | The skills pull request that is already open. Merge it first.                                                                                                                   | done |
-| 0.2 | `chore/test-setup`               | Vitest in the workspace, a `pnpm test` script, CI runs it, one sample test.                                                                                                     | S    |
-| 0.3 | `feature/shared-money-and-tax`   | In `packages/shared`: paise, thousandths and basis-point helpers, GST split into CGST and SGST, tax-inclusive and tax-exclusive prices, round-off, bill totals. Heavily tested. | M    |
-| 0.4 | `feature/shared-base`            | Permission keys, order and status unions, live event types, error codes, id and UTC time helpers, the i18n scaffold (English file and a `t()` helper).                          | M    |
-| 0.5 | `chore/ci-develop-and-templates` | CI also runs on pushes to `develop`, `CODEOWNERS`, and `docs/api/` folder with the `.http` convention.                                                                          | S    |
+| #   | Branch                           | What                                                                                                                                                                                                                                | Size |
+| --- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 0.1 | `chore/add-claude-skills`        | The skills pull request that is already open. Merge it first.                                                                                                                                                                       | done |
+| 0.2 | `chore/prettier-print-width-80`  | Decided (D1). Prettier `printWidth` 80, reformat the files that exist, and remove the `// prettier-ignore` workaround from the skills and the template. Done last of the three docs and skills pull requests, once they are merged. | S    |
+| 0.3 | `chore/test-setup`               | Vitest in the workspace, a `pnpm test` script, CI runs it, one sample test.                                                                                                                                                         | S    |
+| 0.4 | `feature/shared-money-and-tax`   | In `packages/shared`: paise, thousandths and basis-point helpers, GST split into CGST and SGST, tax-inclusive and tax-exclusive prices, round-off, bill totals. Heavily tested.                                                     | M    |
+| 0.5 | `feature/shared-base`            | Permission keys, order and status unions, live event types, error codes, id and UTC time helpers, the i18n scaffold (English file and a `t()` helper).                                                                              | M    |
+| 0.6 | `chore/ci-develop-and-templates` | CI also runs on pushes to `develop`, `CODEOWNERS`, and `docs/api/` folder with the `.http` convention.                                                                                                                              | S    |
 
 Money and tax come first because every module depends on them and a mistake there is expensive.
 
@@ -195,16 +200,16 @@ I recommend B, but A is also fine. The pull request list does not change, only w
 
 | #   | Question                                                                                                    | Needed by     | Proposal                                                                                          |
 | --- | ----------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
-| D1  | Prettier `printWidth` 100 or 80? At 100, vertical destructuring needs `// prettier-ignore`.                 | 0.2           | 80, as its own small pull request, before much code exists.                                       |
-| D2  | Test framework.                                                                                             | 0.2           | Vitest.                                                                                           |
-| D3  | Error body shape: `{ error: { code, message } }`, with clients translating `code`.                          | 1.2           | Yes, because there are 9 languages.                                                               |
+| D1  | ~~Prettier `printWidth` 100 or 80?~~                                                                        | 0.2           | **Decided: 80.**                                                                                  |
+| D2  | ~~Test framework.~~                                                                                         | 0.3           | **Decided: Vitest.**                                                                              |
+| D3  | ~~Error body shape `{ error: { code, message } }`.~~                                                        | 1.2           | **Decided: yes.**                                                                                 |
 | D4  | Money columns: `Int` (largest about ₹2 crore per value) or `BigInt`.                                        | 1.1           | `Int` for prices, `BigInt` only for report sums if needed.                                        |
 | D5  | Sign-in details: PIN length, JWT lifetime, refresh or sign in again.                                        | 1.4           | 4 to 6 digit PIN, 12 hour JWT (one shift), no refresh token.                                      |
 | D6  | Client-made UUIDs for orders so offline phones can resend safely.                                           | 4.1           | Yes, the server accepts a client id and ignores a repeat.                                         |
 | D7  | WhatsApp bill: a `wa.me` link the cashier taps (free), or the WhatsApp Business API (paid, automatic).      | 6.3           | `wa.me` link for V1.                                                                              |
 | D8  | Libraries: ESC/POS printing, Excel (import and export), PDF (reports and payslips).                         | 6.1, 2.6, 9.6 | Chosen at the start of each phase, after a short check that they run on the mini PC Docker image. |
 | D9  | Financial year for GST numbering: April to March.                                                           | 1.6           | Yes.                                                                                              |
-| D10 | One pull request at a time, or allow one pull request stacked on another that is waiting for review.        | now           | Allow stacking one deep, so work does not stop while you review. Retarget after the first merges. |
+| D10 | ~~Stacked pull requests.~~                                                                                  | now           | **Decided: yes, one deep, with the review loop in section 1.**                                    |
 | D11 | Multi-branch sync stays out of V1, but `SyncOutbox` rows are written from Phase 1 so nothing is lost later. | 1.1           | Yes.                                                                                              |
 
 ## 9. Risks to watch
@@ -218,8 +223,8 @@ I recommend B, but A is also fine. The pull request list does not change, only w
 
 ## 10. What happens next
 
-1. Vijay reads this plan, answers section 7 (A or B) and the decisions in section 8 that are marked "now" or 0.2.
+1. Vijay answers section 7 (A or B). D1, D2, D3 and D10 are decided.
 2. Merge the skills pull request (0.1) and this plan.
-3. Start 0.2 `chore/test-setup`, then 0.3 `feature/shared-money-and-tax`.
+3. Start 0.2 `chore/prettier-print-width-80`, then 0.3 `chore/test-setup`, then 0.4 `feature/shared-money-and-tax`.
 
 After each merge we tick the item off here, so this file always shows where we are.
