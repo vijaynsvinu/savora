@@ -23,6 +23,7 @@ Savora is a local-first restaurant management app for a food hotel (no accommoda
 - **Languages:** 9 languages, with UI strings in files and menu item names in a translations table.
 - **Real time:** every device sees every change at once, like a chat app, with no refresh. It keeps working on the restaurant Wi-Fi when the internet is down.
 - **Design:** the clean look of the clickable prototype. The screens, flows and design rules are in the repository’s [docs folder](https://github.com/vijaynsvinu/savora/tree/main/docs).
+- **Version 1 scope:** everything in the approved prototype is in version 1, including tables, captain orders, tokens, the kitchen screen and customer points (confirmed on Dec 22, 2026).
 
 ## Architecture
 
@@ -49,7 +50,10 @@ Savora is a local-first restaurant management app for a food hotel (no accommoda
 12. **\[V1\] Tables:** a floor plan by area with seats per table (like “3 of 4”), status colours (free, ordering, eating, food ready, wants bill, late), search by table, guest or captain, and moving a party to another table.
 13. **\[V1\] Captain orders:** captains take table orders on their phones, searching dishes by name or code, and each order reaches the kitchen and the table’s bill at once.
 14. **\[V1\] Tokens:** token numbers restart each day from a set number, with pay first or pay after eating, and a customer token screen that shows numbers as they become ready.
-15. **\[Later\] Swiggy and Zomato orders:** online orders with their own prices.
+15. **\[V1\] Customer and points:** the cashier can add a customer’s phone to a bill; the bill then shows their name, visit count, points balance and usual dish, and the bill earns points.
+16. **\[V1\] WhatsApp bill:** after payment, the bill can be printed, sent on WhatsApp to the customer, or both.
+17. **\[V1\] Bills today:** a list of today’s bills to search, reprint or open.
+18. **\[Later\] Swiggy and Zomato orders:** online orders with their own prices.
 
 ## Module 2: Menu
 
@@ -86,7 +90,7 @@ Savora is a local-first restaurant management app for a food hotel (no accommoda
 5. **\[V1\] Suppliers:** contacts, items supplied, past rates and amounts owed.
 6. **\[V1\] Wastage:** spoiled or expired stock recorded with a reason.
 7. **\[V1\] Physical count:** compared with the system’s figure, with the difference shown.
-8. **\[V1\] Low-stock alerts:** a list of items under their minimum, ready to become a purchase order.
+8. **\[V1\] Low-stock alerts:** a list of items under their minimum, ready to become a purchase order. On the phone: market buys entered from a bill photo, wastage, the evening stock count, and the low-stock list to tick off.
 9. **\[V1\] Costing:** food cost and margin per dish.
 10. **\[Later\] Prepared items:** batches like gravy or dough made from raw stock and used by dishes.
 11. **\[Later\] Branch transfers:** moving stock between branches.
@@ -103,6 +107,7 @@ Savora is a local-first restaurant management app for a food hotel (no accommoda
 8. **\[V1\] Advances:** recorded and recovered from the next salary.
 9. **\[V1\] Payslips:** printed or shared on WhatsApp, in the layout set in Settings, Payslip design.
 10. **\[V1\] Activity log:** who billed, discounted or cancelled what.
+11. **\[V1\] Staff phone app:** check in with a selfie, my attendance, apply for leave and my payslips, plus approvals for managers (leave, attendance fixes and advances).
 
 ## Module 6: Expenses and reports
 
@@ -134,6 +139,20 @@ Savora is a local-first restaurant management app for a food hotel (no accommoda
 13. **\[V1\] Remote access:** set up the Cloudflare Tunnel from a screen.
 14. **\[V1\] Updates:** check for and install new versions, with a backup taken first.
 15. **\[Later\] Branches:** add branches, pick a main branch, sync menus and prices down, and send sales and stock up for combined reports.
+
+## Everyday screens
+
+Screens that every module uses, all in the approved prototype.
+
+1. **\[V1\] Sign in:** a PIN pad with staff names at the counter, a password for the owner, and sign in with a PIN on phones.
+2. **\[V1\] First-run setup:** step by step, from the restaurant’s details, tax and bills, and the printers found on the PC and Wi-Fi, to service style, the staff who use the counter, and a menu from a template, an Excel sheet or a sample menu.
+3. **\[V1\] Start of shift:** opening cash counted before the first bill.
+4. **\[V1\] Printed bill and KOT:** layouts for 58 and 80 mm paper.
+5. **\[V1\] Notifications:** one list on computers and the owner’s phone, filtered by kitchen, stock, system and staff, with unread marks.
+6. **\[V1\] Search and commands:** Ctrl K jumps to any screen or record; there is no search box in the top bar.
+7. **\[V1\] Phone pairing:** scan the QR code from Settings, confirm, then sign in.
+8. **\[V1\] Offline on phones:** when the Wi-Fi drops, captains keep taking orders, which wait on the phone and go to the kitchen once the connection is back.
+9. **\[V1\] Empty, loading and error states:** each says why and offers the next step.
 
 ## Multi-branch design
 
@@ -196,21 +215,23 @@ Every item has at least one variant (“Regular” when it has no sizes), so pri
 
 An order is the working cart; a bill is the final numbered invoice. A paid bill is never edited or deleted: a mistake is cancelled (keeping its number and a reason) and a new bill is issued, so GST invoice numbers stay unique and in order within each financial year.
 
-| Table           | Key fields                                                                                                                                                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| DiningArea      | branchId, name (like Main hall), sortOrder                                                                                                                                                                               |
-| DiningTable     | areaId, label, seats, shape, x, y, width, height (in plan units, not pixels), status (free, ordering, eating, food ready, wants bill, late), currentOrderId                                                              |
-| Order           | branchId, orderType (table, token, parcel, delivery), status (open, held, billed, cancelled), tableId, guests, tokenNo, tokenKind (eat here, parcel), customerName, customerPhone, deliveryAddress, shiftId, createdById |
-| OrderLine       | orderId, variantId, quantity, sentQuantity, note, status, cancelReason; snapshot of item name, unit price and tax rate                                                                                                   |
-| OrderLineAddon  | lineId, addonId, quantity; snapshot of name and price                                                                                                                                                                    |
-| OrderLineChoice | lineId, comboChoiceOptionId; snapshot of name and extra price (the options picked for a combo)                                                                                                                           |
-| Kot, KotLine    | orderId, stationId, kotNo, type (new, additional, cancel), lane (new, cooking, ready, picked up), printedAt, startedAt, readyAt, pickedUpAt; links to lines, each with a done mark                                       |
-| Bill            | orderId, branchId, billNo, subtotal, discount, CGST, SGST, roundOff, total, status, printCount                                                                                                                           |
-| BillDiscount    | billId, optional lineId, type (percent, flat), value, amount, reason, approvedById                                                                                                                                       |
-| Payment         | billId, method (cash, UPI, card), amount, tendered, reference                                                                                                                                                            |
-| NumberSequence  | branchId, series (bill, KOT, token), financialYear or day, lastNumber; increased in the bill’s transaction                                                                                                               |
-| Shift           | branchId, openedBy, closedBy, openingCash, expectedCash, countedCash                                                                                                                                                     |
-| AuditLog        | entity, entityId, action, userId, reason, before and after JSON                                                                                                                                                          |
+| Table           | Key fields                                                                                                                                                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| DiningArea      | branchId, name (like Main hall), sortOrder                                                                                                                                                                                           |
+| DiningTable     | areaId, label, seats, shape, x, y, width, height (in plan units, not pixels), status (free, ordering, eating, food ready, wants bill, late), currentOrderId                                                                          |
+| Customer        | phone (unique), name, visitCount, pointsBalance, lastVisitAt                                                                                                                                                                         |
+| CustomerPoints  | customerId, billId, points (plus when earned, minus when used), reason                                                                                                                                                               |
+| Order           | branchId, orderType (table, token, parcel, delivery), status (open, held, billed, cancelled), tableId, guests, tokenNo, tokenKind (eat here, parcel), customerId, customerName, customerPhone, deliveryAddress, shiftId, createdById |
+| OrderLine       | orderId, variantId, quantity, sentQuantity, note, status, cancelReason; snapshot of item name, unit price and tax rate                                                                                                               |
+| OrderLineAddon  | lineId, addonId, quantity; snapshot of name and price                                                                                                                                                                                |
+| OrderLineChoice | lineId, comboChoiceOptionId; snapshot of name and extra price (the options picked for a combo)                                                                                                                                       |
+| Kot, KotLine    | orderId, stationId, kotNo, type (new, additional, cancel), lane (new, cooking, ready, picked up), printedAt, startedAt, readyAt, pickedUpAt; links to lines, each with a done mark                                                   |
+| Bill            | orderId, branchId, billNo, subtotal, discount, CGST, SGST, roundOff, total, status, printCount, sentOnWhatsAppAt                                                                                                                     |
+| BillDiscount    | billId, optional lineId, type (percent, flat), value, amount, reason, approvedById                                                                                                                                                   |
+| Payment         | billId, method (cash, UPI, card), amount, tendered, reference                                                                                                                                                                        |
+| NumberSequence  | branchId, series (bill, KOT, token), financialYear or day, lastNumber; increased in the bill’s transaction                                                                                                                           |
+| Shift           | branchId, openedBy, closedBy, openingCash, expectedCash, countedCash                                                                                                                                                                 |
+| AuditLog        | entity, entityId, action, userId, reason, before and after JSON                                                                                                                                                                      |
 
 ### Inventory
 
@@ -254,9 +275,10 @@ The cash book is a report built from payments, expenses and shifts, with no tabl
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ExpenseCategory, Expense | branchId, category, amount, date, method, billPhoto, notes, source link (payroll or supplier payment)                                                                                                                                                            |
 | RecurringExpense         | category, amount, dayOfMonth, isActive                                                                                                                                                                                                                           |
-| Setting                  | optional branchId (none = business default), key, JSON value; keys include service style and token options, bill design, payslip design, theme, payroll.dayBasis                                                                                                 |
+| Setting                  | optional branchId (none = business default), key, JSON value; keys include service style and token options, bill design, payslip design, theme, customer points rules, payroll.dayBasis                                                                          |
 | Printer                  | branchId, name, connection (USB, network), address, paperWidth                                                                                                                                                                                                   |
 | Device                   | branchId, name, platform, tokenHash, status (pending, approved, blocked), lastSeenAt                                                                                                                                                                             |
+| Notification             | branchId, optional staffId (none = everyone with the right role), kind (kitchen, stock, system, staff), title, body, link, readAt                                                                                                                                |
 | Event                    | seq (always increasing), branchId, type (like kot.created), entity, entityId, payload JSON, deviceId, userId; written in each change’s transaction and pushed to every connected device; a device that reconnects asks for every event after the last seq it saw |
 | SyncOutbox               | table name, rowId, operation, timestamp; written in each change’s transaction for later branch sync                                                                                                                                                              |
 
@@ -415,6 +437,9 @@ erDiagram
     ORDER_LINE |o--o{ BILL_DISCOUNT : "optional line"
     BILL ||--|{ PAYMENT : "paid by"
     BRANCH ||--o{ NUMBER_SEQUENCE : numbers
+    CUSTOMER |o--o{ ORDER : "orders"
+    CUSTOMER ||--o{ CUSTOMER_POINTS : earns
+    BILL |o--o{ CUSTOMER_POINTS : "gives"
 
     SHIFT {
         uuid branchId FK
@@ -452,6 +477,7 @@ erDiagram
         int guests
         int tokenNo
         string tokenKind "eathere, parcel"
+        uuid customerId FK "nullable"
         string customerName
         string customerPhone
         string deliveryAddress
@@ -511,6 +537,7 @@ erDiagram
         string status "paid, cancelled"
         string cancelReason
         int printCount
+        datetime sentOnWhatsAppAt
     }
     BILL_DISCOUNT {
         uuid billId FK
@@ -533,6 +560,19 @@ erDiagram
         string series "bill, kot, token"
         string financialYear
         int lastNumber
+    }
+    CUSTOMER {
+        string phone "unique"
+        string name
+        int visitCount
+        int pointsBalance
+        datetime lastVisitAt
+    }
+    CUSTOMER_POINTS {
+        uuid customerId FK
+        uuid billId FK "nullable"
+        int points "plus earned, minus used"
+        string reason
     }
 ```
 
@@ -777,6 +817,8 @@ erDiagram
     BRANCH ||--o{ DEVICE : approves
     BRANCH ||--o{ EVENT : logs
     DEVICE |o--o{ EVENT : sends
+    BRANCH ||--o{ NOTIFICATION : raises
+    STAFF |o--o{ NOTIFICATION : receives
 
     EXPENSE_CATEGORY {
         string name
@@ -821,6 +863,15 @@ erDiagram
         json payload
         uuid deviceId FK "nullable"
         uuid userId FK "nullable"
+    }
+    NOTIFICATION {
+        uuid branchId FK
+        uuid staffId FK "nullable"
+        string kind "kitchen, stock, system, staff"
+        string title
+        string body
+        string link
+        datetime readAt
     }
 ```
 

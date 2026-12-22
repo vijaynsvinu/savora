@@ -2,6 +2,10 @@
 
 Rules Vijay set while reviewing the designs (Dec 20 to 22, 2026). The prototype in [prototype/](prototype/) shows each of them; [BUILD-NOTES.md](BUILD-NOTES.md) has the exact sizes and flows.
 
+## Version 1 scope
+
+Everything in the approved prototype is version 1, including tables, captain orders, tokens, the kitchen screen, and customer points with a WhatsApp bill (Vijay confirmed this on Dec 22, 2026).
+
 ## Chosen design for each screen
 
 | Screen                | Chosen design                                                                 |
