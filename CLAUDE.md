@@ -9,6 +9,7 @@ Savora is a local-first restaurant management app for an Indian restaurant (a fo
 - [docs/decisions.md](docs/decisions.md): the design chosen for each screen and the rules Vijay set. Follow them exactly.
 - [docs/design-system.md](docs/design-system.md): colours, type scale and weights, corners, borders, shadow, icons, motion and screen widths. Every value is in `packages/tokens`.
 - [docs/prototype/restaurant-app-prototype.html](docs/prototype/restaurant-app-prototype.html): the clickable prototype, the source of truth for how each screen looks. Its source files are in `docs/prototype/source/`. Screen ids such as `f-bill` in the build notes match the prototype.
+- [docs/specs/](docs/specs/README.md): one spec per V1 feature, with a flow diagram (what the person and the app do, with every choice and error) and a data flow diagram (screen, API, service, tables, live event, other screens), plus the API, data, permissions, edge cases and a "Done when" test list. **Read the feature's spec before you write its code.**
 
 ## Stack and layout
 
@@ -32,6 +33,7 @@ pnpm workspaces with Turborepo. Node and pnpm versions are pinned (`.nvmrc`, `pa
 
 ## Rules
 
+- **Specs first.** Before coding a feature, read its spec in `docs/specs/` and follow it: its flows, routes, schema names, events, permissions, edge cases and "Done when" list (each line becomes a test). If the code has to differ, or the spec is missing something, update the spec and both of its diagrams in the same pull request. If the spec lists an open question the feature needs, ask Vijay instead of guessing, and record the answer in `docs/decisions.md`. A new feature gets a spec (from `docs/specs/_template.md`) before its code.
 - Money in paise (integers), quantities in thousandths of a base unit, tax rates in basis points, times in UTC. UUID ids; `createdAt`, `updatedAt`, `deletedAt` on every table; `branchId` on branch data. ORM only, no SQLite-only SQL in app code (the plan keeps a Postgres move easy).
 - Real time like a chat app: every change is sent over Socket.IO so other devices update without a refresh.
 - Follow the look and spacing in BUILD-NOTES and the rules in decisions.md: no search in the top bar (search icon on each list's heading row), phone view as approved, desktop fits 1280 x 620, one back button style, no visible scrollbars, billing's bill panel always in view.

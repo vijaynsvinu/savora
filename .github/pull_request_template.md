@@ -38,3 +38,4 @@
 - [ ] `pnpm check` passes (lint, typecheck, build, test)
 - [ ] Money in paise, quantities in thousandths, tax in basis points, times in UTC
 - [ ] No secrets, `.env` or generated files committed
+- [ ] Spec followed and diagram updated (`docs/specs/<feature>.md`: flow and data flow diagrams match what this PR does)
