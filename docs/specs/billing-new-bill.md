@@ -1,0 +1,333 @@
+# New bill and adding dishes
+
+| Key        | Value                                                                                                                                                             |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Billing (feature plan, Module 1, items 1, 3 and 4; combos from Module 2, item 10)                                                                                 |
+| Build plan | 4.1 `feature/orders-core`                                                                                                                                         |
+| Screens    | Counter `f-bill`, dish picker dialogs `menu-picker` and `menu-picker-phone`, phone bill `bill-phone`                                                              |
+| Depends on | [Sign in](everyday-sign-in.md), [Start of shift](billing-shift-and-day-close.md), [Menu](menu-items-and-categories.md), [Floor plan](tables-floor-plan-editor.md) |
+| Status     | Not built                                                                                                                                                         |
+
+## What it does
+
+Every sale starts with one New bill button. The cashier picks what kind of
+bill it is (table, token, parcel or delivery), then adds dishes by quick key,
+number key or search. The bill updates on every screen at once, and its
+totals are worked out by the same shared helper on the server and the screen.
+
+## User flow
+
+Starts from BUILD-NOTES "Flow: New bill and payment", first half, with the branches it leaves out.
+
+```mermaid
+flowchart TD
+  n0[["Billing, counter (f-bill)"]]
+  n1["Tap New bill, or press F1"]
+  n0 --> n1
+  s1{"Shift open?"}
+  n1 --> s1
+  s2[["Start of shift (common-shift)"]]
+  s1 -->|No| s2
+  s2 --> n2
+  n2{"What kind of bill?"}
+  s1 -->|Yes| n2
+  n3["Search or pick a free table"]
+  n2 -->|Table| n3
+  t1{"Table already has a bill?"}
+  n3 --> t1
+  t2["App: Opens that bill instead"]
+  t1 -->|Yes| t2
+  n4["Set the number of guests"]
+  t1 -->|No| n4
+  n5["App: Next token number is given"]
+  n2 -->|Token| n5
+  n6["App: Token given, marked parcel"]
+  n2 -->|Parcel| n6
+  n7["Type phone, name and address"]
+  n2 -->|Delivery| n7
+  n8["App: The new bill opens on the right, and in open bills on every device"]
+  n4 --> n8
+  n5 --> n8
+  n6 --> n8
+  n7 --> n8
+  t2 --> n9
+  n8 --> n9
+  n9["Add dishes: quick key, number key 1 to 0, or search by name or code"]
+  o1{"Sizes, add-ons or combo choices?"}
+  n9 --> o1
+  o2["Pick them in the dialog"]
+  o1 -->|Yes| o2
+  q1{"Dish sold out or bill closed elsewhere?"}
+  o2 --> q1
+  o1 -->|No| q1
+  q2["App: Refuses and says why (sold out, or paid on Counter 2)"]
+  q1 -->|Yes| q2
+  q3["App: Line added with an amber not sent dot, totals update everywhere"]
+  q1 -->|No| q3
+  q4["Change quantity with minus, plus or a typed number, add a note"]
+  q3 --> q4
+  q5(["Next: Send to kitchen, or Take payment"])
+  q4 --> q5
+```
+
+1. Tap **New bill** (or press F1) on the counter.
+2. Pick the kind of bill:
+   - **Table:** search or pick a free table, then set the number of guests.
+   - **Token:** the next token number is given, marked "eat here".
+   - **Parcel:** the next token number is given, marked "parcel".
+   - **Delivery:** type the customer's phone, name and address.
+3. The new bill opens in the bill panel on the right, and in the open bills
+   strip along the top.
+4. Add dishes: tap a tile, press a quick key 1 to 0, pick a category tab, or
+   search by name or short code. A dish with sizes, add-ons or combo choices
+   opens a small dialog to pick them.
+5. Change a line's quantity with − and +, or type a number (1 to 999) in the
+   box between them. − at 1 takes an unsent line off. Add a note to a line.
+6. Lines not yet sent to the kitchen show an amber dot and "not sent", and
+   **Send to kitchen** shows how many items are waiting (see
+   [KOT creation](kitchen-kot-creation-and-routing.md)).
+
+## Data flow
+
+### Open a new bill
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor P as Cashier
+  participant UI as Counter (f-bill)
+  participant API as POST /api/v1/orders
+  participant SVC as orders.service
+  participant DB as SQLite (Prisma)
+  participant RT as Socket.IO
+  participant O as Other counters, captain phones, Tables, owner phone
+  P->>UI: New bill, picks Table T4 and 3 guests
+  UI->>UI: Makes the order id (a UUID) on the device
+  UI->>API: createOrderBodySchema (id, orderType, tableId, guests)
+  API->>SVC: createOrder(staff, body)
+  SVC->>DB: Read the open Shift, the table and its currentOrderId
+  alt No open shift
+    SVC-->>UI: 409 shift.not_open, screen opens Start of shift
+  else Table already has an open order
+    SVC-->>UI: 409 table.occupied, screen opens that order instead
+  else Order id already saved (a resend)
+    SVC-->>UI: 200 the saved IOrder, nothing new is written
+  end
+  SVC->>DB: Transaction: Order, DiningTable (currentOrderId, status ordering), NumberSequence for a token, AuditLog, Event, SyncOutbox
+  DB-->>SVC: Saved
+  SVC-->>UI: 201 IOrder
+  SVC-)RT: After commit: bill.created, table.seated
+  RT-)O: The bill shows in open bills, the table turns sage (ordering)
+```
+
+### Add a dish or change a line
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor P as Cashier
+  participant UI as Counter (f-bill)
+  participant API as POST /api/v1/orders/:orderId/lines
+  participant SVC as orders.service
+  participant DB as SQLite (Prisma)
+  participant RT as Socket.IO
+  participant O as Other screens with this bill open
+  P->>UI: Taps Masala dosa
+  UI->>UI: Shows the line at once, marked as saving
+  UI->>API: addOrderLineBodySchema (lineId, variantId, quantity, note, addons, choices)
+  API->>SVC: addOrderLine(staff, orderId, body)
+  SVC->>DB: Read Order, ItemVariant, PriceOverride, BranchItem, TaxRate
+  alt Order is billed or cancelled
+    SVC-->>UI: 409 order.closed, screen shows who closed it
+  else Dish is sold out or hidden
+    SVC-->>UI: 409 dish.unavailable
+  end
+  SVC->>SVC: Snapshot name, unit price for this order type, tax rate
+  SVC->>SVC: calculateBillTotals from packages/shared
+  SVC->>DB: Transaction: OrderLine (+ OrderLineAddon, OrderLineChoice), AuditLog, Event
+  SVC-->>UI: 201 IOrder with new totals
+  SVC-)RT: After commit: bill.item_added
+  RT-)O: The line and totals appear in place
+```
+
+Changing a quantity or note (`PATCH .../lines/:lineId`) and removing an unsent
+line (`DELETE .../lines/:lineId`) follow the same path and send
+`bill.item_changed`.
+
+## API
+
+| Method | Path                               | Permission    | Body                        | Answer           |
+| ------ | ---------------------------------- | ------------- | --------------------------- | ---------------- |
+| POST   | `/orders`                          | `bill.create` | `createOrderBodySchema`     | `201 IOrder`     |
+| GET    | `/orders/:orderId`                 | `bill.create` | none                        | `IOrder`         |
+| POST   | `/orders/:orderId/lines`           | `bill.edit`   | `addOrderLineBodySchema`    | `201 IOrder`     |
+| PATCH  | `/orders/:orderId/lines/:lineId`   | `bill.edit`   | `updateOrderLineBodySchema` | `IOrder`         |
+| DELETE | `/orders/:orderId/lines/:lineId`   | `bill.edit`   | none                        | `IOrder`         |
+| GET    | `/menu/catalogue?orderType=parcel` | `menu.view`   | none                        | `IMenuCatalogue` |
+
+The catalogue route belongs to the [menu spec](menu-items-and-categories.md);
+billing reads it to draw tiles, quick keys and prices for the order type.
+
+```ts
+// packages/shared
+createOrderBodySchema = z.object({
+  id: z.uuid(), // made on the device, so a resend is safe (D6)
+  orderType: orderTypeSchema, // table, token, parcel, delivery
+  tableId: z.uuid().optional(), // table only
+  guests: z.number().int().min(1).max(99).optional(), // table only
+  customerPhone: z.string().optional(), // delivery: required
+  customerName: z.string().optional(), // delivery: required
+  deliveryAddress: z.string().optional(), // delivery: required
+});
+
+addOrderLineBodySchema = z.object({
+  lineId: z.uuid(), // made on the device
+  variantId: z.uuid(),
+  quantity: z.number().int().min(1).max(999),
+  note: z.string().max(200).optional(),
+  addons: z.array(
+    z.object({ addonId: z.uuid(), quantity: z.number().int().min(1) }),
+  ),
+  choices: z.array(z.uuid()), // ComboChoiceOption ids
+});
+
+updateOrderLineBodySchema = z.object({
+  quantity: z.number().int().min(1).max(999).optional(),
+  note: z.string().max(200).nullable().optional(),
+});
+
+interface IOrder {
+  id: string;
+  orderType: TOrderType;
+  status: TOrderStatus; // open, held, billed, cancelled
+  table: { id: string; label: string } | null;
+  guests: number | null;
+  tokenNo: number | null;
+  tokenKind: TTokenKind | null; // eat_here, parcel
+  customer: IOrderCustomer | null; // see billing-customers-and-points
+  deliveryAddress: string | null;
+  lines: IOrderLine[];
+  discounts: IOrderDiscount[]; // see billing-discounts
+  totals: IBillTotals; // from calculateBillTotals
+  unsentCount: number; // items waiting for Send to kitchen
+  createdBy: { id: string; name: string };
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface IOrderLine {
+  id: string;
+  variantId: string;
+  itemName: string; // snapshot, with the variant name ("Dosa, Ghee")
+  unitPricePaise: number; // snapshot, add-ons and combo extras included
+  taxRateBp: number; // snapshot
+  quantity: number;
+  sentQuantity: number;
+  note: string | null;
+  status: 'active' | 'cancelled';
+  addons: { name: string; quantity: number; pricePaise: number }[];
+  choices: { name: string; extraPricePaise: number }[];
+}
+```
+
+## Data
+
+| Table                                                  | Reads or writes | What changes                                                    |
+| ------------------------------------------------------ | --------------- | --------------------------------------------------------------- |
+| Order                                                  | writes          | New row; `updatedAt` on every line change                       |
+| OrderLine, OrderLineAddon, OrderLineChoice             | writes          | New lines with name, price and tax snapshots                    |
+| DiningTable                                            | writes          | `currentOrderId` and status `ordering` (table bills)            |
+| NumberSequence                                         | writes          | `token` series, period = business date (token and parcel bills) |
+| Shift                                                  | reads           | The open shift; its id goes on the order                        |
+| ItemVariant, MenuItem, TaxRate                         | reads           | Name, price, tax rate                                           |
+| PriceOverride, BranchItem                              | reads           | Price for this branch and order type; sold out or hidden        |
+| AddonGroup, Addon, ComboChoiceGroup, ComboChoiceOption | reads           | Check the picks are allowed (min and max)                       |
+| AuditLog, Event, SyncOutbox                            | writes          | One each per change, in the same transaction                    |
+
+## Live events
+
+| Event               | Sent when                                                | Screens that update                                    |
+| ------------------- | -------------------------------------------------------- | ------------------------------------------------------ |
+| `bill.created`      | A new order is saved                                     | Open bills strip, owner today, captain phones (tables) |
+| `table.seated`      | A table bill is opened                                   | Tables floor plan and list, New bill table picker      |
+| `bill.item_added`   | A line is added                                          | The bill wherever it is open, open bills amount        |
+| `bill.item_changed` | A quantity or note changes, or an unsent line is removed | Same as above                                          |
+
+Every payload is the whole `IOrder`, so screens replace the bill in place.
+
+## Permissions
+
+- `bill.create` opens a bill; `bill.edit` adds and changes lines. Captains
+  use the same routes from the phone (see
+  [captain orders](tables-captain-orders.md)).
+- Without `bill.create` the New bill button is hidden.
+
+## Rules and edge cases
+
+- **Prices:** the unit price is the branch and order-type `PriceOverride` if
+  there is one, else the variant price, plus add-ons and combo extras. It is
+  copied onto the line, so later menu changes never alter this bill.
+- **Totals:** always `calculateBillTotals` from `packages/shared`, with the
+  price mode (with or without tax) and round-off from the tax settings. The
+  screen shows its own preview with the same helper, then takes the server's
+  answer.
+- **Same dish again:** tapping a dish that already has an unsent line with the
+  same variant, add-ons, choices and no note raises that line's quantity
+  instead of adding a new line.
+- **Quantity:** whole dishes, 1 to 999. An empty box goes back to the last
+  number.
+- **Sent lines:** a line's quantity can't go below `sentQuantity` here.
+  Taking a sent dish off is a cancel with a reason (see
+  [KOT creation](kitchen-kot-creation-and-routing.md), cancelled items).
+- **One open order per table.** Opening a table that already has one opens
+  that order.
+- **Token numbers** come from the `token` series, restarting each business
+  day from the first number in Service style. A cancelled order keeps its
+  token number (tokens are not tax invoices).
+- **Two people on one bill:** every route is one small change (add a line,
+  change a quantity), never "save the whole cart", so the server applies
+  changes in the order they arrive and every screen shows the result.
+- **A bill closed elsewhere:** any change to a billed or cancelled order gets
+  `409 order.closed`, and the screen shows "This bill was paid on Counter 2".
+- **Resends:** the order id and line ids are made on the device. A repeat of
+  a saved id answers the saved order and writes nothing (needed for phones
+  that were offline).
+- **Hidden by service style:** the Table choice is hidden when the style is
+  counter and token; Token and Parcel are hidden when it is table service.
+
+## Done when
+
+- [ ] A table, token, parcel and delivery order can each be opened, with the
+      right required fields refused when missing (400).
+- [ ] No open shift gives 409 `shift.not_open`.
+- [ ] A table with an open order gives 409 `table.occupied`.
+- [ ] Token numbers count up per business day from the set first number, with
+      no repeats under 20 orders made at the same moment.
+- [ ] The line snapshot keeps the old price after the menu price changes.
+- [ ] Parcel price overrides apply to parcel orders only.
+- [ ] A sold-out dish gives 409 `dish.unavailable`.
+- [ ] Add-on and combo picks outside the group's min and max are refused.
+- [ ] Totals match `calculateBillTotals` for inclusive and exclusive prices.
+- [ ] Sending the same order id or line id twice saves it once.
+- [ ] A billed order refuses every change with 409 `order.closed`.
+- [ ] Each change writes one AuditLog row and one Event, and a failed change
+      writes neither.
+- [ ] `bill.created`, `table.seated`, `bill.item_added` and
+      `bill.item_changed` reach a second connected device with the full order.
+
+## Open questions
+
+- **Bill number series per order type.** Feature plan item 1 says "each type
+  has its own bill number series", but `NumberSequence` has one `bill`
+  series. Separate series per order type, or one series?
+- **"Takeaway" in the bill header.** BUILD-NOTES shows Dine-in, Takeaway and
+  Parcel in the order type dropdown, but the order types are table, token,
+  parcel and delivery. Is Takeaway the same as Parcel?
+- **Changing the order type** of an open bill (the dropdown in the bill
+  header): which changes are allowed (table to parcel?), and are the line
+  prices worked out again for the new type?
+- **Delivery orders and the kitchen.** BUILD-NOTES sends token, parcel and
+  delivery KOTs after payment, but delivery is often paid on arrival. When
+  does a delivery KOT go?
+- **D6** (client-made ids for safe resends) is still a proposal in the build
+  plan. This spec assumes yes.

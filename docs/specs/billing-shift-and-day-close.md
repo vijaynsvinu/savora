@@ -1,0 +1,237 @@
+# Start of shift and day close
+
+| Key        | Value                                                                                                    |
+| ---------- | -------------------------------------------------------------------------------------------------------- |
+| Module     | Billing (feature plan, Module 1, item 11); Everyday screens item 3                                       |
+| Build plan | 1.7 `feature/settings-and-setup` (opening cash), 4.9 `feature/shifts-and-day-close`                      |
+| Screens    | Start of shift `common-shift`, Day close `common-close`                                                  |
+| Depends on | [Sign in](everyday-sign-in.md), [Payment](billing-payment.md), [Expenses](expenses-add-and-recurring.md) |
+| Status     | Not built                                                                                                |
+
+## What it does
+
+Before the first bill, the cashier confirms the cash in the drawer (one tap
+when it matches last night's count). At the end of the day they count the
+cash by notes, the app shows what should be there (opening cash plus cash
+sales minus cash spent), any difference needs a reason, and the summary goes
+to the owner.
+
+## User flow
+
+```mermaid
+flowchart TD
+  a0["Sign in at the counter"] --> d0{"Shift open?"}
+  d0 -->|Yes| bill[["Billing (f-bill)"]]
+  d0 -->|No| s1[["Start of shift (common-shift)"]]
+  s1 --> d1{"Last night's float is in the drawer?"}
+  d1 -->|Yes| s2["One tap: Yes, the amount is there"]
+  d1 -->|No| s3["Type the amount and what happened"]
+  s3 --> s4["App: The owner is told about the difference"]
+  s2 --> s5["Start shift"]
+  s4 --> s5
+  s5 --> bill
+  bill --> c0[["Day close (common-close)"]]
+  c0 --> d2{"Bills still open or held?"}
+  d2 -->|Yes| c1["App: Lists them, close or cancel them first"]
+  c1 --> bill
+  d2 -->|No| c2["Count each kind of note, coins as one amount"]
+  c2 --> c3["App: Opening plus cash sales minus cash spent = cash there should be"]
+  c3 --> d3{"Counted matches?"}
+  d3 -->|No| c4["Type the reason for the difference"]
+  d3 -->|Yes| c5
+  c4 --> c5["Pick the float to leave, the rest is for the bank"]
+  c5 --> c6["Close the day"]
+  c6 --> e1(["Summary prints if asked and goes to the owner, billing locks until the next shift"])
+```
+
+**Start of shift**
+
+1. After signing in at the counter with no open shift, the screen asks "How
+   much cash is in the drawer? You left ₹4,530 at last night's day close."
+2. Tap **Yes, ₹4,530 is there**, or **No, the amount is different**, then type
+   the amount and what happened. The owner sees the note.
+3. Tap **Start shift**. Billing opens.
+
+**Day close**
+
+1. Billing, **Day close**. The screen names the counter, the date, who is
+   counting and who is checking.
+2. Count each kind of note with − and +; coins go in as one amount. The
+   counted total shows.
+3. The cash check shows opening cash, cash sales, cash spent and "cash there
+   should be". A difference needs a reason to close.
+4. Pick how much to leave in the drawer for tomorrow (₹5,000, ₹3,000 or
+   nothing); the rest shows as "take to the bank".
+5. Tap **Close the day**. The summary (sales, UPI and card, bill count) prints
+   if asked and goes to the owner.
+
+## Data flow
+
+### Open a shift
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor P as Cashier
+  participant UI as Start of shift (common-shift)
+  participant API as POST /api/v1/shifts
+  participant SVC as shifts.service
+  participant DB as SQLite (Prisma)
+  participant RT as Socket.IO
+  participant O as Owner phone, other counters
+  UI->>API: GET /shifts/current (on sign in)
+  API-->>UI: null, plus last close's floatLeftPaise
+  P->>UI: Yes, the amount is there
+  UI->>API: openShiftBodySchema (openingCashPaise, note)
+  API->>SVC: openShift(staff, body)
+  alt A shift is already open
+    SVC-->>UI: 409 shift.already_open, screen goes to billing
+  end
+  SVC->>DB: Transaction: Shift (openedBy, openingCash, expectedCash = openingCash), Notification if the amount differs, AuditLog, Event
+  SVC-->>UI: 201 IShift
+  SVC-)RT: After commit: shift.opened
+  RT-)O: Owner today shows the shift, and the note if any
+```
+
+### Close the day
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor P as Cashier
+  actor C as Checker (manager)
+  participant UI as Day close (common-close)
+  participant API as POST /api/v1/shifts/:shiftId/close
+  participant SVC as shifts.service
+  participant DB as SQLite (Prisma)
+  participant PR as lib/printing
+  participant RT as Socket.IO
+  participant O as Owner phone, counters
+  UI->>API: GET /shifts/:shiftId/summary
+  API-->>UI: opening, cash sales, cash spent, expected, sales by method, bill count
+  P->>UI: Counts notes, picks float, types a reason if different
+  C->>UI: Checks the count
+  UI->>API: closeShiftBodySchema (counts, countedCashPaise, floatLeftPaise, reason, checkedById)
+  API->>SVC: closeShift(staff, shiftId, body)
+  SVC->>DB: Read open and held orders of the branch
+  alt Bills still open or held
+    SVC-->>UI: 409 shift.open_bills with the list
+  else Counted differs and no reason
+    SVC-->>UI: 400 validation.failed
+  end
+  SVC->>DB: Transaction: Shift closed (counted, float, reason, closedBy, closedAt), Notification to the owner, AuditLog, Event
+  SVC-)PR: After commit: print the summary if asked
+  SVC-->>UI: 200 IShiftSummary
+  SVC-)RT: After commit: shift.closed
+  RT-)O: Owner today shows the day closed and the difference
+```
+
+## API
+
+| Method | Path                       | Permission     | Body                   | Answer          |
+| ------ | -------------------------- | -------------- | ---------------------- | --------------- |
+| GET    | `/shifts/current`          | `payment.take` | none                   | `ICurrentShift` |
+| POST   | `/shifts`                  | `payment.take` | `openShiftBodySchema`  | `201 IShift`    |
+| GET    | `/shifts/:shiftId/summary` | `payment.take` | none                   | `IShiftSummary` |
+| POST   | `/shifts/:shiftId/close`   | `payment.take` | `closeShiftBodySchema` | `IShiftSummary` |
+
+```ts
+openShiftBodySchema = z.object({
+  openingCashPaise: z.number().int().min(0),
+  note: z.string().max(300).optional(), // required when it differs from last float
+});
+
+closeShiftBodySchema = z.object({
+  counts: z.array(
+    z.object({ notePaise: z.number().int(), count: z.number().int().min(0) }),
+  ),
+  coinsPaise: z.number().int().min(0),
+  countedCashPaise: z.number().int().min(0), // must equal the counts
+  floatLeftPaise: z.number().int().min(0),
+  reason: z.string().max(300).optional(), // required when counted differs
+  checkedById: z.uuid().optional(),
+  printSummary: z.boolean(),
+});
+
+interface IShiftSummary {
+  shiftId: string;
+  openedAt: string;
+  openedBy: string;
+  openingCashPaise: number;
+  cashSalesPaise: number; // cash payments of paid bills in this shift
+  cashSpentPaise: number; // cash expenses and cash given back on cancels
+  expectedCashPaise: number; // opening + cash sales - cash spent
+  countedCashPaise: number | null;
+  differencePaise: number | null;
+  salesPaise: number;
+  byMethod: { method: TPaymentMethod; amountPaise: number }[];
+  billCount: number;
+  cancelledCount: number;
+}
+```
+
+## Data
+
+| Table                       | Reads or writes | What changes                                                          |
+| --------------------------- | --------------- | --------------------------------------------------------------------- |
+| Shift                       | writes          | Opened, `expectedCashPaise` kept up to date, closed with counted cash |
+| Payment, Bill               | reads           | Cash sales and sales by method                                        |
+| Expense                     | reads           | Cash spent during the shift                                           |
+| Order                       | reads           | Open and held orders block the close                                  |
+| Notification                | writes          | To the owner: opening difference, day closed, closing difference      |
+| AuditLog, Event, SyncOutbox | writes          | One each                                                              |
+
+## Live events
+
+| Event                | Sent when         | Screens that update                              |
+| -------------------- | ----------------- | ------------------------------------------------ |
+| `shift.opened` (new) | A shift starts    | Owner today, other counters (billing unlocks)    |
+| `shift.closed` (new) | The day is closed | Owner today, cash book, counters (billing locks) |
+
+`payment.taken` and `expense.added` move the expected cash on an open Day
+close screen in place.
+
+## Permissions
+
+`payment.take` opens and closes a shift. A checker needs `bill.cancel`
+(manager) to be recorded as checking.
+
+## Rules and edge cases
+
+- **No shift, no bill:** creating an order without an open shift gives 409
+  `shift.not_open` (see [New bill](billing-new-bill.md)).
+- **One open shift per branch** in this spec, shared by every counter.
+- **Expected cash** = opening cash + cash parts of payments − cash expenses −
+  cash given back on cancels, all in paise, worked out from the rows, not
+  only from the running `expectedCashPaise` column.
+- **Counts must add up:** `countedCashPaise` must equal the note counts plus
+  coins, or 400.
+- **Closing with open bills** is refused, so no bill straddles two days.
+- **Offline counter:** opening and closing need the main computer.
+- **Cash book:** each closed shift is one day's line in the
+  [cash book](reports-cash-book.md).
+
+## Done when
+
+- [ ] A second open shift gives 409 `shift.already_open`.
+- [ ] An order without an open shift gives 409 `shift.not_open`.
+- [ ] Expected cash = opening + cash sales − cash expenses − cash refunds.
+- [ ] Close refuses open or held bills (409) and a difference without a
+      reason (400).
+- [ ] Counts that do not add up to the counted total give 400.
+- [ ] Opening with a different amount notifies the owner with the note.
+- [ ] `shift.opened` and `shift.closed` reach the owner phone.
+
+## Open questions
+
+- **One shift per branch or per counter?** The prototype says "Counter 1" on
+  both screens, but `Shift` has no counter or device. With two cash drawers,
+  each needs its own shift.
+- **Missing columns on Shift:** the opening note, the closing reason, the
+  float left in the drawer, who checked, the note counts and `closedAt` (the
+  ERD has `closedAt`, the table list does not). Add them in 4.9?
+- **Business day after midnight:** if the restaurant closes at 1 AM, which
+  date do the day's bills and tokens belong to? This spec takes the shift's
+  opening date. Confirm.
+- **The float choices** (₹5,000, ₹3,000, nothing) are fixed in the
+  prototype; should they be a setting?
