@@ -132,3 +132,9 @@ Everything in the approved prototype is version 1, including tables, captain ord
 48. **`business.changed` is one live event with `kind`** (`business`, `branch` or `tax_rates`), so screens refetch what changed.
 49. **The numbering preview needs `settings.manage`,** like the numbering screen it belongs to. A KOT series that restarts every shift shows 1, because the shift does not exist until billing is built.
 50. **A save of the GST rates must keep at least one rate** (found by the 1.7b review: an empty list would remove every rate in one save). A restaurant that charges no GST keeps a 0% rate, which the menu can point at.
+
+## Fixes from the 1.7b review
+
+51. **Once a bill has a number, the yearly restart of bill numbers cannot be changed** (409 `setting.numbering_locked`). Changing it would start a new series at 1 and repeat numbers already on bills, and a repeated GST invoice number is a legal problem. A prefix, year or digits change is still allowed, because the series carries on. Until billing exists, no bill has a number, so the first setup is free.
+52. **The `discount.limits` setting needs `role.manage` as well as `settings.manage`.** It decides what each role may give away, so a manager must not be able to raise their own limit. The check runs before the version check, so a person who may not save never sees the current value in a 409.
+53. **A signed-in token only works on a device of its own branch,** and the sample data script also refuses when a sample person or role was removed or switched off, because it would bring the known sample login back.
