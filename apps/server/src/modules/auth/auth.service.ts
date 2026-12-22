@@ -11,7 +11,6 @@ import { AppError } from '../../lib/AppError';
 import type { TDb } from '../../lib/db';
 import { signStaffToken } from '../../lib/jwt';
 import { hashSecret, verifySecret } from '../../lib/passwords';
-import { runInTransaction } from '../../lib/transaction';
 
 const staffWithRole = {
   role: { include: { permissions: { where: { deletedAt: null } } } },
@@ -51,43 +50,56 @@ function throwLocked(lockedUntil: Date, now: Date): never {
   );
 }
 
-/** Lets a name try again once its 5 minutes are over. */
-async function clearEndedLock(
-  db: TDb,
-  staff: TStaff,
-  now: Date,
-): Promise<void> {
-  if (staff.pinLockedUntil && staff.pinLockedUntil <= now) {
-    await db.staff.update({
-      where: { id: staff.id },
+/** Locks the name for 5 minutes, then answers that it is locked. */
+async function lockName(db: TDb, staffId: string, now: Date): Promise<never> {
+  const lockedUntil = new Date(now.getTime() + PIN_LOCK_MINUTES * 60_000);
+
+  // Only the first one in sets the time, so tries arriving together do not push it later
+  await db.staff.updateMany({
+    where: { id: staffId, pinLockedUntil: null },
+    data: { pinLockedUntil: lockedUntil },
+  });
+
+  const staff = await db.staff.findUniqueOrThrow({
+    where: { id: staffId },
+    select: { pinLockedUntil: true },
+  });
+
+  return throwLocked(staff.pinLockedUntil ?? lockedUntil, now);
+}
+
+/**
+ * Uses up one of the three tries BEFORE the PIN or password is checked, in one step that cannot be
+ * split. So a hundred guesses sent at the same moment get only three real checks, and the rest are
+ * told the name is locked. Returns which try this is (1, 2 or 3).
+ */
+async function claimTry(db: TDb, staff: TStaff, now: Date): Promise<number> {
+  if (staff.pinLockedUntil && staff.pinLockedUntil > now) {
+    throwLocked(staff.pinLockedUntil, now);
+  }
+
+  // The 5 minutes are over: start counting again
+  if (staff.pinLockedUntil) {
+    await db.staff.updateMany({
+      where: { id: staff.id, pinLockedUntil: { lte: now } },
       data: { failedPinCount: 0, pinLockedUntil: null },
     });
   }
+
+  const { failedPinCount } = await db.staff.update({
+    where: { id: staff.id },
+    data: { failedPinCount: { increment: 1 } },
+    select: { failedPinCount: true },
+  });
+
+  if (failedPinCount > MAX_WRONG_PINS) await lockName(db, staff.id, now);
+
+  return failedPinCount;
 }
 
-/** Counts a wrong try. The third one in a row locks the name for 5 minutes. */
-async function recordWrongTry(
-  db: TDb,
-  staffId: string,
-  now: Date,
-): Promise<Date | null> {
-  return runInTransaction(db, async (tx) => {
-    const { failedPinCount } = await tx.staff.update({
-      where: { id: staffId },
-      data: { failedPinCount: { increment: 1 } },
-    });
-
-    if (failedPinCount < MAX_WRONG_PINS) return null;
-
-    const lockedUntil = new Date(now.getTime() + PIN_LOCK_MINUTES * 60_000);
-
-    await tx.staff.update({
-      where: { id: staffId },
-      data: { failedPinCount: 0, pinLockedUntil: lockedUntil },
-    });
-
-    return lockedUntil;
-  });
+/** After a wrong try: the third one locks the name. */
+async function failTry(db: TDb, staffId: string, now: Date, tryNumber: number) {
+  if (tryNumber >= MAX_WRONG_PINS) await lockName(db, staffId, now);
 }
 
 async function startSession(
@@ -96,12 +108,12 @@ async function startSession(
   staff: TStaff,
   now: Date,
 ): Promise<ISignInResponse> {
-  if (staff.failedPinCount > 0) {
-    await db.staff.update({
-      where: { id: staff.id },
-      data: { failedPinCount: 0, pinLockedUntil: null },
-    });
-  }
+  // A right answer clears the tries. A lock that was set while this check was running stays,
+  // so a right answer cannot undo a lock the guesses just earned.
+  await db.staff.updateMany({
+    where: { id: staff.id, pinLockedUntil: null },
+    data: { failedPinCount: 0 },
+  });
 
   const permissions = staff.role.permissions
     .map((row) => row.permission)
@@ -140,21 +152,14 @@ export async function signInWithPin(
   now: Date = new Date(),
 ): Promise<ISignInResponse> {
   const staff = await findActiveStaff(db, body.staffId);
-
-  if (staff?.pinLockedUntil && staff.pinLockedUntil > now) {
-    throwLocked(staff.pinLockedUntil, now);
-  }
-
-  if (staff) await clearEndedLock(db, staff, now);
+  const tryNumber = staff ? await claimTry(db, staff, now) : 0;
 
   const isCorrect = staff?.pinHash
     ? await verifySecret(body.pin, staff.pinHash)
     : await spendTimeLikeARealCheck(body.pin).then(() => false);
 
   if (!staff || !isCorrect) {
-    const lockedUntil = staff ? await recordWrongTry(db, staff.id, now) : null;
-
-    if (lockedUntil) throwLocked(lockedUntil, now);
+    if (staff) await failTry(db, staff.id, now, tryNumber);
 
     throw new AppError(401, 'auth.invalid_pin', 'That PIN is not correct.');
   }
@@ -176,21 +181,14 @@ export async function signInWithPassword(
     where: { username: body.username, isActive: true, deletedAt: null },
   });
   const staff = account ? await findActiveStaff(db, account.staffId) : null;
-
-  if (staff?.pinLockedUntil && staff.pinLockedUntil > now) {
-    throwLocked(staff.pinLockedUntil, now);
-  }
-
-  if (staff) await clearEndedLock(db, staff, now);
+  const tryNumber = staff ? await claimTry(db, staff, now) : 0;
 
   const isCorrect = account
     ? await verifySecret(body.password, account.passwordHash)
     : await spendTimeLikeARealCheck(body.password).then(() => false);
 
   if (!staff || !isCorrect) {
-    const lockedUntil = staff ? await recordWrongTry(db, staff.id, now) : null;
-
-    if (lockedUntil) throwLocked(lockedUntil, now);
+    if (staff) await failTry(db, staff.id, now, tryNumber);
 
     throw new AppError(
       401,

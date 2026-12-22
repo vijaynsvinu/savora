@@ -16,8 +16,11 @@ How we build Savora version 1: the server first, then the web app, then the phon
 4. Every state change writes an audit row (where the plan asks) and emits its live event inside the same transaction.
 5. The matching function is added to `packages/api-client` and the schemas to `packages/shared` in the same pull request, so the web and phone apps get typed calls from the first day.
 6. New settings are in `loadEnv()` and `.env.example`. `docs/BUILD-NOTES.md` lists any new live event.
+7. A guide in `docs/features/`, in the folder that matches the code (a module `apps/server/src/modules/menu/` gets `docs/features/server/modules/menu.md`), says in plain words what the feature does, how Vijay can try it step by step (what to do, what he should see, what must be refused), what the tests already cover and what is not built yet. It is added or updated in the same pull request, and listed in `docs/features/README.md`.
 
 **Rules that never bend** (from `CLAUDE.md`): money in paise, quantities in thousandths, tax in basis points, times in UTC, UUID ids, `createdAt`/`updatedAt`/`deletedAt` on every table, `branchId` on branch data, ORM only, build only what is marked V1.
+
+**Code review check** (decided). Vijay reads plain-words summaries and tries features with the guides in `docs/features/`, and does not read every line of code. So each pull request has a check, **"Code review done"**: it is red until Claude has run `/code-review` on the latest commit, posted the findings and added the label `code-reviewed`. Any new commit removes the label. Details are in the `savora-git-workflow` skill.
 
 **Review loop** (decided). Vijay reviews and comments on GitHub. Before starting any new item, and at the start of every session, Claude checks every open pull request for new comments and requested changes, and fixes them as new commits on that pull request's own branch, then pushes and summarises what changed for each comment. While a pull request waits for review, the next item may be built on top of it (one deep only): its pull request uses the waiting branch as its base, and is retargeted to `develop` once the first one is merged. Reading comments needs the GitHub command line tool signed in (see `savora-git-workflow`), or Vijay pasting the comments.
 

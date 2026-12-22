@@ -1,24 +1,59 @@
 @baseUrl = http://localhost:3000/api/v1
-# Fill these in from your own data. A real staff id comes from the Staff table.
-@staffId = 00000000-0000-4000-8000-000000000000
+# The sample people made by `pnpm db:seed`. Their ids are fixed.
+@ownerId = 00000000-0000-4000-8000-000000000101
+@cashierId = 00000000-0000-4000-8000-000000000102
+@cookId = 00000000-0000-4000-8000-000000000103
 
-### Sign in with a PIN (4 to 6 digits)
+# Needs the REST Client extension for VS Code. Click "Send Request" above a call.
+# Guide: docs/features/server/modules/auth.md
+
+### Sign in with a PIN: Asha, the cashier (PIN 1234)
 # 200 { token, expiresAt, staff, permissions }
-# 401 auth.invalid_pin    429 auth.pin_locked (after 3 wrong tries, for 5 minutes)
-# @name pinSignIn
+# @name cashierSignIn
 POST {{baseUrl}}/auth/pin
 Content-Type: application/json
 
-{ "staffId": "{{staffId}}", "pin": "1234" }
+{ "staffId": "{{cashierId}}", "pin": "1234" }
 
-### Sign in with a username and password (owner and managers)
-# 401 auth.invalid_credentials    429 auth.pin_locked (same counter as the PIN)
-# @name passwordSignIn
+### Sign in with a username and password: the owner
+# 200, with all permissions
 POST {{baseUrl}}/auth/password
 Content-Type: application/json
 
-{ "username": "owner", "password": "your password" }
+{ "username": "owner", "password": "owner-password-1" }
 
-### Who the token says you are
+### Who the token says you are (uses the token from the cashier sign-in above)
 GET {{baseUrl}}/auth/me
-Authorization: Bearer {{pinSignIn.response.body.token}}
+Authorization: Bearer {{cashierSignIn.response.body.$.token}}
+
+### REFUSED: wrong PIN for the cook. Send it 3 times to see the 5 minute lock
+# 1st and 2nd: 401 auth.invalid_pin    3rd: 429 auth.pin_locked
+# Then even the right PIN (5678) gives 429. Run `pnpm db:seed` to clear the lock.
+POST {{baseUrl}}/auth/pin
+Content-Type: application/json
+
+{ "staffId": "{{cookId}}", "pin": "0000" }
+
+### The cook's right PIN (refused with 429 while locked)
+POST {{baseUrl}}/auth/pin
+Content-Type: application/json
+
+{ "staffId": "{{cookId}}", "pin": "5678" }
+
+### REFUSED: a PIN that is not 4 to 6 digits
+# 400 validation.failed
+POST {{baseUrl}}/auth/pin
+Content-Type: application/json
+
+{ "staffId": "{{cashierId}}", "pin": "12" }
+
+### REFUSED: wrong password
+# 401 auth.invalid_credentials
+POST {{baseUrl}}/auth/password
+Content-Type: application/json
+
+{ "username": "owner", "password": "wrong" }
+
+### REFUSED: no token
+# 401 auth.unauthorized
+GET {{baseUrl}}/auth/me

@@ -13,6 +13,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "db:seed": "tsx src/scripts/seedDev.ts",
+    "live:listen": "tsx src/scripts/liveListen.ts",
     "clean": "rm -rf dist .turbo src/generated",
     "test": "vitest run --passWithNoTests"
   },

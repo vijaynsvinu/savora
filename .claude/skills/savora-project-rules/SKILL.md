@@ -97,6 +97,7 @@ Details: [references/web-and-mobile.md](references/web-and-mobile.md).
 - [ ] Branch data is filtered by `branchId` and soft-deleted rows are excluded.
 - [ ] State changes write an audit row and emit an event, in one transaction.
 - [ ] No hard-coded colours, sizes or text. Tokens and i18n keys only.
+- [ ] A plain-words guide in `docs/features/`, in the folder that matches the code (`server/modules/<module>.md`, `server/lib/...`, `shared/...`), says how Vijay can try the feature by hand (added or updated in this PR, and listed in `docs/features/README.md`).
 - [ ] The decisions.md rules hold for the screen (and the phone view is untouched).
 - [ ] New settings are in `loadEnv()` and `.env.example`. No secrets in git.
 - [ ] `pnpm format` was run, then `pnpm check` passes.

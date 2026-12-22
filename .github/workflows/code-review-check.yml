@@ -1,0 +1,60 @@
+name: Code review check
+
+# Shows on every pull request whether a code review was done on this exact code.
+#   - Red until the pull request has the label "code-reviewed".
+#   - Claude adds the label only after running /code-review on the pull request and posting the findings.
+#   - A new commit removes the label and turns the check red again, so an old review never counts
+#     for new code.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+concurrency:
+  group: code-review-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  code-review-done:
+    name: Code review done
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      ACTION: ${{ github.event.action }}
+      LABEL: code-reviewed
+    steps:
+      - name: Make sure the label exists
+        run: |
+          gh label create "$LABEL" --repo "$REPO" \
+            --color 0E8A16 \
+            --description "A code review was run on the latest commit" 2>/dev/null || true
+
+      - name: New commits cancel an earlier review
+        if: github.event.action == 'synchronize'
+        run: |
+          gh pr edit "$PR" --repo "$REPO" --remove-label "$LABEL" 2>/dev/null || true
+          echo "::error::New commits were pushed, so the earlier code review no longer counts."
+          echo "Run the code review again, then add the label '$LABEL'."
+          exit 1
+
+      - name: Check the label
+        if: github.event.action != 'synchronize'
+        run: |
+          labels=$(gh pr view "$PR" --repo "$REPO" --json labels --jq '[.labels[].name] | join(",")')
+          case ",$labels," in
+            *",$LABEL,"*)
+              echo "Code review is done for this code."
+              ;;
+            *)
+              echo "::error::No code review yet. Run /code-review on this pull request, then add the label '$LABEL'."
+              exit 1
+              ;;
+          esac
