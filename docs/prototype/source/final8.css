@@ -1,0 +1,50 @@
+/* ---------- round 9: more breathing space ---------- */
+@media (min-width:901px){
+.content{padding:24px 28px 32px;gap:20px}
+.content.fsplitw{padding:20px 28px}
+.card.pad,.fcard.pad{padding:20px 22px}
+.card.col,.fcard.col{gap:14px}
+.card h2,.fcard h2{line-height:1.3}
+.card .row.wrap > div > p.muted,.fch small.muted{margin-top:3px!important;display:block}
+.lab{gap:7px}
+.g2,.g3,.g2e,.g2s{gap:18px}
+.c2,.c2c{gap:18px}
+.kpis{gap:16px}
+.kpi{padding:16px 20px;gap:5px}
+.sage{padding:16px 20px}
+.tbl th{padding:11px 16px}
+.tbl td{padding:13px 16px}
+.tblwrap .tbl th:first-child,.tblwrap .tbl td:first-child{padding-left:22px}
+.tblwrap .tbl th:last-child,.tblwrap .tbl td:last-child{padding-right:22px}
+.card.pad .tblwrap .tbl th:first-child,.card.pad .tblwrap .tbl td:first-child,.fcard.pad .tblwrap .tbl th:first-child,.fcard.pad .tblwrap .tbl td:first-child{padding-left:14px}
+.card.pad .tblwrap .tbl th:last-child,.card.pad .tblwrap .tbl td:last-child,.fcard.pad .tblwrap .tbl th:last-child,.fcard.pad .tblwrap .tbl td:last-child{padding-right:14px}
+.c2 .tbl th,.c2 .tbl td{padding:10px 12px}
+.c2 .tblwrap .tbl th:first-child,.c2 .tblwrap .tbl td:first-child{padding-left:16px}
+.c2 .tblwrap .tbl th:last-child,.c2 .tblwrap .tbl td:last-child{padding-right:16px}
+.tbl td .btn.sm + .btn.sm,.tbl td .btn + .btn{margin-left:6px}
+.content > .row,.content > .row.wrap{gap:12px}
+.row > .seg + .seg,.row > .seg + .cats,.row > .cats + .seg{margin-left:6px}
+.row .btn + .btn{margin-left:0}
+.tli{padding:14px 16px;gap:9px}
+.suprow{padding:13px 14px}
+.fch{gap:12px}
+.fch + *{margin-top:2px}
+.warnbox{padding:12px 16px}
+.setrow{padding-top:14px;padding-bottom:14px}
+.bkrow{padding-top:14px;padding-bottom:14px}
+}
+/* phones: only the spots that were cramped */
+@media (max-width:900px){
+.content > .row.wrap{row-gap:10px}
+.content > .row.wrap > span.t2:first-child:not(:only-child){flex:1 1 100%!important}
+.tbl td + td{margin-top:2px}
+.seg + .seg{margin-top:2px}
+}
+.g2e .col > .seg,.g2 .col > .seg,.g3 .col > .seg{display:flex;align-self:stretch;width:100%}
+.g2e .col > .seg button,.g2 .col > .seg button,.g3 .col > .seg button{flex:1 1 0;min-width:0;padding:0 4px;font-size:13px}
+@media (min-width:901px){
+.tbl.tight th,.tbl.tight td{padding-left:8px!important;padding-right:8px!important}
+.tbl.tight th{white-space:normal}
+.tbl.tight th:first-child,.tbl.tight td:first-child{padding-left:12px!important}
+.tbl.tight th:last-child,.tbl.tight td:last-child{padding-right:12px!important}
+}

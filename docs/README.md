@@ -1,5 +1,18 @@
 # Docs
 
-- [feature-plan.md](feature-plan.md): what the app does, module by module, the data model and the deployment plan.
-- [BUILD-NOTES.md](BUILD-NOTES.md): flows, menu, look and spacing, and the live-update rules for building the screens.
-- [prototype/restaurant-app-prototype.html](prototype/restaurant-app-prototype.html): the clickable prototype. Download it and open it in a browser; it is the source of truth for how each screen looks.
+- [feature-plan.md](feature-plan.md): what the app does, module by module, the data model with ER diagrams, the API shape and the deployment plan.
+- [BUILD-NOTES.md](BUILD-NOTES.md): app menu, look and spacing, live-update events, and a flow diagram for each feature.
+- [decisions.md](decisions.md): the design chosen for each screen and the design rules set during review.
+- [prototype/restaurant-app-prototype.html](prototype/restaurant-app-prototype.html): the clickable prototype. Download it and open it in a browser; it is the source of truth for how each screen looks. `prototype/source/` holds the files it is built from (`python3 build.py` in that folder rebuilds it as `index.html`).
+
+## Earlier design pages
+
+These are the design rounds on claude.ai that led to the prototype. They open only for the project owner's Claude account.
+
+- [Restaurant management app: feature plan](https://claude.ai/artifact/CWSqGA4gHHKc1wseKs5pNs) (the live version of feature-plan.md)
+- [Restaurant app prototype, clean](https://claude.ai/artifact/YCb5vahPZWBUDwE7rdn17m) (the live version of the prototype)
+- [Final designs, roomy layout](https://claude.ai/artifact/RMqHULdY8hzDCp7NiLYpwZ)
+- [Final designs](https://claude.ai/artifact/XNcnZbDJh6oYvGZYaCyZnk)
+- [10 ways per screen](https://claude.ai/artifact/YMvTmpDhuXtfafSHJ68mCJ)
+- [Most used screens](https://claude.ai/artifact/NWgxCNiK4jbKYVepY1Q8fA)
+- [Billing screen design](https://claude.ai/artifact/2q6xpJizqJdfqu1hTJZUWN), [menu screens](https://claude.ai/artifact/4k3J958TSgEdDqwDNwNkKi), [inventory screens](https://claude.ai/artifact/1B4ra77gPhcizd1g1Yqr38), [staff screens](https://claude.ai/artifact/MFjbWztdQ8Wd1DQpTawzJm), [expenses and reports](https://claude.ai/artifact/DsFugpsGxAMwYa8nqehML1), [settings](https://claude.ai/artifact/6S52gbLW6hA4QaMQMV3NLx), [common screens](https://claude.ai/artifact/EaBfHHo1HfUGH9TkenKWAJ)

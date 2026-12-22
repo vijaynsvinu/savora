@@ -1,0 +1,44 @@
+# Savora
+
+Savora is a local-first restaurant management app for an Indian restaurant (a food hotel, no rooms yet): counter and table billing with GST, menu, kitchen tickets (KOT), inventory, staff and payroll, expenses and reports. One Linux mini PC at the restaurant runs the server and keeps the data in SQLite. Staff use the web app or the phone app over the restaurant Wi-Fi with no internet needed; the owner reaches it from anywhere through a Cloudflare Tunnel. It is built for several branches and 9 languages, starting with one branch.
+
+## Read these first
+
+- [docs/feature-plan.md](docs/feature-plan.md): modules, data model with ER diagrams, rules for money and dates, API shape, auth, deployment.
+- [docs/BUILD-NOTES.md](docs/BUILD-NOTES.md): app menu, look and spacing values, live-update events, and a flow diagram for each feature.
+- [docs/decisions.md](docs/decisions.md): the design chosen for each screen and the rules Vijay set. Follow them exactly.
+- [docs/prototype/restaurant-app-prototype.html](docs/prototype/restaurant-app-prototype.html): the clickable prototype, the source of truth for how each screen looks. Its source files are in `docs/prototype/source/`. Screen ids such as `f-bill` in the build notes match the prototype.
+
+## Stack and layout
+
+pnpm workspaces with Turborepo. Node and pnpm versions are pinned (`.nvmrc`, `packageManager`).
+
+- `apps/server`: Express 5, Prisma 7 on SQLite (better-sqlite3 adapter, WAL), Socket.IO. REST under `/api/v1`. Also serves the built web app. Settings are checked with Zod in `src/env.ts`.
+- `apps/web`: React with Vite. In development it forwards `/api` and `/socket.io` to the server on port 3000.
+- `apps/mobile`: Expo (React Native).
+- `packages/shared`: Zod schemas, types, money and tax helpers, permission keys, i18n strings. Shared by all apps.
+- `packages/api-client`: typed API client on top of `@savora/shared`.
+- `packages/tokens`: colours, spacing, corners, sizes and fonts from the prototype (`tokens.css` for web, TS objects for mobile). Use these, never hard-coded values.
+- `packages/config`: shared tsconfig and ESLint settings.
+- `docker/`: Dockerfile and compose file (app plus cloudflared).
+
+## Build order
+
+1. Prisma schema from the data model in the feature plan.
+2. Billing (with payment, tables and tokens), menu, kitchen tickets and printing.
+3. Inventory, staff and payroll, expenses and reports.
+4. Multi-branch sync and the standby cloud server later.
+
+## Rules
+
+- Money in paise (integers), quantities in thousandths of a base unit, tax rates in basis points, times in UTC. UUID ids; `createdAt`, `updatedAt`, `deletedAt` on every table; `branchId` on branch data. ORM only, no SQLite-only SQL in app code (the plan keeps a Postgres move easy).
+- Real time like a chat app: every change is sent over Socket.IO so other devices update without a refresh.
+- Follow the look and spacing in BUILD-NOTES and the rules in decisions.md: no search in the top bar (search icon on each list's heading row), phone view as approved, desktop fits 1280 x 620, one back button style, no visible scrollbars, billing's bill panel always in view.
+- No secrets in the repo: settings go in `.env` files, which git ignores; document new settings in `.env.example`.
+
+## Commands
+
+- `pnpm install`, then `cp apps/server/.env.example apps/server/.env`
+- `pnpm dev` (server and web), `pnpm dev:mobile` (Expo)
+- `pnpm check` runs lint, typecheck and build, the same as CI. Run it before every push.
+- `pnpm db:generate`, `pnpm db:migrate` for Prisma.

@@ -2,7 +2,7 @@
 
 A local-first restaurant management app: counter billing, menu, kitchen tickets, inventory, staff, expenses and reports. One PC at the restaurant runs the server and keeps the data; staff use the web app or the phone app over the restaurant Wi-Fi, and the owner can reach it from anywhere through a Cloudflare Tunnel.
 
-This repository is the **starting setup only**. The apps are the plain starter templates, and the feature work follows [docs/feature-plan.md](docs/feature-plan.md) and [docs/BUILD-NOTES.md](docs/BUILD-NOTES.md).
+This repository is the **starting setup only**. The apps are the plain starter templates, and the feature work follows [docs/](docs/README.md); Claude Code starts from [CLAUDE.md](CLAUDE.md).
 
 ## Layout
 

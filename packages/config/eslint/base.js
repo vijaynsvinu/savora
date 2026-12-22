@@ -7,7 +7,7 @@ import tseslint from 'typescript-eslint';
 /** Shared lint rules for every Savora package. */
 export default defineConfig(
   {
-    ignores: ['**/dist/**', '**/.turbo/**', '**/.expo/**', '**/src/generated/**'],
+    ignores: ['**/dist/**', '**/.turbo/**', '**/.expo/**', '**/src/generated/**', 'docs/**'],
   },
   js.configs.recommended,
   tseslint.configs.recommended,
