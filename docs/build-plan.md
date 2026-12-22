@@ -1,6 +1,6 @@
 # Build plan
 
-How we build Savora version 1: the server first, then the web app, then the phone app. This plan turns the [feature plan](feature-plan.md) and [build notes](BUILD-NOTES.md) into an ordered list of small pull requests. It is a proposal until Vijay approves it.
+How we build Savora version 1: the server first, then the web app, then the phone app. This plan turns the [feature plan](feature-plan.md) and [build notes](BUILD-NOTES.md) into an ordered list of small pull requests. Vijay approved it, and the decisions in section 8 are recorded as they are made.
 
 ## 1. How we work
 
@@ -187,14 +187,14 @@ Starts when the server finish line is reached (or earlier, see section 7). The l
 
 The phone view of any screen that is already approved must not change.
 
-## 7. Decision for Vijay: is "all of the server first" the right order?
+## 7. Decided: server first, with one web checkpoint (option B)
 
 Your order (server, then web, then mobile) works because the shared schemas and the typed client keep the apps in step. Its one risk is finding an awkward API only when the first screen is built, after dozens of server pull requests.
 
-- **Option A (your order, as written above).** Finish all server phases, then start the web. Simple and clean, with the risk above.
-- **Option B (recommended): server first, with one checkpoint.** Build the server through Phase 4 to 5 (billing and kitchen), then build web phases W0 and W3 and W4 (shell, billing, kitchen) against it before continuing the server with inventory, staff and reports. The checkpoint proves the contract on the hardest screens early. Everything else stays in your order.
+- **Option A (not chosen).** Finish all server phases, then start the web. Simple and clean, with the risk above.
+- **Option B (chosen): server first, with one checkpoint.** Build the server through Phase 4 to 5 (billing and kitchen), then build web phases W0 and W3 and W4 (shell, billing, kitchen) against it before continuing the server with inventory, staff and reports. The checkpoint proves the contract on the hardest screens early. Everything else stays in your order.
 
-I recommend B, but A is also fine. The pull request list does not change, only when the web phases W0, W3 and W4 start.
+Vijay left the choice to Claude, and B was chosen. The pull request list does not change, only when the web phases W0, W3 and W4 start.
 
 ## 8. Decisions needed before the phase that uses them
 
@@ -223,8 +223,8 @@ I recommend B, but A is also fine. The pull request list does not change, only w
 
 ## 10. What happens next
 
-1. Vijay answers section 7 (A or B). D1, D2, D3 and D10 are decided.
-2. Merge the skills pull request (0.1) and this plan.
-3. Start 0.2 `chore/prettier-print-width-80`, then 0.3 `chore/test-setup`, then 0.4 `feature/shared-money-and-tax`.
+1. Phase 0 is done once 0.6 is merged (0.1 to 0.5 are merged).
+2. Start Phase 1 with 1.1 `feature/db-core-schema`, after answering D4 (money column type).
+3. After billing and kitchen (Phases 4 and 5), pause the server and build web W0, W3 and W4 (section 7).
 
 After each merge we tick the item off here, so this file always shows where we are.
