@@ -52,3 +52,12 @@ Everything in the approved prototype is version 1, including tables, captain ord
 6. **Money columns (D4).** `Int` for prices. `BigInt` only where a report sum could pass about ₹2 crore, decided when a report needs it. No money column exists yet in 1.1.
 7. **Driver version.** The Prisma adapter needs `better-sqlite3` 12.x, so the server pins 12.11.1. A newer major would install a second copy that the adapter does not use.
 8. **Where the schema differs from the ER diagrams.** `NumberSequence` has `periodKey` where the diagram has `financialYear`, because the feature plan also restarts a series each day, and one column holds either. `Station.printerId`, `backupPrinterId`, `Event.userId`, `Notification.staffId` and `AuditLog.userId` are plain text until the Printer and Staff tables exist. Everything else follows the diagrams, including the `rateBp` name and the link from `Event` to `Device`.
+
+## Live events (found while building 1.3)
+
+1. **After-commit sending.** Prisma has no "after commit" hook, so `runInTransaction` (in `lib/transaction.ts`) collects callbacks and runs them once the transaction commits. `saveAndEmitEvent` uses it. A change that rolls back saves no event and sends nothing. A callback that fails is logged and does not fail the request, because the data is already saved.
+2. **Event numbers.** `Event.seq` counts up across all branches, so one branch sees gaps in its own numbers. That is fine: a device only asks for "everything after the last number I saw".
+3. **Catch-up answer.** `events.since` answers `{ events, hasMore, latestSeq }`. A device reloads its screen data when `hasMore` is true, or when its last number is higher than `latestSeq` (the server was restored from an older backup).
+4. **Who is connected is not saved.** The list is sent as a `presence` message to the branch whenever a device joins or leaves.
+5. **TEMPORARY socket sign-in.** Device and staff sign-in come in 1.4 and 1.5. Until then `lib/devSocketAuth.ts` trusts the branch id a device sends, and it **refuses every connection when `NODE_ENV` is `production`**. No module sends events yet, so nothing is exposed. 1.5 replaces it and deletes the file.
+6. **Kinds of connected screen** are a fixed list in `packages/shared` (`CLIENT_KINDS`: counter, kitchen, captain, owner, token_screen, kiosk), so a typo cannot hide a device from the "who is connected" list. A new kind of screen adds a value there.

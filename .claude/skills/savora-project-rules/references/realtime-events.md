@@ -33,20 +33,11 @@ export async function saveAndEmitEvent(
 
 ## Catch-up after a disconnect
 
-```ts
-// on connect
-socket.on('events.since', async (lastSeq: number, reply) => {
-  const events = await db.event.findMany({
-    where: { branchId: socket.data.branchId, seq: { gt: lastSeq } },
-    orderBy: { seq: 'asc' },
-    take: 1000,
-  });
+Implemented in `lib/events.ts` (`getEventsSince`) and `lib/realtime.ts`. The device sends its last number with the `events.since` message and gets `{ events, hasMore, latestSeq }` (type `IEventsSinceReply` in `packages/shared`).
 
-  reply(events.map(toLiveEvent));
-});
-```
+If `hasMore` is true, or the device's number is higher than `latestSeq`, the client reloads the screen's data instead.
 
-If the gap is larger than the page (or the log was trimmed), the client reloads the screen's data instead.
+Send events from a service with `runInTransaction(db, (tx) => { ...; await saveAndEmitEvent(tx, {...}) })`. Never emit on the socket directly.
 
 ## Client (web and mobile)
 

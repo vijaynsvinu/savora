@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { TApiErrorBody } from './errors';
+
 /** The names the apps and the server use for live updates. See "Live updates" in docs/BUILD-NOTES.md. */
 export const LIVE_EVENT_TYPES = [
   'bill.created',
@@ -30,6 +32,8 @@ export const SOCKET_EVENTS = {
   event: 'event',
   /** Device to server: send every event after this number (catch-up after a drop). */
   eventsSince: 'events.since',
+  /** Server to device: who is connected now. Not saved, because it is only true right now. */
+  presence: 'presence',
 } as const;
 
 /**
@@ -46,3 +50,39 @@ export interface ILiveEvent<TPayload = unknown> {
 
 /** The most events one catch-up answer holds. A longer gap means the screen reloads its data. */
 export const EVENTS_SINCE_PAGE_SIZE = 1000;
+
+/** What a device sends with `events.since`: the last event number it saw (0 if it has seen none). */
+export const eventsSinceRequestSchema = z.number().int().min(0);
+
+/**
+ * The answer to `events.since`. If `hasMore` is true, or the device's number is higher than
+ * `latestSeq` (the server was restored from a backup), the screen reloads its data instead.
+ */
+export interface IEventsSinceReply {
+  events: ILiveEvent[];
+  hasMore: boolean;
+  latestSeq: number;
+}
+
+export type TEventsSinceAck = IEventsSinceReply | TApiErrorBody;
+
+/** The kinds of screen that connect: the counter, the kitchen screen, captain phones, the owner phone, the token screen and the staff check-in kiosk. */
+export const CLIENT_KINDS = [
+  'counter',
+  'kitchen',
+  'captain',
+  'owner',
+  'token_screen',
+  'kiosk',
+] as const;
+
+export type TClientKind = (typeof CLIENT_KINDS)[number];
+
+export const clientKindSchema = z.enum(CLIENT_KINDS);
+
+/** One connected device, for "who is connected" under the Live button. */
+export interface IPresenceClient {
+  id: string;
+  name: string;
+  kind: TClientKind;
+}
