@@ -150,8 +150,10 @@ export const breakpoint = {
 } as const;
 
 /** Table colours on the floor plan, built from the palette (see docs/design-system.md). */
+// The names match TABLE_STATUSES in @savora/shared, so a status from the
+// server picks its colours directly: tableStatusColors(palette)[table.status]
 export type TableStatus =
-  'free' | 'ordering' | 'eating' | 'ready' | 'wantsBill' | 'late';
+  'free' | 'ordering' | 'eating' | 'food_ready' | 'wants_bill' | 'late';
 
 export function tableStatusColors(palette: Palette) {
   return {
@@ -170,8 +172,12 @@ export function tableStatusColors(palette: Palette) {
       border: palette.border,
       dashed: false,
     },
-    ready: { background: palette.okSoft, border: palette.ok, dashed: false },
-    wantsBill: {
+    food_ready: {
+      background: palette.okSoft,
+      border: palette.ok,
+      dashed: false,
+    },
+    wants_bill: {
       background: palette.warnSoft,
       border: palette.warn,
       dashed: false,
