@@ -66,10 +66,23 @@ export interface IEventsSinceReply {
 
 export type TEventsSinceAck = IEventsSinceReply | TApiErrorBody;
 
+/** The kinds of screen that connect: the counter, the kitchen screen, captain phones, the owner phone, the token screen and the staff check-in kiosk. */
+export const CLIENT_KINDS = [
+  'counter',
+  'kitchen',
+  'captain',
+  'owner',
+  'token_screen',
+  'kiosk',
+] as const;
+
+export type TClientKind = (typeof CLIENT_KINDS)[number];
+
+export const clientKindSchema = z.enum(CLIENT_KINDS);
+
 /** One connected device, for "who is connected" under the Live button. */
 export interface IPresenceClient {
   id: string;
   name: string;
-  /** Like counter, kitchen, captain or owner. */
-  kind: string;
+  kind: TClientKind;
 }

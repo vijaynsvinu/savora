@@ -3,6 +3,7 @@ import {
   eventsSinceRequestSchema,
   SOCKET_EVENTS,
   type IPresenceClient,
+  type TClientKind,
   type TEventsSinceAck,
 } from '@savora/shared';
 import type { Server, Socket } from 'socket.io';
@@ -16,8 +17,7 @@ export interface ISocketIdentity {
   branchId: string;
   deviceId?: string;
   name: string;
-  /** Like counter, kitchen, captain or owner. */
-  kind: string;
+  kind: TClientKind;
 }
 
 /** Turns what a device sent when it connected into its identity, or throws to refuse it. */

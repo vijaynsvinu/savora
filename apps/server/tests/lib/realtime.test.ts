@@ -116,6 +116,14 @@ describe('connecting', () => {
     ).resolves.toMatchObject({ message: 'unauthorized' });
   });
 
+  it('refuses a kind that is not in the list', async () => {
+    const client = connectClient({ branchId: branchA, kind: 'toaster' });
+
+    await expect(
+      waitFor<Error>(client, 'connect_error'),
+    ).resolves.toMatchObject({ message: 'unauthorized' });
+  });
+
   it('refuses the temporary sign-in in production', async () => {
     const authenticate = createDevSocketAuthenticator(testDb.db, 'production');
 

@@ -1,3 +1,5 @@
+import { clientKindSchema } from '@savora/shared';
+
 import type { TDb } from './db';
 import type { ISocketIdentity, TSocketAuthenticator } from './realtime';
 
@@ -25,7 +27,8 @@ export function createDevSocketAuthenticator(
     return {
       branchId,
       name: String(handshakeAuth.name ?? 'Device'),
-      kind: String(handshakeAuth.kind ?? 'counter'),
+      // A kind that is not in the list refuses the connection
+      kind: clientKindSchema.parse(handshakeAuth.kind ?? 'counter'),
     };
   };
 }
