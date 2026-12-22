@@ -1,12 +1,12 @@
 # Business details, tax setup and numbering
 
-| Key        | Value                                                                                                 |
-| ---------- | ----------------------------------------------------------------------------------------------------- |
-| Module     | Settings (feature plan, Module 7, items 1, 7 and 9)                                                   |
-| Build plan | 1.7 `feature/settings-and-setup`, 1.6 (numbering helper), W1 (screens)                                |
-| Screens    | Business and tax `set-business`, numbering and features `set-numbering`, phone settings `set-ph-list` |
-| Depends on | [Sign in](everyday-sign-in.md); used by billing, printing and reports                                 |
-| Status     | Not built (the Business, Branch, TaxRate, Setting and NumberSequence tables exist from 1.1)           |
+| Key        | Value                                                                                                                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Settings (feature plan, Module 7, items 1, 7 and 9)                                                                                                                                                     |
+| Build plan | 1.7 `feature/settings-and-setup`, 1.6 (numbering helper), W1 (screens)                                                                                                                                  |
+| Screens    | Business and tax `set-business`, numbering and features `set-numbering`, phone settings `set-ph-list`                                                                                                   |
+| Depends on | [Sign in](everyday-sign-in.md); used by billing, printing and reports                                                                                                                                   |
+| Status     | 1.6 numbering helper and audit log built (`lib/numbering.ts`, `lib/audit.ts`); the settings and screens are not built (the Business, Branch, TaxRate, Setting and NumberSequence tables exist from 1.1) |
 
 ## What it does
 
@@ -97,6 +97,8 @@ settingSchemas = {
     priceMode: z.enum(['inclusive', 'exclusive']),
     roundOff: z.enum(['none', 'nearest_rupee']),
   }),
+  // bill.prefix, yearPart and digits must pass isBillNumberFormatAllowed (packages/shared):
+  // the widest number must stay within 16 characters (GST Rule 46)
   numbering: z.object({
     bill: z.object({
       prefix: z.string().max(4),

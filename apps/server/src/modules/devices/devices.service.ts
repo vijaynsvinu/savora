@@ -11,6 +11,7 @@ import {
 import { deviceLifecycle } from '@savora/shared';
 
 import { AppError } from '../../lib/AppError';
+import { writeAuditLog } from '../../lib/audit';
 import type { TDb } from '../../lib/db';
 import {
   hashDeviceSecret,
@@ -106,15 +107,13 @@ export async function makePairingCode(
     });
 
     // The code itself is never written down, only who made one and when it ends
-    await tx.auditLog.create({
-      data: {
-        branchId: input.branchId,
-        entity: 'pairing_code',
-        entityId: row.id,
-        action: 'device.pairing_code',
-        userId: input.staffId,
-        after: JSON.stringify({ expiresAt: expiresAt.toISOString() }),
-      },
+    await writeAuditLog(tx, {
+      branchId: input.branchId,
+      entity: 'pairing_code',
+      entityId: row.id,
+      action: 'device.pairing_code',
+      userId: input.staffId,
+      after: { expiresAt: expiresAt.toISOString() },
     });
   });
 
@@ -155,16 +154,14 @@ async function audit(
   userId: string | null,
   before: unknown,
 ) {
-  await tx.auditLog.create({
-    data: {
-      branchId: row.branchId,
-      entity: 'device',
-      entityId: row.id,
-      action,
-      ...(userId ? { userId } : {}),
-      ...(before ? { before: JSON.stringify(before) } : {}),
-      after: JSON.stringify(toDevice(row)),
-    },
+  await writeAuditLog(tx, {
+    branchId: row.branchId,
+    entity: 'device',
+    entityId: row.id,
+    action,
+    userId,
+    before,
+    after: toDevice(row),
   });
 }
 

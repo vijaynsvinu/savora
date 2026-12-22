@@ -95,9 +95,10 @@ sequenceDiagram
   PAY->>SVC: issueBill(tx, staff, orderId)
   SVC->>DB: Read Order, active lines, discounts, tax settings
   SVC->>SVC: calculateBillTotals (same helper as the screen)
-  SVC->>NUM: nextBillNumber(tx, branchId, businessDate)
-  NUM->>DB: NumberSequence series bill, period = financial year: lastNumber + 1
-  NUM-->>SVC: MN/26-27/18343
+  SVC->>NUM: takeNextNumber(tx, branchId, series bill, getPeriodKey(restart, now))
+  NUM->>DB: NumberSequence for that period: lastNumber + 1 (one statement)
+  NUM-->>SVC: 18343
+  SVC->>SVC: formatBillNumber(format, businessDate, 18343) = MN/26-27/18343
   SVC->>DB: Bill (billNo, subtotal, discount, CGST, SGST, roundOff, total)
   SVC->>DB: BillDiscount.billId set, Order.status = billed
   SVC->>DB: Stock deduction and customer points (their own specs)
