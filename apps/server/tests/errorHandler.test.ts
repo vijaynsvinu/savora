@@ -29,6 +29,12 @@ app.get('/expected', () => {
 app.get('/zod', () => {
   z.object({ name: z.string().min(1) }).parse({ name: '' });
 });
+app.get('/text', () => {
+  throw 'just some text';
+});
+app.get('/details', () => {
+  throw new AppError(409, 'request.conflict', 'Changed.', { version: 3 });
+});
 app.get('/bug', async () => {
   throw new Error('secret table name Foo was missing');
 });
@@ -53,6 +59,37 @@ afterEach(() => {
 });
 
 describe('errorHandler', () => {
+  it('answers a thrown string with the JSON 500', async () => {
+    const response = await fetch(`${server.baseUrl}/text`);
+
+    expect(response.status).toBe(500);
+    expect((await readErrorBody(response)).error.code).toBe('server.internal');
+  });
+
+  it('survives being handed null or undefined, instead of crashing', () => {
+    for (const nothing of [null, undefined]) {
+      const sent: unknown[] = [];
+      const res = {
+        headersSent: false,
+        status: () => res,
+        json: (body: unknown) => sent.push(body),
+      };
+
+      expect(() =>
+        errorHandler(nothing, {} as never, res as never, () => {}),
+      ).not.toThrow();
+      expect(sent).toHaveLength(1);
+    }
+  });
+
+  it('sends the details of an AppError with the answer', async () => {
+    const response = await fetch(`${server.baseUrl}/details`);
+    const body = await readErrorBody(response);
+
+    expect(response.status).toBe(409);
+    expect(body.error.details).toEqual({ version: 3 });
+  });
+
   it('sends an AppError with its own status, code and message', async () => {
     const response = await fetch(`${server.baseUrl}/expected`);
 

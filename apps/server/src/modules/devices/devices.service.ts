@@ -309,10 +309,27 @@ export async function blockDevice(
   return runInTransaction(db, async (tx) => {
     const before = await findInBranch(tx, actor.branchId, deviceId);
 
-    await tx.device.update({
-      where: { id: deviceId },
+    if (!deviceLifecycle.canMove(before.status, 'blocked')) {
+      throw new AppError(
+        409,
+        'request.conflict',
+        'This device is already blocked.',
+      );
+    }
+
+    // Only if it still has the status we just read, so two owners acting together cannot clash
+    const changed = await tx.device.updateMany({
+      where: { id: deviceId, status: before.status },
       data: { status: 'blocked' },
     });
+
+    if (changed.count !== 1) {
+      throw new AppError(
+        409,
+        'request.conflict',
+        'The device was changed by someone else. Look again.',
+      );
+    }
 
     const row = await findInBranch(tx, actor.branchId, deviceId);
 

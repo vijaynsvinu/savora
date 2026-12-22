@@ -10,6 +10,13 @@ interface IErrorResponse {
   body: TApiErrorBody;
 }
 
+// A rejected promise can carry nothing at all (`throw null`), so read a field only from an object
+function readField(error: unknown, field: string): unknown {
+  return typeof error === 'object' && error !== null
+    ? (error as Record<string, unknown>)[field]
+    : undefined;
+}
+
 function toErrorResponse(error: unknown): IErrorResponse {
   if (error instanceof AppError) {
     return {
@@ -30,7 +37,7 @@ function toErrorResponse(error: unknown): IErrorResponse {
   }
 
   // express.json() throws this for a body that is not valid JSON
-  if ((error as { type?: string }).type === 'entity.parse.failed') {
+  if (readField(error, 'type') === 'entity.parse.failed') {
     return {
       statusCode: 400,
       body: buildErrorBody(
@@ -41,7 +48,7 @@ function toErrorResponse(error: unknown): IErrorResponse {
   }
 
   // The body reader refused the request: too big, wrong encoding. That is the sender's problem.
-  const status = (error as { status?: unknown }).status;
+  const status = readField(error, 'status');
 
   if (typeof status === 'number' && status >= 400 && status < 500) {
     return {

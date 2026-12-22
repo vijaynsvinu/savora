@@ -113,3 +113,11 @@ Everything in the approved prototype is version 1, including tables, captain ord
 35. **The address settings accept only `http://` or `https://`** (or empty), because phones are sent to them when they pair. A manager has `settings.manage`, so a manager can change them; say so if only the owner should.
 36. **A stored value that no longer fits its schema falls back to the default** for the screens, so a hand-edited database cannot break every screen. The next save replaces it.
 37. **Left out of 1.7 on purpose:** start-of-shift opening cash belongs to the shift item in billing (`billing-shift-and-day-close`), and the check that a tax rate used by an item cannot be removed arrives with the menu.
+
+## Small fixes from the reviews (after 1.7a)
+
+38. **The "PIN locked" answer carries `details: { minutes }`,** so every screen can fill the `{minutes}` of its own translation (it uses the `details` field added in decision 32).
+39. **Blocking follows the device lifecycle like approving does.** Blocking an already blocked device is 409 and writes nothing, and a block only applies if the status is still what was read.
+40. **A removed role signs nobody in,** and a token whose role was removed stops working on the next request, like an inactive person.
+41. **`pnpm db:seed` runs only when `NODE_ENV` is really set to `development` or `test`** (the copied `.env` does that). An unset value no longer counts as development, so a fresh restaurant computer cannot get the public sample passwords by accident.
+42. **A saved percent discount can be at most 100%** (10000 basis points), and **a price override needs a branch, an order type, or both** (with neither it would just be the variant's own price).

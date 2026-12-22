@@ -83,13 +83,18 @@ export const itemAddonGroupSchema = z.object({
 });
 
 /** A price for one variant at one branch or for one order type. The most specific match wins. */
-export const priceOverrideSchema = z.object({
-  id: uuidSchema,
-  variantId: uuidSchema,
-  branchId: uuidSchema.nullable(),
-  orderType: orderTypeSchema.nullable(),
-  pricePaise: amountPaiseSchema,
-});
+export const priceOverrideSchema = z
+  .object({
+    id: uuidSchema,
+    variantId: uuidSchema,
+    branchId: uuidSchema.nullable(),
+    orderType: orderTypeSchema.nullable(),
+    pricePaise: amountPaiseSchema,
+  })
+  // With no branch and no order type it would be the variant's own price, which is changed on the variant
+  .refine((o) => o.branchId !== null || o.orderType !== null, {
+    message: 'An override needs a branch, an order type, or both',
+  });
 
 export const comboComponentSchema = z.object({
   id: uuidSchema,

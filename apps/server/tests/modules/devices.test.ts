@@ -329,6 +329,21 @@ describe('approving and blocking', () => {
     expect(session.token).toBeTruthy();
   });
 
+  it('answers 409 and writes nothing when the device is already blocked', async () => {
+    const joined = await joinNewDevice();
+    const url = `/devices/${joined.deviceId}/block`;
+
+    await json(await call('POST', url, { token: ownerToken }));
+    const again = await call('POST', url, { token: ownerToken });
+
+    expect(again.status).toBe(409);
+    expect(
+      await testDb.db.auditLog.count({
+        where: { entityId: joined.deviceId, action: 'device.block' },
+      }),
+    ).toBe(1);
+  });
+
   it('writes an audit row and an event for each change', async () => {
     const joined = await joinNewDevice();
 

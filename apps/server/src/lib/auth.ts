@@ -35,7 +35,12 @@ export function createAuthenticateStaff(
     const context = await verifyStaffToken(secret, token);
 
     const staff = await db.staff.findFirst({
-      where: { id: context.staffId, deletedAt: null, status: 'active' },
+      where: {
+        id: context.staffId,
+        deletedAt: null,
+        status: 'active',
+        role: { deletedAt: null },
+      },
       select: { branchId: true },
     });
 

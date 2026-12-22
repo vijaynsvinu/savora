@@ -82,7 +82,7 @@ The password sign-in uses the **same** counter. Three wrong passwords for the ow
 
 You can skip retesting these (28 tests, in `apps/server/tests/modules/auth.test.ts` and `tests/lib/credentials.test.ts`):
 
-- right and wrong PIN and password, inactive people, removed people, people with no PIN
+- right and wrong PIN and password, inactive people, removed people, people whose role was removed, people with no PIN
 - the lock: exact timing (3rd wrong try, minutes left counting down, free again after 5 minutes), counted correctly when tries arrive at the same moment
 - a token that is changed, signed with another secret, signed another way, made with a permission that does not exist, or past 12 hours is refused
 - the PIN is stored only as a salted hash, never the PIN itself

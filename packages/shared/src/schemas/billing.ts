@@ -13,6 +13,7 @@ import {
 import {
   amountPaiseSchema,
   dishQuantitySchema,
+  MAX_PERCENT_BP,
   percentBpSchema,
   phoneSchema,
 } from './limits';
@@ -193,19 +194,29 @@ export const billSchema = z
  * the order id and gets the bill id when the bill is issued
  * (the proposal in docs/specs/billing-discounts.md).
  */
-export const billDiscountSchema = z.object({
-  id: uuidSchema,
-  orderId: uuidSchema,
-  billId: uuidSchema.nullable(),
-  lineId: uuidSchema.nullable(),
-  type: z.enum(['percent', 'flat']),
-  /** Basis points for percent, paise for flat. */
-  value: z.number().int().min(0).max(1_000_000_000),
-  amountPaise: amountPaiseSchema,
-  reason: z.string().trim().min(1).max(200),
-  givenById: uuidSchema,
-  approvedById: uuidSchema.nullable(),
-});
+export const billDiscountSchema = z
+  .object({
+    id: uuidSchema,
+    orderId: uuidSchema,
+    billId: uuidSchema.nullable(),
+    lineId: uuidSchema.nullable(),
+    type: z.enum(['percent', 'flat']),
+    /** Basis points for percent, paise for flat. */
+    value: z.number().int().min(0).max(1_000_000_000),
+    amountPaise: amountPaiseSchema,
+    reason: z.string().trim().min(1).max(200),
+    givenById: uuidSchema,
+    approvedById: uuidSchema.nullable(),
+  })
+  // calculateBillTotals refuses a percent above 100%, so a saved one must never be above it
+  .refine(
+    (discount) =>
+      discount.type !== 'percent' || discount.value <= MAX_PERCENT_BP,
+    {
+      message: 'A percent discount cannot be more than 100%',
+      path: ['value'],
+    },
+  );
 
 export const paymentSchema = z
   .object({

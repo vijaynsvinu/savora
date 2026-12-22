@@ -145,7 +145,14 @@ describe('POST /auth/pin', () => {
       data: { deletedAt: new Date() },
     });
 
-    for (const staff of [inactive, noPin, removed]) {
+    const roleRemoved = await createStaff(testDb.db, { branchId });
+
+    await testDb.db.role.update({
+      where: { id: roleRemoved.roleId },
+      data: { deletedAt: new Date() },
+    });
+
+    for (const staff of [inactive, noPin, removed, roleRemoved]) {
       const response = await post('/auth/pin', pinBody(staff.id, '1234'));
 
       expect(response.status).toBe(401);
@@ -172,6 +179,8 @@ describe('three wrong PINs', () => {
       statusCode: 429,
       code: 'auth.pin_locked',
       message: 'Too many wrong tries. Try again in 5 minutes.',
+      // The screens fill the {minutes} of their translation from this
+      details: { minutes: 5 },
     });
 
     // The right PIN is refused while locked, and the time left counts down
@@ -185,6 +194,7 @@ describe('three wrong PINs', () => {
     ).rejects.toMatchObject({
       statusCode: 429,
       message: 'Too many wrong tries. Try again in 2 minutes.',
+      details: { minutes: 2 },
     });
 
     // After the 5 minutes the right PIN works again, and the count starts again
@@ -403,6 +413,26 @@ describe('POST /auth/password', () => {
 });
 
 describe('GET /auth/me', () => {
+  it("stops a token at once when the person's role is removed", async () => {
+    const staff = await createStaff(testDb.db, { branchId });
+    const signedIn = await post('/auth/pin', pinBody(staff.id, '1234'));
+    const { token } = (await signedIn.json()) as ISignInResponse;
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      'X-Device-Token': device.secret,
+    };
+    const me = () => fetch(`${server.baseUrl}/api/v1/auth/me`, { headers });
+
+    expect((await me()).status).toBe(200);
+
+    await testDb.db.role.update({
+      where: { id: staff.roleId },
+      data: { deletedAt: new Date() },
+    });
+
+    expect((await me()).status).toBe(401);
+  });
+
   it('needs a token', async () => {
     for (const headers of [
       {},

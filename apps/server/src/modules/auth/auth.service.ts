@@ -22,7 +22,13 @@ type TStaff = NonNullable<Awaited<ReturnType<typeof findActiveStaff>>>;
 
 function findActiveStaff(db: TDb, staffId: string) {
   return db.staff.findFirst({
-    where: { id: staffId, deletedAt: null, status: 'active' },
+    // A removed role signs nobody in, even if the person is still active
+    where: {
+      id: staffId,
+      deletedAt: null,
+      status: 'active',
+      role: { deletedAt: null },
+    },
     include: staffWithRole,
   });
 }
@@ -49,6 +55,8 @@ function throwLocked(lockedUntil: Date, now: Date): never {
     429,
     'auth.pin_locked',
     `Too many wrong tries. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`,
+    // The screens fill the {minutes} in their own translation of the code
+    { minutes },
   );
 }
 
