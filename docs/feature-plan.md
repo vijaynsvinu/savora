@@ -1,28 +1,32 @@
 # Restaurant management app: feature plan
 
-_Planned on Dec 19, 2026._
+_Last updated Dec 22, 2026._
 
 ## Summary
 
-A local-first restaurant management app for a food hotel (no accommodation yet). One PC at the restaurant holds the data and runs the server. Staff use the web app or the React Native mobile app over the restaurant Wi-Fi, and the owner can also reach it over the internet. The app covers counter billing, menu, kitchen orders, inventory, staff, expenses and reports. It is built for several branches and 9 languages from day one, even though it starts with one branch.
+Savora is a local-first restaurant management app for a food hotel (no accommodation yet). One PC at the restaurant holds the data and runs the server. Staff use the web app or the React Native mobile app over the restaurant Wi-Fi, and the owner can also reach it over the internet. The app covers counter billing, menu, kitchen orders, inventory, staff, expenses and reports. It is built for several branches and 9 languages from day one, even though it starts with one branch. Every screen updates live, like a chat app, and each restaurant picks table service, counter and token, or both.
 
 **Tags used below:** **\[V1\]** is in the first version, **\[Later\]** is a module or feature to switch on later.
 
 ## Decisions so far
 
+- **Name:** Savora. The code is in the [savora repository](https://github.com/vijaynsvinu/savora).
 - **Business type:** a restaurant (food hotel). Rooms and accommodation are a later, optional module.
-- **Billing style:** counter billing today. Table ordering by waiters on phones is available as an option.
+- **Service style:** a setting with three choices: table service (captains take orders on phones), counter and token, or both. The app shows only the screens the choice needs.
+- **Order types:** a new bill is for a table, a token, a parcel or a delivery.
 - **Delivery platforms:** no Swiggy or Zomato now, kept as an optional module.
 - **Printing:** support every common setup. The server prints to USB or network thermal printers using ESC/POS, with browser printing as the fallback.
-- **Kitchen:** more than one cooking station, so KOTs are routed by station.
+- **Kitchen:** more than one cooking station, so KOTs are routed by station, and a three-lane kitchen screen (New, Cooking, Ready) shows them live.
 - **Suppliers:** both fixed suppliers and day-to-day market buying.
 - **Salary:** monthly, with a pay-type field kept for daily wages later.
 - **Branches:** one branch now, multi-branch ready in the design.
 - **Languages:** 9 languages, with UI strings in files and menu item names in a translations table.
+- **Real time:** every device sees every change at once, like a chat app, with no refresh. It keeps working on the restaurant Wi-Fi when the internet is down.
+- **Design:** the clean look of the clickable prototype. The screens, flows and design rules are in the repository’s [docs folder](https://github.com/vijaynsvinu/savora/tree/main/docs).
 
 ## Architecture
 
-- **Stack:** React (web), React Native (mobile), Express (API), SQLite through Prisma on each branch PC, with Postgres for a future central server.
+- **Stack:** React (web), React Native with Expo (mobile), Express with Socket.IO for live updates (API), SQLite through Prisma on each branch PC, with Postgres for a future central server.
 - **Hosting:** a small Linux mini PC at each branch runs the app and cloudflared with Docker Compose, on a UPS with the router and bill printer.
 - **Local access:** devices on the restaurant Wi-Fi talk to the PC directly, with no internet needed.
 - **Remote access:** a Cloudflare Tunnel on the PC gives the owner a web address from anywhere, with no static IP or router changes. It works only while the PC is on and online.
@@ -31,31 +35,34 @@ A local-first restaurant management app for a food hotel (no accommodation yet).
 
 ## Module 1: Billing (counter POS)
 
-1. **\[V1\] Order types:** dine-in by table number, takeaway and parcel, each with its own bill number series.
-2. **\[V1\] Fast item entry:** search by name or short code, category tabs, favourites, quantity buttons, and a note on each item.
-3. **\[V1\] Modifiers:** sizes like half or full, and add-ons with their own prices.
-4. **\[V1\] Discounts:** percentage or flat, on an item or the whole bill, with a reason and role-based limits.
-5. **\[V1\] Tax:** GST per item, shown as CGST and SGST, prices with or without tax, and round-off.
-6. **\[V1\] Payments:** cash with change shown, UPI, card, and split payments.
-7. **\[V1\] Hold and resume:** park a bill while serving the next customer.
-8. **\[V1\] Changes after billing:** cancel or edit only with a manager PIN and a reason, recorded in an audit log.
-9. **\[V1\] Printing:** the bill and KOT, with reprints marked “Duplicate”.
-10. **\[V1\] Day close:** a shift summary of cash in hand against the expected amount, and totals by payment type.
-11. **\[Later\] Table ordering:** waiters take orders on phones at the table.
-12. **\[Later\] Swiggy and Zomato orders:** online orders with their own prices.
+1. **\[V1\] New bill and order types:** New bill asks Table, Token, Parcel or Delivery. A table bill takes a table and guests, a delivery takes the customer’s phone, name and address, and each type has its own bill number series.
+2. **\[V1\] Open bills:** every running table and token sits along the top with its amount, and one tap switches between them.
+3. **\[V1\] Fast item entry:** search by name or short code, quick keys 1 to 0 for the best sellers, category tabs, favourites, a quantity box between − and + that takes a typed number, and a note on each item.
+4. **\[V1\] Modifiers:** sizes like half or full, and add-ons with their own prices.
+5. **\[V1\] Discounts:** percentage or flat, on an item or the whole bill, with a reason and role-based limits.
+6. **\[V1\] Tax:** GST per item, shown as CGST and SGST, prices with or without tax, and round-off.
+7. **\[V1\] Payments:** taken inside billing, not on a separate page: cash with change shown, UPI with a QR code, card, and split payments.
+8. **\[V1\] Hold and resume:** park a bill while serving the next customer; it stays in the open bills, marked Held.
+9. **\[V1\] Changes after billing:** cancel or edit only with a manager PIN and a reason, recorded in an audit log.
+10. **\[V1\] Printing:** the bill and KOT, with reprints marked “Duplicate”.
+11. **\[V1\] Day close:** a shift summary of cash in hand against the expected amount, and totals by payment type.
+12. **\[V1\] Tables:** a floor plan by area with seats per table (like “3 of 4”), status colours (free, ordering, eating, food ready, wants bill, late), search by table, guest or captain, and moving a party to another table.
+13. **\[V1\] Captain orders:** captains take table orders on their phones, searching dishes by name or code, and each order reaches the kitchen and the table’s bill at once.
+14. **\[V1\] Tokens:** token numbers restart each day from a set number, with pay first or pay after eating, and a customer token screen that shows numbers as they become ready.
+15. **\[Later\] Swiggy and Zomato orders:** online orders with their own prices.
 
 ## Module 2: Menu
 
 1. **\[V1\] Categories:** nested groups with a sort order and an icon or colour.
 2. **\[V1\] Items:** name, short code, price, GST rate, veg or non-veg mark, photo and description.
 3. **\[V1\] Variants and add-ons:** each with its own price and recipe.
-4. **\[V1\] Availability:** out of stock with one tap, and items shown only at certain times.
+4. **\[V1\] Availability:** sold out in two taps from the phone or counter, until a set time, the end of the day or until turned back on, and items shown only at certain times.
 5. **\[V1\] Pricing by order type:** different prices for parcel or takeaway, and later for delivery platforms.
 6. **\[V1\] Kitchen station:** each item is assigned to a station for KOT routing.
 7. **\[V1\] Recipe link:** the raw materials each dish uses, which drive the stock deduction.
 8. **\[V1\] Translations:** item names in all 9 languages.
 9. **\[V1\] Branch overrides:** one shared menu, with per-branch prices and hidden items.
-10. **\[V1\] Combos:** fixed bundles like Meals or Thali.
+10. **\[V1\] Combos:** any number of combos like Meals or Thali, each with fixed parts and any number of choice groups (the guest picks a set number of options, each with an optional extra charge), picked in a dialog while billing.
 11. **\[V1\] Import and export:** load the menu from Excel.
 
 ## Module 3: Kitchen (KOT)
@@ -65,9 +72,9 @@ A local-first restaurant management app for a food hotel (no accommodation yet).
 3. **\[V1\] Backup printer:** if a station’s printer is offline, its KOT goes to a backup printer and the counter gets an alert.
 4. **\[V1\] Added items:** a new KOT with only the new items, marked “Additional”.
 5. **\[V1\] Cancelled items:** a “Cancelled” KOT for the station.
-6. **\[Later\] Kitchen screen:** open orders on a tablet or TV with a timer and Preparing and Ready status.
-7. **\[Later\] Ready alerts:** for the counter, waiters and a customer token display.
-8. **\[Later\] Delay warnings:** an order turns red after a set time.
+6. **\[V1\] Kitchen screen:** three lanes, New, Cooking and Ready, on a tablet or TV and on a phone, with a station filter, a tick on each dish as it is done, and a “make now” total of every dish still to cook.
+7. **\[V1\] Ready alerts:** when a KOT is marked Ready, the table turns green, the captain’s phone is told, and the token screen shows the number.
+8. **\[V1\] Delay warnings:** a KOT shows as late after a set time, 20 minutes by default.
 9. **\[Later\] Kitchen reports:** preparation time per item and station, and cancels with reasons.
 
 ## Module 4: Inventory
@@ -90,16 +97,16 @@ A local-first restaurant management app for a food hotel (no accommodation yet).
 2. **\[V1\] Roles and permissions:** owner, manager, cashier, captain, cook and helper, each limited to certain screens and actions.
 3. **\[V1\] Login:** a quick PIN for the counter and kitchen, and a full password for the owner and manager.
 4. **\[V1\] Shifts:** shift types and a weekly roster.
-5. **\[V1\] Attendance:** check-in and check-out with a PIN or selfie, late marks, half-days and overtime.
+5. **\[V1\] Attendance:** check-in and check-out at a kiosk, where staff find themselves by name or staff ID, then use a PIN or selfie (three wrong PINs lock the name for 5 minutes), late marks, half-days and overtime.
 6. **\[V1\] Leave:** types, requests, approvals and balances.
 7. **\[V1\] Salary:** monthly pay with deductions for absences and additions for overtime. A pay-type field allows daily or hourly pay later.
 8. **\[V1\] Advances:** recorded and recovered from the next salary.
-9. **\[V1\] Payslips:** printed or shared on WhatsApp.
+9. **\[V1\] Payslips:** printed or shared on WhatsApp, in the layout set in Settings, Payslip design.
 10. **\[V1\] Activity log:** who billed, discounted or cancelled what.
 
 ## Module 6: Expenses and reports
 
-1. **\[V1\] Expenses:** category, amount, payment mode, bill photo and branch.
+1. **\[V1\] Expenses:** category, amount, payment mode, bill photo and branch, with one-tap repeats of the usual ones from the last 30 days.
 2. **\[V1\] Recurring expenses:** monthly ones like rent filled in as reminders.
 3. **\[V1\] Cash book:** opening cash, sales, expenses and closing cash each day, matched against the day close.
 4. **\[V1\] Sales reports:** by day, hour, item, category, order type, payment mode and cashier.
@@ -107,22 +114,26 @@ A local-first restaurant management app for a food hotel (no accommodation yet).
 6. **\[V1\] Inventory reports:** stock and its value, consumption, wastage, purchases and amounts owed.
 7. **\[V1\] Staff reports:** attendance, salary sheet, advances, and discounts and cancels by person.
 8. **\[V1\] Profit and loss:** sales minus food cost, expenses and salary, for any date range.
-9. **\[V1\] Owner dashboard:** today’s sales, best sellers, low stock and cash in hand, on his phone from anywhere.
+9. **\[V1\] Owner dashboard:** today’s sales, best sellers, low stock, cash in hand and a “Needs you” list of things waiting for the owner, on his phone from anywhere.
 10. **\[V1\] Export:** every report as PDF or Excel.
 
 ## Module 7: Settings and branches
 
 1. **\[V1\] Business details:** name, logo, address, GSTIN, FSSAI number and phone on the bill.
-2. **\[V1\] Bill layout:** header, footer, 58 or 80 mm paper, language, tax details and a UPI QR code.
-3. **\[V1\] Printers:** USB or network printers linked to stations or the counter, a backup printer, and a test print.
-4. **\[V1\] Tax setup:** GST rates, prices including or excluding tax, and round-off.
-5. **\[V1\] Module switches:** turn optional modules on or off.
-6. **\[V1\] Numbering:** bill and KOT formats per branch, restarting daily or each financial year.
-7. **\[V1\] Devices:** approve each phone or tablet before it connects, and block a lost one.
-8. **\[V1\] Backups:** daily local backup, optional Google Drive copy, and one-click restore.
-9. **\[V1\] Remote access:** set up the Cloudflare Tunnel from a screen.
-10. **\[V1\] Updates:** check for and install new versions, with a backup taken first.
-11. **\[Later\] Branches:** add branches, pick a main branch, sync menus and prices down, and send sales and stock up for combined reports.
+2. **\[V1\] Service style:** table service, counter and token, or both, with token options (first token number, restart daily, token screen on, pay first, ask for guests). Screens a style doesn’t need are hidden, not deleted.
+3. **\[V1\] Floor plan:** an editor to add areas and tables, drag tables into place, and set each table’s seats and shape.
+4. **\[V1\] Bill design:** an editor with the sections on the left (each switched on or off and moved up or down), a live preview in the middle and that section’s options on the right; 58 mm, 80 mm or A4 paper, language, tax details and a UPI QR code on unpaid bills.
+5. **\[V1\] Payslip design:** the same editor for payslips, on A4, A5 or a phone-sized page for WhatsApp.
+6. **\[V1\] Printers:** USB or network printers linked to stations or the counter, a backup printer, and a test print.
+7. **\[V1\] Tax setup:** GST rates, prices including or excluding tax, and round-off.
+8. **\[V1\] Module switches:** turn optional modules on or off.
+9. **\[V1\] Numbering:** bill and KOT formats per branch, restarting daily or each financial year.
+10. **\[V1\] Devices:** approve each phone or tablet before it connects, and block a lost one.
+11. **\[V1\] Theme and colours:** light or dark, and one theme colour from which every accent shade is worked out.
+12. **\[V1\] Backups:** daily local backup, optional Google Drive copy, and one-click restore.
+13. **\[V1\] Remote access:** set up the Cloudflare Tunnel from a screen.
+14. **\[V1\] Updates:** check for and install new versions, with a backup taken first.
+15. **\[Later\] Branches:** add branches, pick a main branch, sync menus and prices down, and send sales and stock up for combined reports.
 
 ## Multi-branch design
 
@@ -134,12 +145,12 @@ A local-first restaurant management app for a food hotel (no accommodation yet).
 
 ## Later modules
 
-- **Table ordering** by waiters on phones.
 - **Swiggy and Zomato** orders.
-- **Kitchen screen** with timers and ready alerts.
+- **Kitchen reports** on preparation times and cancels.
 - **Rooms and accommodation** for the hotel side.
 - **Prepared items** and **branch transfers** in inventory.
 - **Multi-branch sync** and combined reports.
+- **Standby cloud VPS** for long power or internet outages.
 
 ## Data model
 
@@ -168,35 +179,38 @@ SQLite with Prisma on each branch PC, written so it can move to Postgres later. 
 
 Every item has at least one variant (“Regular” when it has no sizes), so prices, recipes and bill lines always point to a variant.
 
-| Table                             | Key fields                                                                          |
-| --------------------------------- | ----------------------------------------------------------------------------------- |
-| Category                          | parentId, name, sortOrder, colour                                                   |
-| MenuItem                          | categoryId, code, name, foodType (veg, non-veg, egg), taxRateId, stationId, isCombo |
-| ItemVariant                       | itemId, name, pricePaise                                                            |
-| AddonGroup, Addon, ItemAddonGroup | group min and max picks; add-on pricePaise; link to items                           |
-| PriceOverride                     | variantId, optional branchId and orderType, pricePaise                              |
-| BranchItem                        | branchId, itemId, isAvailable, isHidden                                             |
-| ComboComponent                    | comboItemId, variantId, quantity (fixed parts)                                      |
-| Translation                       | entity, entityId, field, language, value                                            |
-| ComboChoiceGroup                  | comboItemId, name (like Choose a drink), minPick, maxPick, sortOrder                |
-| ComboChoiceOption                 | groupId, variantId, extraPricePaise                                                 |
+| Table                             | Key fields                                                                              |
+| --------------------------------- | --------------------------------------------------------------------------------------- |
+| Category                          | parentId, name, sortOrder, colour                                                       |
+| MenuItem                          | categoryId, code, name, foodType (veg, non-veg, egg), taxRateId, stationId, isCombo     |
+| ItemVariant                       | itemId, name, pricePaise                                                                |
+| AddonGroup, Addon, ItemAddonGroup | group min and max picks; add-on pricePaise; link to items                               |
+| PriceOverride                     | variantId, optional branchId and orderType, pricePaise                                  |
+| BranchItem                        | branchId, itemId, isAvailable, unavailableUntil (a time, end of day, or none), isHidden |
+| ComboComponent                    | comboItemId, variantId, quantity (fixed parts)                                          |
+| Translation                       | entity, entityId, field, language, value                                                |
+| ComboChoiceGroup                  | comboItemId, name (like Choose a drink), minPick, maxPick, sortOrder                    |
+| ComboChoiceOption                 | groupId, variantId, extraPricePaise                                                     |
 
 ### Billing
 
 An order is the working cart; a bill is the final numbered invoice. A paid bill is never edited or deleted: a mistake is cancelled (keeping its number and a reason) and a new bill is issued, so GST invoice numbers stay unique and in order within each financial year.
 
-| Table          | Key fields                                                                                                                      |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Order          | branchId, orderType (dine-in, takeaway, parcel), status (open, held, billed, cancelled), tableNo, tokenNo, shiftId, createdById |
-| OrderLine      | orderId, variantId, quantity, note, status, cancelReason; snapshot of item name, unit price and tax rate                        |
-| OrderLineAddon | lineId, addonId, quantity; snapshot of name and price                                                                           |
-| Kot, KotLine   | orderId, stationId, kotNo, type (new, additional, cancel), printedAt; links to lines                                            |
-| Bill           | orderId, branchId, billNo, subtotal, discount, CGST, SGST, roundOff, total, status, printCount                                  |
-| BillDiscount   | billId, optional lineId, type (percent, flat), value, amount, reason, approvedById                                              |
-| Payment        | billId, method (cash, UPI, card), amount, tendered, reference                                                                   |
-| NumberSequence | branchId, series (bill, KOT), financialYear, lastNumber; increased in the bill’s transaction                                    |
-| Shift          | branchId, openedBy, closedBy, openingCash, expectedCash, countedCash                                                            |
-| AuditLog       | entity, entityId, action, userId, reason, before and after JSON                                                                 |
+| Table           | Key fields                                                                                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| DiningArea      | branchId, name (like Main hall), sortOrder                                                                                                                                                                               |
+| DiningTable     | areaId, label, seats, shape, x, y, width, height (in plan units, not pixels), status (free, ordering, eating, food ready, wants bill, late), currentOrderId                                                              |
+| Order           | branchId, orderType (table, token, parcel, delivery), status (open, held, billed, cancelled), tableId, guests, tokenNo, tokenKind (eat here, parcel), customerName, customerPhone, deliveryAddress, shiftId, createdById |
+| OrderLine       | orderId, variantId, quantity, sentQuantity, note, status, cancelReason; snapshot of item name, unit price and tax rate                                                                                                   |
+| OrderLineAddon  | lineId, addonId, quantity; snapshot of name and price                                                                                                                                                                    |
+| OrderLineChoice | lineId, comboChoiceOptionId; snapshot of name and extra price (the options picked for a combo)                                                                                                                           |
+| Kot, KotLine    | orderId, stationId, kotNo, type (new, additional, cancel), lane (new, cooking, ready, picked up), printedAt, startedAt, readyAt, pickedUpAt; links to lines, each with a done mark                                       |
+| Bill            | orderId, branchId, billNo, subtotal, discount, CGST, SGST, roundOff, total, status, printCount                                                                                                                           |
+| BillDiscount    | billId, optional lineId, type (percent, flat), value, amount, reason, approvedById                                                                                                                                       |
+| Payment         | billId, method (cash, UPI, card), amount, tendered, reference                                                                                                                                                            |
+| NumberSequence  | branchId, series (bill, KOT, token), financialYear or day, lastNumber; increased in the bill’s transaction                                                                                                               |
+| Shift           | branchId, openedBy, closedBy, openingCash, expectedCash, countedCash                                                                                                                                                     |
+| AuditLog        | entity, entityId, action, userId, reason, before and after JSON                                                                                                                                                          |
 
 ### Inventory
 
@@ -219,31 +233,32 @@ Stock is a ledger: every change is a StockMovement row, and StockBalance is a ca
 
 Login accounts are separate from staff, since cooks and helpers may only need a PIN for attendance. Salary for absent days uses the branch setting payroll.dayBasis (fixed 30, or days in the month), and each payroll run saves the value it used. ID proof is stored as a photo plus the last 4 digits of an Aadhaar number.
 
-| Table                      | Key fields                                                                                                                           |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Staff                      | branchId, name, phone, photo, address, emergency contact, joining and exit dates, status, payType (monthly default), roleId, pinHash |
-| UserAccount                | staffId, username, passwordHash, isActive                                                                                            |
-| Role, RolePermission       | role name; permission keys like bill.cancel, discount.give                                                                           |
-| SalaryRevision             | staffId, effectiveFrom, monthly amount                                                                                               |
-| ShiftTemplate, RosterEntry | shift names and times; staff, date and shift                                                                                         |
-| Attendance                 | staffId, date, checkIn, checkOut, status, lateMinutes, overtimeMinutes, source (PIN, selfie, manual), editedById                     |
-| LeaveType, LeaveRequest    | yearly quota, isPaid; dates, days, status, approver                                                                                  |
-| Advance                    | staffId, amount, date, givenBy, monthly recovery                                                                                     |
-| PayrollRun                 | branchId, month, status (draft, final, paid), dayBasis used                                                                          |
-| Payslip, PayslipLine       | day and pay totals; labelled earning and deduction lines; finalising records the salary as an expense                                |
+| Table                      | Key fields                                                                                                                                                                                            |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Staff                      | branchId, name, phone, photo, address, emergency contact, joining and exit dates, status, payType (monthly default), roleId, staffCode (searchable staff ID), pinHash, failedPinCount, pinLockedUntil |
+| UserAccount                | staffId, username, passwordHash, isActive                                                                                                                                                             |
+| Role, RolePermission       | role name; permission keys like bill.cancel, discount.give                                                                                                                                            |
+| SalaryRevision             | staffId, effectiveFrom, monthly amount                                                                                                                                                                |
+| ShiftTemplate, RosterEntry | shift names and times; staff, date and shift                                                                                                                                                          |
+| Attendance                 | staffId, date, checkIn, checkOut, status, lateMinutes, overtimeMinutes, source (PIN, selfie, manual), editedById                                                                                      |
+| LeaveType, LeaveRequest    | yearly quota, isPaid; dates, days, status, approver                                                                                                                                                   |
+| Advance                    | staffId, amount, date, givenBy, monthly recovery                                                                                                                                                      |
+| PayrollRun                 | branchId, month, status (draft, final, paid), dayBasis used                                                                                                                                           |
+| Payslip, PayslipLine       | day and pay totals; labelled earning and deduction lines; finalising records the salary as an expense                                                                                                 |
 
 ### Expenses, settings and sync
 
 The cash book is a report built from payments, expenses and shifts, with no table of its own.
 
-| Table                    | Key fields                                                                                            |
-| ------------------------ | ----------------------------------------------------------------------------------------------------- |
-| ExpenseCategory, Expense | branchId, category, amount, date, method, billPhoto, notes, source link (payroll or supplier payment) |
-| RecurringExpense         | category, amount, dayOfMonth, isActive                                                                |
-| Setting                  | optional branchId (none = business default), key, JSON value                                          |
-| Printer                  | branchId, name, connection (USB, network), address, paperWidth                                        |
-| Device                   | branchId, name, platform, tokenHash, status (pending, approved, blocked), lastSeenAt                  |
-| SyncOutbox               | table name, rowId, operation, timestamp; written in each change’s transaction for later branch sync   |
+| Table                    | Key fields                                                                                                                                                                                                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ExpenseCategory, Expense | branchId, category, amount, date, method, billPhoto, notes, source link (payroll or supplier payment)                                                                                                                                                            |
+| RecurringExpense         | category, amount, dayOfMonth, isActive                                                                                                                                                                                                                           |
+| Setting                  | optional branchId (none = business default), key, JSON value; keys include service style and token options, bill design, payslip design, theme, payroll.dayBasis                                                                                                 |
+| Printer                  | branchId, name, connection (USB, network), address, paperWidth                                                                                                                                                                                                   |
+| Device                   | branchId, name, platform, tokenHash, status (pending, approved, blocked), lastSeenAt                                                                                                                                                                             |
+| Event                    | seq (always increasing), branchId, type (like kot.created), entity, entityId, payload JSON, deviceId, userId; written in each change’s transaction and pushed to every connected device; a device that reconnects asks for every event after the last seq it saw |
+| SyncOutbox               | table name, rowId, operation, timestamp; written in each change’s transaction for later branch sync                                                                                                                                                              |
 
 ## Entity relationship diagrams
 
@@ -338,6 +353,7 @@ erDiagram
         uuid branchId FK
         uuid itemId FK
         bool isAvailable
+        datetime unavailableUntil "nullable"
         bool isHidden
     }
     ADDON_GROUP {
@@ -379,12 +395,17 @@ erDiagram
 erDiagram
     BRANCH ||--o{ SHIFT : has
     BRANCH ||--o{ ORDER : takes
+    BRANCH ||--o{ DINING_AREA : has
+    DINING_AREA ||--o{ DINING_TABLE : holds
+    DINING_TABLE |o--o{ ORDER : "seats"
     SHIFT ||--o{ ORDER : "during"
     STAFF ||--o{ ORDER : creates
     ORDER ||--|{ ORDER_LINE : contains
     ITEM_VARIANT ||--o{ ORDER_LINE : "ordered as"
     ORDER_LINE ||--o{ ORDER_LINE_ADDON : has
     ADDON ||--o{ ORDER_LINE_ADDON : "chosen as"
+    ORDER_LINE ||--o{ ORDER_LINE_CHOICE : "combo picks"
+    COMBO_CHOICE_OPTION ||--o{ ORDER_LINE_CHOICE : "picked as"
     ORDER ||--o{ KOT : sends
     STATION ||--o{ KOT : receives
     KOT ||--|{ KOT_LINE : lists
@@ -404,19 +425,42 @@ erDiagram
         int countedCashPaise
         datetime closedAt
     }
+    DINING_AREA {
+        uuid branchId FK
+        string name
+        int sortOrder
+    }
+    DINING_TABLE {
+        uuid areaId FK
+        string label
+        int seats
+        string shape
+        int x "plan units"
+        int y "plan units"
+        int width
+        int height
+        string status "free, ordering, eating, foodready, wantsbill, late"
+        uuid currentOrderId FK "nullable"
+    }
     ORDER {
         uuid branchId FK
         uuid shiftId FK
         uuid createdById FK
-        string orderType "dinein, takeaway, parcel"
+        string orderType "table, token, parcel, delivery"
         string status "open, held, billed, cancelled"
-        string tableNo
+        uuid tableId FK "nullable"
+        int guests
         int tokenNo
+        string tokenKind "eathere, parcel"
+        string customerName
+        string customerPhone
+        string deliveryAddress
     }
     ORDER_LINE {
         uuid orderId FK
         uuid variantId FK
         int quantity
+        int sentQuantity
         string itemName "snapshot"
         int unitPricePaise "snapshot"
         int taxRateBp "snapshot"
@@ -431,17 +475,28 @@ erDiagram
         string name "snapshot"
         int pricePaise "snapshot"
     }
+    ORDER_LINE_CHOICE {
+        uuid lineId FK
+        uuid optionId FK
+        string name "snapshot"
+        int extraPricePaise "snapshot"
+    }
     KOT {
         uuid orderId FK
         uuid stationId FK
         string kotNo
         string type "new, additional, cancel"
+        string lane "new, cooking, ready, pickedup"
         datetime printedAt
+        datetime startedAt
+        datetime readyAt
+        datetime pickedUpAt
     }
     KOT_LINE {
         uuid kotId FK
         uuid lineId FK
         int quantity
+        bool isDone
     }
     BILL {
         uuid orderId FK
@@ -475,7 +530,7 @@ erDiagram
     }
     NUMBER_SEQUENCE {
         uuid branchId FK
-        string series "bill, kot"
+        string series "bill, kot, token"
         string financialYear
         int lastNumber
     }
@@ -618,7 +673,10 @@ erDiagram
         datetime exitedOn
         string status
         string payType "monthly default"
+        string staffCode
         string pinHash
+        int failedPinCount
+        datetime pinLockedUntil
     }
     USER_ACCOUNT {
         uuid staffId FK
@@ -717,6 +775,8 @@ erDiagram
     SUPPLIER_PAYMENT |o--o| EXPENSE : "records as"
     BRANCH |o--o{ SETTING : "overrides"
     BRANCH ||--o{ DEVICE : approves
+    BRANCH ||--o{ EVENT : logs
+    DEVICE |o--o{ EVENT : sends
 
     EXPENSE_CATEGORY {
         string name
@@ -752,26 +812,42 @@ erDiagram
         string status "pending, approved, blocked"
         datetime lastSeenAt
     }
+    EVENT {
+        int seq "always increasing"
+        uuid branchId FK
+        string type "like kot.created"
+        string entity
+        uuid entityId
+        json payload
+        uuid deviceId FK "nullable"
+        uuid userId FK "nullable"
+    }
 ```
 
 ## Code structure and API
 
-One pnpm monorepo, so web, mobile and server share types, validation and the money and tax maths.
+One pnpm monorepo with Turborepo, the savora repository, so web, mobile and server share types, validation and the money and tax maths.
 
-| Folder              | Holds                                                                          |
-| ------------------- | ------------------------------------------------------------------------------ |
-| apps/server         | Express and Prisma; also serves the built web app, so the PC runs one process  |
-| apps/web            | React with Vite: counter, kitchen screen, owner dashboard                      |
-| apps/mobile         | React Native with Expo: owner, waiters, attendance                             |
-| packages/shared     | Zod schemas, types, paise money and tax helpers, permission keys, i18n strings |
-| packages/api-client | typed client built on the shared schemas                                       |
+| Folder              | Holds                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------- |
+| apps/server         | Express and Prisma; also serves the built web app, so the PC runs one process                     |
+| apps/web            | React with Vite: counter, kitchen screen, owner dashboard                                         |
+| apps/mobile         | React Native with Expo: owner, captains, attendance                                               |
+| packages/shared     | Zod schemas, types, paise money and tax helpers, permission keys, i18n strings                    |
+| packages/api-client | typed client built on the shared schemas                                                          |
+| packages/tokens     | colours, spacing, corners, sizes and fonts from the prototype, for web (CSS variables) and mobile |
+| packages/config     | shared TypeScript and ESLint settings                                                             |
+| docker              | the Dockerfile and the Compose file                                                               |
+| docs                | this plan, the build notes, the design decisions and the prototype                                |
+| .github             | checks on every pull request and the release workflow                                             |
 
 - **Server layout:** src/modules/ has one folder per module (menu, billing, kitchen, inventory, staff, expenses, reports, settings), each with routes, a service and schemas. src/lib/ holds the database, auth, audit log, numbering and stock posting, beside printing, backup jobs and prisma/.
 - **REST under /api/v1:** for example /orders, /bills/:id/cancel, /purchases, /stock/counts, /payroll-runs, /reports/sales.
-- **Realtime with Socket.IO:** new KOTs, order status, out-of-stock items and printer alerts.
+- **Realtime with Socket.IO:** every change is saved as a numbered event and pushed to every connected device within a second, covering bills, KOTs, tables, payments, sold out dishes, check-ins, expenses, settings and printer alerts. A device that reconnects asks for every event it missed.
 - **Auth in two layers:** an approved device token, then a staff PIN or password that gives a short-lived JWT with the role’s permissions.
 - **Pairing:** Settings shows a QR code with the local and tunnel addresses; the mobile app scans it once and picks the local address on the hotel Wi-Fi, the tunnel elsewhere.
 - **Expo notes:** turn on usesCleartextTraffic with expo-build-properties for plain http on the LAN; the tunnel stays https. Use expo-camera (QR), expo-image-picker (selfies, bill photos), expo-secure-store (device token) and EAS Update (app fixes without a Play Store release).
+- **Tooling:** Node 24 and pnpm 10 pinned in the repo, TypeScript 6, ESLint and Prettier run before each commit, and CI that lints, type checks and builds every pull request. The server checks its settings with Zod and stops on a missing or wrong one.
 
 ## Deployment and power
 
@@ -779,7 +855,7 @@ Version 1 runs on a small Linux mini PC with Docker Compose, protected by a UPS 
 
 - **Why Linux, not Windows Docker:** Docker Desktop on Windows needs WSL2 and virtualization, uses more RAM, starts only after a user logs in, and can’t pass USB printers into containers easily. On Linux, Docker Engine starts on boot and USB printers pass through.
 - **Compose services:** the app (server plus web build, SQLite in a named volume) and cloudflared for remote access.
-- **Updates:** docker compose pull and up, with a backup first and prisma migrate deploy when the container starts; only from Settings or during closing hours.
+- **Updates:** docker compose pull and up, using the image the release workflow publishes to GitHub Container Registry on each version tag, with a backup first and prisma migrate deploy when the container starts; only from Settings or during closing hours.
 - **PC settings:** a fixed IP through a DHCP reservation on the router, and no sleep.
 - **Power:** a UPS for the mini PC, router and bill printer keeps billing running through most cuts.
 - **Cloud backup:** the SQLite file is copied every few minutes to cheap storage such as Google Drive, Cloudflare R2 or Backblaze.
@@ -787,7 +863,7 @@ Version 1 runs on a small Linux mini PC with Docker Compose, protected by a UPS 
 
 ## Next steps
 
-1. Set up the monorepo and the Docker Compose file.
+1. The monorepo, Docker setup, CI and docs were set up on Dec 22, 2026, in the [savora repository](https://github.com/vijaynsvinu/savora).
 2. Write the Prisma schema from the data model.
-3. Build billing, menu and printing first, then inventory, staff and reports.
+3. Build billing (with tables, tokens, captain orders and payment), menu, the kitchen screen and printing first, then inventory, staff and reports.
 4. Design the multi-branch sync and the standby VPS later.

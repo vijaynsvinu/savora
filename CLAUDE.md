@@ -4,7 +4,7 @@ Savora is a local-first restaurant management app for an Indian restaurant (a fo
 
 ## Read these first
 
-- [docs/feature-plan.md](docs/feature-plan.md): modules, data model with ER diagrams, rules for money and dates, API shape, auth, deployment.
+- [docs/feature-plan.md](docs/feature-plan.md): modules (each marked V1 or Later), data model with ER diagrams, rules for money and dates, API shape, auth, deployment. Build only what is marked V1.
 - [docs/BUILD-NOTES.md](docs/BUILD-NOTES.md): app menu, look and spacing values, live-update events, and a flow diagram for each feature.
 - [docs/decisions.md](docs/decisions.md): the design chosen for each screen and the rules Vijay set. Follow them exactly.
 - [docs/prototype/restaurant-app-prototype.html](docs/prototype/restaurant-app-prototype.html): the clickable prototype, the source of truth for how each screen looks. Its source files are in `docs/prototype/source/`. Screen ids such as `f-bill` in the build notes match the prototype.
@@ -25,7 +25,7 @@ pnpm workspaces with Turborepo. Node and pnpm versions are pinned (`.nvmrc`, `pa
 ## Build order
 
 1. Prisma schema from the data model in the feature plan.
-2. Billing (with payment, tables and tokens), menu, kitchen tickets and printing.
+2. Billing (with tables, tokens, captain orders and payment), menu, the kitchen screen and printing.
 3. Inventory, staff and payroll, expenses and reports.
 4. Multi-branch sync and the standby cloud server later.
 
