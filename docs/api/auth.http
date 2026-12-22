@@ -1,0 +1,24 @@
+@baseUrl = http://localhost:3000/api/v1
+# Fill these in from your own data. A real staff id comes from the Staff table.
+@staffId = 00000000-0000-4000-8000-000000000000
+
+### Sign in with a PIN (4 to 6 digits)
+# 200 { token, expiresAt, staff, permissions }
+# 401 auth.invalid_pin    429 auth.pin_locked (after 3 wrong tries, for 5 minutes)
+# @name pinSignIn
+POST {{baseUrl}}/auth/pin
+Content-Type: application/json
+
+{ "staffId": "{{staffId}}", "pin": "1234" }
+
+### Sign in with a username and password (owner and managers)
+# 401 auth.invalid_credentials    429 auth.pin_locked (same counter as the PIN)
+# @name passwordSignIn
+POST {{baseUrl}}/auth/password
+Content-Type: application/json
+
+{ "username": "owner", "password": "your password" }
+
+### Who the token says you are
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{pinSignIn.response.body.token}}
