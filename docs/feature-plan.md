@@ -157,7 +157,7 @@ Screens that every module uses, all in the approved prototype.
 ## Multi-branch design
 
 - **branch\_id on every row:** orders, stock, staff and expenses all belong to a branch.
-- **UUID primary keys:** each branch’s PC creates records offline without ID clashes when syncing.
+- **UUID v7 primary keys:** each branch’s PC creates records offline without ID clashes when syncing. Version 7 puts the creation time in the first part of the id, so ids sort in creation order and a database index on the id stays tidy.
 - **Shared menu with overrides:** the menu and recipes are defined once for the business, with per-branch prices and availability.
 - **Offline first:** each branch runs on its own PC, and a central server or a main branch collects data for combined reports later.
 - **Open question:** the sync method and conflict rules. To be discussed.
@@ -179,7 +179,7 @@ SQLite with Prisma on each branch PC, written so it can move to Postgres later. 
 
 - **ORM only:** no SQLite-only raw SQL or JSON functions in app code.
 - **Money:** integers in paise. **Quantities:** integers in thousandths of a base unit (2.5 g = 2500). **Tax rates:** basis points (5% = 500).
-- **Times:** UTC ISO strings or epoch milliseconds. **Booleans:** 0 or 1. **Keys:** UUID text.
+- **Times:** UTC ISO strings or epoch milliseconds. **Booleans:** 0 or 1. **Keys:** UUID v7 text.
 - **Enums:** a CHECK constraint on every enum-like column.
 - **Migrations:** Prisma migrations are tied to one database, so a move to Postgres starts a fresh migration history there.
 - **Packaging:** use a Prisma driver adapter (better-sqlite3) to avoid bundling the Rust engine, where the Prisma version supports it.
