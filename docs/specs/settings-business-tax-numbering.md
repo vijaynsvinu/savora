@@ -1,12 +1,12 @@
 # Business details, tax setup and numbering
 
-| Key        | Value                                                                                                                                                                                                   |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Module     | Settings (feature plan, Module 7, items 1, 7 and 9)                                                                                                                                                     |
-| Build plan | 1.7 `feature/settings-and-setup`, 1.6 (numbering helper), W1 (screens)                                                                                                                                  |
-| Screens    | Business and tax `set-business`, numbering and features `set-numbering`, phone settings `set-ph-list`                                                                                                   |
-| Depends on | [Sign in](everyday-sign-in.md); used by billing, printing and reports                                                                                                                                   |
-| Status     | 1.6 numbering helper and audit log built (`lib/numbering.ts`, `lib/audit.ts`); the settings and screens are not built (the Business, Branch, TaxRate, Setting and NumberSequence tables exist from 1.1) |
+| Key        | Value                                                                                                                                                                                                    |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Settings (feature plan, Module 7, items 1, 7 and 9)                                                                                                                                                      |
+| Build plan | 1.7 `feature/settings-and-setup`, 1.6 (numbering helper), W1 (screens)                                                                                                                                   |
+| Screens    | Business and tax `set-business`, numbering and features `set-numbering`, phone settings `set-ph-list`                                                                                                    |
+| Depends on | [Sign in](everyday-sign-in.md); used by billing, printing and reports                                                                                                                                    |
+| Status     | Built so far: the numbering helper (1.6) and the settings store, `GET /settings` and `PUT /settings/:key` (1.7a). Not built: business, branch and tax rate routes, the numbering preview and the screens |
 
 ## What it does
 
@@ -78,22 +78,23 @@ Business details save to the `Business` and `Branch` tables through
 
 ## API
 
-| Method | Path                  | Permission        | Body                     | Answer                      |
-| ------ | --------------------- | ----------------- | ------------------------ | --------------------------- |
-| GET    | `/settings`           | signed in         | none                     | `ISettings`                 |
-| PUT    | `/settings/:key`      | `settings.manage` | `{ value, version }`     | `ISetting`                  |
-| GET    | `/business`           | signed in         | none                     | `IBusiness`                 |
-| PUT    | `/business`           | `settings.manage` | `saveBusinessBodySchema` | `IBusiness`                 |
-| PUT    | `/branches/:branchId` | `settings.manage` | `saveBranchBodySchema`   | `IBranch`                   |
-| POST   | `/business/logo`      | `settings.manage` | image (multipart)        | `{ logoUrl }`               |
-| GET    | `/tax-rates`          | signed in         | none                     | `ITaxRate[]`                |
-| PUT    | `/tax-rates`          | `settings.manage` | `saveTaxRatesBodySchema` | `ITaxRate[]`                |
-| GET    | `/numbering/preview`  | `settings.manage` | none                     | `{ nextBillNo, nextKotNo }` |
+| Method | Path                  | Permission        | Body                                                                                                   | Answer                                                                                     |
+| ------ | --------------------- | ----------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| GET    | `/settings`           | signed in         | none                                                                                                   | `ISettings`                                                                                |
+| PUT    | `/settings/:key`      | `settings.manage` | `{ value, version }` (the version the screen showed; 0 for the first save). Saves the branch's own row | `ISetting`, or 409 `setting.changed_elsewhere` with the current setting in `error.details` |
+| GET    | `/business`           | signed in         | none                                                                                                   | `IBusiness`                                                                                |
+| PUT    | `/business`           | `settings.manage` | `saveBusinessBodySchema`                                                                               | `IBusiness`                                                                                |
+| PUT    | `/branches/:branchId` | `settings.manage` | `saveBranchBodySchema`                                                                                 | `IBranch`                                                                                  |
+| POST   | `/business/logo`      | `settings.manage` | image (multipart)                                                                                      | `{ logoUrl }`                                                                              |
+| GET    | `/tax-rates`          | signed in         | none                                                                                                   | `ITaxRate[]`                                                                               |
+| PUT    | `/tax-rates`          | `settings.manage` | `saveTaxRatesBodySchema`                                                                               | `ITaxRate[]`                                                                               |
+| GET    | `/numbering/preview`  | `settings.manage` | none                                                                                                   | `{ nextBillNo, nextKotNo }`                                                                |
 
 ```ts
 // packages/shared: one Zod schema per setting key, so server and screens agree
 settingSchemas = {
   'tax.setup': z.object({
+    gstScheme: z.enum(['regular', 'composition', 'none']),
     priceMode: z.enum(['inclusive', 'exclusive']),
     roundOff: z.enum(['none', 'nearest_rupee']),
   }),
@@ -184,12 +185,12 @@ their screens need.
 
 ## Done when
 
-- [ ] Every setting key has a shared schema; a wrong value gives 400.
-- [ ] Two business-default rows for one key can't be created.
-- [ ] An old version gives 409 with the current value.
+- [x] Every setting key has a shared schema; a wrong value gives 400.
+- [ ] Two business-default rows for one key can't be created (no route writes one until branches exist, decision 30).
+- [x] An old version gives 409 with the current value.
 - [ ] A tax rate used by an item can't be removed.
 - [ ] The numbering preview shows the next bill and KOT numbers.
-- [ ] `setting.changed` reaches other devices.
+- [x] `setting.changed` reaches other devices.
 
 ## Open questions
 

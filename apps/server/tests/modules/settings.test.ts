@@ -1,0 +1,341 @@
+import {
+  DEFAULT_BILLING_RULES,
+  DEFAULT_CUSTOMER_POINTS,
+  DEFAULT_LEAVE_RULES,
+  DEFAULT_NUMBERING,
+  DEFAULT_TAX_SETUP,
+  SETTING_KEYS,
+  type IPairingCode,
+  type ISetting,
+  type ISettings,
+  type ISignInResponse,
+} from '@savora/shared';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import { setEventEmitter } from '../../src/lib/events';
+import { createBranch, createStaff } from '../helpers/seed';
+import {
+  createTestApp,
+  readErrorBody,
+  startTestServer,
+  type ITestServer,
+} from '../helpers/testApp';
+import { createTestDb, type ITestDb } from '../helpers/testDb';
+
+let testDb: ITestDb;
+let server: ITestServer;
+let branchId: string;
+let ownerToken: string;
+let cashierToken: string;
+
+async function call(
+  method: string,
+  path: string,
+  options: { token?: string; body?: unknown } = {},
+): Promise<Response> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+
+  if (options.token) headers.Authorization = `Bearer ${options.token}`;
+
+  return fetch(`${server.baseUrl}/api/v1${path}`, {
+    method,
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+}
+
+async function json<T>(response: Response): Promise<T> {
+  expect(response.ok).toBe(true);
+
+  return (await response.json()) as T;
+}
+
+async function signIn(username: string, password: string): Promise<string> {
+  const session = await json<ISignInResponse>(
+    await call('POST', '/auth/password', { body: { username, password } }),
+  );
+
+  return session.token;
+}
+
+async function save(
+  key: string,
+  value: unknown,
+  version: number,
+  token = ownerToken,
+): Promise<Response> {
+  return call('PUT', `/settings/${key}`, { token, body: { value, version } });
+}
+
+async function getAll(token = ownerToken): Promise<ISettings> {
+  return json<ISettings>(await call('GET', '/settings', { token }));
+}
+
+beforeAll(async () => {
+  testDb = await createTestDb();
+  server = await startTestServer(createTestApp(testDb.db));
+  branchId = await createBranch(testDb.db);
+
+  await createStaff(testDb.db, {
+    branchId,
+    permissions: ['settings.manage', 'device.manage'],
+    account: { username: 'boss', password: 'boss-password-1' },
+  });
+  await createStaff(testDb.db, {
+    branchId,
+    permissions: ['bill.create'],
+    account: { username: 'till', password: 'till-password-1' },
+  });
+  ownerToken = await signIn('boss', 'boss-password-1');
+  cashierToken = await signIn('till', 'till-password-1');
+});
+
+afterEach(() => {
+  setEventEmitter(() => {});
+});
+
+afterAll(async () => {
+  await server.close();
+  await testDb.cleanup();
+});
+
+describe('reading settings', () => {
+  it('shows every setting with its default and version 0 before anyone saves', async () => {
+    const settings = await getAll();
+
+    expect(Object.keys(settings).sort()).toEqual([...SETTING_KEYS].sort());
+    expect(settings['tax.setup']).toEqual({
+      key: 'tax.setup',
+      value: DEFAULT_TAX_SETUP,
+      version: 0,
+      scope: 'default',
+    });
+    expect(settings.numbering.value).toEqual(DEFAULT_NUMBERING);
+  });
+
+  it('lets anyone signed in read, and refuses a request with no sign-in', async () => {
+    const cashier = await call('GET', '/settings', { token: cashierToken });
+    const nobody = await call('GET', '/settings');
+
+    expect(cashier.status).toBe(200);
+    expect(nobody.status).toBe(401);
+  });
+});
+
+describe('saving a setting', () => {
+  it('saves with version 0, counts up, and shows the saved value', async () => {
+    const taxSetup = { ...DEFAULT_TAX_SETUP, priceMode: 'inclusive' };
+
+    const first = await json<ISetting>(await save('tax.setup', taxSetup, 0));
+    const second = await json<ISetting>(
+      await save('tax.setup', { ...taxSetup, roundOff: 'none' }, 1),
+    );
+
+    expect(first).toMatchObject({ version: 1, scope: 'branch' });
+    expect(second.version).toBe(2);
+    expect((await getAll())['tax.setup']).toMatchObject({
+      value: { ...taxSetup, roundOff: 'none' },
+      version: 2,
+      scope: 'branch',
+    });
+  });
+
+  it('refuses a person without settings.manage', async () => {
+    const response = await save(
+      'network.localUrl',
+      'http://192.168.1.5:3000',
+      0,
+      cashierToken,
+    );
+
+    expect(response.status).toBe(403);
+    expect((await getAll())['network.localUrl'].version).toBe(0);
+  });
+
+  it('answers 404 for a setting nobody knows, and 400 for a wrong value', async () => {
+    const unknown = await save('made.up', 'x', 0);
+    const wrong = await save(
+      'numbering',
+      {
+        ...DEFAULT_NUMBERING,
+        bill: { ...DEFAULT_NUMBERING.bill, prefix: 'ABCD', digits: 6 },
+      },
+      0,
+    );
+    const notUrl = await save('network.tunnelUrl', 'javascript:alert(1)', 0);
+
+    expect(unknown.status).toBe(404);
+    expect((await readErrorBody(unknown)).error.code).toBe('setting.unknown');
+    // 17 characters would fail at the till, so it is refused before it is saved
+    expect(wrong.status).toBe(400);
+    expect(notUrl.status).toBe(400);
+  });
+
+  it('answers 409 with the current value when the version is old, and writes nothing', async () => {
+    await json(await save('network.localUrl', 'http://10.0.0.2:3000', 0));
+    await json(await save('network.localUrl', 'http://10.0.0.3:3000', 1));
+
+    const stale = await save('network.localUrl', 'http://10.0.0.9:3000', 1);
+    const body = await readErrorBody(stale);
+
+    expect(stale.status).toBe(409);
+    expect(body.error.code).toBe('setting.changed_elsewhere');
+    expect(body.error.details).toMatchObject({
+      value: 'http://10.0.0.3:3000',
+      version: 2,
+    });
+    expect((await getAll())['network.localUrl'].value).toBe(
+      'http://10.0.0.3:3000',
+    );
+  });
+
+  it('refuses a first save that sends a version other than 0', async () => {
+    const response = await save('billing.rules', DEFAULT_BILLING_RULES, 5);
+
+    expect(response.status).toBe(409);
+  });
+
+  it('lets only one of two saves at the same moment win', async () => {
+    const results = await Promise.all([
+      save('leave.rules', { ...DEFAULT_LEAVE_RULES, allowHalfDays: false }, 0),
+      save(
+        'leave.rules',
+        { ...DEFAULT_LEAVE_RULES, carryForwardMaxDays: 5 },
+        0,
+      ),
+    ]);
+
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect((await getAll())['leave.rules'].version).toBe(1);
+  });
+
+  it('writes an audit row and a setting.changed event, and sends it after the save', async () => {
+    const sent: string[] = [];
+    setEventEmitter((_branch, event) => sent.push(event.type));
+
+    await json(
+      await save(
+        'customer.points',
+        { ...DEFAULT_CUSTOMER_POINTS, enabled: true },
+        0,
+      ),
+    );
+
+    const audit = await testDb.db.auditLog.findFirstOrThrow({
+      where: { branchId, action: 'setting.save', entity: 'setting' },
+      orderBy: { createdAt: 'desc' },
+    });
+    const event = await testDb.db.event.findFirstOrThrow({
+      where: { branchId, type: 'setting.changed' },
+      orderBy: { seq: 'desc' },
+    });
+
+    expect(JSON.parse(audit.after ?? '{}')).toMatchObject({
+      key: 'customer.points',
+      version: 1,
+    });
+    expect(JSON.parse(event.payload)).toMatchObject({
+      key: 'customer.points',
+      version: 1,
+    });
+    expect(sent).toEqual(['setting.changed']);
+  });
+
+  it('sends nothing and writes nothing when the save is refused', async () => {
+    const sent: string[] = [];
+    setEventEmitter((_branch, event) => sent.push(event.type));
+    const before = await testDb.db.event.count({ where: { branchId } });
+
+    await save('numbering', { nonsense: true }, 0);
+
+    expect(sent).toEqual([]);
+    expect(await testDb.db.event.count({ where: { branchId } })).toBe(before);
+  });
+});
+
+describe('branches and business defaults', () => {
+  it("keeps one branch's settings out of another branch", async () => {
+    const otherBranchId = await createBranch(testDb.db);
+    await createStaff(testDb.db, {
+      branchId: otherBranchId,
+      permissions: ['settings.manage'],
+      account: { username: 'other', password: 'other-password-1' },
+    });
+    const otherToken = await signIn('other', 'other-password-1');
+
+    await json(
+      await save('network.tunnelUrl', 'https://a.example.com', 0, ownerToken),
+    );
+
+    const settings = await getAll(otherToken);
+
+    expect(settings['network.tunnelUrl']).toMatchObject({
+      value: '',
+      version: 0,
+      scope: 'default',
+    });
+  });
+
+  it('shows a business default as version 0, and the first branch save leaves it alone', async () => {
+    const otherBranchId = await createBranch(testDb.db);
+
+    await testDb.db.setting.create({
+      data: {
+        branchId: null,
+        key: 'network.localUrl',
+        value: JSON.stringify('http://192.168.0.2:3000'),
+      },
+    });
+    await createStaff(testDb.db, {
+      branchId: otherBranchId,
+      permissions: ['settings.manage'],
+      account: { username: 'third', password: 'third-password-1' },
+    });
+    const token = await signIn('third', 'third-password-1');
+
+    const shown = (await getAll(token))['network.localUrl'];
+    const saved = await json<ISetting>(
+      await save('network.localUrl', 'http://192.168.0.7:3000', 0, token),
+    );
+    const businessRow = await testDb.db.setting.findFirstOrThrow({
+      where: { branchId: null, key: 'network.localUrl' },
+    });
+
+    expect(shown).toMatchObject({
+      value: 'http://192.168.0.2:3000',
+      version: 0,
+      scope: 'business',
+    });
+    expect(saved).toMatchObject({ version: 1, scope: 'branch' });
+    expect(JSON.parse(businessRow.value)).toBe('http://192.168.0.2:3000');
+  });
+
+  it('falls back to the default when a stored value no longer fits its schema', async () => {
+    await testDb.db.setting.create({
+      data: { branchId, key: 'billing.rules', value: '{"broken":' },
+    });
+
+    const shown = (await getAll())['billing.rules'];
+
+    expect(shown.scope).toBe('branch');
+    expect(shown.value).toEqual(DEFAULT_BILLING_RULES);
+  });
+});
+
+describe('the address that phones are sent to', () => {
+  it('puts a saved tunnel address into the pairing QR', async () => {
+    await json(
+      await save('network.tunnelUrl', 'https://savora.example.com', 1),
+    );
+
+    const code = await json<IPairingCode>(
+      await call('POST', '/devices/pairing-code', { token: ownerToken }),
+    );
+
+    expect(JSON.parse(code.qr)).toMatchObject({
+      tunnelUrl: 'https://savora.example.com',
+    });
+  });
+});

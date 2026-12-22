@@ -10,6 +10,8 @@ export class AppError extends Error {
     public readonly statusCode: number,
     public readonly code: TErrorCode,
     message: string,
+    /** Extra facts sent to the screen with the error, like the current value after a 409. */
+    public readonly details?: unknown,
   ) {
     super(message);
     this.name = 'AppError';

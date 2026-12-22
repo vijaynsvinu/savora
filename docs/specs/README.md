@@ -64,7 +64,7 @@ merged.
 | 1.5           | [Device pairing and approval](everyday-device-pairing.md)                                                          | Server built                 |
 | 1.6, 4.6      | [Bill, GST and numbering](billing-bill-and-tax.md)                                                                 | Numbering helper built (1.6) |
 | 1.6, 8.6      | [Activity log](staff-activity-log.md)                                                                              | Not built                    |
-| 1.7           | [Business details, tax setup and numbering](settings-business-tax-numbering.md) (also how every setting is stored) | Not built                    |
+| 1.7           | [Business details, tax setup and numbering](settings-business-tax-numbering.md) (also how every setting is stored) | Settings store built (1.7a)  |
 | 1.7           | [Service style](settings-service-style.md)                                                                         | Not built                    |
 | 1.7           | [First-run setup](everyday-first-run-setup.md)                                                                     | Not built                    |
 | 1.7, 4.9      | [Start of shift and day close](billing-shift-and-day-close.md)                                                     | Not built                    |

@@ -14,6 +14,8 @@ export const ERROR_CODES = [
   'auth.pin_locked',
   'device.not_approved',
   'device.code_invalid',
+  'setting.unknown',
+  'setting.changed_elsewhere',
   'request.not_found',
   'request.conflict',
   'server.internal',
@@ -28,11 +30,19 @@ export const apiErrorBodySchema = z.object({
   error: z.object({
     code: z.string(),
     message: z.string(),
+    /** Extra facts for the screen, like the current value after a 409. */
+    details: z.unknown().optional(),
   }),
 });
 
 export type TApiErrorBody = z.infer<typeof apiErrorBodySchema>;
 
-export function buildErrorBody(code: string, message: string): TApiErrorBody {
-  return { error: { code, message } };
+export function buildErrorBody(
+  code: string,
+  message: string,
+  details?: unknown,
+): TApiErrorBody {
+  return {
+    error: { code, message, ...(details === undefined ? {} : { details }) },
+  };
 }

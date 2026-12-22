@@ -132,6 +132,8 @@ model Setting {
   branch   Branch? @relation(fields: [branchId], references: [id])
   key      String
   value    String // JSON text
+  // Goes up by one on every save, so a screen with an old version gets a 409 instead of overwriting.
+  version  Int     @default(1)
 
   // SQLite treats two nulls as different, so the service must keep one
   // business-default row per key itself.

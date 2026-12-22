@@ -17,6 +17,9 @@ export const en = {
     'This device is not approved. Ask the owner to approve it.',
   'errors.device.code_invalid':
     'That code is not valid or has run out. Make a new code on the main computer.',
+  'errors.setting.unknown': 'We do not know that setting.',
+  'errors.setting.changed_elsewhere':
+    'Someone else saved this setting. Check their change and try again.',
   'errors.request.not_found': 'We could not find that.',
   'errors.request.conflict':
     'Someone else changed this. Please check and try again.',
