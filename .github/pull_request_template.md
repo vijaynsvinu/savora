@@ -1,3 +1,7 @@
+## Safe to merge?
+
+<!-- Claude fills this in after running /code-review: "yes" or "no, because ...", in one line. -->
+
 ## What and why
 
 <!-- In plain words. Which module / V1 item from docs/feature-plan.md? -->
@@ -36,5 +40,6 @@
 
 - [ ] `pnpm format` run
 - [ ] `pnpm check` passes (lint, typecheck, build, test)
+- [ ] `/code-review` run on the latest commit, result posted as a comment, label `code-reviewed` added (the check "Code review done" is green)
 - [ ] Money in paise, quantities in thousandths, tax in basis points, times in UTC
 - [ ] No secrets, `.env` or generated files committed

@@ -19,6 +19,8 @@ How we build Savora version 1: the server first, then the web app, then the phon
 
 **Rules that never bend** (from `CLAUDE.md`): money in paise, quantities in thousandths, tax in basis points, times in UTC, UUID ids, `createdAt`/`updatedAt`/`deletedAt` on every table, `branchId` on branch data, ORM only, build only what is marked V1.
 
+**Code review check** (decided). Vijay reads plain-words summaries and tries features with the guides in `docs/features/`, and does not read every line of code. So each pull request has a check, **"Code review done"**: it is red until Claude has run `/code-review` on the latest commit, posted the findings and added the label `code-reviewed`. Any new commit removes the label. Details are in the `savora-git-workflow` skill.
+
 **Review loop** (decided). Vijay reviews and comments on GitHub. Before starting any new item, and at the start of every session, Claude checks every open pull request for new comments and requested changes, and fixes them as new commits on that pull request's own branch, then pushes and summarises what changed for each comment. While a pull request waits for review, the next item may be built on top of it (one deep only): its pull request uses the waiting branch as its base, and is retargeted to `develop` once the first one is merged. Reading comments needs the GitHub command line tool signed in (see `savora-git-workflow`), or Vijay pasting the comments.
 
 **Merge order for the first three pull requests:** skills (`chore/add-claude-skills`), then this plan (`docs/build-plan`), then `chore/prettier-print-width-80`, because the last one reformats every file that exists.
