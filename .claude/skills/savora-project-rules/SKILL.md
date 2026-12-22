@@ -71,7 +71,7 @@ The full guide is `savora-api-style` (it describes the real code). In short:
 - Auth checks are built once in `src/api.ts` and passed in as `IRouteAuth`; routes read the caller with `getSignedInStaff(req)` / `getRequestDevice(req)`, plus `requirePermission('<permission.key>')` with keys from `packages/shared`.
 - Services throw `AppError(status, code, message, details?)`. **No try/catch** in routes or services. One `errorHandler` sends `{ error: { code, message, details } }`. The `code` is a stable key in `packages/shared` (`errors.<code>` in i18n) that the clients translate.
 - Every state-changing service runs in `runInTransaction`, writes an **audit log** row and emits a **live event** in that transaction (see realtime-events.md).
-- Bill, KOT and token numbers come from `takeNextNumber` in `lib/numbering.ts`, never from `count + 1`. Creating bills, payments and KOTs is **safe to resend** (device-made ids, `runOnce` in `lib/clientRequests.ts`).
+- Bill, KOT and token numbers come from `takeNextNumber` in `lib/numbering.ts`, never from `count + 1`. Creating bills, payments and KOTs is **safe to resend**: a change that makes a row uses the device-made id as the row's id and looks it up first; a send or cancel that makes no such row uses `runOnce` in `lib/clientRequests.ts` (savora-api-style section 6).
 - Never return a PIN, password hash or device secret. Always `select` columns.
 
 ## 5. Web and mobile rules in short
