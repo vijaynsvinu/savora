@@ -1,12 +1,12 @@
 # Business details, tax setup and numbering
 
-| Key        | Value                                                                                                                                                                                                    |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Module     | Settings (feature plan, Module 7, items 1, 7 and 9)                                                                                                                                                      |
-| Build plan | 1.7 `feature/settings-and-setup`, 1.6 (numbering helper), W1 (screens)                                                                                                                                   |
-| Screens    | Business and tax `set-business`, numbering and features `set-numbering`, phone settings `set-ph-list`                                                                                                    |
-| Depends on | [Sign in](everyday-sign-in.md); used by billing, printing and reports                                                                                                                                    |
-| Status     | Built so far: the numbering helper (1.6) and the settings store, `GET /settings` and `PUT /settings/:key` (1.7a). Not built: business, branch and tax rate routes, the numbering preview and the screens |
+| Key        | Value                                                                                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Settings (feature plan, Module 7, items 1, 7 and 9)                                                                                                                                         |
+| Build plan | 1.7 `feature/settings-and-setup`, 1.6 (numbering helper), W1 (screens)                                                                                                                      |
+| Screens    | Business and tax `set-business`, numbering and features `set-numbering`, phone settings `set-ph-list`                                                                                       |
+| Depends on | [Sign in](everyday-sign-in.md); used by billing, printing and reports                                                                                                                       |
+| Status     | Built so far: the numbering helper (1.6), the settings store (1.7a), and business, branch and GST rate routes with the numbering preview (1.7b). Not built: the logo upload and the screens |
 
 ## What it does
 
@@ -85,7 +85,7 @@ Business details save to the `Business` and `Branch` tables through
 | GET    | `/business`           | signed in         | none                                                                                                   | `IBusiness`                                                                                |
 | PUT    | `/business`           | `settings.manage` | `saveBusinessBodySchema`                                                                               | `IBusiness`                                                                                |
 | PUT    | `/branches/:branchId` | `settings.manage` | `saveBranchBodySchema`                                                                                 | `IBranch`                                                                                  |
-| POST   | `/business/logo`      | `settings.manage` | image (multipart)                                                                                      | `{ logoUrl }`                                                                              |
+| POST   | `/business/logo`      | `settings.manage` | image (multipart), not built yet (decision 47)                                                         | `{ logoUrl }`                                                                              |
 | GET    | `/tax-rates`          | signed in         | none                                                                                                   | `ITaxRate[]`                                                                               |
 | PUT    | `/tax-rates`          | `settings.manage` | `saveTaxRatesBodySchema`                                                                               | `ITaxRate[]`                                                                               |
 | GET    | `/numbering/preview`  | `settings.manage` | none                                                                                                   | `{ nextBillNo, nextKotNo }`                                                                |
@@ -188,8 +188,8 @@ their screens need.
 - [x] Every setting key has a shared schema; a wrong value gives 400.
 - [ ] Two business-default rows for one key can't be created (no route writes one until branches exist, decision 30).
 - [x] An old version gives 409 with the current value.
-- [ ] A tax rate used by an item can't be removed.
-- [ ] The numbering preview shows the next bill and KOT numbers.
+- [ ] A tax rate used by an item can't be removed (waits for the menu, decisions 37 and 47).
+- [x] The numbering preview shows the next bill and KOT numbers.
 - [x] `setting.changed` reaches other devices.
 
 ## Open questions

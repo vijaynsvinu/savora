@@ -115,6 +115,7 @@ The kiosk gets only name, staff code and in or out, on its own narrow stream.
 | `expense.added`        | Built  | An expense is added (also salary and supplier payments) | `{ expenseId, categoryName, amountPaise, method }`             | Expenses, cash book, owner today, day close (cash)  |
 | `expense.changed`      | New    | An expense is edited or deleted                         | `{ expenseId }`                                                | The same                                            |
 | `setting.changed`      | Built  | Any setting is saved                                    | `{ key, value, version }`                                      | Every device, at once (menus, service style, theme) |
+| `business.changed`     | Built  | Business, branch or GST rates are saved                 | `{ kind: 'business' \| 'branch' \| 'tax_rates' }`              | Business and tax settings, bill preview             |
 | `design.saved`         | Built  | Bill or payslip design is saved                         | `{ kind: 'bill' \| 'payslip' }`                                | Design editors, print previews                      |
 | `device.changed`       | Built  | A device is approved or blocked                         | `{ deviceId, status }`                                         | Devices list; a blocked device is disconnected      |
 | `notification.created` | New    | A notification is raised                                | `INotification` (for that person or everyone)                  | Notification bell and list                          |

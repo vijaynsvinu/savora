@@ -122,3 +122,13 @@ Everything in the approved prototype is version 1, including tables, captain ord
 41. **`pnpm db:seed` runs only when `NODE_ENV` is really set to `development` or `test`** (the copied `.env` does that). An unset value no longer counts as development, so a fresh restaurant computer cannot get the public sample passwords by accident.
 42. **A saved percent discount can be at most 100%** (10000 basis points), and **a price override needs a branch, an order type, or both** (with neither it would just be the variant's own price).
 43. **Permissions are read from the database on every request,** not from the token. Taking a permission away, or moving a person to another role, works on their next request, not after up to 12 hours. This replaces the "permissions stay as they were at sign-in" part of decision 21. The token now only says who signed in and on which device. (The sign-in answer still lists the permissions, for the screens.)
+
+## Business, branch and GST rates (found while building 1.7b)
+
+44. **`GET /business` returns the business with the branch of the person asking** inside it (`IBusiness.branch`). A branch's own details are saved with `PUT /branches/:branchId`, and a branch id other than the caller's own is 404, so one branch cannot see or change another.
+45. **Business, branch and GST rate saves replace the whole thing, and the last save wins.** The spec's bodies carry no version, so there is no 409 here (settings have one, decision 31). Two owners saving the same screen at once is rare, and the audit row keeps the before and after.
+46. **GST rates belong to the business,** because the `TaxRate` table has no branch. Saving sends the whole list. A rate left out is soft-deleted, and sending its id again brings it back. A rate is 0 to 2800 basis points (28%), names are unique ignoring letter case, and at most 20.
+47. **The logo upload (`POST /business/logo`) is left for the web screen item (W1),** which is the first thing that can send an image. The `Business.logo` column stays empty until then.
+48. **`business.changed` is one live event with `kind`** (`business`, `branch` or `tax_rates`), so screens refetch what changed.
+49. **The numbering preview needs `settings.manage`,** like the numbering screen it belongs to. A KOT series that restarts every shift shows 1, because the shift does not exist until billing is built.
+50. **A save of the GST rates must keep at least one rate** (found by the 1.7b review: an empty list would remove every rate in one save). A restaurant that charges no GST keeps a 0% rate, which the menu can point at.
