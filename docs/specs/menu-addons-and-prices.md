@@ -89,7 +89,7 @@ saveAddonGroupBodySchema = z.object({
       z.object({
         id: z.uuid(),
         name: z.string().min(1).max(40),
-        pricePaise: z.number().int().min(0),
+        pricePaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
       }),
     )
     .min(1),
@@ -102,7 +102,7 @@ saveItemPricingBodySchema = z.object({
       variantId: z.uuid(),
       branchId: z.uuid().nullable(), // null = every branch
       orderType: orderTypeSchema.nullable(), // null = every order type
-      pricePaise: z.number().int().min(0),
+      pricePaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
     }),
   ),
   hiddenInBranchIds: z.array(z.uuid()),

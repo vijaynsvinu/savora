@@ -137,17 +137,20 @@ sequenceDiagram
 
 ```ts
 openShiftBodySchema = z.object({
-  openingCashPaise: z.number().int().min(0),
+  openingCashPaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
   note: z.string().max(300).optional(), // required when it differs from last float
 });
 
 closeShiftBodySchema = z.object({
   counts: z.array(
-    z.object({ notePaise: z.number().int(), count: z.number().int().min(0) }),
+    z.object({
+      notePaise: z.number().int().positive().max(MAX_AMOUNT_PAISE),
+      count: z.number().int().min(0),
+    }),
   ),
-  coinsPaise: z.number().int().min(0),
-  countedCashPaise: z.number().int().min(0), // must equal the counts
-  floatLeftPaise: z.number().int().min(0),
+  coinsPaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
+  countedCashPaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE), // must equal the counts
+  floatLeftPaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
   reason: z.string().max(300).optional(), // required when counted differs
   checkedById: z.uuid().optional(),
   printSummary: z.boolean(),

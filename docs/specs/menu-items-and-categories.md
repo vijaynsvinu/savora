@@ -134,7 +134,7 @@ saveMenuItemBodySchema = z.object({
       z.object({
         id: z.uuid(),
         name: z.string().min(1).max(30),
-        pricePaise: z.number().int().min(0),
+        pricePaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
         isDefault: z.boolean(),
       }),
     )

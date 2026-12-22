@@ -106,13 +106,13 @@ createPurchaseBodySchema = z.object({
       z.object({
         materialId: z.uuid(),
         unitId: z.uuid().nullable(), // null = the base unit
-        quantityMilli: z.number().int().positive(), // in the chosen unit
-        ratePaise: z.number().int().min(0), // per chosen unit, before GST
+        quantityMilli: z.number().int().positive().max(MAX_QUANTITY_MILLI), // in the chosen unit
+        ratePaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE), // per chosen unit, before GST
         taxRateBp: z.number().int().min(0),
       }),
     )
     .min(1),
-  paidPaise: z.number().int().min(0),
+  paidPaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
   paidMethod: z.enum(['cash', 'upi', 'bank']).optional(),
   dueDate: z.string().optional(),
   billPhotoId: z.string().optional(),
@@ -126,8 +126,8 @@ createMarketBuyBodySchema = z.object({
     .array(
       z.object({
         materialId: z.uuid(),
-        quantityMilli: z.number().int().positive(),
-        amountPaise: z.number().int().min(0),
+        quantityMilli: z.number().int().positive().max(MAX_QUANTITY_MILLI),
+        amountPaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
       }),
     )
     .min(1),
@@ -135,7 +135,7 @@ createMarketBuyBodySchema = z.object({
 
 supplierPaymentBodySchema = z.object({
   id: z.uuid(),
-  amountPaise: z.number().int().positive(),
+  amountPaise: z.number().int().positive().max(MAX_AMOUNT_PAISE),
   method: z.enum(['cash', 'upi', 'bank']),
   purchaseId: z.uuid().optional(),
 });

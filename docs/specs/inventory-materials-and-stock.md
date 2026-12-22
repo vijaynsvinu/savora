@@ -90,14 +90,14 @@ saveMaterialBodySchema = z.object({
   name: z.string().trim().min(1).max(60),
   category: z.string().trim().min(1).max(30),
   baseUnit: z.enum(['g', 'ml', 'piece']),
-  minStockMilli: z.number().int().min(0), // thousandths of the base unit
-  orderUpToMilli: z.number().int().min(0),
+  minStockMilli: z.number().int().min(0).max(MAX_QUANTITY_MILLI), // thousandths of the base unit
+  orderUpToMilli: z.number().int().min(0).max(MAX_QUANTITY_MILLI),
   isMarketItem: z.boolean(),
   units: z.array(
     z.object({
       id: z.uuid(),
       name: z.string().min(1).max(30),
-      baseUnitsMilli: z.number().int().positive(),
+      baseUnitsMilli: z.number().int().positive().max(MAX_QUANTITY_MILLI),
     }),
   ),
 });

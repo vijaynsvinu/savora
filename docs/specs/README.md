@@ -45,6 +45,11 @@ Every spec follows [the template](_template.md), in this order:
   English string in the same way.
 - **Money** is paise, quantities thousandths of a base unit, tax rates basis
   points and times UTC, everywhere.
+- **Every money and quantity field has an upper limit** (decisions.md,
+  sign in 12): `.max(MAX_AMOUNT_PAISE)` and `.max(MAX_QUANTITY_MILLI)`, two
+  constants the first money feature adds to `packages/shared` (proposal: ₹1
+  crore, which is 1,000,000,000 paise, and 1,000 kg, which is 1,000,000,000
+  thousandths of a gram). A percent is at most 10000 basis points.
 
 ## Specs in build order
 
@@ -54,7 +59,7 @@ merged.
 | Build plan    | Spec                                                                                                               | Status       |
 | ------------- | ------------------------------------------------------------------------------------------------------------------ | ------------ |
 | 1.3           | [Live updates and offline devices](everyday-live-updates.md)                                                       | Server built |
-| 1.4           | [Sign in](everyday-sign-in.md)                                                                                     | Server built |
+| 1.4           | [Sign in](everyday-sign-in.md)                                                                                     | Partly built |
 | 1.4, 8.1      | [Staff profiles, roles and permissions](staff-profiles-and-roles.md)                                               | Tables built |
 | 1.5           | [Device pairing and approval](everyday-device-pairing.md)                                                          | Not built    |
 | 1.6, 4.6      | [Bill, GST and numbering](billing-bill-and-tax.md)                                                                 | Not built    |
@@ -187,7 +192,8 @@ the data model, so they are worth answering first.
     purchase orders, purchase status and due date, item time windows and HSN
     codes, shift note and float, roster kinds and published mark, attendance
     fix requests, half-day leave, a `ClientRequest` table for safe resends,
-    notification read marks per person, and a KOT late mark. Each is listed
+    notification read marks per person, a KOT late mark, and a cancelled
+    quantity with one row per cancel on order lines. Each is listed
     in its spec.
 11. **Decisions still marked "proposal" in the build plan** that specs
     assume: D6 (ids made on the device, yes), D7 (WhatsApp by `wa.me` link),

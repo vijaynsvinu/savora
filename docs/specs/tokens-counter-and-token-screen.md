@@ -99,14 +99,16 @@ sequenceDiagram
 
 ## API
 
-| Method | Path                | Permission   | Body | Answer        |
-| ------ | ------------------- | ------------ | ---- | ------------- |
-| GET    | `/tokens/board`     | `kot.view`   | none | `ITokenBoard` |
-| POST   | `/kots/:kotId/call` | `kot.update` | none | `IKot`        |
+| Method | Path                | Permission                           | Body | Answer        |
+| ------ | ------------------- | ------------------------------------ | ---- | ------------- |
+| GET    | `/tokens/board`     | `token_screen` device, or `kot.view` | none | `ITokenBoard` |
+| POST   | `/kots/:kotId/call` | `kot.update`                         | none | `IKot`        |
 
-The token screen signs in as a device of kind `token_screen` (see
-[Device pairing](everyday-device-pairing.md)); it needs no staff PIN and can
-only read the board.
+The token screen is an approved device of kind `token_screen` (see
+[Device pairing](everyday-device-pairing.md)). Nobody signs in on it, so the
+board route accepts that device's secret on its own, with no staff token; a
+`token_screen` device can call this route and nothing else. Staff screens
+reach the same route with `kot.view`.
 
 ```ts
 interface ITokenBoard {
@@ -161,6 +163,8 @@ interface ITokenBoard {
 - [ ] The board shows being made, ready and now calling from the KOT lanes.
 - [ ] A two-station token is ready only when both KOTs are ready.
 - [ ] Call token sends `token.called`; ready tokens drop after 10 minutes.
+- [ ] A `token_screen` device with no staff token reads the board, and gets
+      403 on any other route.
 
 ## Open questions
 

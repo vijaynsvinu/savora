@@ -93,13 +93,16 @@ turns free.
 
 ## API
 
-| Method | Path                      | Permission    | Body                    | Answer                                  |
-| ------ | ------------------------- | ------------- | ----------------------- | --------------------------------------- |
-| POST   | `/bills/:billId/cancel`   | `bill.cancel` | `cancelBillBodySchema`  | `{ bill: IBill, copy: IOrder \| null }` |
-| POST   | `/orders/:orderId/cancel` | `bill.cancel` | `cancelOrderBodySchema` | `IOrder`                                |
+| Method                                                 | Path                    | Permission                              | Body | Answer |
+| ------------------------------------------------------ | ----------------------- | --------------------------------------- | ---- | ------ |
+| \1`bill.edit`, then `bill.cancel` (caller or approver) | `cancelBillBodySchema`  | `{ bill: IBill, copy: IOrder \| null }` |
+| \1`bill.edit`, then `bill.cancel` (caller or approver) | `cancelOrderBodySchema` | `IOrder`                                |
 
-The permission is checked on the person whose PIN approves, so a cashier can
-start the action and a manager finishes it on the same screen.
+The route needs only `bill.edit`, so a cashier can start the action. The
+service checks `bill.cancel` on the caller, or, when the caller lacks it, on
+the manager whose PIN comes in the body. The route never uses
+`requirePermission('bill.cancel')`, because that would refuse the cashier
+before the manager could approve.
 
 ```ts
 cancelBillBodySchema = z.object({
@@ -144,7 +147,8 @@ cancelOrderBodySchema = z.object({
 
 ## Permissions
 
-`bill.cancel`, held by the caller or by the manager who types their PIN.
+`bill.edit` to start (the route). `bill.cancel`, held by the caller or by the
+manager who types their PIN, checked in the service.
 
 ## Rules and edge cases
 
@@ -167,6 +171,8 @@ cancelOrderBodySchema = z.object({
 - [ ] A paid bill cancels with a manager PIN and keeps its number.
 - [ ] A wrong PIN gives 401 and counts toward that manager's lock.
 - [ ] An approver without `bill.cancel` gives 403.
+- [ ] A cashier without `bill.cancel` can cancel with a manager's PIN (the
+      route does not refuse them).
 - [ ] Cancelling twice gives 409 `bill.already_cancelled`.
 - [ ] Stock movements and points are reversed exactly.
 - [ ] Cancel and copy makes a new open order with the same lines and no new

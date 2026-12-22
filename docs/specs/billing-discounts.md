@@ -84,21 +84,23 @@ sequenceDiagram
 
 ## API
 
-| Method | Path                                     | Permission      | Body                    | Answer       |
-| ------ | ---------------------------------------- | --------------- | ----------------------- | ------------ |
-| POST   | `/orders/:orderId/discounts`             | `bill.discount` | `addDiscountBodySchema` | `201 IOrder` |
-| DELETE | `/orders/:orderId/discounts/:discountId` | `bill.discount` | none                    | `IOrder`     |
+| Method                                                   | Path                    | Permission   | Body | Answer |
+| -------------------------------------------------------- | ----------------------- | ------------ | ---- | ------ |
+| \1`bill.edit`, then `bill.discount` (caller or approver) | `addDiscountBodySchema` | `201 IOrder` |
+| \1`bill.edit`, then `bill.discount` (caller or approver) | none                    | `IOrder`     |
 
 ```ts
-addDiscountBodySchema = z.object({
-  id: z.uuid(), // made on the device
-  lineId: z.uuid().optional(), // none = whole bill
-  type: z.enum(['percent', 'flat']),
-  value: z.number().int().positive(), // percent: basis points; flat: paise
-  reason: z.string().trim().min(1).max(200),
-  approverStaffId: z.uuid().optional(),
-  approverPin: z.string().regex(PIN_PATTERN).optional(),
-});
+addDiscountBodySchema = z
+  .object({
+    id: z.uuid(), // made on the device
+    lineId: z.uuid().optional(), // none = whole bill
+    type: z.enum(['percent', 'flat']),
+    value: z.number().int().positive().max(MAX_AMOUNT_PAISE), // percent: basis points; flat: paise
+    reason: z.string().trim().min(1).max(200),
+    approverStaffId: z.uuid().optional(),
+    approverPin: z.string().regex(PIN_PATTERN).optional(),
+  })
+  .refine((d) => d.type !== 'percent' || d.value <= 10000, 'At most 100%');
 
 interface IOrderDiscount {
   id: string;
@@ -130,8 +132,11 @@ interface IOrderDiscount {
 
 ## Permissions
 
-- `bill.discount` to give a discount at all. Without it the Discount button
-  asks for a manager PIN straight away.
+- `bill.edit` to start a discount (the route). `bill.discount` to give one
+  without help: a caller without it gets the manager PIN pad straight away,
+  and the service checks `bill.discount` on the approver.
+- The route never uses `requirePermission('bill.discount')`, because that
+  would refuse the cashier before the manager could approve.
 - The limit for each role comes from the `discount.limits` setting (most
   percent and most flat amount). The approver needs `bill.discount` and a
   limit that covers the discount.
@@ -162,7 +167,10 @@ interface IOrderDiscount {
 - [ ] A right manager PIN applies it with `approvedById`; a wrong one gives
       401 and counts toward the lock.
 - [ ] An approver whose own limit is too low gives 403 `discount.over_limit`.
-- [ ] A missing reason gives 400.
+- [ ] A missing reason gives 400; a percent over 10000 or an amount over the
+      limit gives 400.
+- [ ] A cashier without `bill.discount` can give a discount with a manager's
+      PIN (the route does not refuse them).
 - [ ] Removing a discount brings the totals back.
 - [ ] Each change writes AuditLog with before and after, and sends
       `bill.updated`.

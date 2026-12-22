@@ -1,12 +1,12 @@
 # Sign in
 
-| Key        | Value                                                                                                                    |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Module     | Everyday screens (feature plan, item 1); Staff item 3                                                                    |
-| Build plan | 1.4 `feature/auth-schema-and-pin` (built), 1.5 (PIN pad names), W0 and M0 (screens)                                      |
-| Screens    | Sign in at the counter `common-signin`, phone sign in `common-ph-signin`                                                 |
-| Depends on | [Device pairing](everyday-device-pairing.md) (the PIN pad's names need an approved device)                               |
-| Status     | Server built in PR #12 (PIN and password sign in, 12 hour token, 5 minute lock); screens and the PIN pad names not built |
+| Key        | Value                                                                                                                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Everyday screens (feature plan, item 1); Staff item 3                                                                                                                                    |
+| Build plan | 1.4 `feature/auth-schema-and-pin` (built), 1.5 (PIN pad names), W0 and M0 (screens)                                                                                                      |
+| Screens    | Sign in at the counter `common-signin`, phone sign in `common-ph-signin`                                                                                                                 |
+| Depends on | [Device pairing](everyday-device-pairing.md) (the PIN pad's names need an approved device)                                                                                               |
+| Status     | Built in PR #12 and #15: PIN and password sign in, 12 hour token, 5 minute lock. Not built: the PIN pad names, the approved-device check on PIN sign in (1.5), sign out, and the screens |
 
 ## What it does
 
@@ -28,7 +28,7 @@ flowchart TD
   d1 -->|Owner| b1["Username and password"]
   a2 --> d2{"Right?"}
   b1 --> d2
-  d2 -->|Wrong, under 3 tries| w1["App: Wrong PIN. 2 tries left before it locks for 5 minutes."]
+  d2 -->|Wrong, under 3 tries| w1["App: That PIN is not correct (the same message for every failure)"]
   w1 --> a2
   d2 -->|Third wrong, or locked| w2["App: Locked. Try again in 5 minutes."]
   d2 -->|Yes| d3{"Shift open? (counter only)"}
@@ -44,7 +44,8 @@ flowchart TD
 2. **Staff PIN**: tap your name (people on shift now first, or Show
    everyone), then type your PIN.
 3. **Owner**: type the username and password.
-4. A wrong PIN says how many tries are left; the third locks the name for 5
+4. A wrong PIN shows "That PIN is not correct." (no count, so it gives
+   nothing away); the third wrong try in a row locks the name for 5
    minutes.
 5. Signed in: Billing opens (or the Start of shift screen when no shift is
    open). After 12 hours the person signs in again.
@@ -72,9 +73,10 @@ sequenceDiagram
   else Wrong PIN, unknown or inactive person
     SVC->>DB: failedPinCount + 1, lock on the third
     SVC-->>UI: 401 auth.invalid_pin (same answer for every failure)
+  else Right PIN
+    SVC->>DB: Reset failedPinCount, read role permissions
+    SVC-->>UI: 200 ISignInResponse (token, expiresAt, staff, permissions)
   end
-  SVC->>DB: Reset failedPinCount, read role permissions
-  SVC-->>UI: 200 ISignInResponse (token, expiresAt, staff, permissions)
   UI->>UI: Keeps the token in memory (secure store on phones), hides what the permissions do not allow
 ```
 
@@ -141,6 +143,10 @@ internet too.
 
 ## Open questions
 
+- **"2 tries left" in the prototype:** the built server gives the same 401
+  for every failure and keeps the count on the Staff row (shared by every
+  device), so this spec shows a plain message. Showing the count would tell
+  someone guessing that the name exists. Keep it plain?
 - **Owner sign in by phone number** (the prototype) or by username (the
   plan and the built server)?
 - **Sign out on a timer:** should a counter sign the cashier out after some

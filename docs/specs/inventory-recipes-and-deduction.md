@@ -100,7 +100,7 @@ saveRecipeBodySchema = z.object({
   lines: z.array(
     z.object({
       materialId: z.uuid(),
-      baseQuantityMilli: z.number().int().positive(),
+      baseQuantityMilli: z.number().int().positive().max(MAX_QUANTITY_MILLI),
     }),
   ),
 });

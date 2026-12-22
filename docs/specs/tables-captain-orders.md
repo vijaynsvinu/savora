@@ -119,11 +119,15 @@ sequenceDiagram
   participant API as /api/v1
   RT--xUI: Connection drops
   UI->>UI: Shows Offline, menu and tables from the last load
-  UI->>Q: Sends wait here in order
+  UI->>Q: Seat a free table (orderId made on the phone), then sends, all wait in order
   RT-->>UI: Connection back
-  loop Each waiting send, oldest first
-    Q->>API: The same body and sendId
-    API-->>Q: 201 or 200 (already saved)
+  loop Each waiting item, oldest first
+    Q->>API: POST /tables/:tableId/seat (orderId), or the send with its sendId
+    alt 201, or 200 (already saved)
+      API-->>Q: Done, remove it
+    else 409 table.occupied (someone else seated it meanwhile)
+      API-->>Q: The existing order id, the phone asks the captain to add the dishes there
+    end
   end
   UI->>RT: events.since(lastSeq)
   RT-->>UI: Missed events, or hasMore, then reload tables and bills
@@ -135,7 +139,13 @@ sequenceDiagram
 | ------ | ----------------------- | ----------- | ----------------------- | ------------------------------------- |
 | POST   | `/orders/:orderId/send` | `bill.edit` | `captainSendBodySchema` | `201 { order: IOrder; kots: IKot[] }` |
 
-Seating uses `POST /tables/:tableId/seat` (see [Tables](tables-floor-plan-and-status.md));
+`/send` adds the lines and then calls the same `createKotsForWaitingLines(tx,
+...)` in `kot.service` that `POST /orders/:orderId/send-to-kitchen` uses (see
+[KOT creation](kitchen-kot-creation-and-routing.md)), in one transaction. There
+is one place that makes KOTs, so numbering and station routing are written
+once.
+
+Seating uses `POST /tables/:tableId/seat` with an order id made on the phone (see [Tables](tables-floor-plan-and-status.md)), so it can wait in the outbox like a send;
 reading the table's bill uses `GET /orders/:orderId`; the menu uses
 `GET /menu/catalogue`.
 
@@ -195,8 +205,13 @@ turns free).
 - **Never twice:** `sendId` and `lineId`s are made on the phone. The server
   answers a repeat with the saved result.
 - **Offline:** the phone keeps the outbox in its own storage, so closing the
-  app does not lose it. Sends go in the order they were tapped. The bar shows
-  how many wait.
+  app does not lose it. Seats and sends go in the order they were tapped. The
+  bar shows how many wait.
+- **Seating while offline:** the phone makes the order id, seats the table on
+  its own screen and queues the seat ahead of the send. If another device
+  seated that table meanwhile, the seat gets 409 `table.occupied` with the
+  existing order, and the phone asks the captain whether to add the dishes to
+  it.
 - **Sold out while offline:** when the resend meets a sold-out dish, the whole
   send is refused (nothing half-saved) and the phone asks the captain to
   change or drop the dish, then sends again.
@@ -213,8 +228,12 @@ turns free).
 - [ ] A send makes lines and KOTs in one transaction.
 - [ ] The same `sendId` twice saves once and answers the same result.
 - [ ] A sold-out dish refuses the whole send with the dish named.
-- [ ] Sends queued offline go in order after reconnect, then `events.since`
-      runs.
+- [ ] Seats and sends queued offline go in order after reconnect, then
+      `events.since` runs.
+- [ ] A queued seat for a table seated meanwhile gets 409 with the existing
+      order, and nothing is saved twice.
+- [ ] `/send` and `/send-to-kitchen` make KOTs through the same service
+      function (one test covers numbering for both).
 - [ ] The kitchen gets `kot.created` and the counter `bill.item_added`.
 - [ ] `kot.status` ready makes the captain phone alert for its table.
 

@@ -114,14 +114,19 @@ payOrderBodySchema = z.object({
     .array(
       z.object({
         method: paymentMethodSchema, // cash, upi, card
-        amountPaise: z.number().int().positive(), // what goes against the bill
-        tenderedPaise: z.number().int().positive().optional(), // cash given
+        amountPaise: z.number().int().positive().max(MAX_AMOUNT_PAISE), // what goes against the bill
+        tenderedPaise: z
+          .number()
+          .int()
+          .positive()
+          .max(MAX_AMOUNT_PAISE)
+          .optional(), // cash given
         reference: z.string().max(60).optional(), // UPI or card reference
       }),
     )
     .min(1)
     .max(2),
-  expectedTotalPaise: z.number().int(), // the total the cashier saw
+  expectedTotalPaise: z.number().int().max(MAX_AMOUNT_PAISE), // the total the cashier saw
   print: z.boolean(),
   sendWhatsApp: z.boolean(),
 });

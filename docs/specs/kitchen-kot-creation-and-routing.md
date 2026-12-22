@@ -87,10 +87,18 @@ sequenceDiagram
   RT-)O: Not-sent marks clear, the table turns white
 ```
 
+The KOTs are made by one function, `createKotsForWaitingLines(tx, staff,
+order)` in `kot.service`. The captain's one-tap send
+(`POST /orders/:orderId/send`, see [Captain orders](tables-captain-orders.md))
+adds its lines and calls the same function in the same transaction, so there
+is one place that makes KOTs.
+
 Cancelling a sent dish (`POST /orders/:orderId/lines/:lineId/cancel`) runs the
-same way with type `cancel`: the line's quantity goes down (or its status
-turns cancelled), `sentQuantity` goes down, and a Cancelled KOT with that
-quantity is made for the dish's station.
+same way with type `cancel`: the line keeps its original `quantity`, its
+`cancelledQuantity` goes up, one `OrderLineCancel` row records the quantity,
+reason, who and the KOT, and a Cancelled KOT with that quantity is made for
+the dish's station. The line is fully cancelled when `cancelledQuantity`
+equals `quantity`. Billing counts `quantity - cancelledQuantity`.
 
 ## API
 
@@ -138,14 +146,14 @@ interface IKot {
 
 ## Data
 
-| Table                       | Reads or writes | What changes                                                        |
-| --------------------------- | --------------- | ------------------------------------------------------------------- |
-| Kot, KotLine                | writes          | One KOT per station, lines with the waiting quantity                |
-| OrderLine                   | writes          | `sentQuantity`; on cancel `quantity`, `status`, `cancelReason`      |
-| NumberSequence              | writes          | `kot` series (restarts per setting: every day, each shift or never) |
-| MenuItem, Station           | reads           | The station each dish goes to                                       |
-| DiningTable                 | writes          | Status eating                                                       |
-| AuditLog, Event, SyncOutbox | writes          | One each                                                            |
+| Table                       | Reads or writes | What changes                                                                                                   |
+| --------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------- |
+| Kot, KotLine                | writes          | One KOT per station, lines with the waiting quantity                                                           |
+| OrderLine, OrderLineCancel  | writes          | `sentQuantity`; on cancel `cancelledQuantity` goes up and one OrderLineCancel row (quantity, reason, who, KOT) |
+| NumberSequence              | writes          | `kot` series (restarts per setting: every day, each shift or never)                                            |
+| MenuItem, Station           | reads           | The station each dish goes to                                                                                  |
+| DiningTable                 | writes          | Status eating                                                                                                  |
+| AuditLog, Event, SyncOutbox | writes          | One each                                                                                                       |
 
 ## Live events
 
@@ -183,6 +191,8 @@ interface IKot {
 - [ ] A second send makes Additional KOTs with only the new quantities.
 - [ ] Nothing waiting gives 409 `order.nothing_to_send`.
 - [ ] Cancelling a sent dish needs a reason and makes a Cancelled KOT.
+- [ ] Two partial cancels of one line keep both quantities and both reasons,
+      and billing counts `quantity - cancelledQuantity`.
 - [ ] KOT numbers restart as the setting says and never repeat within it.
 - [ ] A repeated `requestId` makes no second KOT.
 - [ ] `kot.created` reaches the kitchen screen; a printer failure does not
@@ -190,6 +200,10 @@ interface IKot {
 
 ## Open questions
 
+- **New columns:** `OrderLine.cancelledQuantity` and an `OrderLineCancel`
+  table (line, quantity, reason, staff, KOT) are not in the data model; this
+  spec needs them so partial cancels, cancels by person and wastage are
+  right.
 - **A dish with no station:** first station of the branch, or refuse to save
   the dish without one (see [Menu](menu-items-and-categories.md))?
 - **Cancelling a sent dish:** does it need a manager PIN? (Also asked in

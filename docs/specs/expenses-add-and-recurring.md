@@ -106,7 +106,7 @@ sequenceDiagram
 addExpenseBodySchema = z.object({
   id: z.uuid(), // made on the device, safe to resend
   categoryId: z.uuid(),
-  amountPaise: z.number().int().positive(),
+  amountPaise: z.number().int().positive().max(MAX_AMOUNT_PAISE),
   method: z.enum(['cash', 'upi', 'card']),
   date: z.string().optional(), // defaults to today's business date
   billPhotoId: z.string().optional(),
@@ -115,7 +115,7 @@ addExpenseBodySchema = z.object({
 });
 saveRecurringBodySchema = z.object({
   categoryId: z.uuid(),
-  amountPaise: z.number().int().positive(),
+  amountPaise: z.number().int().positive().max(MAX_AMOUNT_PAISE),
   dayOfMonth: z.number().int().min(1).max(31),
   isActive: z.boolean(),
 });

@@ -94,7 +94,7 @@ saveComboBodySchema = z.object({
   name: z.string().trim().min(1).max(80),
   code: z.string().trim().min(1).max(8),
   categoryId: z.uuid(),
-  pricePaise: z.number().int().min(0),
+  pricePaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
   taxRateId: z.uuid(),
   isOnSale: z.boolean(),
   fixedParts: z.array(
@@ -112,7 +112,7 @@ saveComboBodySchema = z.object({
           z.object({
             id: z.uuid(),
             variantId: z.uuid(),
-            extraPricePaise: z.number().int().min(0),
+            extraPricePaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
           }),
         )
         .min(1),

@@ -105,14 +105,14 @@ sequenceDiagram
 salaryRevisionBodySchema = z.object({
   id: z.uuid(),
   effectiveFrom: z.string(),
-  monthlyPaise: z.number().int().positive(),
+  monthlyPaise: z.number().int().positive().max(MAX_AMOUNT_PAISE),
   note: z.string().max(100).optional(),
 });
 giveAdvanceBodySchema = z.object({
   id: z.uuid(),
   staffId: z.uuid(),
-  amountPaise: z.number().int().positive(),
-  monthlyRecoveryPaise: z.number().int().positive(),
+  amountPaise: z.number().int().positive().max(MAX_AMOUNT_PAISE),
+  monthlyRecoveryPaise: z.number().int().positive().max(MAX_AMOUNT_PAISE),
   startMonth: z.string(), // 2027-01
   paidBy: z.enum(['cash', 'upi', 'bank']),
 });

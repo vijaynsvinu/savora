@@ -98,7 +98,7 @@ and sends `stock.changed` the same way.
 recordWastageBodySchema = z.object({
   id: z.uuid(),
   materialId: z.uuid(),
-  quantityMilli: z.number().int().positive(),
+  quantityMilli: z.number().int().positive().max(MAX_QUANTITY_MILLI),
   reason: z.enum(['spoiled', 'spilled', 'expired', 'other']),
   note: z.string().max(200).optional(),
 });
@@ -107,7 +107,7 @@ saveCountLinesBodySchema = z.object({
   lines: z.array(
     z.object({
       materialId: z.uuid(),
-      countedQuantityMilli: z.number().int().min(0),
+      countedQuantityMilli: z.number().int().min(0).max(MAX_QUANTITY_MILLI),
     }),
   ),
 });

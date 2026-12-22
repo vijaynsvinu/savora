@@ -89,10 +89,21 @@ sequenceDiagram
   alt Not the next lane (or recall of a ticket older than the last one)
     SVC-->>UI: 409 kot.bad_move
   end
-  SVC->>DB: Transaction: Kot.lane and readyAt, all lines done, table status food_ready, Notification to the captain, AuditLog, Event
+  alt Move to cooking
+    SVC->>DB: Transaction: Kot.lane cooking and startedAt, AuditLog, Event
+    SVC-)RT: After commit: kot.status
+  else Move to ready, and other KOTs of the order still open
+    SVC->>DB: Transaction: Kot.lane ready and readyAt, all its lines done, AuditLog, Event
+    SVC-)RT: After commit: kot.status
+  else Move to ready, and every KOT of the order is ready
+    SVC->>DB: Transaction: Kot ready, lines done, table status food_ready, Notification to the captain, AuditLog, Events
+    SVC-)RT: After commit: kot.status, table.status, notification.created
+  else Move to picked up
+    SVC->>DB: Transaction: Kot.lane picked_up and pickedUpAt, table back to eating when none is ready, AuditLog, Events
+    SVC-)RT: After commit: kot.status, table.status
+  end
   SVC-->>UI: 200 IKot
-  SVC-)RT: After commit: kot.status, table.status, notification.created
-  RT-)O: Card moves lanes everywhere, the table turns green, the token shows, the captain's phone buzzes
+  RT-)O: Card moves lanes everywhere, and on the last ready KOT the table turns green, the token shows and the captain's phone buzzes
 ```
 
 Ticking a dish (`PATCH /kots/:kotId/lines/:kotLineId`) sends `kot.status`
@@ -159,7 +170,8 @@ Cancelled).
 - **"Ask before marking ready"** (a kitchen setting, off by default) shows a
   confirm before Ready.
 - **Cancelled KOTs** show in New with a red Cancelled mark and only a Picked
-  up (dismiss) button.
+  up (dismiss) button. For a KOT of type `cancel`, New straight to Picked up
+  is allowed (it is the one other skip besides New to Ready).
 - **Make now** adds up dishes in KOTs that are not ready and not ticked, per
   station, biggest first.
 - **Two cooks tap the same ticket:** moves apply in arrival order; a move that
@@ -171,6 +183,7 @@ Cancelled).
 ## Done when
 
 - [ ] Lane moves go forward only; a wrong move gives 409 `kot.bad_move`.
+- [ ] A Cancelled KOT goes from New to Picked up; a normal KOT can't.
 - [ ] Ready sets `readyAt`, ticks all dishes and, when all of the order's
       KOTs are ready, turns the table food ready.
 - [ ] Recall last brings back only the last picked-up KOT of the station.
