@@ -1,0 +1,230 @@
+# Build plan
+
+How we build Savora version 1: the server first, then the web app, then the phone app. This plan turns the [feature plan](feature-plan.md) and [build notes](BUILD-NOTES.md) into an ordered list of small pull requests. It is a proposal until Vijay approves it.
+
+## 1. How we work
+
+**Branches.** `main` is only for releases. `develop` is the parent branch. Every item below is one child branch off `develop` and one pull request into `develop`, which Vijay reviews and merges. Details are in the `savora-git-workflow` skill.
+
+**Size.** One pull request is one reviewable slice, about 400 changed lines or fewer (not counting lockfiles, generated files and migrations). A bigger item is split into the slices shown in the tables.
+
+**Definition of done for every server pull request** (there is no screen to look at yet, so we prove it another way):
+
+1. `pnpm format` and `pnpm check` pass.
+2. Automated tests cover the rules in the slice (money, tax, state changes, permission checks, error codes). The test setup (Vitest) comes in Phase 0.
+3. A request file `docs/api/<module>.http` has a working example call for each new endpoint, so Vijay can try it by hand.
+4. Every state change writes an audit row (where the plan asks) and emits its live event inside the same transaction.
+5. The matching function is added to `packages/api-client` and the schemas to `packages/shared` in the same pull request, so the web and phone apps get typed calls from the first day.
+6. New settings are in `loadEnv()` and `.env.example`. `docs/BUILD-NOTES.md` lists any new live event.
+
+**Rules that never bend** (from `CLAUDE.md`): money in paise, quantities in thousandths, tax in basis points, times in UTC, UUID ids, `createdAt`/`updatedAt`/`deletedAt` on every table, `branchId` on branch data, ORM only, build only what is marked V1.
+
+**Review loop** (decided). Vijay reviews and comments on GitHub. Before starting any new item, and at the start of every session, Claude checks every open pull request for new comments and requested changes, and fixes them as new commits on that pull request's own branch, then pushes and summarises what changed for each comment. While a pull request waits for review, the next item may be built on top of it (one deep only): its pull request uses the waiting branch as its base, and is retargeted to `develop` once the first one is merged. Reading comments needs the GitHub command line tool signed in (see `savora-git-workflow`), or Vijay pasting the comments.
+
+**Merge order for the first three pull requests:** skills (`chore/add-claude-skills`), then this plan (`docs/build-plan`), then `chore/prettier-print-width-80`, because the last one reformats every file that exists.
+
+## 2. The order, at a glance
+
+| Part                        | What it delivers                                                       | Pull requests (about) |
+| --------------------------- | ---------------------------------------------------------------------- | --------------------- |
+| **Phase 0** Ground work     | Tests, shared money and tax maths, i18n scaffold, decisions locked     | 5                     |
+| **Server**, Phases 1 to 10  | A complete, tested API with live events, printing, backups and reports | 45 to 50              |
+| **Web**, Phases W0 to W9    | Counter, kitchen, back office and settings screens from the prototype  | 40 to 45              |
+| **Mobile**, Phases M0 to M5 | Captain, owner, staff and kitchen phone screens, with offline orders   | 15 to 20              |
+
+The server phases follow the build order in `CLAUDE.md`: schema, sign-in and setup, billing with menu and kitchen and printing, then inventory, staff, expenses and reports.
+
+## 3. Phase 0: ground work (before any feature)
+
+| #   | Branch                           | What                                                                                                                                                                                                                                | Size |
+| --- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 0.1 | `chore/add-claude-skills`        | The skills pull request that is already open. Merge it first.                                                                                                                                                                       | done |
+| 0.2 | `chore/prettier-print-width-80`  | Decided (D1). Prettier `printWidth` 80, reformat the files that exist, and remove the `// prettier-ignore` workaround from the skills and the template. Done last of the three docs and skills pull requests, once they are merged. | S    |
+| 0.3 | `chore/test-setup`               | Vitest in the workspace, a `pnpm test` script, CI runs it, one sample test.                                                                                                                                                         | S    |
+| 0.4 | `feature/shared-money-and-tax`   | In `packages/shared`: paise, thousandths and basis-point helpers, GST split into CGST and SGST, tax-inclusive and tax-exclusive prices, round-off, bill totals. Heavily tested.                                                     | M    |
+| 0.5 | `feature/shared-base`            | Permission keys, order and status unions, live event types, error codes, id and UTC time helpers, the i18n scaffold (English file and a `t()` helper).                                                                              | M    |
+| 0.6 | `chore/ci-develop-and-templates` | CI also runs on pushes to `develop`, `CODEOWNERS`, and `docs/api/` folder with the `.http` convention.                                                                                                                              | S    |
+
+Money and tax come first because every module depends on them and a mistake there is expensive.
+
+## 4. Server phases
+
+Folder layout and the pattern for a module are in the `savora-project-rules` skill. The first module sets the pattern, so Phase 1 is reviewed more closely than the rest.
+
+### Phase 1: foundation
+
+| #   | Branch                        | What                                                                                                                                                                     | Size |
+| --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| 1.1 | `feature/db-core-schema`      | Prisma schema for Business, Branch, TaxRate, Station, Setting, Event, SyncOutbox, AuditLog, NumberSequence, Device, Notification. First migration, `lib/db.ts` with WAL. | M    |
+| 1.2 | `feature/server-base`         | `AppError`, `errorHandler`, request logging, the shared error body, `/api/v1` mounting, graceful shutdown.                                                               | S    |
+| 1.3 | `feature/live-events`         | `saveAndEmitEvent`, Socket.IO rooms per branch, `events.since` catch-up, presence (who is connected).                                                                    | M    |
+| 1.4 | `feature/auth-schema-and-pin` | Staff, UserAccount, Role, RolePermission tables. PIN and password sign-in, short-lived JWT with permissions, three-wrong-PINs lock for 5 minutes.                        | M    |
+| 1.5 | `feature/device-pairing`      | Device approval flow, device tokens, pairing QR payload (local and tunnel addresses), block a lost device. `requirePermission` middleware.                               | M    |
+| 1.6 | `feature/audit-and-numbering` | `writeAuditLog`, bill, KOT and token numbering (financial year and daily series), tested for gaps and races.                                                             | S    |
+| 1.7 | `feature/settings-and-setup`  | Settings API (business, branch, tax rates, service style, token options), first-run setup endpoints, the owner account, start-of-shift opening cash.                     | M    |
+
+**Spike inside 1.1:** check how Prisma 7 on SQLite handles enum-like columns and CHECK constraints, and write down the result in `docs/decisions.md`.
+
+### Phase 2: menu
+
+| #   | Branch                       | What                                                                                               | Size |
+| --- | ---------------------------- | -------------------------------------------------------------------------------------------------- | ---- |
+| 2.1 | `feature/menu-schema`        | Category, MenuItem, ItemVariant (every item has at least "Regular"), Translation, TaxRate links.   | M    |
+| 2.2 | `feature/menu-items-api`     | Categories and items CRUD, kitchen station link, photo upload, translations.                       | M    |
+| 2.3 | `feature/menu-addons-prices` | Add-on groups, add-ons, price overrides by branch and order type, branch overrides.                | M    |
+| 2.4 | `feature/menu-availability`  | Sold out until a time, end of day or turned back on, time-limited items, live `dish.availability`. | S    |
+| 2.5 | `feature/menu-combos`        | Combo parts and choice groups with extra charges.                                                  | M    |
+| 2.6 | `feature/menu-import-export` | Excel import and export, a sample menu and templates for first-run setup.                          | M    |
+
+### Phase 3: tables, stations and printers (configuration)
+
+| #   | Branch                          | What                                                                                  | Size |
+| --- | ------------------------------- | ------------------------------------------------------------------------------------- | ---- |
+| 3.1 | `feature/floor-plan`            | DiningArea and DiningTable CRUD, seats and shape, plan units for x, y, width, height. | M    |
+| 3.2 | `feature/stations-and-printers` | Station and Printer settings, backup printer link, printer test endpoint (stub).      | S    |
+
+### Phase 4: billing (the heart of the app, reviewed slowly)
+
+| #    | Branch                         | What                                                                                                                                                                        | Size |
+| ---- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 4.1  | `feature/orders-core`          | Order, OrderLine, OrderLineAddon, OrderLineChoice with price snapshots. Create, add item, change quantity, note, remove line. New bill by table, token, parcel or delivery. | L    |
+| 4.2  | `feature/orders-open-hold`     | Open bills list, hold and resume, switching between bills, two people on one bill (arrival order), the live `bill.*` events.                                                | M    |
+| 4.3  | `feature/tables-status`        | Table status colours and transitions, seat and move a party, late detection, live `table.*` events.                                                                         | M    |
+| 4.4  | `feature/customers-and-points` | Customer by phone, visit count, points earned and used, usual dish.                                                                                                         | M    |
+| 4.5  | `feature/discounts`            | Percent or flat, on a line or the bill, reason, role limits, manager approval.                                                                                              | M    |
+| 4.6  | `feature/bills-and-tax`        | Issue the Bill with the shared totals, numbering, CGST and SGST, round-off. A paid bill is locked.                                                                          | M    |
+| 4.7  | `feature/payments`             | Cash with change, UPI, card, split payments, `payment.taken`, bill closes everywhere, table frees.                                                                          | M    |
+| 4.8  | `feature/bill-changes`         | Cancel or edit after billing with manager PIN and reason, audit log, cancelled bill keeps its number.                                                                       | M    |
+| 4.9  | `feature/shifts-and-day-close` | Open and close shift, expected against counted cash, totals by payment type.                                                                                                | M    |
+| 4.10 | `feature/tokens-and-captains`  | Token numbers restart each day, pay first or after, token screen data, captain orders. **Orders carry a client-made UUID so a phone that was offline can resend safely.**   | M    |
+
+### Phase 5: kitchen
+
+| #   | Branch                   | What                                                                                                     | Size |
+| --- | ------------------------ | -------------------------------------------------------------------------------------------------------- | ---- |
+| 5.1 | `feature/kot-create`     | Kot and KotLine, split by station, additional and cancel KOTs, `kot.created`.                            | M    |
+| 5.2 | `feature/kot-lanes`      | New, Cooking, Ready, Picked up. Done marks per dish, "make now" totals, `kot.status`.                    | M    |
+| 5.3 | `feature/kitchen-alerts` | Late after 20 minutes (configurable), ready alerts to the captain phone and token screen, notifications. | S    |
+
+### Phase 6: printing and WhatsApp
+
+| #   | Branch                          | What                                                                                                      | Size |
+| --- | ------------------------------- | --------------------------------------------------------------------------------------------------------- | ---- |
+| 6.1 | `feature/print-escpos`          | ESC/POS bill and KOT for 58 and 80 mm, USB and network, "Duplicate" on reprints, print count.             | L    |
+| 6.2 | `feature/print-backup-fallback` | Backup printer when a station printer is offline, alert to the counter, browser printing fallback.        | S    |
+| 6.3 | `feature/bill-whatsapp`         | Send the bill on WhatsApp after payment (method to decide, see section 8).                                | S    |
+| 6.4 | `feature/bill-design`           | Bill design settings stored and applied when rendering (sections on or off, order, paper size, language). | M    |
+
+### Phase 7: inventory
+
+| #   | Branch                          | What                                                                                                             | Size |
+| --- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---- |
+| 7.1 | `feature/inventory-schema`      | RawMaterial, MaterialUnit, Supplier, StockMovement, StockBalance. Ledger rules and rebuild of balances.          | M    |
+| 7.2 | `feature/purchases`             | Full invoices with credit, quick market buys with bill photo, supplier payments and amounts owed.                | M    |
+| 7.3 | `feature/recipes-and-deduction` | Recipe lines, stock deducted when a bill is made, reversed on cancel, negative stock flagged but never blocking. | M    |
+| 7.4 | `feature/wastage-and-count`     | Wastage with reason, physical count and the difference as an adjustment.                                         | M    |
+| 7.5 | `feature/low-stock-costing`     | Low-stock list, purchase order draft, food cost and margin per dish.                                             | M    |
+
+### Phase 8: staff
+
+| #   | Branch                      | What                                                                                                            | Size |
+| --- | --------------------------- | --------------------------------------------------------------------------------------------------------------- | ---- |
+| 8.1 | `feature/staff-profiles`    | Staff profiles, roles and permission editing, ID proof with last 4 digits only.                                 | M    |
+| 8.2 | `feature/shifts-and-roster` | Shift templates and the weekly roster.                                                                          | S    |
+| 8.3 | `feature/attendance`        | Kiosk check-in and check-out, PIN or selfie, late marks, half-days, overtime, lock after wrong PINs.            | M    |
+| 8.4 | `feature/leave`             | Leave types, requests, approvals, balances.                                                                     | M    |
+| 8.5 | `feature/payroll`           | Salary revisions, advances and recovery, payroll runs with `dayBasis`, payslips, salary recorded as an expense. | L    |
+| 8.6 | `feature/activity-log`      | Who billed, discounted or cancelled what, from the audit log.                                                   | S    |
+
+### Phase 9: expenses and reports
+
+| #   | Branch                        | What                                                                                                 | Size |
+| --- | ----------------------------- | ---------------------------------------------------------------------------------------------------- | ---- |
+| 9.1 | `feature/expenses`            | Categories, expenses with bill photo, repeat the usual ones, recurring reminders, `expense.added`.   | M    |
+| 9.2 | `feature/cash-book`           | Cash book built from payments, expenses and shifts, matched against day close.                       | M    |
+| 9.3 | `feature/reports-sales-tax`   | Sales by day, hour, item, category, order type, payment mode, cashier. GST report by rate and month. | L    |
+| 9.4 | `feature/reports-stock-staff` | Inventory reports, staff reports, discounts and cancels by person.                                   | M    |
+| 9.5 | `feature/reports-profit`      | Profit and loss for any range, owner dashboard numbers and the "Needs you" list.                     | M    |
+| 9.6 | `feature/reports-export`      | Every report as PDF or Excel.                                                                        | M    |
+
+### Phase 10: running it for real
+
+| #    | Branch                       | What                                                                                                                          | Size |
+| ---- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 10.1 | `feature/backups`            | Daily local backup, copy to cloud storage, one-click restore, a backup before every update.                                   | M    |
+| 10.2 | `feature/updates-and-tunnel` | Check and install updates, Cloudflare Tunnel setup, Docker image and Compose hardening, USB printer passthrough.              | M    |
+| 10.3 | `feature/server-hardening`   | Rate limits, CORS list, input size limits, a full read of the security checklist, load test of live events with many devices. | M    |
+
+**Server finish line:** every V1 module in `feature-plan.md` has its API, tests and `.http` examples, a seeded sample restaurant exists for demos, and a scripted run (open bill, send to kitchen, cook, pay, close day) passes against a fresh database.
+
+## 5. Web phases
+
+Starts when the server finish line is reached (or earlier, see section 7). The look, sizes and the 13 rules come from `docs/decisions.md` and `BUILD-NOTES.md`, and each screen is built against its prototype screen id.
+
+| Phase | What                                                                                                                                                                                                                                                            | Pull requests (about) |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| W0    | App shell: router, tokens, i18n, side menu with section tabs, back button, API client and live hook wired, sign-in and device flow, offline banner, shared UI parts (button, card, detail row, list heading with search icon, empty, loading and error states). | 5                     |
+| W1    | First-run setup, settings basics (business, tax, service style, devices, printers), notifications list, Ctrl K command search.                                                                                                                                  | 5                     |
+| W2    | Menu screens: categories, items, variants and add-ons, availability, combos, Excel import, the item editor with main and side cards.                                                                                                                            | 5                     |
+| W3    | Tables floor plan, floor plan editor, and **Billing**: new bill, open bills, dish search, quick keys, bill panel, discounts, payment inside billing, hold, split, day close, bills today.                                                                       | 10                    |
+| W4    | Kitchen screen (three lanes, station filter, make-now total), token screen for customers, printing from the browser.                                                                                                                                            | 3                     |
+| W5    | Inventory screens: materials, purchases, suppliers, recipes, wastage, counts, low stock, costing.                                                                                                                                                               | 5                     |
+| W6    | Staff screens: profiles, roles, roster, attendance, leave, payroll, payslips, activity log.                                                                                                                                                                     | 5                     |
+| W7    | Expenses, cash book, reports, owner dashboard, exports.                                                                                                                                                                                                         | 5                     |
+| W8    | Bill design and payslip design editors, remaining settings (backups, remote access, updates, theme, numbering, modules).                                                                                                                                        | 3                     |
+| W9    | Polish: every screen at 1280 by 620, phone layout of shared screens, no visible scrollbars, translations of all 9 languages, empty and error states, accessibility pass.                                                                                        | 3                     |
+
+## 6. Mobile phases
+
+| Phase | What                                                                                                                               | Pull requests (about) |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| M0    | Expo shell: navigation, tokens theme, i18n, API client and live hook, QR pairing, secure storage of the device token, PIN sign-in. | 3                     |
+| M1    | Captain: tables, take an order by dish name or code, send to kitchen, the table's bill. **Offline queue** that resends safely.     | 4                     |
+| M2    | Kitchen on a phone, ready alerts, notifications.                                                                                   | 2                     |
+| M3    | Owner's day, sold-out items, add expense, stock (market buy from a bill photo, wastage, evening count, low-stock list).            | 4                     |
+| M4    | Staff: check-in with selfie, my attendance, leave, payslips, manager approvals.                                                    | 3                     |
+| M5    | Hardening: reconnect and catch-up tests, update channel, build and release setup.                                                  | 2                     |
+
+The phone view of any screen that is already approved must not change.
+
+## 7. Decision for Vijay: is "all of the server first" the right order?
+
+Your order (server, then web, then mobile) works because the shared schemas and the typed client keep the apps in step. Its one risk is finding an awkward API only when the first screen is built, after dozens of server pull requests.
+
+- **Option A (your order, as written above).** Finish all server phases, then start the web. Simple and clean, with the risk above.
+- **Option B (recommended): server first, with one checkpoint.** Build the server through Phase 4 to 5 (billing and kitchen), then build web phases W0 and W3 and W4 (shell, billing, kitchen) against it before continuing the server with inventory, staff and reports. The checkpoint proves the contract on the hardest screens early. Everything else stays in your order.
+
+I recommend B, but A is also fine. The pull request list does not change, only when the web phases W0, W3 and W4 start.
+
+## 8. Decisions needed before the phase that uses them
+
+| #   | Question                                                                                                    | Needed by     | Proposal                                                                                          |
+| --- | ----------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
+| D1  | ~~Prettier `printWidth` 100 or 80?~~                                                                        | 0.2           | **Decided: 80.**                                                                                  |
+| D2  | ~~Test framework.~~                                                                                         | 0.3           | **Decided: Vitest.**                                                                              |
+| D3  | ~~Error body shape `{ error: { code, message } }`.~~                                                        | 1.2           | **Decided: yes.**                                                                                 |
+| D4  | Money columns: `Int` (largest about ₹2 crore per value) or `BigInt`.                                        | 1.1           | `Int` for prices, `BigInt` only for report sums if needed.                                        |
+| D5  | Sign-in details: PIN length, JWT lifetime, refresh or sign in again.                                        | 1.4           | 4 to 6 digit PIN, 12 hour JWT (one shift), no refresh token.                                      |
+| D6  | Client-made UUIDs for orders so offline phones can resend safely.                                           | 4.1           | Yes, the server accepts a client id and ignores a repeat.                                         |
+| D7  | WhatsApp bill: a `wa.me` link the cashier taps (free), or the WhatsApp Business API (paid, automatic).      | 6.3           | `wa.me` link for V1.                                                                              |
+| D8  | Libraries: ESC/POS printing, Excel (import and export), PDF (reports and payslips).                         | 6.1, 2.6, 9.6 | Chosen at the start of each phase, after a short check that they run on the mini PC Docker image. |
+| D9  | Financial year for GST numbering: April to March.                                                           | 1.6           | Yes.                                                                                              |
+| D10 | ~~Stacked pull requests.~~                                                                                  | now           | **Decided: yes, one deep, with the review loop in section 1.**                                    |
+| D11 | Multi-branch sync stays out of V1, but `SyncOutbox` rows are written from Phase 1 so nothing is lost later. | 1.1           | Yes.                                                                                              |
+
+## 9. Risks to watch
+
+- **Prisma 7 with SQLite and tsup bundling.** Proven in Phase 1 (1.1), and again in the Docker build in 10.2.
+- **Printers in Docker.** USB passthrough and ESC/POS differ by printer model. Get one real printer for testing before 6.1.
+- **Bill numbers and GST rules.** A gap or a duplicate invoice number is a legal problem. 1.6 and 4.6 get the deepest tests and a slower review.
+- **Two devices changing one bill.** Covered in 4.2 with a test that fires changes at the same time.
+- **Offline phones.** The resend must never create a second bill. Covered by D6, tested in 4.10 and M1.
+- **Scope creep.** Anything marked Later stays out. If the prototype and the docs disagree, ask before building.
+
+## 10. What happens next
+
+1. Vijay answers section 7 (A or B). D1, D2, D3 and D10 are decided.
+2. Merge the skills pull request (0.1) and this plan.
+3. Start 0.2 `chore/prettier-print-width-80`, then 0.3 `chore/test-setup`, then 0.4 `feature/shared-money-and-tax`.
+
+After each merge we tick the item off here, so this file always shows where we are.
