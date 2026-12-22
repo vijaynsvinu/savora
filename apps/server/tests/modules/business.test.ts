@@ -329,6 +329,7 @@ describe('the GST rates', () => {
       [gst5, { ...gst18, id: gst5.id }],
       [gst5, { ...gst18, name: 'gst 5%' }],
       [{ ...gst5, name: '' }],
+      [],
     ];
 
     for (const rates of attempts) {

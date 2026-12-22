@@ -106,6 +106,10 @@ describe('GST rates', () => {
     ).toBe(true);
   });
 
+  it('refuses an empty list, so one save cannot remove every rate', () => {
+    expect(saveTaxRatesBodySchema.safeParse({ rates: [] }).success).toBe(false);
+  });
+
   it('refuses more than 20 rates', () => {
     const rates = Array.from({ length: MAX_TAX_RATES + 1 }, (_, index) => ({
       id: newId(),

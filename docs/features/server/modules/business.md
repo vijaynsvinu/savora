@@ -8,7 +8,7 @@ The facts that go on every bill and report: who the restaurant is, where it is, 
 
 - **The business:** name, the name printed on bills (optional) and the GSTIN (optional, 15 characters, checked).
 - **The branch:** address, city, state, PIN code, phone, email, FSSAI number and UPI id. A person can only change **their own** branch. Another branch's id answers 404, as if it did not exist.
-- **GST rates:** the list the menu will pick from, for example 0%, 5%, 18%. A rate is at most 28%, a name is used once, and there are at most 20. Saving sends the **whole list**. A rate left out is removed (kept in the database as deleted, so old bills still know it), and a removed rate comes back if you send its id again.
+- **GST rates:** the list the menu will pick from, for example 0%, 5%, 18%. A rate is at most 28%, a name is used once, there is at least 1 and at most 20 (use 0% if there is no GST). Saving sends the **whole list**. A rate left out is removed (kept in the database as deleted, so old bills still know it), and a removed rate comes back if you send its id again.
 - **The numbering preview:** shows the next bill number and KOT number the way they will be written, without using one up.
 - **Everyone signed in can read.** Only the owner and manager (`settings.manage`) can save, and the preview needs `settings.manage` too.
 - Every save writes an **audit row** and sends a **`business.changed`** live event (`kind` is `business`, `branch` or `tax_rates`), so other screens update at once.

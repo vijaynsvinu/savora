@@ -131,3 +131,4 @@ Everything in the approved prototype is version 1, including tables, captain ord
 47. **The logo upload (`POST /business/logo`) is left for the web screen item (W1),** which is the first thing that can send an image. The `Business.logo` column stays empty until then.
 48. **`business.changed` is one live event with `kind`** (`business`, `branch` or `tax_rates`), so screens refetch what changed.
 49. **The numbering preview needs `settings.manage`,** like the numbering screen it belongs to. A KOT series that restarts every shift shows 1, because the shift does not exist until billing is built.
+50. **A save of the GST rates must keep at least one rate** (found by the 1.7b review: an empty list would remove every rate in one save). A restaurant that charges no GST keeps a 0% rate, which the menu can point at.

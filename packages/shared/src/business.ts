@@ -51,6 +51,10 @@ export const saveTaxRatesBodySchema = z
           rateBp: z.number().int().min(0).max(MAX_TAX_RATE_BP),
         }),
       )
+      .min(
+        1,
+        'Keep at least one GST rate. Use 0% if the restaurant charges no GST.',
+      )
       .max(MAX_TAX_RATES),
   })
   .refine(

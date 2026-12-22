@@ -209,7 +209,7 @@ describe('the server, start to finish', () => {
     });
     const writeByCashier = await call('PUT', '/tax-rates', {
       token: cashier.token,
-      body: { rates: [] },
+      body: { rates: [{ id: newId(), name: 'GST 12%', rateBp: 1200 }] },
     });
 
     expect(approved.status).toBe('approved');
