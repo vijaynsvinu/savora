@@ -1,13 +1,22 @@
 import { Router } from 'express';
 
+import type { Env } from './env';
 import type { TDb } from './lib/db';
+import { createAuthRouter } from './modules/auth/auth.routes';
 import { createHealthRouter } from './modules/health/health.routes';
 
+interface IApiOptions {
+  db: TDb;
+  env: Env;
+  version: string;
+}
+
 /** Everything under /api/v1. A new module adds its router here, in one line. */
-export function createApiRouter(db: TDb, version: string): Router {
+export function createApiRouter({ db, env, version }: IApiOptions): Router {
   const router = Router();
 
   router.use(createHealthRouter(db, version));
+  router.use(createAuthRouter(db, env.JWT_SECRET));
 
   return router;
 }

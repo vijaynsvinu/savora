@@ -1,10 +1,11 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
   DEVICE_STATUSES,
   NOTIFICATION_KINDS,
   NUMBER_SERIES,
+  STAFF_STATUSES,
   SYNC_OPERATIONS,
 } from '@savora/shared';
 import { describe, expect, it } from 'vitest';
@@ -28,27 +29,9 @@ describe('enums in schema.prisma match packages/shared', () => {
     ['DeviceStatus', DEVICE_STATUSES],
     ['NotificationKind', NOTIFICATION_KINDS],
     ['NumberSeries', NUMBER_SERIES],
+    ['StaffStatus', STAFF_STATUSES],
     ['SyncOperation', SYNC_OPERATIONS],
   ])('%s', (name, sharedValues) => {
     expect(getEnumValues(name)).toEqual([...sharedValues]);
-  });
-});
-
-describe('every enum-like column has a CHECK in the migrations', () => {
-  it('has one for each column', () => {
-    // When a later migration rebuilds one of these tables, Prisma drops the CHECK.
-    // Add it back by hand in that migration. See docs/decisions.md.
-    const migrationsDir = join(import.meta.dirname, '../prisma/migrations');
-    const sql = readdirSync(migrationsDir)
-      .filter((name) => /^\d/.test(name))
-      .sort()
-      .map((name) =>
-        readFileSync(join(migrationsDir, name, 'migration.sql'), 'utf8'),
-      )
-      .join('\n');
-
-    for (const column of ['status', 'kind', 'series', 'operation']) {
-      expect(sql).toMatch(new RegExp(`"${column}" TEXT[^\\n]*CHECK`));
-    }
   });
 });

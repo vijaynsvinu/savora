@@ -13,6 +13,7 @@ export const testEnv: Env = {
   HOST: '127.0.0.1',
   PORT: 0,
   DATABASE_URL: 'file:./unused.db',
+  JWT_SECRET: 'test-secret-test-secret-test-secret-1234',
   WEB_DIST_DIR: undefined,
   CORS_ORIGINS: [],
 };

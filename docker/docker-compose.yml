@@ -16,6 +16,7 @@ services:
       - '${SAVORA_PORT:-3000}:3000'
     environment:
       TZ: ${TZ:-Asia/Kolkata}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in docker/.env}
     volumes:
       - savora-data:/data
     # USB bill printers are passed through here later, for example:
