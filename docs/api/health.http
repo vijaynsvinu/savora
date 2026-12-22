@@ -1,4 +1,10 @@
 @baseUrl = http://localhost:3000/api/v1
 
-### Is the server up?
+### Is the server up, and does the database answer?
+# 200 {"status":"ok","database":"ok","version":"..."}
+# 503 {"status":"error","database":"down",...} when the database does not answer
 GET {{baseUrl}}/health
+
+### A path that does not exist shows the shared error body
+# 404 {"error":{"code":"request.not_found","message":"We could not find that."}}
+GET {{baseUrl}}/nothing-here
