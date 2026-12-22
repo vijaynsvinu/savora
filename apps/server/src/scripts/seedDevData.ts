@@ -2,6 +2,7 @@ import { PERMISSIONS, type TPermission } from '@savora/shared';
 
 import type { TDb } from '../lib/db';
 import { hashSecret, verifySecret } from '../lib/passwords';
+import { runInTransaction, type TTx } from '../lib/transaction';
 
 /**
  * SAMPLE DATA FOR TRYING THE APP BY HAND. Not for a real restaurant.
@@ -48,7 +49,7 @@ const COOK_PERMISSIONS: TPermission[] = [
 ];
 
 async function saveRole(
-  db: TDb,
+  db: TTx,
   id: string,
   name: string,
   permissions: readonly TPermission[],
@@ -67,7 +68,7 @@ async function saveRole(
 }
 
 async function saveStaff(
-  db: TDb,
+  db: TTx,
   input: {
     id: string;
     roleId: string;
@@ -113,7 +114,7 @@ export class SeedRefusedError extends Error {
  * empty database, or one that holds just the sample data as seeded, may be
  * seeded. Add a check here whenever a module adds a table with real data.
  */
-async function assertOnlySampleData(db: TDb): Promise<void> {
+async function assertOnlySampleData(db: TTx): Promise<void> {
   const notSample = (ids: string[]) => ({ id: { notIn: ids } });
   const found: string[] = [];
 
@@ -171,7 +172,7 @@ async function assertOnlySampleData(db: TDb): Promise<void> {
  * sample one has been taken into real use. Seeding again would put the known
  * sample login back, so that counts as real data too.
  */
-async function changedSampleLogins(db: TDb): Promise<string[]> {
+async function changedSampleLogins(db: TTx): Promise<string[]> {
   const changed: string[] = [];
   const people = [SAMPLE.owner, SAMPLE.cashier, SAMPLE.cook];
 
@@ -201,9 +202,15 @@ async function changedSampleLogins(db: TDb): Promise<string[]> {
  * Adds the sample restaurant, an owner, a cashier and a cook. Safe to run again.
  * Throws SeedRefusedError if the database holds anything that is not sample data.
  */
-export async function seedDevData(db: TDb): Promise<void> {
-  await assertOnlySampleData(db);
+export async function seedDevData(client: TDb): Promise<void> {
+  // One transaction, so nothing can be added between the check and the writes
+  await runInTransaction(client, async (db) => {
+    await assertOnlySampleData(db);
+    await writeSampleData(db);
+  });
+}
 
+async function writeSampleData(db: TTx): Promise<void> {
   await db.business.upsert({
     where: { id: SAMPLE.businessId },
     create: { id: SAMPLE.businessId, name: 'Sample Hotel' },
