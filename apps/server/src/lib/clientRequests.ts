@@ -12,8 +12,8 @@ export interface IClientRequest {
   /** What the change is, like `kot.send`. Keeps one id from being used for two different changes. */
   kind: string;
   /**
-   * The request as the route parsed it (the Zod output, so its keys are always in the same order).
-   * A resend must carry the same body; the same id with a different body is refused.
+   * The request as the route parsed it. A resend must carry the same body (key order does not
+   * matter); the same id with a different body is refused.
    */
   body: unknown;
 }
@@ -25,10 +25,19 @@ export interface IRunOnceResult<T> {
   isRepeat: boolean;
 }
 
+// Keys sorted at every level, so the same body hashes the same however a route built the object
+function toCanonicalJson(value: unknown): string {
+  return JSON.stringify(value ?? null, (_key, inner: unknown) =>
+    inner && typeof inner === 'object' && !Array.isArray(inner)
+      ? Object.fromEntries(
+          Object.entries(inner).sort(([a], [b]) => (a < b ? -1 : 1)),
+        )
+      : inner,
+  );
+}
+
 function hashBody(body: unknown): string {
-  return createHash('sha256')
-    .update(JSON.stringify(body ?? null))
-    .digest('hex');
+  return createHash('sha256').update(toCanonicalJson(body)).digest('hex');
 }
 
 async function findSavedAnswer<T>(

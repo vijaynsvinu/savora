@@ -32,6 +32,7 @@ import {
   signInWithPassword,
   signInWithPin as signInWithPinOnDevice,
 } from '../../src/modules/auth/auth.service';
+import { deviceTryCounter } from '../../src/modules/auth/signInLocks';
 
 let testDb: ITestDb;
 let server: ITestServer;
@@ -586,6 +587,33 @@ describe('ten wrong PINs within 15 minutes on one device (SI-05)', () => {
     expect(deviceAfter.pinLockedUntil).toBeNull();
     expect(deviceAfter.failedPinCount).toBe(MAX_WRONG_PINS_PER_DEVICE);
     expect(staffAfter.failedPinCount).toBe(0);
+  });
+
+  it("give back a right PIN's try only in the window it was counted in", async () => {
+    const later = new Date(
+      now.getTime() + (DEVICE_PIN_WINDOW_MINUTES + 1) * 60_000,
+    );
+    // A right PIN still being checked, counted in the window that starts now
+    const rightPin = deviceTryCounter(testDb.db, device.id);
+
+    await rightPin.addTry(now);
+
+    // A wrong guess after that window ended starts a new one
+    await signInWithPin(
+      testDb.db,
+      secret,
+      pinBody('019b4a00-0000-7000-8000-000000000002', '0000'),
+      later,
+    ).catch(() => undefined);
+
+    // The right PIN finishes: giving its try back must not erase the new window's wrong guess
+    await rightPin.releaseTry();
+
+    const after = await testDb.db.device.findUniqueOrThrow({
+      where: { id: device.id },
+    });
+
+    expect(after.failedPinCount).toBe(1);
   });
 
   it('are not used up by a burst of guesses on one name', async () => {

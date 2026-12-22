@@ -26,7 +26,7 @@ export const en = {
   'errors.request.conflict':
     'Someone else changed this. Please check and try again.',
   'errors.request.id_reused':
-    'This was already sent as something else. Please try again.',
+    'This was already sent with different details. Start the change again.',
   'errors.server.internal': 'Something went wrong. Please try again.',
 } as const;
 

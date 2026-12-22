@@ -161,6 +161,24 @@ describe('runOnce (safe resends, rule 3 in clashes-and-failures)', () => {
       runOnce(testDb.db, { ...request, body: { lines: 2 } }, changed),
     ).rejects.toMatchObject({ statusCode: 409, code: 'request.id_reused' });
     expect(changed).not.toHaveBeenCalled();
+
+    // The same body with its keys in another order is the same request
+    const reordered = {
+      id: newId(),
+      branchId,
+      kind: 'kot.send',
+      body: { a: 1, b: { c: 2, d: 3 } },
+    };
+
+    await runOnce(testDb.db, reordered, makeWork({ kotNo: 'K-7' }));
+
+    const resend = await runOnce(
+      testDb.db,
+      { ...reordered, body: { b: { d: 3, c: 2 }, a: 1 } },
+      makeWork({ kotNo: 'K-7-again' }),
+    );
+
+    expect(resend).toEqual({ result: { kotNo: 'K-7' }, isRepeat: true });
   });
 
   it('refuses the same id for another kind of change, or from another branch', async () => {

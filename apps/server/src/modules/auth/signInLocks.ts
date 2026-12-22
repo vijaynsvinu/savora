@@ -116,6 +116,9 @@ export function staffTryCounter(db: TDb, staffId: string): IStaffTryCounter {
  * PIN between guesses.
  */
 export function deviceTryCounter(db: TDb, deviceId: string): ITryCounter {
+  // The window this request's try was counted in, so giving it back never touches a newer window
+  let claimedWindow: Date | null = null;
+
   return {
     rule: DEVICE_LOCK,
     readLockedUntil: async () => {
@@ -153,8 +156,10 @@ export function deviceTryCounter(db: TDb, deviceId: string): ITryCounter {
       const row = await db.device.update({
         where: { id: deviceId },
         data: { failedPinCount: { increment: 1 } },
-        select: { failedPinCount: true },
+        select: { failedPinCount: true, pinTriesSince: true },
       });
+
+      claimedWindow = row.pinTriesSince;
 
       return row.failedPinCount;
     },
@@ -165,10 +170,13 @@ export function deviceTryCounter(db: TDb, deviceId: string): ITryCounter {
       });
     },
     releaseTry: async () => {
+      if (!claimedWindow) return;
+
       await db.device.updateMany({
         where: {
           id: deviceId,
           pinLockedUntil: null,
+          pinTriesSince: claimedWindow,
           failedPinCount: { gt: 0 },
         },
         data: { failedPinCount: { decrement: 1 } },
@@ -252,11 +260,10 @@ export async function claimTry(
       await counter.releaseTry();
     }
 
-    throwLocked(
-      counter.rule,
-      (await counter.readLockedUntil()) ?? lockFrom,
-      now,
-    );
+    // A device refused with no lock saved yet: the tries being checked decide in a moment
+    const soon = new Date(now.getTime() + 60_000);
+
+    throwLocked(counter.rule, (await counter.readLockedUntil()) ?? soon, now);
   }
 
   return tryNumber;

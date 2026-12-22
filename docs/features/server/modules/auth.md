@@ -90,7 +90,7 @@ A right PIN in between does **not** clear the device's count (it only gives back
 
 ## Tested automatically
 
-You can skip retesting these (34 tests, in `apps/server/tests/modules/auth.test.ts` and `tests/lib/credentials.test.ts`):
+You can skip retesting these (35 tests, in `apps/server/tests/modules/auth.test.ts` and `tests/lib/credentials.test.ts`):
 
 - right and wrong PIN and password, inactive people, removed people, people whose role was removed, people with no PIN
 - the lock: exact timing (3rd wrong try, minutes left counting down, free again after 5 minutes), counted correctly when tries arrive at the same moment, and a count left full by a request that failed half way still ends after 5 minutes
