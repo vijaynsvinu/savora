@@ -35,6 +35,7 @@
 - [ ] New dependency or native module
 - [ ] New live event (added to BUILD-NOTES table)
 - [ ] `docs/decisions.md` or the feature plan updated
+- [ ] Feature guide added or updated in `docs/features/`, in the folder that matches the code (how to try it, in plain words)
 
 ## Checks
 

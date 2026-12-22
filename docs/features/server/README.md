@@ -1,0 +1,15 @@
+# Server guides
+
+Mirrors `apps/server/`. Each guide sits where its code sits, so to read about a file, look in the same place here.
+
+| Code                                                                 | Guide                                                  | What it covers                                           |
+| -------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------- |
+| `prisma/`, `src/lib/db.ts`, `src/scripts/`                           | [prisma/database.md](prisma/database.md)               | The tables, the sample data, how to look inside          |
+| `src/lib/` (`AppError`, `errorHandler`, `requestLogger`, `shutdown`) | [lib/errors-and-logging.md](lib/errors-and-logging.md) | The one error shape, the request log, safe shutdown      |
+| `src/lib/` (`events`, `realtime`, `transaction`)                     | [lib/live-events.md](lib/live-events.md)               | Events, who is connected, catching up after a drop       |
+| `src/modules/health/`                                                | [modules/health.md](modules/health.md)                 | The health check                                         |
+| `src/modules/auth/`, `src/lib/auth.ts`, `jwt.ts`, `passwords.ts`     | [modules/auth.md](modules/auth.md)                     | PIN and password sign-in, the 5 minute lock, permissions |
+
+Request files for trying calls by hand are in [docs/api/](../../api/), one per module (`auth.http`, `health.http`).
+
+New server features add a guide in the matching folder: a new module `src/modules/menu/` gets `modules/menu.md`.
