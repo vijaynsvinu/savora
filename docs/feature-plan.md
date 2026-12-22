@@ -22,7 +22,7 @@ Savora is a local-first restaurant management app for a food hotel (no accommoda
 - **Branches:** one branch now, multi-branch ready in the design.
 - **Languages:** 9 languages, with UI strings in files and menu item names in a translations table.
 - **Real time:** every device sees every change at once, like a chat app, with no refresh. It keeps working on the restaurant Wi-Fi when the internet is down.
-- **Design:** the clean look of the clickable prototype. The screens, flows and design rules are in the repository’s [docs folder](https://github.com/vijaynsvinu/savora/tree/main/docs).
+- **Design:** the clean look of the clickable prototype. Colours, type, corners, icons, motion and screen widths are set in the \[design system\](design-system.md). The screens, flows and design rules are in the repository’s [docs folder](https://github.com/vijaynsvinu/savora/tree/main/docs).
 - **Version 1 scope:** everything in the approved prototype is in version 1, including tables, captain orders, tokens, the kitchen screen and customer points (confirmed on Dec 22, 2026).
 
 ## Architecture
@@ -879,18 +879,18 @@ erDiagram
 
 One pnpm monorepo with Turborepo, the savora repository, so web, mobile and server share types, validation and the money and tax maths.
 
-| Folder              | Holds                                                                                             |
-| ------------------- | ------------------------------------------------------------------------------------------------- |
-| apps/server         | Express and Prisma; also serves the built web app, so the PC runs one process                     |
-| apps/web            | React with Vite: counter, kitchen screen, owner dashboard                                         |
-| apps/mobile         | React Native with Expo: owner, captains, attendance                                               |
-| packages/shared     | Zod schemas, types, paise money and tax helpers, permission keys, i18n strings                    |
-| packages/api-client | typed client built on the shared schemas                                                          |
-| packages/tokens     | colours, spacing, corners, sizes and fonts from the prototype, for web (CSS variables) and mobile |
-| packages/config     | shared TypeScript and ESLint settings                                                             |
-| docker              | the Dockerfile and the Compose file                                                               |
-| docs                | this plan, the build notes, the design decisions and the prototype                                |
-| .github             | checks on every pull request and the release workflow                                             |
+| Folder              | Holds                                                                                                                                           |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| apps/server         | Express and Prisma; also serves the built web app, so the PC runs one process                                                                   |
+| apps/web            | React with Vite: counter, kitchen screen, owner dashboard                                                                                       |
+| apps/mobile         | React Native with Expo: owner, captains, attendance                                                                                             |
+| packages/shared     | Zod schemas, types, paise money and tax helpers, permission keys, i18n strings                                                                  |
+| packages/api-client | typed client built on the shared schemas                                                                                                        |
+| packages/tokens     | the design system in code (colours, type, spacing, corners, borders, shadow, icons, motion and breakpoints), for web (CSS variables) and mobile |
+| packages/config     | shared TypeScript and ESLint settings                                                                                                           |
+| docker              | the Dockerfile and the Compose file                                                                                                             |
+| docs                | this plan, the build notes, the design decisions, the design system and the prototype                                                           |
+| .github             | checks on every pull request and the release workflow                                                                                           |
 
 - **Server layout:** src/modules/ has one folder per module (menu, billing, kitchen, inventory, staff, expenses, reports, settings), each with routes, a service and schemas. src/lib/ holds the database, auth, audit log, numbering and stock posting, beside printing, backup jobs and prisma/.
 - **REST under /api/v1:** for example /orders, /bills/:id/cancel, /purchases, /stock/counts, /payroll-runs, /reports/sales.

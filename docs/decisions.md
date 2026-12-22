@@ -1,6 +1,6 @@
 # Design decisions
 
-Rules Vijay set while reviewing the designs (Dec 20 to 22, 2026). The prototype in [prototype/](prototype/) shows each of them; [BUILD-NOTES.md](BUILD-NOTES.md) has the exact sizes and flows.
+Rules Vijay set while reviewing the designs (Dec 20 to 22, 2026). The prototype in [prototype/](prototype/) shows each of them; [BUILD-NOTES.md](BUILD-NOTES.md) has the exact sizes and flows, and [design-system.md](design-system.md) has every colour, type size, weight and other design value.
 
 ## Version 1 scope
 
