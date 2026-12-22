@@ -25,7 +25,7 @@ export function createApp({
   app.use(requestLogger);
   app.use(express.json({ limit: '1mb' }));
 
-  app.use('/api/v1', createApiRouter(db, version));
+  app.use('/api/v1', createApiRouter({ db, env, version }));
   // A wrong /api path must answer with the JSON error, not the web page
   app.use('/api', notFoundHandler);
 

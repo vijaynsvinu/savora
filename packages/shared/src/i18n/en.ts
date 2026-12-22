@@ -10,6 +10,7 @@ export const en = {
   'errors.auth.unauthorized': 'Please sign in.',
   'errors.auth.forbidden': 'You are not allowed to do this.',
   'errors.auth.invalid_pin': 'That PIN is not correct.',
+  'errors.auth.invalid_credentials': 'The username or password is not correct.',
   'errors.auth.pin_locked':
     'Too many wrong PINs. Try again in {minutes} minutes.',
   'errors.device.not_approved': 'This device is waiting for approval.',

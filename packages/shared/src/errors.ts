@@ -10,6 +10,7 @@ export const ERROR_CODES = [
   'auth.unauthorized',
   'auth.forbidden',
   'auth.invalid_pin',
+  'auth.invalid_credentials',
   'auth.pin_locked',
   'device.not_approved',
   'request.not_found',

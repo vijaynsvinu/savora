@@ -40,6 +40,11 @@ enum NumberSeries {
   token
 }
 
+enum StaffStatus {
+  active
+  inactive
+}
+
 enum SyncOperation {
   create
   update
@@ -84,6 +89,7 @@ model Branch {
   numberSequences NumberSequence[]
   devices         Device[]
   notifications   Notification[]
+  staff           Staff[]
 
   @@unique([businessId, code])
 }
@@ -148,8 +154,8 @@ model Event {
   payload  String // JSON text
   deviceId String?
   device   Device? @relation(fields: [deviceId], references: [id])
-  // Staff arrive in 1.4. This becomes a link then.
   userId   String?
+  user     Staff?  @relation(fields: [userId], references: [id])
 
   @@index([branchId, seq])
 }
@@ -179,6 +185,7 @@ model AuditLog {
   entityId String
   action   String
   userId   String?
+  user     Staff?  @relation(fields: [userId], references: [id])
   reason   String?
   before   String? // JSON text
   after    String? // JSON text
@@ -233,8 +240,9 @@ model Notification {
 
   branchId String
   branch   Branch           @relation(fields: [branchId], references: [id])
-  // No staff means everyone with the right role. Staff arrive in 1.4.
+  // No staff means everyone with the right role.
   staffId  String?
+  staff    Staff?           @relation(fields: [staffId], references: [id])
   kind     NotificationKind
   title    String
   body     String
@@ -242,4 +250,83 @@ model Notification {
   readAt   DateTime?
 
   @@index([branchId, staffId, readAt])
+}
+
+// ---------------------------------------------------------------------------
+// Staff and sign-in
+// ---------------------------------------------------------------------------
+
+model Role {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  name        String           @unique
+  permissions RolePermission[]
+  staff       Staff[]
+}
+
+model RolePermission {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  roleId     String
+  role       Role   @relation(fields: [roleId], references: [id])
+  // A key from PERMISSIONS in packages/shared, like bill.cancel. The app checks it, because the list grows.
+  permission String
+
+  @@unique([roleId, permission])
+}
+
+model Staff {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  branchId         String
+  branch           Branch      @relation(fields: [branchId], references: [id])
+  roleId           String
+  role             Role        @relation(fields: [roleId], references: [id])
+  name             String
+  phone            String?
+  photo            String?
+  address          String?
+  emergencyContact String?
+  idProofPhoto     String?
+  aadhaarLast4     String?
+  joinedOn         DateTime?
+  exitedOn         DateTime?
+  status           StaffStatus @default(active)
+  payType          String      @default("monthly")
+  staffCode        String
+  // A salted hash, never the PIN. Three wrong tries lock the name for 5 minutes.
+  pinHash          String?
+  failedPinCount   Int         @default(0)
+  pinLockedUntil   DateTime?
+
+  account       UserAccount?
+  events        Event[]
+  auditLogs     AuditLog[]
+  notifications Notification[]
+
+  @@unique([branchId, staffCode])
+  @@index([branchId, status])
+}
+
+// Login accounts are separate from staff, since cooks and helpers may only need a PIN.
+model UserAccount {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  staffId      String  @unique
+  staff        Staff   @relation(fields: [staffId], references: [id])
+  username     String  @unique
+  passwordHash String
+  isActive     Boolean @default(true)
 }

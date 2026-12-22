@@ -57,3 +57,7 @@ export const numberSeriesSchema = z.enum(NUMBER_SERIES);
 export const SYNC_OPERATIONS = ['create', 'update', 'delete'] as const;
 export type TSyncOperation = (typeof SYNC_OPERATIONS)[number];
 export const syncOperationSchema = z.enum(SYNC_OPERATIONS);
+
+export const STAFF_STATUSES = ['active', 'inactive'] as const;
+export type TStaffStatus = (typeof STAFF_STATUSES)[number];
+export const staffStatusSchema = z.enum(STAFF_STATUSES);

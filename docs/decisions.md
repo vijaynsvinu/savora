@@ -61,3 +61,15 @@ Everything in the approved prototype is version 1, including tables, captain ord
 4. **Who is connected is not saved.** The list is sent as a `presence` message to the branch whenever a device joins or leaves.
 5. **TEMPORARY socket sign-in.** Device and staff sign-in come in 1.4 and 1.5. Until then `lib/devSocketAuth.ts` trusts the branch id a device sends, and it **refuses every connection when `NODE_ENV` is `production`**. No module sends events yet, so nothing is exposed. 1.5 replaces it and deletes the file.
 6. **Kinds of connected screen** are a fixed list in `packages/shared` (`CLIENT_KINDS`: counter, kitchen, captain, owner, token_screen, kiosk), so a typo cannot hide a device from the "who is connected" list. A new kind of screen adds a value there.
+
+## Sign-in (found while building 1.4)
+
+1. **D5 as proposed:** a PIN is 4 to 6 digits, a sign-in token lasts 12 hours (one shift), and there is no refresh token. After 12 hours the person signs in again.
+2. **Lock.** Three wrong tries in a row lock the name for 5 minutes. The count and the lock live on the `Staff` row (`failedPinCount`, `pinLockedUntil`). The password sign-in uses the **same** counter, because the owner's password is reachable from the internet and the plan has no separate counter for it. Side effect: someone who guesses wrong passwords on purpose can lock that person's PIN for 5 minutes too.
+3. **Hashing.** PINs and passwords are hashed with scrypt and a random salt (built into Node, no new library). A PIN has only 10,000 to 1,000,000 values, so the hash cannot protect it on its own. The lock is the real protection.
+4. **Same answer for every failure.** A wrong PIN, an unknown name, an inactive or removed person and a missing PIN all answer the same 401, and a missing name takes as long as a wrong PIN, so nobody can find out who exists.
+5. **The token carries the permissions** (as the plan says). So a person's permissions, or their removal, take effect at their next sign-in, up to 12 hours later. The device block in 1.5 is the way to cut a lost phone off at once.
+6. **`JWT_SECRET`** is a new required setting (at least 32 characters, in `.env` and `docker/.env`). Changing it signs everyone out.
+7. **The staff list for the PIN pad** ("a PIN pad with staff names") is not built here. Listing names must only work on an approved device, so it comes with device pairing in 1.5. For now the PIN sign-in takes a `staffId`.
+8. **Assumed values:** `Staff.status` is `active` or `inactive` (the plan does not list them), and `payType` is plain text with default `monthly` until payroll decides its values.
+9. **A migration that adds a link to an existing column rebuilds the table in SQLite,** and so dropped the `kind` CHECK on `Notification` here. I added it back by hand, and `tests/lib/db.test.ts` now tests every enum-like column on the finished database, so a lost CHECK fails the build.

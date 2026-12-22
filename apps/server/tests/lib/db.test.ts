@@ -130,6 +130,46 @@ describe('rules in the tables', () => {
   });
 });
 
+describe('CHECK on every enum-like column, after all migrations', () => {
+  // A migration that rebuilds a table drops its CHECK unless it is copied in by hand.
+  // This runs against the finished database, so a lost CHECK fails here.
+  async function insertRaw(table: string, columns: string, values: string) {
+    const branch = await createBranch();
+    const sql = `INSERT INTO "${table}" (${columns}) VALUES (${values.replaceAll('BRANCH', `'${branch.id}'`)})`;
+
+    return testDb.db.$executeRawUnsafe(sql);
+  }
+
+  it.each([
+    [
+      'Device.status',
+      'Device',
+      '"id","updatedAt","branchId","name","platform","status"',
+      "'x1', 0, BRANCH, 'Phone', 'android', 'flying'",
+    ],
+    [
+      'Notification.kind',
+      'Notification',
+      '"id","updatedAt","branchId","kind","title","body"',
+      "'x2', 0, BRANCH, 'flying', 't', 'b'",
+    ],
+    [
+      'NumberSequence.series',
+      'NumberSequence',
+      '"id","updatedAt","branchId","series"',
+      "'x3', 0, BRANCH, 'flying'",
+    ],
+    [
+      'SyncOutbox.operation',
+      'SyncOutbox',
+      '"tableName","rowId","operation"',
+      "'t', 'r', 'flying'",
+    ],
+  ])('refuses a wrong value in %s', async (_name, table, columns, values) => {
+    await expect(insertRaw(table, columns, values)).rejects.toThrow(/CHECK/i);
+  });
+});
+
 describe('links from the ER diagram', () => {
   it('links an event to its device and refuses an unknown device', async () => {
     const branch = await createBranch();
