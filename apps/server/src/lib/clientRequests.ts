@@ -68,10 +68,12 @@ async function findSavedAnswer<T>(
   return { result: JSON.parse(saved.response) as T, isRepeat: true };
 }
 
+// Only a clash on ClientRequest itself: a unique clash inside the work is a real error and must show
 function isDuplicateIdError(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === 'P2002'
+    error.code === 'P2002' &&
+    error.meta?.modelName === 'ClientRequest'
   );
 }
 

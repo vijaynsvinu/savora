@@ -175,7 +175,8 @@ model Event {
 
 // One row per change a device sent with an id it made itself (decision D6), like a send to the kitchen.
 // A resend after a dropped connection finds the row and gets the saved answer, so nothing is done twice.
-// Written by `runOnce` in lib/clientRequests.ts, in the same transaction as the change.
+// Written by `runOnce` in lib/clientRequests.ts, in the same transaction as the change. A clean-up of old
+// rows (an open question) must delete them, not set deletedAt: the id stays taken while the row exists.
 model ClientRequest {
   // The id the device made (UUID v7), not one made here.
   id        String    @id
