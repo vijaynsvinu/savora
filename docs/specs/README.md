@@ -56,61 +56,61 @@ Every spec follows [the template](_template.md), in this order:
 The order follows `docs/build-plan.md`. "Built" means the server part is
 merged.
 
-| Build plan    | Spec                                                                                                               | Status       |
-| ------------- | ------------------------------------------------------------------------------------------------------------------ | ------------ |
-| 1.3           | [Live updates and offline devices](everyday-live-updates.md)                                                       | Server built |
-| 1.4           | [Sign in](everyday-sign-in.md)                                                                                     | Partly built |
-| 1.4, 8.1      | [Staff profiles, roles and permissions](staff-profiles-and-roles.md)                                               | Tables built |
-| 1.5           | [Device pairing and approval](everyday-device-pairing.md)                                                          | Server built |
-| 1.6, 4.6      | [Bill, GST and numbering](billing-bill-and-tax.md)                                                                 | Not built    |
-| 1.6, 8.6      | [Activity log](staff-activity-log.md)                                                                              | Not built    |
-| 1.7           | [Business details, tax setup and numbering](settings-business-tax-numbering.md) (also how every setting is stored) | Not built    |
-| 1.7           | [Service style](settings-service-style.md)                                                                         | Not built    |
-| 1.7           | [First-run setup](everyday-first-run-setup.md)                                                                     | Not built    |
-| 1.7, 4.9      | [Start of shift and day close](billing-shift-and-day-close.md)                                                     | Not built    |
-| 1.7, W1, W8   | [Staff and kitchen rules, module switches, theme](settings-rules-modules-theme.md)                                 | Not built    |
-| 2.1, 2.2      | [Menu items, categories and the billing catalogue](menu-items-and-categories.md)                                   | Not built    |
-| 2.3           | [Add-ons, prices by order type and branch](menu-addons-and-prices.md)                                              | Not built    |
-| 2.4           | [Sold out and time-limited dishes](menu-availability.md)                                                           | Not built    |
-| 2.5           | [Combos](menu-combos.md)                                                                                           | Not built    |
-| 2.6           | [Menu import and export](menu-import-export.md)                                                                    | Not built    |
-| 3.1           | [Floor plan editor](tables-floor-plan-editor.md)                                                                   | Not built    |
-| 3.2, 6.1, 6.2 | [Printers, stations and printing](everyday-printing.md)                                                            | Not built    |
-| 4.1           | [New bill and adding dishes](billing-new-bill.md)                                                                  | Not built    |
-| 4.2           | [Open bills, hold and resume](billing-open-bills-and-hold.md)                                                      | Not built    |
-| 4.3           | [Tables: floor plan, status and moving a party](tables-floor-plan-and-status.md)                                   | Not built    |
-| 4.4           | [Customers and points](billing-customers-and-points.md)                                                            | Not built    |
-| 4.5           | [Discounts](billing-discounts.md)                                                                                  | Not built    |
-| 4.6           | [Bills today](billing-bills-today.md)                                                                              | Not built    |
-| 4.7           | [Take payment](billing-payment.md)                                                                                 | Not built    |
-| 4.8           | [Cancel or change a bill](billing-bill-changes.md)                                                                 | Not built    |
-| 4.10, M1      | [Captain orders on the phone](tables-captain-orders.md)                                                            | Not built    |
-| 4.10, W4      | [Tokens and the customer token screen](tokens-counter-and-token-screen.md)                                         | Not built    |
-| 5.1           | [KOT creation and routing by station](kitchen-kot-creation-and-routing.md)                                         | Not built    |
-| 5.2           | [Kitchen screen (three lanes)](kitchen-screen-lanes.md)                                                            | Not built    |
-| 5.3           | [Kitchen alerts: late orders and food ready](kitchen-alerts.md)                                                    | Not built    |
-| 5.3, W1       | [Notifications](everyday-notifications.md)                                                                         | Not built    |
-| 6.3           | [WhatsApp bill](billing-whatsapp-bill.md)                                                                          | Not built    |
-| 6.4           | [Bill design and payslip design](settings-bill-and-payslip-design.md)                                              | Not built    |
-| 7.1           | [Raw materials, units and the stock ledger](inventory-materials-and-stock.md)                                      | Not built    |
-| 7.2           | [Purchases and suppliers](inventory-purchases-and-suppliers.md)                                                    | Not built    |
-| 7.3           | [Recipes and stock deduction](inventory-recipes-and-deduction.md)                                                  | Not built    |
-| 7.4           | [Wastage and stock count](inventory-wastage-and-count.md)                                                          | Not built    |
-| 7.5           | [Low stock, reorder and dish costing](inventory-low-stock-and-costing.md)                                          | Not built    |
-| 8.2           | [Shifts and weekly roster](staff-shifts-and-roster.md)                                                             | Not built    |
-| 8.3           | [Attendance and the check-in kiosk](staff-attendance.md)                                                           | Not built    |
-| 8.4           | [Leave](staff-leave.md)                                                                                            | Not built    |
-| 8.5           | [Salary, advances, payroll and payslips](staff-payroll.md)                                                         | Not built    |
-| 9.1           | [Expenses and recurring expenses](expenses-add-and-recurring.md)                                                   | Not built    |
-| 9.2           | [Cash book](reports-cash-book.md)                                                                                  | Not built    |
-| 9.3           | [Sales reports and GST report](reports-sales-and-gst.md)                                                           | Not built    |
-| 9.4           | [Inventory reports and staff reports](reports-stock-and-staff.md)                                                  | Not built    |
-| 9.5           | [Profit and loss, and the owner's day](reports-profit-and-dashboard.md)                                            | Not built    |
-| 9.6           | [Export reports as PDF or Excel](reports-export.md)                                                                | Not built    |
-| 10.1          | [Backups and restore](settings-backups.md)                                                                         | Not built    |
-| 10.2          | [Updates and remote access](settings-updates-and-remote-access.md)                                                 | Not built    |
-| W0, W1        | [Search and commands (Ctrl K) and list search](everyday-search.md)                                                 | Not built    |
-| W0            | [Empty, loading and error states](everyday-screen-states.md)                                                       | Not built    |
+| Build plan    | Spec                                                                                                               | Status                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| 1.3           | [Live updates and offline devices](everyday-live-updates.md)                                                       | Server built                 |
+| 1.4           | [Sign in](everyday-sign-in.md)                                                                                     | Partly built                 |
+| 1.4, 8.1      | [Staff profiles, roles and permissions](staff-profiles-and-roles.md)                                               | Tables built                 |
+| 1.5           | [Device pairing and approval](everyday-device-pairing.md)                                                          | Server built                 |
+| 1.6, 4.6      | [Bill, GST and numbering](billing-bill-and-tax.md)                                                                 | Numbering helper built (1.6) |
+| 1.6, 8.6      | [Activity log](staff-activity-log.md)                                                                              | Not built                    |
+| 1.7           | [Business details, tax setup and numbering](settings-business-tax-numbering.md) (also how every setting is stored) | Not built                    |
+| 1.7           | [Service style](settings-service-style.md)                                                                         | Not built                    |
+| 1.7           | [First-run setup](everyday-first-run-setup.md)                                                                     | Not built                    |
+| 1.7, 4.9      | [Start of shift and day close](billing-shift-and-day-close.md)                                                     | Not built                    |
+| 1.7, W1, W8   | [Staff and kitchen rules, module switches, theme](settings-rules-modules-theme.md)                                 | Not built                    |
+| 2.1, 2.2      | [Menu items, categories and the billing catalogue](menu-items-and-categories.md)                                   | Not built                    |
+| 2.3           | [Add-ons, prices by order type and branch](menu-addons-and-prices.md)                                              | Not built                    |
+| 2.4           | [Sold out and time-limited dishes](menu-availability.md)                                                           | Not built                    |
+| 2.5           | [Combos](menu-combos.md)                                                                                           | Not built                    |
+| 2.6           | [Menu import and export](menu-import-export.md)                                                                    | Not built                    |
+| 3.1           | [Floor plan editor](tables-floor-plan-editor.md)                                                                   | Not built                    |
+| 3.2, 6.1, 6.2 | [Printers, stations and printing](everyday-printing.md)                                                            | Not built                    |
+| 4.1           | [New bill and adding dishes](billing-new-bill.md)                                                                  | Not built                    |
+| 4.2           | [Open bills, hold and resume](billing-open-bills-and-hold.md)                                                      | Not built                    |
+| 4.3           | [Tables: floor plan, status and moving a party](tables-floor-plan-and-status.md)                                   | Not built                    |
+| 4.4           | [Customers and points](billing-customers-and-points.md)                                                            | Not built                    |
+| 4.5           | [Discounts](billing-discounts.md)                                                                                  | Not built                    |
+| 4.6           | [Bills today](billing-bills-today.md)                                                                              | Not built                    |
+| 4.7           | [Take payment](billing-payment.md)                                                                                 | Not built                    |
+| 4.8           | [Cancel or change a bill](billing-bill-changes.md)                                                                 | Not built                    |
+| 4.10, M1      | [Captain orders on the phone](tables-captain-orders.md)                                                            | Not built                    |
+| 4.10, W4      | [Tokens and the customer token screen](tokens-counter-and-token-screen.md)                                         | Not built                    |
+| 5.1           | [KOT creation and routing by station](kitchen-kot-creation-and-routing.md)                                         | Not built                    |
+| 5.2           | [Kitchen screen (three lanes)](kitchen-screen-lanes.md)                                                            | Not built                    |
+| 5.3           | [Kitchen alerts: late orders and food ready](kitchen-alerts.md)                                                    | Not built                    |
+| 5.3, W1       | [Notifications](everyday-notifications.md)                                                                         | Not built                    |
+| 6.3           | [WhatsApp bill](billing-whatsapp-bill.md)                                                                          | Not built                    |
+| 6.4           | [Bill design and payslip design](settings-bill-and-payslip-design.md)                                              | Not built                    |
+| 7.1           | [Raw materials, units and the stock ledger](inventory-materials-and-stock.md)                                      | Not built                    |
+| 7.2           | [Purchases and suppliers](inventory-purchases-and-suppliers.md)                                                    | Not built                    |
+| 7.3           | [Recipes and stock deduction](inventory-recipes-and-deduction.md)                                                  | Not built                    |
+| 7.4           | [Wastage and stock count](inventory-wastage-and-count.md)                                                          | Not built                    |
+| 7.5           | [Low stock, reorder and dish costing](inventory-low-stock-and-costing.md)                                          | Not built                    |
+| 8.2           | [Shifts and weekly roster](staff-shifts-and-roster.md)                                                             | Not built                    |
+| 8.3           | [Attendance and the check-in kiosk](staff-attendance.md)                                                           | Not built                    |
+| 8.4           | [Leave](staff-leave.md)                                                                                            | Not built                    |
+| 8.5           | [Salary, advances, payroll and payslips](staff-payroll.md)                                                         | Not built                    |
+| 9.1           | [Expenses and recurring expenses](expenses-add-and-recurring.md)                                                   | Not built                    |
+| 9.2           | [Cash book](reports-cash-book.md)                                                                                  | Not built                    |
+| 9.3           | [Sales reports and GST report](reports-sales-and-gst.md)                                                           | Not built                    |
+| 9.4           | [Inventory reports and staff reports](reports-stock-and-staff.md)                                                  | Not built                    |
+| 9.5           | [Profit and loss, and the owner's day](reports-profit-and-dashboard.md)                                            | Not built                    |
+| 9.6           | [Export reports as PDF or Excel](reports-export.md)                                                                | Not built                    |
+| 10.1          | [Backups and restore](settings-backups.md)                                                                         | Not built                    |
+| 10.2          | [Updates and remote access](settings-updates-and-remote-access.md)                                                 | Not built                    |
+| W0, W1        | [Search and commands (Ctrl K) and list search](everyday-search.md)                                                 | Not built                    |
+| W0            | [Empty, loading and error states](everyday-screen-states.md)                                                       | Not built                    |
 
 When a feature is built, its pull request changes its row to "Built (#PR)"
 and the spec's own Status line.

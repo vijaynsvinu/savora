@@ -96,3 +96,9 @@ Everything in the approved prototype is version 1, including tables, captain ord
 24. **The addresses in the QR** come from the settings `network.localUrl` and `network.tunnelUrl` (JSON text). Until the settings screen (1.7) exists, the local address is the one the owner is using and the tunnel address is empty.
 25. **Audit and sync.** Join, approve, block, rename and making a code each write an `AuditLog` row and (except the code) a `device.changed` event in the same transaction. The join row has no person, because the code is the permission. No `SyncOutbox` row yet: sync is a later phase.
 26. **The sample data has one approved counter** (`Sample counter`, a public secret in the code) so the sample people can sign in and `pnpm live:listen` can connect. `pnpm db:seed` puts it back to approved.
+
+## Audit and numbering (found while building 1.6)
+
+27. **One `writeAuditLog(tx, ...)` writes every audit row,** inside the transaction of the change. The devices module uses it. Before and after are JSON text, and a row never holds a secret, PIN, hash or pairing code.
+28. **The year in a bill number is the financial year or nothing.** The spec also had `date`, but a bill number never restarts daily and a date adds no uniqueness, so it is dropped from `numbering.bill.yearPart` (spec updated).
+29. **A number is taken with one upsert-and-increment statement** on `NumberSequence`, inside the caller's transaction (no gap when it fails, no repeat when two run together). `formatBillNumber` refuses a result over 16 characters or with a character outside letters, digits, `-` and `/`, because GST Rule 46 says so and a wrong number on an invoice is a legal problem.
