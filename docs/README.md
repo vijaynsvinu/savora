@@ -2,6 +2,7 @@
 
 - [feature-plan.md](feature-plan.md): what the app does, module by module, the data model with ER diagrams, the API shape and the deployment plan.
 - [BUILD-NOTES.md](BUILD-NOTES.md): app menu, look and spacing, live-update events, and a flow diagram for each feature.
+- [features/](features/README.md): one plain-words guide for each built feature, in folders that match the code (`server/modules/auth.md` for `apps/server/src/modules/auth/`), with step-by-step ways to try it yourself.
 - [build-plan.md](build-plan.md): the order we build in, as small pull requests, with the decisions still open.
 - [decisions.md](decisions.md): the design chosen for each screen and the design rules set during review.
 - [design-system.md](design-system.md): colours, type, corners, borders, shadow, icons, motion and screen widths, matching `packages/tokens`.

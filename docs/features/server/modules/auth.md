@@ -1,0 +1,90 @@
+# Staff sign-in
+
+**Code:** `apps/server/src/modules/auth/`, `src/lib/auth.ts`, `jwt.ts`, `passwords.ts`. **Built in:** item 1.4. **Request file:** [docs/api/auth.http](../../../api/auth.http).
+
+## What it does
+
+Staff prove who they are with a **PIN** (counter, kitchen, phones) or a **username and password** (owner and managers). The server answers with a **token**. The token says who the person is and what they may do, and lasts **12 hours** (one shift). After that they sign in again.
+
+Three wrong tries in a row **lock that person for 5 minutes**.
+
+## Before you start
+
+Do the one-time steps in the [README](../../README.md#before-you-try-anything-one-time-about-5-minutes), so the server is running and the sample people exist.
+
+## Try it
+
+Open [docs/api/auth.http](../../../api/auth.http) and click **Send Request** above each call.
+
+### 1. Sign in with a PIN
+
+Send **"Sign in with a PIN"** (Asha, the cashier, PIN `1234`).
+
+You should see **200** and an answer like this (the token is a long text):
+
+```json
+{
+  "token": "eyJhbGciOi...",
+  "expiresAt": "2026-12-23T08:30:00.000Z",
+  "staff": { "name": "Asha (cashier)", "roleName": "Cashier", ... },
+  "permissions": ["bill.create", "bill.edit", "bill.reprint", "customer.manage",
+                  "expense.add", "menu.view", "payment.take", "table.manage"]
+}
+```
+
+Check: `expiresAt` is 12 hours from now. The permissions are the cashier's, and there is no `role.manage`.
+
+With curl:
+
+```text
+curl -X POST http://localhost:3000/api/v1/auth/pin -H "Content-Type: application/json" -d "{\"staffId\":\"00000000-0000-4000-8000-000000000102\",\"pin\":\"1234\"}"
+```
+
+### 2. Sign in as the owner with a password
+
+Send **"Sign in with a username and password"** (`owner` / `owner-password-1`). You should see **200**, and `permissions` holds all 26 keys.
+
+### 3. Ask who the token says you are
+
+Send **"Who the token says you are"**. You should see **200** with the staff id, branch id and the permissions.
+
+In the file this call uses the token from call 1 automatically. With curl, put your token after `Bearer `.
+
+### 4. Things that must be refused
+
+Each of these must fail, and the answer always has the same shape: `{ "error": { "code": "...", "message": "..." } }`.
+
+| Try this                                                    | You should see                                                                              |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Wrong PIN (`0000`) for the cook                             | **401** `auth.invalid_pin` "That PIN is not correct."                                       |
+| A PIN of `12` or `abcd` or `1234567`                        | **400** `validation.failed` "pin: The PIN must be 4 to 6 digits."                           |
+| A staff id that does not exist                              | **401** `auth.invalid_pin`, the same as a wrong PIN (so nobody can find out who works here) |
+| Wrong password                                              | **401** `auth.invalid_credentials`                                                          |
+| "Who the token says you are" with no token, or `Bearer abc` | **401** `auth.unauthorized` "Please sign in."                                               |
+
+### 5. The 5 minute lock
+
+1. Send the cook's wrong PIN (`0000`) **three times**. The first two give 401. **The third gives 429**: `auth.pin_locked` "Too many wrong tries. Try again in 5 minutes."
+2. Now send the cook's **right** PIN (`5678`). It is **still refused with 429**. That is the point: a thief cannot keep guessing.
+3. Either wait 5 minutes (a right PIN then works), or put the sample people back as they were by running `pnpm db:seed` again.
+
+Also try: two wrong tries, then the right PIN (signs in, and the count starts again from zero), and wrong tries on Ravi do not lock Asha.
+
+The password sign-in uses the **same** counter. Three wrong passwords for the owner lock the owner's PIN too.
+
+## Tested automatically
+
+You can skip retesting these (28 tests, in `apps/server/tests/modules/auth.test.ts` and `tests/lib/credentials.test.ts`):
+
+- right and wrong PIN and password, inactive people, removed people, people with no PIN
+- the lock: exact timing (3rd wrong try, minutes left counting down, free again after 5 minutes), counted correctly when tries arrive at the same moment
+- a token that is changed, signed with another secret, signed another way, made with a permission that does not exist, or past 12 hours is refused
+- the PIN is stored only as a salted hash, never the PIN itself
+
+## Good to know, and not built yet
+
+- **A person's permissions are fixed into the token.** If you change a role, the person sees it at their next sign-in (up to 12 hours). Cutting off a lost phone at once comes with device blocking in item 1.5.
+- **The list of staff names for the PIN pad** is not built. It must only work on an approved device, so it comes in 1.5. Until then PIN sign-in needs the staff id.
+- **No screens yet.** This is the server only. The sign-in screens come with the web and phone apps.
+- **No way to add staff yet** except `pnpm db:seed`. Staff screens come later.
+- **Changing `JWT_SECRET`** signs everyone out.

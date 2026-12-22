@@ -18,6 +18,8 @@
     "format:check": "prettier --check .",
     "db:generate": "pnpm --filter @savora/server db:generate",
     "db:migrate": "pnpm --filter @savora/server db:migrate",
+    "db:seed": "pnpm --filter @savora/server db:seed",
+    "live:listen": "pnpm --filter @savora/server live:listen",
     "docker:build": "docker build -f docker/Dockerfile -t savora:local .",
     "docker:up": "docker compose -f docker/docker-compose.yml up -d",
     "clean": "turbo run clean && rm -rf node_modules .turbo",

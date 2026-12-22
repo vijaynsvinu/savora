@@ -1,4 +1,10 @@
 {
   "extends": "@savora/config/tsconfig/node.json",
-  "include": ["src", "tests", "prisma.config.ts", "tsup.config.ts"]
+  "include": [
+    "src",
+    "tests",
+    "prisma.config.ts",
+    "tsup.config.ts",
+    "vitest.config.ts"
+  ]
 }
