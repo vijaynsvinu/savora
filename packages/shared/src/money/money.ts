@@ -16,6 +16,18 @@ export const divideAndRound = (
   const absoluteNumerator = Math.abs(numerator);
   const absoluteDenominator = Math.abs(denominator);
 
+  // Past 2^53 the division below would be off by a paisa without any error
+  if (
+    !Number.isSafeInteger(numerator) ||
+    !Number.isSafeInteger(denominator) ||
+    denominator === 0 ||
+    !Number.isSafeInteger(2 * absoluteNumerator + absoluteDenominator)
+  ) {
+    throw new Error(
+      `divideAndRound needs whole numbers it can add exactly and a denominator that is not 0, got ${numerator} / ${denominator}`,
+    );
+  }
+
   const quotient = Math.floor(
     (2 * absoluteNumerator + absoluteDenominator) / (2 * absoluteDenominator),
   );

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { calculateBillTotals } from '../../src/money/billTotals';
 import {
   allocateProportionally,
+  divideAndRound,
   formatMoney,
   parseRupeesToPaise,
 } from '../../src/money/money';
@@ -84,5 +85,14 @@ describe('formatMoney refuses bad numbers', () => {
   it('still prints good numbers', () => {
     expect(formatMoney(123456789)).toBe('₹12,34,567.89');
     expect(formatMoney(-5)).toBe('-₹0.05');
+  });
+});
+
+describe('divideAndRound refuses what it cannot do exactly', () => {
+  it('refuses a zero denominator, fractions and numbers past 2^53', () => {
+    expect(() => divideAndRound(5, 0)).toThrow();
+    expect(() => divideAndRound(5.5, 2)).toThrow();
+    expect(() => divideAndRound(2 ** 53, 10000)).toThrow();
+    expect(() => divideAndRound(Number.NaN, 2)).toThrow();
   });
 });
