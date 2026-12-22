@@ -1,0 +1,47 @@
+import { z } from 'zod';
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  HOST: z.string().min(1).default('0.0.0.0'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  DATABASE_URL: z
+    .string()
+    .startsWith('file:', 'DATABASE_URL must be a SQLite file URL, like file:./data/savora.db'),
+  WEB_DIST_DIR: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  CORS_ORIGINS: z
+    .string()
+    .optional()
+    .transform((v) =>
+      v
+        ? v
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [],
+    ),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/** Reads .env (if present) and the environment, and stops the process on a missing or wrong setting. */
+export function loadEnv(): Env {
+  try {
+    process.loadEnvFile();
+  } catch {
+    // No .env file: use the real environment.
+  }
+
+  const parsed = envSchema.safeParse(process.env);
+  if (!parsed.success) {
+    console.error('Savora cannot start: the environment settings are wrong.');
+    for (const issue of parsed.error.issues) {
+      console.error(`  ${issue.path.join('.') || '(root)'}: ${issue.message}`);
+    }
+    console.error('See apps/server/.env.example for every setting.');
+    process.exit(1);
+  }
+  return parsed.data;
+}

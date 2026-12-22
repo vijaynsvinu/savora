@@ -1,0 +1,36 @@
+# Runs Savora on the restaurant's Linux mini PC.
+#   Start:   docker compose -f docker/docker-compose.yml up -d
+#   Update:  docker compose -f docker/docker-compose.yml pull && docker compose -f docker/docker-compose.yml up -d
+#   Remote access (Cloudflare Tunnel): put TUNNEL_TOKEN in docker/.env, then add --profile tunnel.
+
+name: savora
+
+services:
+  app:
+    image: ghcr.io/vijaynsvinu/savora:${SAVORA_TAG:-latest}
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    ports:
+      - '${SAVORA_PORT:-3000}:3000'
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+    volumes:
+      - savora-data:/data
+    # USB bill printers are passed through here later, for example:
+    # devices:
+    #   - /dev/usb/lp0:/dev/usb/lp0
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ['tunnel']
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN in docker/.env}
+    depends_on:
+      - app
+
+volumes:
+  savora-data:

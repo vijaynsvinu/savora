@@ -1,0 +1,20 @@
+{
+  "name": "@savora/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Design tokens (colours, spacing, corners, sizes, fonts) taken from the approved prototype, for web and mobile.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./src/tokens.css"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@savora/config": "workspace:*",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3"
+  }
+}

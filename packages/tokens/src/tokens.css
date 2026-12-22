@@ -1,0 +1,70 @@
+/* Savora design tokens as CSS variables. Keep in sync with src/index.ts. */
+:root {
+  --bg: #f4f4f1;
+  --surface: #ffffff;
+  --surface2: #f0f0eb;
+  --border: #e5e5df;
+  --border-strong: #8a8a83;
+  --text: #141414;
+  --text2: #4f4f49;
+  --text3: #66665f;
+  --btn: #141414;
+  --on-btn: #ffffff;
+  --btn-hover: #2b2b2b;
+  --btn-pressed: #000000;
+  --p-text: #2e3517;
+  --p-soft: #ecefe2;
+  --p-border: #cdd3bc;
+  --tint: #cfd5be;
+  --veg: #2b6636;
+  --nonveg: #b42318;
+  --warn: #94560a;
+  --warn-soft: #faf0da;
+  --ok: #2b6636;
+  --ok-soft: #e3efe1;
+  --danger: #b42318;
+  --danger-soft: #fbe7e4;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --header: 56px;
+  --section-tabs: 40px;
+  --side-menu: 216px;
+  --button: 36px;
+  --pay-button: 44px;
+
+  --font-sans: Inter, 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+[data-theme='dark'] {
+  --bg: #0f0f0e;
+  --surface: #181817;
+  --surface2: #21211f;
+  --border: #2e2e2a;
+  --border-strong: #77776f;
+  --text: #f2f2ee;
+  --text2: #c9c9c1;
+  --text3: #a3a39a;
+  --btn: #ecece4;
+  --on-btn: #141414;
+  --btn-hover: #ffffff;
+  --btn-pressed: #d6d6ce;
+  --p-text: #d9e4bf;
+  --p-soft: #283020;
+  --p-border: #414a33;
+  --tint: #4e5640;
+  --veg: #7cc88b;
+  --nonveg: #f47b6f;
+  --warn: #f0b54a;
+  --warn-soft: #382c13;
+  --ok: #7cc88b;
+  --ok-soft: #1b2d1f;
+  --danger: #f47b6f;
+  --danger-soft: #3a1916;
+}

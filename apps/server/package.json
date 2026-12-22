@@ -1,0 +1,36 @@
+{
+  "name": "@savora/server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Savora API server (Express, Prisma on SQLite, Socket.IO). Bare starting point for now.",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/index.ts",
+    "build": "tsup",
+    "start": "node dist/index.js",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "clean": "rm -rf dist .turbo src/generated"
+  },
+  "dependencies": {
+    "@prisma/adapter-better-sqlite3": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "better-sqlite3": "13.2.0",
+    "express": "5.3.0",
+    "prisma": "7.10.1",
+    "socket.io": "4.8.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@savora/config": "workspace:*",
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "tsup": "9.0.0",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3"
+  }
+}

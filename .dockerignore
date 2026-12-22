@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/.turbo
+**/.expo
+**/.env
+**/src/generated
+**/data
+.git
+.github
+.husky
+.vscode
+docs
+apps/mobile/assets

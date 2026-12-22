@@ -1,0 +1,22 @@
+{
+  "name": "@savora/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Code shared by the server, web and mobile apps: Zod schemas, types, money and tax helpers, permission keys and translations.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@savora/config": "workspace:*",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3"
+  }
+}

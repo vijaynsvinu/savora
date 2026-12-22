@@ -1,0 +1,14 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Packages allowed to run install scripts (native builds and engines).
+onlyBuiltDependencies:
+  - '@prisma/engines'
+  - better-sqlite3
+  - esbuild
+  - prisma
+
+# Expo pins react 19.3.0; keep react-dom on the same version everywhere.
+overrides:
+  react-dom: 19.3.0

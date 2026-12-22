@@ -1,0 +1,27 @@
+{
+  "name": "@savora/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Savora phone app (Expo). Stock create-expo-app blank TypeScript starter for now.",
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf .expo .turbo"
+  },
+  "dependencies": {
+    "expo": "~58.1.4",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-native": "0.88.2"
+  },
+  "devDependencies": {
+    "@savora/config": "workspace:*",
+    "@types/react": "19.3.4",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3"
+  }
+}

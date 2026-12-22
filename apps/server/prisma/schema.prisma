@@ -1,0 +1,13 @@
+// Savora database schema.
+// Models are added from the data model in docs/feature-plan.md, following its rules:
+// UUID ids, createdAt/updatedAt/deletedAt on every table, branchId on branch data,
+// money in paise, quantities in thousandths, tax rates in basis points.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}

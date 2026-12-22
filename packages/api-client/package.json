@@ -1,0 +1,19 @@
+{
+  "name": "@savora/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Typed client for the Savora API, built on the schemas in @savora/shared.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@savora/config": "workspace:*",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3"
+  }
+}

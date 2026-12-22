@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+node_modules
+dist
+.turbo
+.expo
+apps/server/src/generated
+apps/server/prisma/migrations
+docs/prototype
