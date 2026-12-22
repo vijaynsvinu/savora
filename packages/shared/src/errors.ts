@@ -1,0 +1,36 @@
+import { z } from 'zod';
+
+/**
+ * Error codes the server sends. A code is `area.problem`.
+ * The apps show the text from the translation key `errors.<code>`.
+ * Each module adds its own codes here when it needs them.
+ */
+export const ERROR_CODES = [
+  'validation.failed',
+  'auth.unauthorized',
+  'auth.forbidden',
+  'auth.invalid_pin',
+  'auth.pin_locked',
+  'device.not_approved',
+  'request.not_found',
+  'request.conflict',
+  'server.internal',
+] as const;
+
+export type TErrorCode = (typeof ERROR_CODES)[number];
+
+export const errorCodeSchema = z.enum(ERROR_CODES);
+
+/** The body of every error answer: `{ error: { code, message } }`. */
+export const apiErrorBodySchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+  }),
+});
+
+export type TApiErrorBody = z.infer<typeof apiErrorBodySchema>;
+
+export function buildErrorBody(code: string, message: string): TApiErrorBody {
+  return { error: { code, message } };
+}

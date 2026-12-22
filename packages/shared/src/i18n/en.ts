@@ -1,0 +1,22 @@
+// English is the first language. Every other language file has the same keys.
+// Keys are `area.name`. Server error codes use `errors.<code>`.
+export const en = {
+  'common.save': 'Save',
+  'common.cancel': 'Cancel',
+  'common.back': 'Back',
+  'common.retry': 'Try again',
+  'common.offline': 'Offline',
+  'errors.validation.failed': 'Some details are not valid.',
+  'errors.auth.unauthorized': 'Please sign in.',
+  'errors.auth.forbidden': 'You are not allowed to do this.',
+  'errors.auth.invalid_pin': 'That PIN is not correct.',
+  'errors.auth.pin_locked':
+    'Too many wrong PINs. Try again in {minutes} minutes.',
+  'errors.device.not_approved': 'This device is waiting for approval.',
+  'errors.request.not_found': 'We could not find that.',
+  'errors.request.conflict':
+    'Someone else changed this. Please check and try again.',
+  'errors.server.internal': 'Something went wrong. Please try again.',
+} as const;
+
+export type TTranslationKey = keyof typeof en;
