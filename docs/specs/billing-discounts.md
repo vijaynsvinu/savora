@@ -84,10 +84,10 @@ sequenceDiagram
 
 ## API
 
-| Method                                                   | Path                    | Permission   | Body | Answer |
-| -------------------------------------------------------- | ----------------------- | ------------ | ---- | ------ |
-| \1`bill.edit`, then `bill.discount` (caller or approver) | `addDiscountBodySchema` | `201 IOrder` |
-| \1`bill.edit`, then `bill.discount` (caller or approver) | none                    | `IOrder`     |
+| Method | Path                                     | Permission                                             | Body                    | Answer       |
+| ------ | ---------------------------------------- | ------------------------------------------------------ | ----------------------- | ------------ |
+| POST   | `/orders/:orderId/discounts`             | `bill.edit`, then `bill.discount` (caller or approver) | `addDiscountBodySchema` | `201 IOrder` |
+| DELETE | `/orders/:orderId/discounts/:discountId` | `bill.edit`, then `bill.discount` (caller or approver) | none                    | `IOrder`     |
 
 ```ts
 addDiscountBodySchema = z

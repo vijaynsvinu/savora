@@ -126,7 +126,7 @@ payOrderBodySchema = z.object({
     )
     .min(1)
     .max(2),
-  expectedTotalPaise: z.number().int().max(MAX_AMOUNT_PAISE), // the total the cashier saw
+  expectedTotalPaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE), // the total the cashier saw
   print: z.boolean(),
   sendWhatsApp: z.boolean(),
 });

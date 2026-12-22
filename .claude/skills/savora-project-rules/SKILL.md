@@ -22,7 +22,7 @@ Files here:
 3. Build only what is marked **V1**. Leave **Later** items out.
 4. Check `packages/shared` first: the schema, type or helper you need may already exist. New cross-app code goes there, not in an app.
 5. Tell Vijay if the docs and the prototype disagree. Don't pick silently.
-6. **Read the feature's spec in `docs/specs/`** (the index is `docs/specs/README.md`) before you write any code, and follow it: its flow diagram, data flow diagram, routes, schema names, events, permissions, edge cases and "Done when" list. If the code has to differ or the spec is missing something, update the spec and both diagrams in the same PR. If it lists an open question your feature needs, ask Vijay; don't guess.
+6. **Read the feature's spec in `docs/specs/`** (the index is `docs/specs/README.md`) before you write any code, and follow it: its flow diagram, data flow diagram, routes, schema names, events, permissions, edge cases and "Done when" list. If the code has to differ or the spec is missing something, update the spec and both diagrams in the same PR. If it lists an open question your feature needs, ask Vijay (don't guess) and record the answer in `docs/decisions.md`.
 
 ## 1. Where code goes
 

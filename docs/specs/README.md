@@ -159,10 +159,10 @@ before first-run setup (1.7) makes the roles.
 | Role    | Permission keys                                                                                                                                                                 |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Owner   | Everything (locked)                                                                                                                                                             |
-| Manager | Everything except `role.manage`, `device.manage` and `settings.manage`                                                                                                          |
+| Manager | Everything except `role.manage` (so managers may approve devices and change settings, as the settings and device specs say)                                                     |
 | Cashier | `bill.create`, `bill.edit`, `bill.reprint`, `payment.take`, `table.manage`, `customer.manage`, `expense.add`, `menu.view`, `dish.availability` (the sample data, plus sold out) |
 | Captain | `bill.create`, `bill.edit`, `table.manage`, `menu.view`, `dish.availability`, `kot.view`                                                                                        |
-| Cook    | `kot.view`, `kot.update`, `dish.availability`, `menu.view`                                                                                                                      |
+| Cook    | `kot.view`, `kot.update`, `dish.availability` (the sample data), plus `menu.view`                                                                                               |
 | Helper  | None (attendance only, with a PIN)                                                                                                                                              |
 
 ## Open questions across specs

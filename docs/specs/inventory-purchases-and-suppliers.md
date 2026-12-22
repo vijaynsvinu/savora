@@ -100,7 +100,7 @@ createPurchaseBodySchema = z.object({
   id: z.uuid(),
   supplierId: z.uuid(),
   invoiceNo: z.string().trim().min(1).max(40),
-  date: z.string(), // business date, 2026-12-19
+  date: z.iso.date(), // business date, 2026-12-19
   lines: z
     .array(
       z.object({
@@ -108,16 +108,20 @@ createPurchaseBodySchema = z.object({
         unitId: z.uuid().nullable(), // null = the base unit
         quantityMilli: z.number().int().positive().max(MAX_QUANTITY_MILLI), // in the chosen unit
         ratePaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE), // per chosen unit, before GST
-        taxRateBp: z.number().int().min(0),
+        taxRateBp: z.number().int().min(0).max(10000),
       }),
     )
     .min(1),
   paidPaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
   paidMethod: z.enum(['cash', 'upi', 'bank']).optional(),
-  dueDate: z.string().optional(),
+  dueDate: z.iso.date().optional(),
   billPhotoId: z.string().optional(),
   isDraft: z.boolean(),
 });
+// The server also checks that each line amount (quantity in the unit times
+// rate) and the purchase total stay within MAX_AMOUNT_PAISE, and each
+// base-unit quantity within MAX_QUANTITY_MILLI, so two big fields can't
+// multiply past the limit.
 
 createMarketBuyBodySchema = z.object({
   id: z.uuid(),
@@ -176,6 +180,10 @@ and payments.
   credit), but does not change the stock cost.
 - **Drafts** add no stock and no payment until saved for real.
 - **Repeated invoice number** from the same supplier is refused.
+- **Totals stay within the limits:** each line amount and the purchase total
+  must be at most `MAX_AMOUNT_PAISE`, and the base-unit quantity at most
+  `MAX_QUANTITY_MILLI`, even when every field alone is within its own limit
+  (400 otherwise).
 - **Cash payments** reduce the day's expected cash (they are cash spent).
 - **Market buys** always use the one Market supplier and are paid in full.
 

@@ -196,8 +196,8 @@ close screen in place.
 
 ## Permissions
 
-`payment.take` opens and closes a shift. A checker needs `bill.cancel`
-(manager) to be recorded as checking.
+`payment.take` opens and closes a shift. Who may be recorded as the checker
+is an open question: no permission key for it exists yet.
 
 ## Rules and edge cases
 
@@ -227,6 +227,9 @@ close screen in place.
 
 ## Open questions
 
+- **Who may check a day close count:** add a permission key (for example
+  `shift.check`), rather than reuse `bill.cancel`, which would let anyone who
+  may cancel bills sign off a count?
 - **One shift per branch or per counter?** The prototype says "Counter 1" on
   both screens, but `Shift` has no counter or device. With two cash drawers,
   each needs its own shift.

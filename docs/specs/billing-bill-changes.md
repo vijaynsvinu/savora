@@ -93,10 +93,10 @@ turns free.
 
 ## API
 
-| Method                                                 | Path                    | Permission                              | Body | Answer |
-| ------------------------------------------------------ | ----------------------- | --------------------------------------- | ---- | ------ |
-| \1`bill.edit`, then `bill.cancel` (caller or approver) | `cancelBillBodySchema`  | `{ bill: IBill, copy: IOrder \| null }` |
-| \1`bill.edit`, then `bill.cancel` (caller or approver) | `cancelOrderBodySchema` | `IOrder`                                |
+| Method | Path                      | Permission                                           | Body                    | Answer                                  |
+| ------ | ------------------------- | ---------------------------------------------------- | ----------------------- | --------------------------------------- |
+| POST   | `/bills/:billId/cancel`   | `bill.edit`, then `bill.cancel` (caller or approver) | `cancelBillBodySchema`  | `{ bill: IBill, copy: IOrder \| null }` |
+| POST   | `/orders/:orderId/cancel` | `bill.edit`, then `bill.cancel` (caller or approver) | `cancelOrderBodySchema` | `IOrder`                                |
 
 The route needs only `bill.edit`, so a cashier can start the action. The
 service checks `bill.cancel` on the caller, or, when the caller lacks it, on
