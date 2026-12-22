@@ -7,7 +7,10 @@ import { Server } from 'socket.io';
 import { createApp } from './app';
 import { loadEnv } from './env';
 import { createDb } from './lib/db';
+import { createDevSocketAuthenticator } from './lib/devSocketAuth';
+import { setEventEmitter } from './lib/events';
 import { logger } from './lib/logger';
+import { registerRealtime } from './lib/realtime';
 import { createShutdown } from './lib/shutdown';
 
 const env = loadEnv();
@@ -20,6 +23,14 @@ const app = createApp({
 
 const httpServer = createServer(app);
 const io = new Server(httpServer, { cors: { origin: env.CORS_ORIGINS } });
+
+const realtime = registerRealtime({
+  io,
+  db,
+  authenticate: createDevSocketAuthenticator(db, env.NODE_ENV),
+});
+
+setEventEmitter(realtime.emitToBranch);
 
 const shutdown = createShutdown({ httpServer, io, db });
 

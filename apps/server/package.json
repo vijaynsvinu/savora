@@ -30,6 +30,7 @@
     "@savora/config": "workspace:*",
     "@types/better-sqlite3": "7.6.12",
     "@types/express": "5.0.6",
+    "socket.io-client": "4.8.4",
     "@types/node": "24.19.5",
     "eslint": "10.17.0",
     "tsup": "9.0.0",
