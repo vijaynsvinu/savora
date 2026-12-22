@@ -7,6 +7,7 @@ Savora is a local-first restaurant management app for an Indian restaurant (a fo
 - [docs/feature-plan.md](docs/feature-plan.md): modules (each marked V1 or Later), data model with ER diagrams, rules for money and dates, API shape, auth, deployment. Version 1 is everything in the approved prototype (confirmed Dec 22, 2026); build what is marked V1, and leave Later items out.
 - [docs/BUILD-NOTES.md](docs/BUILD-NOTES.md): app menu, look and spacing values, live-update events, and a flow diagram for each feature.
 - [docs/decisions.md](docs/decisions.md): the design chosen for each screen and the rules Vijay set. Follow them exactly.
+- [docs/design-system.md](docs/design-system.md): colours, type scale and weights, corners, borders, shadow, icons, motion and screen widths. Every value is in `packages/tokens`.
 - [docs/prototype/restaurant-app-prototype.html](docs/prototype/restaurant-app-prototype.html): the clickable prototype, the source of truth for how each screen looks. Its source files are in `docs/prototype/source/`. Screen ids such as `f-bill` in the build notes match the prototype.
 
 ## Stack and layout
@@ -18,7 +19,7 @@ pnpm workspaces with Turborepo. Node and pnpm versions are pinned (`.nvmrc`, `pa
 - `apps/mobile`: Expo (React Native).
 - `packages/shared`: Zod schemas, types, money and tax helpers, permission keys, i18n strings. Shared by all apps.
 - `packages/api-client`: typed API client on top of `@savora/shared`.
-- `packages/tokens`: colours, spacing, corners, sizes and fonts from the prototype (`tokens.css` for web, TS objects for mobile). Use these, never hard-coded values.
+- `packages/tokens`: the design system in code: colours, type, spacing, corners, borders, shadow, icons, motion and breakpoints (`tokens.css` for web, TS objects for mobile). Use these, never hard-coded values.
 - `packages/config`: shared tsconfig and ESLint settings.
 - `docker/`: Dockerfile and compose file (app plus cloudflared).
 
