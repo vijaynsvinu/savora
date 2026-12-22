@@ -1,8 +1,9 @@
 // Run with: pnpm db:seed
-// Adds sample data so you can try the app by hand. Refuses to run in production.
+// Adds sample data so you can try the app by hand. Refuses to run in production,
+// and refuses on a database that already holds a real restaurant.
 import { loadEnv } from '../env';
 import { createDb } from '../lib/db';
-import { SAMPLE, seedDevData } from './seedDevData';
+import { SAMPLE, SeedRefusedError, seedDevData } from './seedDevData';
 
 const env = loadEnv();
 
@@ -13,7 +14,19 @@ if (env.NODE_ENV === 'production') {
 
 const db = await createDb(env.DATABASE_URL);
 
-await seedDevData(db);
+try {
+  await seedDevData(db);
+} catch (error) {
+  await db.$disconnect();
+
+  if (error instanceof SeedRefusedError) {
+    console.error(error.message);
+    process.exit(1);
+  }
+
+  throw error;
+}
+
 await db.$disconnect();
 
 console.info(`Sample data is ready in ${env.DATABASE_URL}

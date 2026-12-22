@@ -95,8 +95,68 @@ async function saveStaff(
   });
 }
 
-/** Adds the sample restaurant, an owner, a cashier and a cook. Safe to run again. */
+/** Thrown when the database holds something that is not sample data. */
+export class SeedRefusedError extends Error {
+  constructor(found: string) {
+    super(
+      `This database already holds real data (${found}), so the sample data was not added. ` +
+        'The sample data sets known passwords and PINs. Use an empty database, for example DATABASE_URL=file:./data/try.db.',
+    );
+    this.name = 'SeedRefusedError';
+  }
+}
+
+/**
+ * Refuses when any business, branch, role or person is not one of the sample
+ * ones (soft-deleted rows count too). Only an empty database, or one that
+ * holds nothing but the sample data, may be seeded.
+ */
+async function assertOnlySampleData(db: TDb): Promise<void> {
+  const notSample = (ids: string[]) => ({ id: { notIn: ids } });
+  const found: string[] = [];
+
+  const checks = [
+    [
+      'business',
+      await db.business.count({ where: notSample([SAMPLE.businessId]) }),
+    ],
+    ['branch', await db.branch.count({ where: notSample([SAMPLE.branchId]) })],
+    [
+      'role',
+      await db.role.count({
+        where: notSample([
+          SAMPLE.owner.roleId,
+          SAMPLE.cashier.roleId,
+          SAMPLE.cook.roleId,
+        ]),
+      }),
+    ],
+    [
+      'staff',
+      await db.staff.count({
+        where: notSample([
+          SAMPLE.owner.staffId,
+          SAMPLE.cashier.staffId,
+          SAMPLE.cook.staffId,
+        ]),
+      }),
+    ],
+  ] as const;
+
+  for (const [name, count] of checks) {
+    if (count > 0) found.push(`${count} ${name}`);
+  }
+
+  if (found.length > 0) throw new SeedRefusedError(found.join(', '));
+}
+
+/**
+ * Adds the sample restaurant, an owner, a cashier and a cook. Safe to run again.
+ * Throws SeedRefusedError if the database holds anything that is not sample data.
+ */
 export async function seedDevData(db: TDb): Promise<void> {
+  await assertOnlySampleData(db);
+
   await db.business.upsert({
     where: { id: SAMPLE.businessId },
     create: { id: SAMPLE.businessId, name: 'Sample Hotel' },

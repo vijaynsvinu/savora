@@ -5,7 +5,11 @@ import {
   signInWithPassword,
   signInWithPin,
 } from '../../src/modules/auth/auth.service';
-import { SAMPLE, seedDevData } from '../../src/scripts/seedDevData';
+import {
+  SAMPLE,
+  SeedRefusedError,
+  seedDevData,
+} from '../../src/scripts/seedDevData';
 import { testEnv } from '../helpers/testApp';
 import { createTestDb, type ITestDb } from '../helpers/testDb';
 
@@ -71,5 +75,45 @@ describe('seedDevData', () => {
     expect(session.staff.id).toBe(SAMPLE.cashier.staffId);
     expect(await testDb.db.staff.count()).toBe(3);
     expect(await testDb.db.role.count()).toBe(3);
+  });
+});
+
+describe('seedDevData on a database with real data', () => {
+  let realDb: ITestDb;
+
+  beforeAll(async () => {
+    realDb = await createTestDb();
+  });
+
+  afterAll(async () => {
+    await realDb.cleanup();
+  });
+
+  it('refuses, and changes nothing, when a real business exists', async () => {
+    await realDb.db.business.create({
+      data: { id: crypto.randomUUID(), name: 'Real Restaurant' },
+    });
+
+    await expect(seedDevData(realDb.db)).rejects.toBeInstanceOf(
+      SeedRefusedError,
+    );
+    expect(await realDb.db.business.count()).toBe(1);
+    expect(await realDb.db.staff.count()).toBe(0);
+  });
+
+  it('also refuses when only a real person was added next to the sample', async () => {
+    // testDb already holds the sample data; add one person who is not sample
+    await testDb.db.staff.create({
+      data: {
+        id: crypto.randomUUID(),
+        branchId: SAMPLE.branchId,
+        roleId: SAMPLE.cashier.roleId,
+        name: 'Real Person',
+        staffCode: 'REAL1',
+        pinHash: 'x',
+      },
+    });
+
+    await expect(seedDevData(testDb.db)).rejects.toThrow(/1 staff/);
   });
 });
