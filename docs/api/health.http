@@ -1,0 +1,4 @@
+@baseUrl = http://localhost:3000/api/v1
+
+### Is the server up?
+GET {{baseUrl}}/health
