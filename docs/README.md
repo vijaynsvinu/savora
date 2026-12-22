@@ -6,6 +6,7 @@
 - [build-plan.md](build-plan.md): the order we build in, as small pull requests, with the decisions still open.
 - [decisions.md](decisions.md): the design chosen for each screen and the design rules set during review.
 - [design-system.md](design-system.md): colours, type, corners, borders, shadow, icons, motion and screen widths, matching `packages/tokens`.
+- [specs/](specs/README.md): one spec per version 1 feature, written before it is built, each with a flow diagram and a data flow diagram, the API, data, permissions, edge cases and a test checklist. Read a feature's spec to check it without reading code.
 - [prototype/restaurant-app-prototype.html](prototype/restaurant-app-prototype.html): the clickable prototype. Download it and open it in a browser; it is the source of truth for how each screen looks. `prototype/source/` holds the files it is built from (`python3 build.py` in that folder rebuilds it as `index.html`).
 
 ## Earlier design pages

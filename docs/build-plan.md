@@ -17,6 +17,7 @@ How we build Savora version 1: the server first, then the web app, then the phon
 5. The matching function is added to `packages/api-client` and the schemas to `packages/shared` in the same pull request, so the web and phone apps get typed calls from the first day.
 6. New settings are in `loadEnv()` and `.env.example`. `docs/BUILD-NOTES.md` lists any new live event.
 7. A guide in `docs/features/`, in the folder that matches the code (a module `apps/server/src/modules/menu/` gets `docs/features/server/modules/menu.md`), says in plain words what the feature does, how Vijay can try it step by step (what to do, what he should see, what must be refused), what the tests already cover and what is not built yet. It is added or updated in the same pull request, and listed in `docs/features/README.md`.
+8. The feature's spec in `docs/specs/` was followed, and any change from it is written back into the spec, its flow diagram and its data flow diagram in the same pull request (and its row in `docs/specs/README.md` shows the status).
 
 **Rules that never bend** (from `CLAUDE.md`): money in paise, quantities in thousandths, tax in basis points, times in UTC, UUID ids, `createdAt`/`updatedAt`/`deletedAt` on every table, `branchId` on branch data, ORM only, build only what is marked V1.
 

@@ -1,0 +1,153 @@
+# Sign in
+
+| Key        | Value                                                                                                                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Everyday screens (feature plan, item 1); Staff item 3                                                                                                                                    |
+| Build plan | 1.4 `feature/auth-schema-and-pin` (built), 1.5 (PIN pad names), W0 and M0 (screens)                                                                                                      |
+| Screens    | Sign in at the counter `common-signin`, phone sign in `common-ph-signin`                                                                                                                 |
+| Depends on | [Device pairing](everyday-device-pairing.md) (the PIN pad's names need an approved device)                                                                                               |
+| Status     | Built in PR #12 and #15: PIN and password sign in, 12 hour token, 5 minute lock. Not built: the PIN pad names, the approved-device check on PIN sign in (1.5), sign out, and the screens |
+
+## What it does
+
+At the counter, staff pick their name on a PIN pad and type their PIN; the
+owner signs in with a password. On phones, staff sign in with a PIN. The
+server answers with a sign-in token that lasts one shift (12 hours) and
+carries the person's permissions. Three wrong tries lock that name for 5
+minutes. Everything a person does is saved under their name.
+
+## User flow
+
+```mermaid
+flowchart TD
+  s0{"Is this device approved?"} -->|No| p0[["Pair this device (common-ph-pair, set-devices)"]]
+  s0 -->|Yes| s1[["Sign in at the counter (common-signin)"]]
+  s1 --> d1{"Staff PIN or Owner?"}
+  d1 -->|Staff PIN| a1["Pick your name (On shift now, or Show everyone)"]
+  a1 --> a2["Type your PIN"]
+  d1 -->|Owner| b1["Username and password"]
+  a2 --> d2{"Right?"}
+  b1 --> d2
+  d2 -->|Wrong, under 3 tries| w1["App: That PIN is not correct (the same message for every failure)"]
+  w1 --> a2
+  d2 -->|Third wrong, or locked| w2["App: Locked. Try again in 5 minutes."]
+  d2 -->|Yes| d3{"Shift open? (counter only)"}
+  d3 -->|No| sh[["Start of shift (common-shift)"]]
+  d3 -->|Yes| home["App: Opens Billing (or the role's first screen)"]
+  sh --> home
+  home --> t1{"12 hours passed?"}
+  t1 -->|Yes| s1
+```
+
+1. The counter shows "Who is at the counter? Pick your name and enter your
+   PIN", with the counter name, branch and "Main computer connected".
+2. **Staff PIN**: tap your name (people on shift now first, or Show
+   everyone), then type your PIN.
+3. **Owner**: type the username and password.
+4. A wrong PIN shows "That PIN is not correct." (no count, so it gives
+   nothing away); the third wrong try in a row locks the name for 5
+   minutes.
+5. Signed in: Billing opens (or the Start of shift screen when no shift is
+   open). After 12 hours the person signs in again.
+
+## Data flow
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor P as Cashier
+  participant UI as Sign in (common-signin)
+  participant API as /api/v1/auth
+  participant SVC as auth.service
+  participant DB as SQLite (Prisma)
+  UI->>API: GET /auth/pin-pad (device token header)
+  API->>SVC: listPinPadStaff(device)
+  SVC->>DB: Active staff of the device's branch with a PIN, who is checked in
+  SVC-->>UI: IPinPadPerson[] (id, name, role, onShift)
+  P->>UI: Taps Asha, types 1234
+  UI->>API: POST /auth/pin (staffId, pin)
+  API->>SVC: signInWithPin(body)
+  SVC->>DB: Read Staff (pinHash, failedPinCount, pinLockedUntil)
+  alt Locked
+    SVC-->>UI: 429 auth.pin_locked
+  else Wrong PIN, unknown or inactive person
+    SVC->>DB: failedPinCount + 1, lock on the third
+    SVC-->>UI: 401 auth.invalid_pin (same answer for every failure)
+  else Right PIN
+    SVC->>DB: Reset failedPinCount, read role permissions
+    SVC-->>UI: 200 ISignInResponse (token, expiresAt, staff, permissions)
+  end
+  UI->>UI: Keeps the token in memory (secure store on phones), hides what the permissions do not allow
+```
+
+## API
+
+| Method | Path             | Permission      | Body                       | Answer            |
+| ------ | ---------------- | --------------- | -------------------------- | ----------------- |
+| GET    | `/auth/pin-pad`  | approved device | none                       | `IPinPadPerson[]` |
+| POST   | `/auth/pin`      | approved device | `pinSignInBodySchema`      | `ISignInResponse` |
+| POST   | `/auth/password` | none (internet) | `passwordSignInBodySchema` | `ISignInResponse` |
+| GET    | `/auth/me`       | signed in       | none                       | `IStaffContext`   |
+| POST   | `/auth/sign-out` | signed in       | none                       | `204`             |
+
+The schemas and `ISignInResponse` already exist in `packages/shared/src/auth.ts`.
+
+```ts
+interface IPinPadPerson {
+  id: string;
+  name: string;
+  roleName: string;
+  onShift: boolean; // checked in today, shown first
+}
+```
+
+## Data
+
+| Table                | Reads or writes | What changes                           |
+| -------------------- | --------------- | -------------------------------------- |
+| Staff                | reads, writes   | `failedPinCount`, `pinLockedUntil`     |
+| UserAccount          | reads           | Username and password hash             |
+| Role, RolePermission | reads           | Permissions for the token              |
+| Device               | reads           | The device must be approved (from 1.5) |
+| Attendance           | reads           | Who is on shift now                    |
+
+## Live events
+
+None are sent. A sign-in is not broadcast; presence (who is connected) shows
+who is on each device.
+
+## Permissions
+
+Anyone with a PIN on an approved device; the owner's password works from the
+internet too.
+
+## Rules and edge cases
+
+- Built rules (decisions.md, sign in): PIN 4 to 6 digits, 12 hour token, no
+  refresh, scrypt hashes, the same 401 for every failure, the shared lock for
+  PIN and password, permissions fixed in the token until the next sign in.
+- **The PIN pad names** are shown only to an approved device (1.5), so nobody
+  on the Wi-Fi can list the staff.
+- **Sign out** on a shared counter: the next person signs in over it; the
+  token is dropped from the screen.
+- **Offline device:** sign in needs the main computer; the screen shows "Main
+  computer not reachable".
+
+## Done when
+
+- [x] PIN and password sign in, lock and token rules (tests in PR #12).
+- [ ] The PIN pad list works only for an approved device and holds active
+      staff with a PIN, people on shift first.
+- [ ] The screens hide what the token's permissions do not allow.
+- [ ] After 12 hours a call gives 401 and the screen goes back to sign in.
+
+## Open questions
+
+- **"2 tries left" in the prototype:** the built server gives the same 401
+  for every failure and keeps the count on the Staff row (shared by every
+  device), so this spec shows a plain message. Showing the count would tell
+  someone guessing that the name exists. Keep it plain?
+- **Owner sign in by phone number** (the prototype) or by username (the
+  plan and the built server)?
+- **Sign out on a timer:** should a counter sign the cashier out after some
+  idle minutes?

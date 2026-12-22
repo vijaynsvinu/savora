@@ -1,0 +1,153 @@
+# Device pairing and approval
+
+| Key        | Value                                                                    |
+| ---------- | ------------------------------------------------------------------------ |
+| Module     | Everyday screens (feature plan, item 7); Settings item 10                |
+| Build plan | 1.5 `feature/device-pairing`, W1 and M0 (screens)                        |
+| Screens    | Devices `set-devices`, pair this phone `common-ph-pair`                  |
+| Depends on | [Sign in](everyday-sign-in.md), [Live updates](everyday-live-updates.md) |
+| Status     | Not built                                                                |
+
+## What it does
+
+Every phone, tablet, counter and TV must be approved before it connects. The
+main computer shows a QR code (with the local Wi-Fi address and the outside
+tunnel address); the new device scans it, names itself, asks to join, and the
+owner approves it in the list. A lost phone is blocked at once and every
+connection it has is cut. This is the first of the two sign-in layers: an
+approved device, then a staff PIN.
+
+## User flow
+
+```mermaid
+flowchart TD
+  a0[["Settings, Devices (set-devices)"]] --> a1["App: Shows a QR code that works for 10 minutes"]
+  a1 --> b0[["New phone: Pair this phone (common-ph-pair)"]]
+  b0 --> b1["Step 1: scan the code (or type the address)"]
+  b1 --> d1{"Code still valid?"}
+  d1 -->|No| b9["App: Code ran out, make a new code on the main computer"]
+  d1 -->|Yes| b2["Step 2: name the phone and pick its use (taking orders, kitchen, owner)"]
+  b2 --> b3["Ask to join"]
+  b3 --> b4["Step 3: App: Waiting for approval"]
+  b4 --> a2["Owner sees the request in Devices"]
+  a2 --> d2{"Approve?"}
+  d2 -->|Decline| b8(["App: The phone is told, start again"])
+  d2 -->|Approve| b5["App: The phone gets its device token, then sign in with a PIN"]
+  b5 --> d3{"On the restaurant Wi-Fi?"}
+  d3 -->|Yes| b6["App: Uses the local address"]
+  d3 -->|No| b7["App: Uses the tunnel address"]
+  a2 --> x1["Later: Block a lost phone"]
+  x1 --> x2(["App: Its connections are cut at once, every call refused"])
+```
+
+## Data flow
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor O as Owner
+  participant MC as Devices (set-devices)
+  participant PH as New phone (common-ph-pair)
+  participant API as /api/v1/devices
+  participant SVC as devices.service
+  participant DB as SQLite (Prisma)
+  participant RT as Socket.IO
+  MC->>API: POST /devices/pairing-code
+  API->>SVC: makePairingCode(staff)
+  SVC-->>MC: QR payload (local address, tunnel address, one-time code, expires in 10 minutes)
+  PH->>API: POST /devices/join (code, name, platform, kind)
+  API->>SVC: requestJoin(body)
+  alt Code wrong, used or expired
+    SVC-->>PH: 400 device.code_invalid
+  end
+  SVC->>DB: Device (status pending, tokenHash of a new secret)
+  SVC-->>PH: 201 deviceId and the secret (shown once, kept in secure storage)
+  SVC-)RT: device.changed
+  RT-)MC: The request appears in the list
+  O->>MC: Approve
+  MC->>API: POST /devices/:deviceId/approve
+  API->>SVC: approve(staff, deviceId)
+  SVC->>DB: Transaction: Device approved, AuditLog, Event
+  SVC-)RT: device.changed
+  PH->>API: GET /devices/me (polling every 3 seconds while waiting)
+  API-->>PH: approved, the phone moves on to sign in
+  Note over SVC,RT: Block sets status blocked and disconnects every socket of that device at once
+```
+
+## API
+
+| Method | Path                         | Permission          | Body                   | Answer                     |
+| ------ | ---------------------------- | ------------------- | ---------------------- | -------------------------- |
+| POST   | `/devices/pairing-code`      | `device.manage`     | none                   | `IPairingCode`             |
+| POST   | `/devices/join`              | none (needs a code) | `joinDeviceBodySchema` | `201 { deviceId, secret }` |
+| GET    | `/devices/me`                | device secret       | none                   | `IDevice`                  |
+| GET    | `/devices`                   | `device.manage`     | none                   | `IDevice[]`                |
+| POST   | `/devices/:deviceId/approve` | `device.manage`     | none                   | `IDevice`                  |
+| POST   | `/devices/:deviceId/block`   | `device.manage`     | none                   | `IDevice`                  |
+| PUT    | `/devices/:deviceId`         | `device.manage`     | `{ name, kind }`       | `IDevice`                  |
+
+```ts
+joinDeviceBodySchema = z.object({
+  code: z.string().min(6).max(64),
+  name: z.string().trim().min(1).max(40),
+  platform: z.enum(['web', 'android', 'ios']),
+  kind: clientKindSchema, // counter, kitchen, captain, owner, token_screen, kiosk
+});
+
+interface IPairingCode {
+  qr: string; // JSON: { localUrl, tunnelUrl, code }
+  expiresAt: string;
+}
+```
+
+Every later request sends the device secret (header name to decide) and,
+after sign in, the staff token.
+
+## Data
+
+| Table                       | Reads or writes | What changes                                                |
+| --------------------------- | --------------- | ----------------------------------------------------------- |
+| Device                      | writes          | Pending, approved, blocked; `tokenHash`, `lastSeenAt`, kind |
+| Setting                     | reads           | Local and tunnel addresses                                  |
+| AuditLog, Event, SyncOutbox | writes          | One each                                                    |
+
+## Live events
+
+| Event                  | Sent when                                              | Screens that update              |
+| ---------------------- | ------------------------------------------------------ | -------------------------------- |
+| `device.changed` (new) | A device asks to join, is approved, renamed or blocked | Devices list, "who is connected" |
+
+## Permissions
+
+`device.manage` (owner, manager).
+
+## Rules and edge cases
+
+- **The secret is shown once** to the device, stored hashed on the server and
+  in `expo-secure-store` on phones (local storage on the web counter).
+- **Pairing codes** are one-time and last 10 minutes (the prototype).
+- **Blocking cuts at once:** the server disconnects the device's sockets and
+  refuses its secret, even if a staff token on it is still valid.
+- **Kind** decides what a device may do: a `token_screen` reads only the token
+  board; a `kiosk` only lists names and punches attendance.
+- **This replaces `lib/devSocketAuth.ts`** (decisions.md, live events 5): the
+  socket checks the device secret, then the file is deleted.
+- **Plain http on the restaurant Wi-Fi** needs `usesCleartextTraffic` in the
+  Expo build; the tunnel stays https.
+
+## Done when
+
+- [ ] A code works once and only for 10 minutes.
+- [ ] A pending or blocked device is refused on every route and socket
+      (403 `device.not_approved`).
+- [ ] Approve lets the device sign in; block disconnects it within a second.
+- [ ] The secret is never stored or returned in plain form after the join.
+- [ ] `devSocketAuth.ts` is removed.
+
+## Open questions
+
+- **The header name** for the device secret (for example `X-Device-Token`).
+- **Web counters:** does a browser counter pair with a QR too, or with a code
+  typed on the main computer?
+- **The main computer itself** (the browser on the mini PC): approved by
+  default?

@@ -1,0 +1,190 @@
+# Live updates and offline devices
+
+| Key        | Value                                                                                                                                                 |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Everyday screens (feature plan, item 8); Real time (decisions.md rule 12)                                                                             |
+| Build plan | 1.3 `feature/live-events` (built), W0 and M0 (the client hook and offline outbox)                                                                     |
+| Screens    | Every screen; Live button and presence in the header; offline banner `common-ph-offline` and the "Main computer not reachable" bar in `common-states` |
+| Depends on | [Device pairing](everyday-device-pairing.md) (socket sign in)                                                                                         |
+| Status     | Server built in PR #11 (events, rooms, catch-up, presence); client hook and offline outbox not built                                                  |
+
+## What it does
+
+Like a chat app: when anyone does something on one device, every other device
+shows it at once, with no refresh. Every change is saved as a numbered event
+in the same transaction as the change, then pushed to every connected device
+of the branch. A device that drops off shows "Offline", keeps its own changes
+waiting, and when it comes back sends them and asks for every event after the
+last number it saw. This spec is the contract every other spec's "Live
+events" section relies on.
+
+## User flow
+
+Starts from BUILD-NOTES "Flow: Live updates on every device".
+
+```mermaid
+flowchart TD
+  n0["A captain sends an order on the phone"]
+  n1["App: The change is saved on the main computer at the restaurant"]
+  n0 --> n1
+  n2["App: It is sent at once to every connected device"]
+  n1 --> n2
+  n3{"Which screens change?"}
+  n2 --> n3
+  n4["App: New ticket appears, with a sound"]
+  n3 -->|Kitchen screen| n4
+  n5["App: Items show on the table bill"]
+  n3 -->|Billing| n5
+  n6["App: Table turns to Eating"]
+  n3 -->|Tables| n6
+  n7["App: Today's numbers update"]
+  n3 -->|Owner phone| n7
+  n8{"Is a device offline?"}
+  n4 --> n8
+  n5 --> n8
+  n6 --> n8
+  n7 --> n8
+  n9["App: It shows Offline and keeps its own changes waiting"]
+  n8 -->|Yes| n9
+  n10["App: When back, it sends them and gets what it missed"]
+  n9 --> n10
+  h1{"Missed more than 1000 events, or the server was restored?"}
+  n10 --> h1
+  h2["App: Reloads the screen's data instead"]
+  h1 -->|Yes| h2
+  n11["App: Nothing to do"]
+  n8 -->|No| n11
+  n12(["Everyone sees the same thing within a second"])
+  h1 -->|No| n12
+  h2 --> n12
+  n11 --> n12
+```
+
+## Data flow
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant A as Device A (makes a change)
+  participant API as Any /api/v1 route
+  participant SVC as Any service
+  participant TX as lib/transaction runInTransaction
+  participant EV as lib/events saveAndEmitEvent
+  participant DB as SQLite (Prisma)
+  participant RT as lib/realtime (Socket.IO room branch:id)
+  participant B as Device B (and every other device)
+  A->>API: A change, with ids made on the device
+  API->>SVC: service function
+  SVC->>TX: runInTransaction(db, tx => ...)
+  TX->>DB: The data change
+  SVC->>EV: saveAndEmitEvent(tx, branchId, type, payload)
+  EV->>DB: Event row (seq goes up)
+  TX-->>SVC: Committed
+  EV-)RT: After commit: emit event to branch room
+  RT-)B: event (seq, type, payload, createdAt)
+  B->>B: Apply in place, remember lastSeq
+  Note over B,RT: B drops off and comes back
+  B->>RT: events.since(lastSeq)
+  RT-->>B: events, hasMore, latestSeq
+  alt hasMore, or lastSeq above latestSeq
+    B->>API: Reload the screen's data
+  end
+```
+
+### Device outbox (offline changes)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant UI as Screen
+  participant Q as Outbox (memory on web, storage on phones)
+  participant API as /api/v1
+  UI->>Q: A change while offline (with its device-made ids)
+  Q->>Q: Waits in order, the bar shows how many
+  Note over Q,API: Connection back
+  loop Oldest first
+    Q->>API: Send
+    alt 2xx, or the id was already saved
+      API-->>Q: Done, remove it
+    else 409 (closed bill, sold out)
+      API-->>Q: Keep it, show the person what to change
+    end
+  end
+```
+
+## API
+
+Socket.IO messages (built, in `packages/shared/src/events.ts`):
+
+| Message        | Direction        | Body                                                   |
+| -------------- | ---------------- | ------------------------------------------------------ |
+| `event`        | server to device | `ILiveEvent` (seq, branchId, type, payload, createdAt) |
+| `events.since` | device to server | last seq; answer `IEventsSinceReply`                   |
+| `presence`     | server to device | `IPresenceClient[]` (who is connected)                 |
+
+## Data
+
+| Table      | Reads or writes | What changes                                    |
+| ---------- | --------------- | ----------------------------------------------- |
+| Event      | writes          | One row per change, append only                 |
+| SyncOutbox | writes          | One row per change, for later branch sync (D11) |
+| Device     | reads           | Which branch room a socket joins (from 1.5)     |
+
+## Live events
+
+Every event in the [index](README.md#live-events) goes through here. The
+event types are listed in `LIVE_EVENT_TYPES`; a spec that adds one adds it
+there and to the BUILD-NOTES table in the same pull request.
+
+## Permissions
+
+A socket joins only its own branch's room, after the device secret (1.5)
+and, for staff screens, a staff token are checked.
+
+Devices with no staff sign in get a narrow stream, never the branch room:
+
+| Device kind    | Room                 | Events it gets                                                                                       | `events.since`    |
+| -------------- | -------------------- | ---------------------------------------------------------------------------------------------------- | ----------------- |
+| `token_screen` | `branch:<id>:tokens` | `kot.created`, `kot.status` and `token.called` for token orders, with only the token number and lane | Only those events |
+| `kiosk`        | `branch:<id>:kiosk`  | `staff.checkin`, `staff.checkout`, `staff.changed` with only name, staff code and in or out          | Only those events |
+
+The server builds these small payloads itself; a full bill, a customer's
+phone, payroll or settings never reach these devices.
+
+## Rules and edge cases
+
+- Built rules (decisions.md, live events): after-commit sending, a rolled-back
+  change sends nothing, seq counts across branches, catch-up answer shape,
+  presence not saved, fixed client kinds.
+- **The payload is the new state** the screens need (the whole bill with
+  totals), so screens update without asking again.
+- **Arrival order:** the server applies changes in the order they arrive;
+  screens never merge.
+- **A paid bill locks everywhere:** on `payment.taken`, anyone on that bill
+  sees "This bill was paid on Counter 2".
+- **Pop-ups** like "Imran K sent KOT 118 for table T6" can be turned off per
+  device.
+- **Ids made on the device** make every resend safe (D6).
+- **No secrets** and no other branch's data in a payload, and nothing beyond
+  the narrow stream for token screens and kiosks.
+
+## Done when
+
+- [x] Events saved in the transaction and sent after commit (tests in PR #11).
+- [x] Catch-up and presence (tests in PR #11).
+- [ ] The shared client hook applies events in seq order and reloads on
+      `hasMore` or a restored server.
+- [ ] The outbox keeps offline changes in order, survives an app restart on
+      phones, and stops on a 409 to ask the person.
+- [ ] A `token_screen` or `kiosk` device never receives `bill.*`,
+      `payment.taken`, `payroll.changed` or customer data, and its catch-up
+      holds only its own events.
+- [ ] A test with many devices shows every device gets each event within a
+      second (10.3 load test).
+
+## Open questions
+
+- **Counters offline:** the prototype's offline bar on the counter says
+  "Bills are saved here and will send when it is back". Payment needs the
+  main computer (bill numbers), so which counter actions can wait offline:
+  adding dishes only?

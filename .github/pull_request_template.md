@@ -44,3 +44,4 @@
 - [ ] `/code-review` run on the latest commit, result posted as a comment, label `code-reviewed` added (the check "Code review done" is green)
 - [ ] Money in paise, quantities in thousandths, tax in basis points, times in UTC
 - [ ] No secrets, `.env` or generated files committed
+- [ ] Spec followed and diagram updated (`docs/specs/<feature>.md`: flow and data flow diagrams match what this PR does)
