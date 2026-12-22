@@ -46,7 +46,7 @@ If you prefer the terminal, every guide also shows the same call with `curl`.
 
 ### The sample people
 
-`pnpm db:seed` creates these. They are for trying things out only, so never use them in a real restaurant (the server refuses to add them when `NODE_ENV` is `production`).
+`pnpm db:seed` creates these. They are for trying things out only, so never use them in a real restaurant (the script refuses to run when `NODE_ENV` is `production`, and also on any database that already holds a business, branch, role or person that is not sample data, so a real owner's changed password or PIN is never reset). To try the app next to a real database, point `DATABASE_URL` at a different file, for example `file:./data/try.db`.
 
 | Who            | How they sign in                                             | Can do                              |
 | -------------- | ------------------------------------------------------------ | ----------------------------------- |

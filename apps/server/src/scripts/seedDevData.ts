@@ -1,7 +1,8 @@
 import { PERMISSIONS, type TPermission } from '@savora/shared';
 
 import type { TDb } from '../lib/db';
-import { hashSecret } from '../lib/passwords';
+import { hashSecret, verifySecret } from '../lib/passwords';
+import { runInTransaction, type TTx } from '../lib/transaction';
 
 /**
  * SAMPLE DATA FOR TRYING THE APP BY HAND. Not for a real restaurant.
@@ -48,7 +49,7 @@ const COOK_PERMISSIONS: TPermission[] = [
 ];
 
 async function saveRole(
-  db: TDb,
+  db: TTx,
   id: string,
   name: string,
   permissions: readonly TPermission[],
@@ -67,7 +68,7 @@ async function saveRole(
 }
 
 async function saveStaff(
-  db: TDb,
+  db: TTx,
   input: {
     id: string;
     roleId: string;
@@ -95,8 +96,121 @@ async function saveStaff(
   });
 }
 
-/** Adds the sample restaurant, an owner, a cashier and a cook. Safe to run again. */
-export async function seedDevData(db: TDb): Promise<void> {
+/** Thrown when the database holds something that is not sample data. */
+export class SeedRefusedError extends Error {
+  constructor(found: string) {
+    super(
+      `This database already holds real data (${found}), so the sample data was not added. ` +
+        'The sample data sets known passwords and PINs. Use an empty database, for example DATABASE_URL=file:./data/try.db.',
+    );
+    this.name = 'SeedRefusedError';
+  }
+}
+
+/**
+ * Refuses when the database holds anything that is not the untouched sample:
+ * another business, branch, role, person, sign-in account or device, or a
+ * sample PIN or password that was changed (soft-deleted rows count too). Only an
+ * empty database, or one that holds just the sample data as seeded, may be
+ * seeded. Add a check here whenever a module adds a table with real data.
+ */
+async function assertOnlySampleData(db: TTx): Promise<void> {
+  const notSample = (ids: string[]) => ({ id: { notIn: ids } });
+  const found: string[] = [];
+
+  const checks = [
+    [
+      'business',
+      await db.business.count({ where: notSample([SAMPLE.businessId]) }),
+    ],
+    ['branch', await db.branch.count({ where: notSample([SAMPLE.branchId]) })],
+    [
+      'role',
+      await db.role.count({
+        where: notSample([
+          SAMPLE.owner.roleId,
+          SAMPLE.cashier.roleId,
+          SAMPLE.cook.roleId,
+        ]),
+      }),
+    ],
+    [
+      'staff',
+      await db.staff.count({
+        where: notSample([
+          SAMPLE.owner.staffId,
+          SAMPLE.cashier.staffId,
+          SAMPLE.cook.staffId,
+        ]),
+      }),
+    ],
+    [
+      'sign-in account',
+      await db.userAccount.count({
+        where: {
+          NOT: {
+            staffId: SAMPLE.owner.staffId,
+            username: SAMPLE.owner.username,
+          },
+        },
+      }),
+    ],
+    ['device', await db.device.count()],
+  ] as const;
+
+  for (const [name, count] of checks) {
+    if (count > 0) found.push(`${count} ${name}`);
+  }
+
+  found.push(...(await changedSampleLogins(db)));
+
+  if (found.length > 0) throw new SeedRefusedError(found.join(', '));
+}
+
+/**
+ * A sample person whose PIN, or the owner whose password, is no longer the
+ * sample one has been taken into real use. Seeding again would put the known
+ * sample login back, so that counts as real data too.
+ */
+async function changedSampleLogins(db: TTx): Promise<string[]> {
+  const changed: string[] = [];
+  const people = [SAMPLE.owner, SAMPLE.cashier, SAMPLE.cook];
+
+  for (const person of people) {
+    const staff = await db.staff.findUnique({ where: { id: person.staffId } });
+
+    if (staff && !(await verifySecret(person.pin, staff.pinHash ?? ''))) {
+      changed.push('a sample PIN that was changed');
+    }
+  }
+
+  const account = await db.userAccount.findUnique({
+    where: { staffId: SAMPLE.owner.staffId },
+  });
+
+  if (
+    account &&
+    !(await verifySecret(SAMPLE.owner.password, account.passwordHash))
+  ) {
+    changed.push('a sample password that was changed');
+  }
+
+  return changed;
+}
+
+/**
+ * Adds the sample restaurant, an owner, a cashier and a cook. Safe to run again.
+ * Throws SeedRefusedError if the database holds anything that is not sample data.
+ */
+export async function seedDevData(client: TDb): Promise<void> {
+  // One transaction, so nothing can be added between the check and the writes
+  await runInTransaction(client, async (db) => {
+    await assertOnlySampleData(db);
+    await writeSampleData(db);
+  });
+}
+
+async function writeSampleData(db: TTx): Promise<void> {
   await db.business.upsert({
     where: { id: SAMPLE.businessId },
     create: { id: SAMPLE.businessId, name: 'Sample Hotel' },
