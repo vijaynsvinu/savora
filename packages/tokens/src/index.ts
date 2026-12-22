@@ -58,11 +58,26 @@ export const dark: Palette = {
   dangerSoft: '#3A1916',
 };
 
-/** Spacing steps in px. */
+/** Spacing steps in px. Layout sizes that are not steps are in `size`. */
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24 } as const;
 
-/** Corner radius in px: cards 12, buttons and fields 8. */
-export const radius = { card: 12, control: 8 } as const;
+/**
+ * Corner radius in px. Cards 12, buttons and fields 8 (BUILD-NOTES).
+ * The rest are the other radii the prototype uses.
+ */
+export const radius = {
+  xs: 4,
+  sm: 6,
+  control: 8,
+  tile: 10,
+  card: 12,
+  dialog: 14,
+  sheet: 16,
+  pill: 999,
+} as const;
+
+/** Border widths in px. Free tables use a dashed `strong` border. */
+export const border = { thin: 1, strong: 1.5, focus: 2 } as const;
 
 /** Fixed sizes in px on computers. */
 export const size = {
@@ -71,9 +86,103 @@ export const size = {
   sideMenu: 216,
   button: 36,
   payButton: 44,
+  touchTarget: 44,
 } as const;
 
 export const font = {
   sans: 'Inter, "Segoe UI", Roboto, system-ui, -apple-system, sans-serif',
   mono: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
 } as const;
+
+/** The only three weights: text, labels and buttons, headings and totals. */
+export const fontWeight = {
+  regular: 400,
+  semibold: 600,
+  bold: 700,
+} as const;
+
+/** Type scale: font size and line height in px. Body text is `md`. */
+export const fontSize = {
+  xs: { size: 11, lineHeight: 16 },
+  sm: { size: 12, lineHeight: 16 },
+  base: { size: 13, lineHeight: 18 },
+  md: { size: 14, lineHeight: 20 },
+  lg: { size: 16, lineHeight: 22 },
+  xl: { size: 18, lineHeight: 24 },
+  '2xl': { size: 20, lineHeight: 26 },
+  '3xl': { size: 24, lineHeight: 28 },
+  '4xl': { size: 28, lineHeight: 32 },
+} as const;
+
+/** Large numbers on the customer token screen and the kitchen screen only. */
+export const displaySize = {
+  token: 120,
+  tokenList: 44,
+  kitchenNumber: 34,
+} as const;
+
+/** Icons: outline style on a 24 px grid, 1.8 stroke, round ends. */
+export const icon = {
+  strokeWidth: 1.8,
+  size: { sm: 16, md: 18, lg: 20, xl: 22 },
+} as const;
+
+/** Shadows. Cards have none; only pop-ups (menus, dropdowns, dialogs) do. */
+export const shadow = {
+  popup: '0 12px 30px rgba(20, 20, 20, 0.12)',
+} as const;
+
+/** Motion in milliseconds. Turn animations off when the device asks for reduced motion. */
+export const motion = {
+  fast: 120,
+  base: 150,
+  enter: 160,
+  slow: 200,
+  easing: 'ease-out',
+} as const;
+
+/** Screen widths in px: phone up to 900, tablet 901 to 1180, desktop from 1181. */
+export const breakpoint = {
+  narrowPhone: 420,
+  phone: 900,
+  tablet: 1180,
+  desktopTarget: { width: 1280, height: 620 },
+} as const;
+
+/** Table colours on the floor plan, built from the palette (see docs/design-system.md). */
+export type TableStatus =
+  'free' | 'ordering' | 'eating' | 'ready' | 'wantsBill' | 'late';
+
+export function tableStatusColors(palette: Palette) {
+  return {
+    free: {
+      background: palette.surface,
+      border: palette.borderStrong,
+      dashed: true,
+    },
+    ordering: {
+      background: palette.primarySoft,
+      border: palette.primaryText,
+      dashed: false,
+    },
+    eating: {
+      background: palette.surface,
+      border: palette.border,
+      dashed: false,
+    },
+    ready: { background: palette.okSoft, border: palette.ok, dashed: false },
+    wantsBill: {
+      background: palette.warnSoft,
+      border: palette.warn,
+      dashed: false,
+    },
+    late: {
+      background: palette.dangerSoft,
+      border: palette.danger,
+      dashed: false,
+    },
+  } satisfies Record<
+    TableStatus,
+    { background: string; border: string; dashed: boolean }
+  >;
+}
