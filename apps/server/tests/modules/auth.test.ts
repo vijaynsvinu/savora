@@ -4,7 +4,9 @@ import {
   type ISignInResponse,
   type TApiErrorBody,
 } from '@savora/shared';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import * as passwords from '../../src/lib/passwords';
 
 import { testEnv } from '../helpers/testApp';
 import {
@@ -253,6 +255,39 @@ describe('three wrong PINs', () => {
     );
 
     expect(session.staff.id).toBe(other.id);
+  });
+
+  it('let only three of many guesses sent at the same moment be checked', async () => {
+    const staff = await createStaff(testDb.db, { branchId });
+    const secret = testEnv.JWT_SECRET;
+    const now = new Date('2026-12-22T10:00:00Z');
+    const checkSpy = vi.spyOn(passwords, 'verifySecret');
+
+    // A 4 digit PIN has 10,000 values. If the lock were checked only before the slow check,
+    // all of these would be checked, and one could be right.
+    const results = await Promise.all(
+      Array.from({ length: 30 }, (_, index) =>
+        signInWithPin(
+          testDb.db,
+          secret,
+          pinBody(
+            staff.id,
+            index === 29 ? '1234' : String(index).padStart(4, '0'),
+          ),
+          now,
+        ).then(
+          () => 'signed-in',
+          (error: { code: string }) => error.code,
+        ),
+      ),
+    );
+
+    expect(checkSpy).toHaveBeenCalledTimes(MAX_WRONG_PINS);
+    expect(
+      results.filter((result) => result === 'auth.pin_locked').length,
+    ).toBeGreaterThanOrEqual(30 - MAX_WRONG_PINS);
+
+    checkSpy.mockRestore();
   });
 
   it('count correctly when the wrong tries arrive at the same time', async () => {

@@ -70,15 +70,15 @@ export async function getEventsSince(
   branchId: string,
   lastSeq: number,
 ): Promise<IEventsSinceReply> {
-  const rows = await db.event.findMany({
-    where: { branchId, seq: { gt: lastSeq } },
-    orderBy: { seq: 'asc' },
-    take: EVENTS_SINCE_PAGE_SIZE + 1,
-  });
-  const latest = await db.event.aggregate({
-    where: { branchId },
-    _max: { seq: true },
-  });
+  // One transaction, so an event saved in between cannot show up in one answer and not the other
+  const [rows, latest] = await db.$transaction([
+    db.event.findMany({
+      where: { branchId, seq: { gt: lastSeq } },
+      orderBy: { seq: 'asc' },
+      take: EVENTS_SINCE_PAGE_SIZE + 1,
+    }),
+    db.event.aggregate({ where: { branchId }, _max: { seq: true } }),
+  ]);
 
   return {
     events: rows.slice(0, EVENTS_SINCE_PAGE_SIZE).map(toLiveEvent),
