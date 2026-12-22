@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { Prisma } from '../generated/prisma/client';
 import { AppError } from './AppError';
 import type { TDb } from './db';
@@ -9,6 +11,11 @@ export interface IClientRequest {
   branchId: string;
   /** What the change is, like `kot.send`. Keeps one id from being used for two different changes. */
   kind: string;
+  /**
+   * The request as the route parsed it (the Zod output, so its keys are always in the same order).
+   * A resend must carry the same body; the same id with a different body is refused.
+   */
+  body: unknown;
 }
 
 export interface IRunOnceResult<T> {
@@ -18,19 +25,30 @@ export interface IRunOnceResult<T> {
   isRepeat: boolean;
 }
 
+function hashBody(body: unknown): string {
+  return createHash('sha256')
+    .update(JSON.stringify(body ?? null))
+    .digest('hex');
+}
+
 async function findSavedAnswer<T>(
   db: TDb | TTx,
   request: IClientRequest,
 ): Promise<IRunOnceResult<T> | null> {
   const saved = await db.clientRequest.findUnique({
     where: { id: request.id },
-    select: { branchId: true, kind: true, response: true },
+    select: { branchId: true, kind: true, requestHash: true, response: true },
   });
 
   if (!saved) return null;
 
-  // Another branch's id, or the same id for another change: never hand back someone else's answer
-  if (saved.branchId !== request.branchId || saved.kind !== request.kind) {
+  // Another branch's id, the same id for another change, or the same id with another body:
+  // never hand back an answer that is not for this exact request, and never drop a different change
+  if (
+    saved.branchId !== request.branchId ||
+    saved.kind !== request.kind ||
+    saved.requestHash !== hashBody(request.body)
+  ) {
     throw new AppError(
       409,
       'request.id_reused',
@@ -80,6 +98,7 @@ export async function runOnce<T>(
           id: request.id,
           branchId: request.branchId,
           kind: request.kind,
+          requestHash: hashBody(request.body),
           response,
         },
       });

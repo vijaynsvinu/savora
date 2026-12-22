@@ -14,7 +14,7 @@ At the counter, staff pick their name on a PIN pad and type their PIN; the
 owner signs in with a password. On phones, staff sign in with a PIN. The
 server answers with a sign-in token that lasts one shift (12 hours) and
 carries the person's permissions. Three wrong tries lock that name for 5
-minutes, and ten wrong PINs on one device within 15 minutes of the first one,
+minutes, and ten wrong PINs on one device within 15 minutes of the first PIN tried,
 whichever names were picked, lock that device's PIN pad for 15 minutes. Everything a person does is saved under their name.
 
 ## User flow

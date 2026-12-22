@@ -81,12 +81,12 @@ The password sign-in uses the **same** counter. Three wrong passwords for the ow
 ### 6. The 15 minute device lock
 
 1. On the sample counter, send a wrong PIN (`0000`) twice for Asha, twice for Ravi and twice for the owner. Each gives **401** (no name is locked yet, because none had three).
-2. Send a PIN three more times for a staff id that does not exist (`00000000-0000-7000-8000-000000000000`). Those count for the device too, and still give **401**, so nobody can tell a missing name from a wrong PIN.
+2. Send a PIN three more times for a staff id that does not exist (`00000000-0000-7000-8000-000000000000`). Those count for the device too, and give **401**, the same answer as a wrong PIN.
 3. Send it once more. That is the **tenth** wrong PIN, and it gives **429** `auth.device_pin_locked` "Too many wrong PINs on this device. Try again in 15 minutes."
 4. Now send Asha's **right** PIN (`1234`) from this device. It is **still refused with 429**: the whole PIN pad is locked, not one name.
 5. The owner's password sign-in still works (it needs no device). Run `pnpm db:seed` to put the sample counter back to normal.
 
-A right PIN in between does **not** clear the device's count (it only gives back its own try), so nobody can reset it with their own PIN. The count starts again 15 minutes after the first wrong PIN (a fixed window, not a sliding one).
+A right PIN in between does **not** clear the device's count (it only gives back its own try), so nobody can reset it with their own PIN. The count starts again 15 minutes after the first PIN tried in the window, right or wrong (a fixed window, not a sliding one).
 
 ## Tested automatically
 

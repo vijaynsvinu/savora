@@ -6,6 +6,7 @@ CREATE TABLE "ClientRequest" (
     "deletedAt" DATETIME,
     "branchId" TEXT NOT NULL,
     "kind" TEXT NOT NULL,
+    "requestHash" TEXT NOT NULL,
     "response" TEXT NOT NULL,
     CONSTRAINT "ClientRequest_branchId_fkey" FOREIGN KEY ("branchId") REFERENCES "Branch" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );

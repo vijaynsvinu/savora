@@ -863,6 +863,7 @@ erDiagram
         uuid id "made on the device"
         uuid branchId FK
         string kind "like kot.send"
+        string requestHash "the body, so a changed resend is refused"
         json response "the saved answer"
     }
     EVENT {

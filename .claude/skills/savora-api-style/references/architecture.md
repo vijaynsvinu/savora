@@ -50,7 +50,7 @@ A throw anywhere skips straight to `errorHandler`, which is why no step needs it
 | `audit.ts`                                     | `writeAuditLog(tx, { branchId, entity, entityId, action, userId, reason, before, after })`                 |
 | `events.ts`                                    | `saveAndEmitEvent(tx, { branchId, type, entity, entityId, payload, userId, deviceId })`, `getEventsSince`  |
 | `numbering.ts`                                 | `takeNextNumber(tx, { branchId, series, periodKey })`, `getPeriodKey`, `peekNextNumber`                    |
-| `clientRequests.ts`                            | `runOnce(db, { id, branchId, kind }, (tx) => ...)` for safe resends of device-made request ids             |
+| `clientRequests.ts`                            | `runOnce(db, { id, branchId, kind, body }, (tx) => ...)` for safe resends of device-made request ids       |
 | `auth.ts`                                      | `createAuthenticateStaff` (built in `api.ts` as `requireStaff`), `getSignedInStaff(req)`, `IRouteAuth`     |
 | `deviceAuth.ts`                                | `createRequireDevice` (built in `api.ts`), `getRequestDevice(req)`, `findDeviceBySecret`, the socket check |
 | `permissions.ts`                               | `requirePermission(...keys)`                                                                               |

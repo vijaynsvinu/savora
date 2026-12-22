@@ -1,17 +1,52 @@
 import fs from 'fs';
 const src = fs.readFileSync('/home/user/proto3/flows.js', 'utf8');
 const FLOWS = new Function(src + '; return FLOWS;')();
-const q = s => s.replace(/"/g, "'");
+const q = (s) => s.replace(/"/g, "'");
 function mer(f) {
-  let n = 0, lines = [];
-  const node = (k, label, id) => { const i = 'n' + (n++); const t = q(label);
-    lines.push(k === 's' ? `  ${i}[["${t} (${id})"]]` : k === 'd' ? `  ${i}{"${t}"}` : k === 'e' ? `  ${i}(["${t}"])` : k === 'y' ? `  ${i}["App: ${t}"]` : `  ${i}["${t}"]`); return i; };
-  function seq(list, prev) { // returns array of tail ids
+  let n = 0,
+    lines = [];
+  const node = (k, label, id) => {
+    const i = 'n' + n++;
+    const t = q(label);
+    lines.push(
+      k === 's'
+        ? `  ${i}[["${t} (${id})"]]`
+        : k === 'd'
+          ? `  ${i}{"${t}"}`
+          : k === 'e'
+            ? `  ${i}(["${t}"])`
+            : k === 'y'
+              ? `  ${i}["App: ${t}"]`
+              : `  ${i}["${t}"]`,
+    );
+    return i;
+  };
+  function seq(list, prev) {
+    // returns array of tail ids
     let tails = prev;
     for (const x of list) {
-      if (x[0] === 'd') { const d = node('d', x[1]); tails.forEach(([t, l]) => lines.push(`  ${t} -->${l ? `|${q(l)}|` : ''} ${d}`)); let nt = [];
-        for (const [l, sub] of x[2]) { if (!sub.length) { nt.push([d, l]); continue; } const r = seq(sub, [[d, l]]); nt = nt.concat(r); } tails = nt; }
-      else { const id = node(x[0], x[0] === 's' ? x[2] : x[1], x[1]); tails.forEach(([t, l]) => lines.push(`  ${t} -->${l ? `|${q(l)}|` : ''} ${id}`)); tails = [[id, '']]; }
+      if (x[0] === 'd') {
+        const d = node('d', x[1]);
+        tails.forEach(([t, l]) =>
+          lines.push(`  ${t} -->${l ? `|${q(l)}|` : ''} ${d}`),
+        );
+        let nt = [];
+        for (const [l, sub] of x[2]) {
+          if (!sub.length) {
+            nt.push([d, l]);
+            continue;
+          }
+          const r = seq(sub, [[d, l]]);
+          nt = nt.concat(r);
+        }
+        tails = nt;
+      } else {
+        const id = node(x[0], x[0] === 's' ? x[2] : x[1], x[1]);
+        tails.forEach(([t, l]) =>
+          lines.push(`  ${t} -->${l ? `|${q(l)}|` : ''} ${id}`),
+        );
+        tails = [[id, '']];
+      }
     }
     return tails;
   }
@@ -92,7 +127,7 @@ The app must work like a chat app: when anyone does something on one device, eve
 
 `;
 for (const f of FLOWS) {
-  md += `## Flow: ${f.t}\n\n**Who:** ${f.who}\n\n**Why:** ${f.why}\n\n\`\`\`mermaid\n${mer(f)}\n\`\`\`\n\n**Data:** ${f.data}\n\n${f.rules.length ? '**Rules:**\n\n' + f.rules.map(r => '- ' + r).join('\n') + '\n\n' : ''}`;
+  md += `## Flow: ${f.t}\n\n**Who:** ${f.who}\n\n**Why:** ${f.why}\n\n\`\`\`mermaid\n${mer(f)}\n\`\`\`\n\n**Data:** ${f.data}\n\n${f.rules.length ? '**Rules:**\n\n' + f.rules.map((r) => '- ' + r).join('\n') + '\n\n' : ''}`;
 }
 md += `## Bill design and payslip design settings
 
@@ -101,5 +136,8 @@ Both use the same editor. On computers it has three panes that fit the window: t
 - Bill sections: Logo, Name and address, GSTIN and FSSAI, Bill number date and table, Customer, Items (rate, HSN code, item notes), Tax (one line, or CGST and SGST), Total, Amount in words, Paid by, UPI QR code (only on unpaid bills), Thank you note. Papers: 58 mm, 80 mm, A4.
 - Payslip sections: Logo and business name, Employee details (staff ID, joining date), Pay period and days, Attendance summary (numbers or calendar strip), Earnings (overtime line), Deductions, Advance recovered, Net pay (box or plain), Net pay in words, Leave balance, Signature lines, Footer note. Papers: A4, A5, Phone (for WhatsApp).
 `;
-fs.writeFileSync('/mnt/project-files/hotel-app-prototype-clean/BUILD-NOTES.md', md);
+fs.writeFileSync(
+  '/mnt/project-files/hotel-app-prototype-clean/BUILD-NOTES.md',
+  md,
+);
 console.log(md.length);

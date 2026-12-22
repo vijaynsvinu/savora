@@ -186,7 +186,9 @@ model ClientRequest {
   branchId String
   branch   Branch @relation(fields: [branchId], references: [id])
   // What the request was, like kot.send. The same id for a different kind is refused.
-  kind     String
+  kind        String
+  // SHA-256 of the request's parsed body. The same id with a different body is refused, never answered.
+  requestHash String
   // The answer that was sent the first time, as JSON text.
   response String
 

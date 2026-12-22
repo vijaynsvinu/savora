@@ -11,7 +11,7 @@ So a device makes an id for each change it sends (decision D6, rule 3 in [clashe
 - The first time, the change runs in one transaction, and its answer is saved in `ClientRequest` with the id, in that same transaction.
 - When the same id comes again, the saved answer comes back and **nothing is written**. The route answers 200 instead of 201. The first answer and the resend have exactly the same shape.
 - If the change fails, nothing is saved, so the device can send it again.
-- The same id for a different kind of change, or from another branch, is refused with **409** `request.id_reused`.
+- The same id for a different kind of change, from another branch, or with a **different body** is refused with **409** `request.id_reused`, so a second, different change is never silently dropped.
 
 ## What you can try by hand today, and what you cannot
 
@@ -26,7 +26,7 @@ So a device makes an id for each change it sends (decision D6, rule 3 in [clashe
 - **a resend gets the saved answer and writes nothing** (PM-01)
 - **two copies arriving at the same moment do the change once**
 - a change that fails saves nothing, and the same id works on the next try
-- the same id for another kind of change, or from another branch, is 409
+- the same id with a different body, for another kind of change, or from another branch, is 409
 
 ## Not built yet
 

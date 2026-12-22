@@ -118,7 +118,7 @@ There is **no `{ message, data }` envelope**. The status says whether it worked,
 A phone can lose the answer to a request the server saved, and send it again. Decision D6 and rule 3 in `docs/rules/clashes-and-failures.md` say a resend must change nothing.
 
 - **The change makes a new row** (an order, a payment, an expense): the device makes the row's id (`z.uuid()` in the body). The service looks that id up first; if it is saved, it returns the saved result and writes nothing, and the route answers 200.
-- **The change makes no row with the device's id** (send to kitchen, cancel a sent dish, the captain's send): the body carries a `requestId`, and the work is wrapped in **`runOnce(db, { id, branchId, kind }, (tx) => ...)`** from `src/lib/clientRequests.ts`. It saves the answer in `ClientRequest` in the same transaction and replays it for a resend (`isRepeat: true`, answer 200 instead of 201). The same id for another `kind` or branch is 409 `request.id_reused`.
+- **The change makes no row with the device's id** (send to kitchen, cancel a sent dish, the captain's send): the body carries a `requestId`, and the work is wrapped in **`runOnce(db, { id, branchId, kind, body }, (tx) => ...)`** from `src/lib/clientRequests.ts`. It saves the answer in `ClientRequest` in the same transaction and replays it for a resend (`isRepeat: true`, answer 200 instead of 201). Pass the parsed body as `body`: the same id with another body, `kind` or branch is 409 `request.id_reused`.
 - Creating bills, payments and KOTs **always** uses one of the two.
 
 ## 7. Prisma and SQLite

@@ -8,8 +8,8 @@ export const PIN_PATTERN = /^\d{4,6}$/;
 export const MAX_WRONG_PINS = 3;
 export const PIN_LOCK_MINUTES = 5;
 /**
- * Wrong PINs on one device within `DEVICE_PIN_WINDOW_MINUTES` of the first one (a fixed window, not a
- * sliding one), whichever names were picked, before its PIN pad is locked. It stops someone trying one name after another to get past the lock on each
+ * Wrong PINs on one device within `DEVICE_PIN_WINDOW_MINUTES` of the first PIN tried there, right or wrong (a
+ * fixed window, not a sliding one), whichever names were picked, before its PIN pad is locked. It stops someone trying one name after another to get past the lock on each
  * name. A right PIN does not clear it, so a person cannot reset it with their own PIN between guesses.
  */
 export const MAX_WRONG_PINS_PER_DEVICE = 10;

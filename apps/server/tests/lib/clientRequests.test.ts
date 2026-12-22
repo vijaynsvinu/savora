@@ -41,7 +41,12 @@ async function countAuditRows(entityId: string): Promise<number> {
 describe('runOnce (safe resends, rule 3 in clashes-and-failures)', () => {
   it('runs the change the first time and says it is new', async () => {
     const work = makeWork({ kotNo: 'K-1' });
-    const request = { id: newId(), branchId, kind: 'kot.send' };
+    const request = {
+      id: newId(),
+      branchId,
+      kind: 'kot.send',
+      body: { lines: 1 },
+    };
 
     const first = await runOnce(testDb.db, request, work);
 
@@ -51,7 +56,12 @@ describe('runOnce (safe resends, rule 3 in clashes-and-failures)', () => {
   });
 
   it('answers a resend with the saved answer and writes nothing (PM-01)', async () => {
-    const request = { id: newId(), branchId, kind: 'kot.send' };
+    const request = {
+      id: newId(),
+      branchId,
+      kind: 'kot.send',
+      body: { lines: 1 },
+    };
 
     await runOnce(testDb.db, request, makeWork({ kotNo: 'K-2' }));
 
@@ -64,7 +74,12 @@ describe('runOnce (safe resends, rule 3 in clashes-and-failures)', () => {
   });
 
   it('does the change once when two copies arrive at the same moment', async () => {
-    const request = { id: newId(), branchId, kind: 'kot.send' };
+    const request = {
+      id: newId(),
+      branchId,
+      kind: 'kot.send',
+      body: { lines: 1 },
+    };
     const work = makeWork({ kotNo: 'K-3' });
 
     const answers = await Promise.all([
@@ -82,7 +97,12 @@ describe('runOnce (safe resends, rule 3 in clashes-and-failures)', () => {
   });
 
   it('saves nothing when the change fails, so the device can send again', async () => {
-    const request = { id: newId(), branchId, kind: 'kot.send' };
+    const request = {
+      id: newId(),
+      branchId,
+      kind: 'kot.send',
+      body: { lines: 1 },
+    };
     const failing = vi.fn(async (tx: TTx) => {
       await tx.auditLog.create({
         data: { branchId, entity: 'kot', entityId: 'K-4', action: 'kot.send' },
@@ -102,7 +122,12 @@ describe('runOnce (safe resends, rule 3 in clashes-and-failures)', () => {
   });
 
   it('gives the first call and a resend the same JSON shape, and saves null for no answer', async () => {
-    const request = { id: newId(), branchId, kind: 'kot.send' };
+    const request = {
+      id: newId(),
+      branchId,
+      kind: 'kot.send',
+      body: { lines: 1 },
+    };
     const sentAt = new Date('2026-12-22T10:00:00Z');
 
     const first = await runOnce(testDb.db, request, async () => ({ sentAt }));
@@ -113,15 +138,38 @@ describe('runOnce (safe resends, rule 3 in clashes-and-failures)', () => {
 
     const empty = await runOnce(
       testDb.db,
-      { id: newId(), branchId, kind: 'order.line_cancel' },
+      { id: newId(), branchId, kind: 'order.line_cancel', body: null },
       async () => undefined,
     );
 
     expect(empty).toEqual({ result: null, isRepeat: false });
   });
 
+  it('refuses the same id with a different body, so a second change is never dropped', async () => {
+    const request = {
+      id: newId(),
+      branchId,
+      kind: 'kot.send',
+      body: { lines: 1 },
+    };
+
+    await runOnce(testDb.db, request, makeWork({ kotNo: 'K-6' }));
+
+    const changed = makeWork({ kotNo: 'K-6-more' });
+
+    await expect(
+      runOnce(testDb.db, { ...request, body: { lines: 2 } }, changed),
+    ).rejects.toMatchObject({ statusCode: 409, code: 'request.id_reused' });
+    expect(changed).not.toHaveBeenCalled();
+  });
+
   it('refuses the same id for another kind of change, or from another branch', async () => {
-    const request = { id: newId(), branchId, kind: 'kot.send' };
+    const request = {
+      id: newId(),
+      branchId,
+      kind: 'kot.send',
+      body: { lines: 1 },
+    };
     const otherBranchId = await createBranch(testDb.db);
 
     await runOnce(testDb.db, request, makeWork({ kotNo: 'K-5' }));
