@@ -143,3 +143,13 @@ describe('derivePaymentStatus', () => {
     expect(derivePaymentStatus(0, 0)).toBe('paid');
   });
 });
+
+describe('a status the lifecycle does not know', () => {
+  it('is refused, not a crash', () => {
+    const unknown = 'draft' as never;
+
+    expect(orderLifecycle.canMove(unknown, 'billed')).toBe(false);
+    expect(orderLifecycle.nextStatuses(unknown)).toEqual([]);
+    expect(orderLifecycle.isFinal(unknown)).toBe(false);
+  });
+});

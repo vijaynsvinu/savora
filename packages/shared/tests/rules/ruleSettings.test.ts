@@ -40,19 +40,51 @@ describe('isDiscountWithinLimit', () => {
 
   it('lets a cashier give 10% but not 15%', () => {
     expect(
-      isDiscountWithinLimit(cashier, { type: 'percent', value: 1000 }, 3000),
+      isDiscountWithinLimit(
+        cashier,
+        { type: 'percent', value: 1000 },
+        3000,
+        30000,
+      ),
     ).toBe(true);
     expect(
-      isDiscountWithinLimit(cashier, { type: 'percent', value: 1500 }, 4500),
+      isDiscountWithinLimit(
+        cashier,
+        { type: 'percent', value: 1500 },
+        4500,
+        30000,
+      ),
     ).toBe(false);
   });
 
   it('lets a cashier give ₹100 flat but not ₹150', () => {
     expect(
-      isDiscountWithinLimit(cashier, { type: 'flat', value: 10000 }, 10000),
+      isDiscountWithinLimit(
+        cashier,
+        { type: 'flat', value: 10000 },
+        10000,
+        100000,
+      ),
     ).toBe(true);
     expect(
-      isDiscountWithinLimit(cashier, { type: 'flat', value: 15000 }, 15000),
+      isDiscountWithinLimit(
+        cashier,
+        { type: 'flat', value: 15000 },
+        15000,
+        200000,
+      ),
+    ).toBe(false);
+  });
+
+  it('stops a flat discount that is more than the percent limit of the bill', () => {
+    // ₹100 off a ₹150 bill is 67%: inside the ₹100 flat cap, outside 10%
+    expect(
+      isDiscountWithinLimit(
+        cashier,
+        { type: 'flat', value: 10000 },
+        10000,
+        15000,
+      ),
     ).toBe(false);
   });
 
@@ -62,10 +94,11 @@ describe('isDiscountWithinLimit', () => {
         DEFAULT_DISCOUNT_LIMITS.owner,
         { type: 'flat', value: 999_999 },
         999_999,
+        999_999,
       ),
     ).toBe(true);
     expect(
-      isDiscountWithinLimit(undefined, { type: 'flat', value: 100 }, 100),
+      isDiscountWithinLimit(undefined, { type: 'flat', value: 100 }, 100, 1000),
     ).toBe(false);
   });
 });

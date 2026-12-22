@@ -113,6 +113,11 @@ may give without help. The starting values (`DEFAULT_DISCOUNT_LIMITS`):
 | Manager | 50%          | ₹1,000    |
 | Cashier | 10%          | ₹100      |
 
+A flat discount must also fit inside the percent limit of the bill, so typing
+rupees can't get round the percent cap (₹100 off a ₹150 bill is 67%, which a
+cashier may not give alone). `isDiscountWithinLimit` takes the bill subtotal for
+this.
+
 A role with `bill.discount` but no row may give no discount without a PIN.
 `isDiscountWithinLimit` does the check; the server runs it, the screen uses it
 to decide whether to show the PIN pad first.

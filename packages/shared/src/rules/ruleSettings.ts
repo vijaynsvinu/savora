@@ -33,16 +33,29 @@ export const DEFAULT_DISCOUNT_LIMITS = {
   cashier: { maxPercentBp: 1000, maxFlatPaise: 10_000 },
 } as const satisfies Record<string, TDiscountLimit>;
 
+/**
+ * True when a role may give this discount without a manager PIN.
+ * A percent discount is checked against the percent limit. A flat discount is
+ * checked against the flat limit and also against the percent limit, so typing
+ * rupees can't get round the percent cap (₹100 off a ₹150 bill is 67%).
+ * `basePaise` is the amount the discount comes off (the bill subtotal).
+ */
 export const isDiscountWithinLimit = (
   limit: TDiscountLimit | undefined,
   discount: { type: 'percent' | 'flat'; value: number },
   discountPaise: number,
+  basePaise: number,
 ): boolean => {
   if (!limit) return false;
 
   if (discount.type === 'percent') return discount.value <= limit.maxPercentBp;
 
-  return limit.maxFlatPaise === null || discountPaise <= limit.maxFlatPaise;
+  const withinFlatLimit =
+    limit.maxFlatPaise === null || discountPaise <= limit.maxFlatPaise;
+  const withinPercentLimit =
+    discountPaise * 10_000 <= basePaise * limit.maxPercentBp;
+
+  return withinFlatLimit && withinPercentLimit;
 };
 
 // ---- customer.points ----

@@ -37,9 +37,9 @@ export const createLifecycle = <TStatus extends string>(
   transitions: TTransitions<TStatus>,
 ): ILifecycle<TStatus> => ({
   statuses,
-  canMove: (from, to) => transitions[from].includes(to),
-  nextStatuses: (from) => transitions[from],
-  isFinal: (status) => transitions[status].length === 0,
+  canMove: (from, to) => transitions[from]?.includes(to) ?? false,
+  nextStatuses: (from) => transitions[from] ?? [],
+  isFinal: (status) => transitions[status]?.length === 0,
 });
 
 // ---- Order (the working cart) ----

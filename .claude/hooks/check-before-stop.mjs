@@ -28,13 +28,13 @@ const run = (command, args) =>
     maxBuffer: 64 * 1024 * 1024,
   });
 
-const status = run('git', ['status', '--porcelain']);
+const status = run('git', ['status', '--porcelain', '-z']);
 
 if (status.status !== 0) process.exit(0);
 
 const changedCode = status.stdout
-  .split('\n')
-  .map((line) => line.slice(3).trim())
+  .split('\0')
+  .map((entry) => entry.slice(3))
   .filter(
     (path) =>
       /\.(ts|tsx|js|mjs|cjs|json|prisma)$/.test(path) &&

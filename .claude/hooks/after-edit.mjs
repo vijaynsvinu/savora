@@ -4,7 +4,7 @@
 // Settings: .claude/settings.json. Explained in docs/claude-code.md.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { relative, resolve } from 'node:path';
+import { relative, resolve, sep } from 'node:path';
 
 const projectDir = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
 
@@ -21,7 +21,10 @@ const filePath = input.tool_input?.file_path;
 
 if (!filePath || !existsSync(filePath)) process.exit(0);
 
-const relativePath = relative(projectDir, resolve(filePath));
+// Forward slashes on every system, so the checks below also work on Windows
+const relativePath = relative(projectDir, resolve(filePath))
+  .split(sep)
+  .join('/');
 
 // Leave files outside the repo, generated code and the prototype alone
 if (
