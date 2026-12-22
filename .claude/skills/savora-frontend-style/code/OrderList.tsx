@@ -22,7 +22,14 @@ const OrderRow = ({ order, onDelete }: IOrderRowProps) => {
 };
 
 const OrderList = () => {
-  const { visibleOrders, isLoading, loadError, handleRetryLoad, handleDeleteOrder } = useOrders();
+  // prettier-ignore
+  const {
+    visibleOrders,
+    isLoading,
+    loadError,
+    handleRetryLoad,
+    handleDeleteOrder,
+  } = useOrders();
 
   const hasOrders = visibleOrders.length > 0;
 
