@@ -2,6 +2,7 @@
 
 - [feature-plan.md](feature-plan.md): what the app does, module by module, the data model with ER diagrams, the API shape and the deployment plan.
 - [BUILD-NOTES.md](BUILD-NOTES.md): app menu, look and spacing, live-update events, and a flow diagram for each feature.
+- [build-plan.md](build-plan.md): the order we build in, as small pull requests, with the decisions still open.
 - [decisions.md](decisions.md): the design chosen for each screen and the design rules set during review.
 - [prototype/restaurant-app-prototype.html](prototype/restaurant-app-prototype.html): the clickable prototype. Download it and open it in a browser; it is the source of truth for how each screen looks. `prototype/source/` holds the files it is built from (`python3 build.py` in that folder rebuilds it as `index.html`).
 
