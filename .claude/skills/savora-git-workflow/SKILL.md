@@ -131,6 +131,20 @@ Work does not stop while a PR waits for review. Vijay allowed **one PR stacked o
 - When A is merged into `develop`: `git fetch`, `git switch feature/b`, `git merge origin/develop`, then retarget PR B to `develop` (on GitHub, or `gh pr edit <n> --base develop`). Squash-merging A means B shows A's commits again until the merge of `develop` into B, so do that merge before asking for B's review.
 - Items that are not related to a waiting PR start from `develop`, not from the waiting branch.
 
+### Code review before Vijay merges
+
+Every pull request has a check named **"Code review done"** (`.github/workflows/code-review-check.yml`). It is red until the PR has the label `code-reviewed`, and a new commit removes the label. Vijay merges only when it is green.
+
+Before asking Vijay to merge, and **after the last commit**:
+
+1. Run `/code-review` on the pull request (`medium` or `high`; also `/security-review` for sign-in, devices, permissions, payments and anything that handles money).
+2. Fix what is real. Each fix is a new commit, so the review must be run again after the last one.
+3. Post the result as a PR comment in plain words: what was checked, what was found and fixed, anything left and why. Start it with a line "Safe to merge: yes" or "no, because ...".
+4. Only then add the label: `gh pr edit <n> --add-label code-reviewed`. Never add it without running the review, and never to a PR you have changed since.
+5. Check that "Code review done" turned green.
+
+The label is a record that the review ran. It is not a replacement for Vijay trying the feature with its guide in `docs/features/`.
+
 ### Releasing
 
 `develop → main` is a PR **Vijay** opens and merges at a milestone, with a **merge commit** (not squash) so the history stays. Claude can prepare the PR text from the merged PRs when asked.
@@ -147,7 +161,7 @@ Work does not stop while a PR waits for review. Vijay allowed **one PR stacked o
 
 Claude can't change these, and they turn the rules above into guarantees:
 
-1. **Protect `main` and `develop`**: require a pull request, require the CI check **"Lint, typecheck and build"**, block force pushes and deletion, and require 1 approval (Vijay).
+1. **Protect `main` and `develop`**: require a pull request, require the CI checks **"Lint, typecheck and build"** and **"Code review done"**, block force pushes and deletion, and require 1 approval (Vijay).
 2. **Allow squash merge only** into `develop`, with "default to PR title". Turn on **auto-delete head branches**.
 3. Change `.github/workflows/ci.yml` to `push: branches: [main, develop]` so `develop` is checked after every merge. (PRs into `develop` are already checked, as the workflow runs on every `pull_request`.)
 4. Add a `CODEOWNERS` file with `* @vijaynsvinu` so Vijay is requested on every PR automatically.
