@@ -2,6 +2,7 @@ import {
   isPermission,
   MAX_WRONG_PINS,
   PIN_LOCK_MINUTES,
+  type IPinPadPerson,
   type ISignInResponse,
   type TPasswordSignInBody,
   type TPinSignInBody,
@@ -9,6 +10,7 @@ import {
 
 import { AppError } from '../../lib/AppError';
 import type { TDb } from '../../lib/db';
+import type { IRequestDevice } from '../../lib/deviceAuth';
 import { signStaffToken } from '../../lib/jwt';
 import { hashSecret, verifySecret } from '../../lib/passwords';
 
@@ -107,6 +109,7 @@ async function startSession(
   jwtSecret: string,
   staff: TStaff,
   now: Date,
+  deviceId?: string,
 ): Promise<ISignInResponse> {
   // A right answer clears the tries. A lock that was set while this check was running stays,
   // so a right answer cannot undo a lock the guesses just earned.
@@ -126,6 +129,7 @@ async function startSession(
       branchId: staff.branchId,
       roleId: staff.roleId,
       permissions,
+      ...(deviceId ? { deviceId } : {}),
     },
     now,
   );
@@ -144,14 +148,47 @@ async function startSession(
   };
 }
 
-/** PIN sign-in. Three wrong PINs in a row lock the name for 5 minutes. */
+/**
+ * The names on the PIN pad of an approved device: active people of the device's branch who have a PIN.
+ * Only an approved device may ask, so nobody on the Wi-Fi can list the staff. People checked in today
+ * will come first once attendance is built (staff item 3); until then nobody is marked on shift.
+ */
+export async function listPinPadStaff(
+  db: TDb,
+  device: IRequestDevice,
+): Promise<IPinPadPerson[]> {
+  const rows = await db.staff.findMany({
+    where: {
+      branchId: device.branchId,
+      deletedAt: null,
+      status: 'active',
+      pinHash: { not: null },
+    },
+    include: { role: { select: { name: true } } },
+    orderBy: { name: 'asc' },
+  });
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    roleName: row.role.name,
+    onShift: false,
+  }));
+}
+
+/**
+ * PIN sign-in on an approved device. Three wrong PINs in a row lock the name for 5 minutes.
+ * A person of another branch cannot sign in on this device: that is the same 401 as a wrong PIN.
+ */
 export async function signInWithPin(
   db: TDb,
   jwtSecret: string,
   body: TPinSignInBody,
+  device: IRequestDevice,
   now: Date = new Date(),
 ): Promise<ISignInResponse> {
-  const staff = await findActiveStaff(db, body.staffId);
+  const found = await findActiveStaff(db, body.staffId);
+  const staff = found?.branchId === device.branchId ? found : null;
   const tryNumber = staff ? await claimTry(db, staff, now) : 0;
 
   const isCorrect = staff?.pinHash
@@ -164,7 +201,7 @@ export async function signInWithPin(
     throw new AppError(401, 'auth.invalid_pin', 'That PIN is not correct.');
   }
 
-  return startSession(db, jwtSecret, staff, now);
+  return startSession(db, jwtSecret, staff, now, device.id);
 }
 
 /**

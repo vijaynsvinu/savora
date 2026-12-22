@@ -45,4 +45,15 @@ export interface IStaffContext {
   branchId: string;
   roleId: string;
   permissions: TPermission[];
+  /** The approved device this person signed in on. Missing for the owner's password sign-in from the internet. */
+  deviceId?: string;
+}
+
+/** One name on the PIN pad. Only an approved device may ask for the list. */
+export interface IPinPadPerson {
+  id: string;
+  name: string;
+  roleName: string;
+  /** Checked in today: shown first. Always false until attendance is built. */
+  onShift: boolean;
 }

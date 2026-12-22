@@ -61,7 +61,7 @@ merged.
 | 1.3           | [Live updates and offline devices](everyday-live-updates.md)                                                       | Server built |
 | 1.4           | [Sign in](everyday-sign-in.md)                                                                                     | Partly built |
 | 1.4, 8.1      | [Staff profiles, roles and permissions](staff-profiles-and-roles.md)                                               | Tables built |
-| 1.5           | [Device pairing and approval](everyday-device-pairing.md)                                                          | Not built    |
+| 1.5           | [Device pairing and approval](everyday-device-pairing.md)                                                          | Server built |
 | 1.6, 4.6      | [Bill, GST and numbering](billing-bill-and-tax.md)                                                                 | Not built    |
 | 1.6, 8.6      | [Activity log](staff-activity-log.md)                                                                              | Not built    |
 | 1.7           | [Business details, tax setup and numbering](settings-business-tax-numbering.md) (also how every setting is stored) | Not built    |

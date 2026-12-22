@@ -15,21 +15,33 @@ import {
   startTestServer,
   type ITestServer,
 } from '../helpers/testApp';
-import { createBranch, createStaff } from '../helpers/seed';
+import { createBranch, createDevice, createStaff } from '../helpers/seed';
 import { createTestDb, type ITestDb } from '../helpers/testDb';
 import {
   signInWithPassword,
-  signInWithPin,
+  signInWithPin as signInWithPinOnDevice,
 } from '../../src/modules/auth/auth.service';
 
 let testDb: ITestDb;
 let server: ITestServer;
 let branchId: string;
+let device: Awaited<ReturnType<typeof createDevice>>;
+
+// Every PIN sign-in in these tests happens on the same approved device
+function signInWithPin(
+  db: Parameters<typeof signInWithPinOnDevice>[0],
+  jwtSecret: string,
+  body: Parameters<typeof signInWithPinOnDevice>[2],
+  now?: Date,
+) {
+  return signInWithPinOnDevice(db, jwtSecret, body, device.request, now);
+}
 
 beforeAll(async () => {
   testDb = await createTestDb();
   server = await startTestServer(createTestApp(testDb.db));
   branchId = await createBranch(testDb.db);
+  device = await createDevice(testDb.db, branchId);
 });
 
 afterAll(async () => {
@@ -40,7 +52,10 @@ afterAll(async () => {
 function post(path: string, body: unknown): Promise<Response> {
   return fetch(`${server.baseUrl}/api/v1${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Device-Token': device.secret,
+    },
     body: JSON.stringify(body),
   });
 }
@@ -82,6 +97,8 @@ describe('POST /auth/pin', () => {
       branchId,
       roleId: staff.roleId,
       permissions: ['kot.view'],
+      // A PIN sign-in belongs to the device it was made on
+      deviceId: device.id,
     } satisfies IStaffContext);
   });
 

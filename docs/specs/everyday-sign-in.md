@@ -1,12 +1,12 @@
 # Sign in
 
-| Key        | Value                                                                                                                                                                                    |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Module     | Everyday screens (feature plan, item 1); Staff item 3                                                                                                                                    |
-| Build plan | 1.4 `feature/auth-schema-and-pin` (built), 1.5 (PIN pad names), W0 and M0 (screens)                                                                                                      |
-| Screens    | Sign in at the counter `common-signin`, phone sign in `common-ph-signin`                                                                                                                 |
-| Depends on | [Device pairing](everyday-device-pairing.md) (the PIN pad's names need an approved device)                                                                                               |
-| Status     | Built in PR #12 and #15: PIN and password sign in, 12 hour token, 5 minute lock. Not built: the PIN pad names, the approved-device check on PIN sign in (1.5), sign out, and the screens |
+| Key        | Value                                                                                                                                                                                               |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Everyday screens (feature plan, item 1); Staff item 3                                                                                                                                               |
+| Build plan | 1.4 `feature/auth-schema-and-pin` (built), 1.5 (PIN pad names), W0 and M0 (screens)                                                                                                                 |
+| Screens    | Sign in at the counter `common-signin`, phone sign in `common-ph-signin`                                                                                                                            |
+| Depends on | [Device pairing](everyday-device-pairing.md) (the PIN pad's names need an approved device)                                                                                                          |
+| Status     | Built in PR #12 and #15: PIN and password sign in, 12 hour token, 5 minute lock. Built in 1.5: the PIN pad names and the approved-device check on PIN sign in. Not built: sign out, and the screens |
 
 ## What it does
 
@@ -136,8 +136,8 @@ internet too.
 ## Done when
 
 - [x] PIN and password sign in, lock and token rules (tests in PR #12).
-- [ ] The PIN pad list works only for an approved device and holds active
-      staff with a PIN, people on shift first.
+- [x] The PIN pad list works only for an approved device and holds active
+      staff with a PIN (people on shift first comes with attendance).
 - [ ] The screens hide what the token's permissions do not allow.
 - [ ] After 12 hours a call gives 401 and the screen goes back to sign in.
 

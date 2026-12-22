@@ -14,6 +14,8 @@ export const en = {
   'errors.auth.pin_locked':
     'Too many wrong PINs. Try again in {minutes} minutes.',
   'errors.device.not_approved': 'This device is waiting for approval.',
+  'errors.device.code_invalid':
+    'That code is not valid or has run out. Make a new code on the main computer.',
   'errors.request.not_found': 'We could not find that.',
   'errors.request.conflict':
     'Someone else changed this. Please check and try again.',

@@ -4,22 +4,29 @@ import type { AddressInfo } from 'node:net';
 import {
   SOCKET_EVENTS,
   type IPresenceClient,
+  type TClientKind,
   type TEventsSinceAck,
 } from '@savora/shared';
 import { Server } from 'socket.io';
 import { io as connect, type Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { createDevSocketAuthenticator } from '../../src/lib/devSocketAuth';
+import { createSocketAuthenticator } from '../../src/lib/deviceAuth';
 import { saveAndEmitEvent, setEventEmitter } from '../../src/lib/events';
-import { registerRealtime } from '../../src/lib/realtime';
+import {
+  disconnectDevice,
+  registerRealtime,
+  setDeviceDisconnecter,
+} from '../../src/lib/realtime';
 import { runInTransaction } from '../../src/lib/transaction';
+import { createDevice } from '../helpers/seed';
 import { createTestDb, type ITestDb } from '../helpers/testDb';
 
 let testDb: ITestDb;
 let httpServer: HttpServer;
 let io: Server;
 let url: string;
+let realtime: ReturnType<typeof registerRealtime>;
 let branchA: string;
 let branchB: string;
 const clients: Socket[] = [];
@@ -45,10 +52,10 @@ beforeAll(async () => {
   httpServer = createServer();
   io = new Server(httpServer);
 
-  const realtime = registerRealtime({
+  realtime = registerRealtime({
     io,
     db: testDb.db,
-    authenticate: createDevSocketAuthenticator(testDb.db, 'test'),
+    authenticate: createSocketAuthenticator(testDb.db),
   });
 
   setEventEmitter(realtime.emitToBranch);
@@ -65,6 +72,7 @@ afterEach(() => {
 
 afterAll(async () => {
   setEventEmitter(() => {});
+  setDeviceDisconnecter(() => {});
   await new Promise<void>((resolve) => io.close(() => resolve()));
   await testDb.cleanup();
 });
@@ -91,8 +99,20 @@ function waitFor<T>(socket: Socket, eventName: string, ms = 1000): Promise<T> {
   });
 }
 
-async function connected(auth: Record<string, unknown>): Promise<Socket> {
-  const client = connectClient(auth);
+interface IDeviceToConnect {
+  branchId: string;
+  name?: string;
+  kind?: TClientKind;
+}
+
+// A paired, approved device that connects with its secret, as a real screen does
+async function connected({
+  branchId,
+  name,
+  kind,
+}: IDeviceToConnect): Promise<Socket> {
+  const device = await createDevice(testDb.db, branchId, { name, kind });
+  const client = connectClient({ deviceToken: device.secret });
 
   await waitFor(client, 'connect');
 
@@ -104,30 +124,64 @@ function askSince(socket: Socket, lastSeq: unknown): Promise<TEventsSinceAck> {
 }
 
 describe('connecting', () => {
-  it('refuses a device that sends no branch, or an unknown one', async () => {
-    const noBranch = connectClient({});
-    const unknown = connectClient({ branchId: 'missing' });
+  it('refuses a connection with no secret or an unknown one', async () => {
+    const none = connectClient({});
+    const unknown = connectClient({ deviceToken: 'not-a-real-secret' });
+    // What a device used to send before pairing existed: the branch alone no longer opens anything
+    const branchOnly = connectClient({ branchId: branchA, kind: 'counter' });
 
-    await expect(
-      waitFor<Error>(noBranch, 'connect_error'),
-    ).resolves.toMatchObject({ message: 'unauthorized' });
-    await expect(
-      waitFor<Error>(unknown, 'connect_error'),
-    ).resolves.toMatchObject({ message: 'unauthorized' });
+    for (const client of [none, unknown, branchOnly]) {
+      await expect(
+        waitFor<Error>(client, 'connect_error'),
+      ).resolves.toMatchObject({ message: 'unauthorized' });
+    }
   });
 
-  it('refuses a kind that is not in the list', async () => {
-    const client = connectClient({ branchId: branchA, kind: 'toaster' });
+  it('refuses a device that is waiting for approval or blocked', async () => {
+    for (const status of ['pending', 'blocked'] as const) {
+      const device = await createDevice(testDb.db, branchA, { status });
+      const client = connectClient({ deviceToken: device.secret });
 
-    await expect(
-      waitFor<Error>(client, 'connect_error'),
-    ).resolves.toMatchObject({ message: 'unauthorized' });
+      await expect(
+        waitFor<Error>(client, 'connect_error'),
+      ).resolves.toMatchObject({ message: 'unauthorized' });
+    }
   });
 
-  it('refuses the temporary sign-in in production', async () => {
-    const authenticate = createDevSocketAuthenticator(testDb.db, 'production');
+  it('takes the branch, name and kind from the device, not from what it says', async () => {
+    const device = await createDevice(testDb.db, branchA, {
+      name: 'Kitchen TV',
+      kind: 'kitchen',
+    });
+    const client = connectClient({
+      deviceToken: device.secret,
+      branchId: branchB,
+      name: 'Liar',
+      kind: 'owner',
+    });
+    const list = await waitFor<IPresenceClient[]>(
+      client,
+      SOCKET_EVENTS.presence,
+    );
 
-    await expect(authenticate({ branchId: branchA })).rejects.toThrow();
+    expect(list.map((entry) => [entry.name, entry.kind])).toContainEqual([
+      'Kitchen TV',
+      'kitchen',
+    ]);
+  });
+
+  it('cuts a device the moment it is blocked', async () => {
+    const device = await createDevice(testDb.db, branchA);
+    const client = connectClient({ deviceToken: device.secret });
+
+    await waitFor(client, 'connect');
+
+    const closed = waitFor<string>(client, 'disconnect');
+
+    setDeviceDisconnecter(realtime.disconnectDevice);
+    disconnectDevice(device.id);
+
+    await expect(closed).resolves.toBeDefined();
   });
 });
 

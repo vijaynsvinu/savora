@@ -1,12 +1,14 @@
 # Staff sign-in
 
-**Code:** `apps/server/src/modules/auth/`, `src/lib/auth.ts`, `jwt.ts`, `passwords.ts`. **Built in:** item 1.4. **Request file:** [docs/api/auth.http](../../../api/auth.http).
+**Code:** `apps/server/src/modules/auth/`, `src/lib/auth.ts`, `jwt.ts`, `passwords.ts`. **Built in:** items 1.4 and 1.5. **Request file:** [docs/api/auth.http](../../../api/auth.http).
 
 ## What it does
 
 Staff prove who they are with a **PIN** (counter, kitchen, phones) or a **username and password** (owner and managers). The server answers with a **token**. The token says who the person is and what they may do, and lasts **12 hours** (one shift). After that they sign in again.
 
 Three wrong tries in a row **lock that person for 5 minutes**.
+
+A PIN sign-in must come from an **approved device** (see [devices.md](devices.md)). The sample counter that `pnpm db:seed` adds is one, and `auth.http` already sends its secret. The owner's password sign-in works without a device, so the owner can always get in and approve one.
 
 ## Before you start
 
@@ -15,6 +17,10 @@ Do the one-time steps in the [README](../../README.md#before-you-try-anything-on
 ## Try it
 
 Open [docs/api/auth.http](../../../api/auth.http) and click **Send Request** above each call.
+
+### 0. See the names on the PIN pad
+
+Send **"The names on the PIN pad"**. You should see **200** and the active people with a PIN. Remove the `X-Device-Token` line and send it again: you should see **401**.
 
 ### 1. Sign in with a PIN
 
@@ -37,7 +43,7 @@ Check: `expiresAt` is 12 hours from now. The permissions are the cashier's, and 
 With curl:
 
 ```text
-curl -X POST http://localhost:3000/api/v1/auth/pin -H "Content-Type: application/json" -d "{\"staffId\":\"00000000-0000-4000-8000-000000000102\",\"pin\":\"1234\"}"
+curl -X POST http://localhost:3000/api/v1/auth/pin -H "Content-Type: application/json" -H "X-Device-Token: sample-counter-secret-for-trying-things-out-only" -d "{\"staffId\":\"00000000-0000-4000-8000-000000000102\",\"pin\":\"1234\"}"
 ```
 
 ### 2. Sign in as the owner with a password

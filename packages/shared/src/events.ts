@@ -20,6 +20,7 @@ export const LIVE_EVENT_TYPES = [
   'layout.saved',
   'setting.changed',
   'design.saved',
+  'device.changed',
 ] as const;
 
 export type TLiveEventType = (typeof LIVE_EVENT_TYPES)[number];

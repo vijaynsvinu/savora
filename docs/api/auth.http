@@ -5,12 +5,15 @@
 @cookId = 00000000-0000-4000-8000-000000000103
 
 # Needs the REST Client extension for VS Code. Click "Send Request" above a call.
+# A PIN sign-in must come from an approved device: the sample counter made by `pnpm db:seed` is one.
+@deviceSecret = sample-counter-secret-for-trying-things-out-only
 # Guide: docs/features/server/modules/auth.md
 
 ### Sign in with a PIN: Asha, the cashier (PIN 1234)
 # 200 { token, expiresAt, staff, permissions }
 # @name cashierSignIn
 POST {{baseUrl}}/auth/pin
+X-Device-Token: {{deviceSecret}}
 Content-Type: application/json
 
 { "staffId": "{{cashierId}}", "pin": "1234" }
@@ -22,6 +25,10 @@ Content-Type: application/json
 
 { "username": "owner", "password": "owner-password-1" }
 
+### The names on the PIN pad (only an approved device may ask)
+GET {{baseUrl}}/auth/pin-pad
+X-Device-Token: {{deviceSecret}}
+
 ### Who the token says you are (uses the token from the cashier sign-in above)
 GET {{baseUrl}}/auth/me
 Authorization: Bearer {{cashierSignIn.response.body.$.token}}
@@ -30,12 +37,14 @@ Authorization: Bearer {{cashierSignIn.response.body.$.token}}
 # 1st and 2nd: 401 auth.invalid_pin    3rd: 429 auth.pin_locked
 # Then even the right PIN (5678) gives 429. Run `pnpm db:seed` to clear the lock.
 POST {{baseUrl}}/auth/pin
+X-Device-Token: {{deviceSecret}}
 Content-Type: application/json
 
 { "staffId": "{{cookId}}", "pin": "0000" }
 
 ### The cook's right PIN (refused with 429 while locked)
 POST {{baseUrl}}/auth/pin
+X-Device-Token: {{deviceSecret}}
 Content-Type: application/json
 
 { "staffId": "{{cookId}}", "pin": "5678" }
@@ -43,6 +52,7 @@ Content-Type: application/json
 ### REFUSED: a PIN that is not 4 to 6 digits
 # 400 validation.failed
 POST {{baseUrl}}/auth/pin
+X-Device-Token: {{deviceSecret}}
 Content-Type: application/json
 
 { "staffId": "{{cashierId}}", "pin": "12" }

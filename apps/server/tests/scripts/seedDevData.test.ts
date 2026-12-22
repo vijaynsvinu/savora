@@ -23,6 +23,14 @@ import { testEnv } from '../helpers/testApp';
 import { createTestDb, type ITestDb } from '../helpers/testDb';
 
 let testDb: ITestDb;
+
+const sampleDevice = {
+  id: SAMPLE.device.id,
+  branchId: SAMPLE.branchId,
+  name: SAMPLE.device.name,
+  kind: 'counter',
+  status: 'approved',
+} as const;
 const secret = testEnv.JWT_SECRET;
 
 beforeAll(async () => {
@@ -36,14 +44,24 @@ afterAll(async () => {
 
 describe('seedDevData', () => {
   it('lets the cashier, the cook and the owner sign in as the guides say', async () => {
-    const cashier = await signInWithPin(testDb.db, secret, {
-      staffId: SAMPLE.cashier.staffId,
-      pin: SAMPLE.cashier.pin,
-    });
-    const cook = await signInWithPin(testDb.db, secret, {
-      staffId: SAMPLE.cook.staffId,
-      pin: SAMPLE.cook.pin,
-    });
+    const cashier = await signInWithPin(
+      testDb.db,
+      secret,
+      {
+        staffId: SAMPLE.cashier.staffId,
+        pin: SAMPLE.cashier.pin,
+      },
+      sampleDevice,
+    );
+    const cook = await signInWithPin(
+      testDb.db,
+      secret,
+      {
+        staffId: SAMPLE.cook.staffId,
+        pin: SAMPLE.cook.pin,
+      },
+      sampleDevice,
+    );
     const owner = await signInWithPassword(testDb.db, secret, {
       username: SAMPLE.owner.username,
       password: SAMPLE.owner.password,
@@ -61,25 +79,40 @@ describe('seedDevData', () => {
 
   it('can run again, and puts a locked person back to normal', async () => {
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      await signInWithPin(testDb.db, secret, {
-        staffId: SAMPLE.cashier.staffId,
-        pin: '0000',
-      }).catch(() => undefined);
+      await signInWithPin(
+        testDb.db,
+        secret,
+        {
+          staffId: SAMPLE.cashier.staffId,
+          pin: '0000',
+        },
+        sampleDevice,
+      ).catch(() => undefined);
     }
 
     await expect(
-      signInWithPin(testDb.db, secret, {
-        staffId: SAMPLE.cashier.staffId,
-        pin: SAMPLE.cashier.pin,
-      }),
+      signInWithPin(
+        testDb.db,
+        secret,
+        {
+          staffId: SAMPLE.cashier.staffId,
+          pin: SAMPLE.cashier.pin,
+        },
+        sampleDevice,
+      ),
     ).rejects.toMatchObject({ statusCode: 429 });
 
     await seedDevData(testDb.db);
 
-    const session = await signInWithPin(testDb.db, secret, {
-      staffId: SAMPLE.cashier.staffId,
-      pin: SAMPLE.cashier.pin,
-    });
+    const session = await signInWithPin(
+      testDb.db,
+      secret,
+      {
+        staffId: SAMPLE.cashier.staffId,
+        pin: SAMPLE.cashier.pin,
+      },
+      sampleDevice,
+    );
 
     expect(session.staff.id).toBe(SAMPLE.cashier.staffId);
     expect(await testDb.db.staff.count()).toBe(3);
@@ -171,5 +204,27 @@ describe('seedDevData on a database with real data', () => {
     });
 
     await expect(seedDevData(realDb.db)).rejects.toThrow(/1 sign-in account/);
+  });
+});
+
+describe('the sample counter device', () => {
+  it('is approved, and put back as approved when it was blocked', async () => {
+    const db = testDb.db;
+
+    expect(
+      (await db.device.findUniqueOrThrow({ where: { id: SAMPLE.device.id } }))
+        .status,
+    ).toBe('approved');
+
+    await db.device.update({
+      where: { id: SAMPLE.device.id },
+      data: { status: 'blocked' },
+    });
+    await seedDevData(db);
+
+    expect(
+      (await db.device.findUniqueOrThrow({ where: { id: SAMPLE.device.id } }))
+        .status,
+    ).toBe('approved');
   });
 });

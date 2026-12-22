@@ -148,6 +148,12 @@ describe('CHECK on every enum-like column, after all migrations', () => {
       "'x1', 0, BRANCH, 'Phone', 'android', 'flying'",
     ],
     [
+      'Device.kind',
+      'Device',
+      '"id","updatedAt","branchId","name","platform","kind"',
+      "'x9', 0, BRANCH, 'Phone', 'android', 'toaster'",
+    ],
+    [
       'Notification.kind',
       'Notification',
       '"id","updatedAt","branchId","kind","title","body"',

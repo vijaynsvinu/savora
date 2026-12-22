@@ -2,6 +2,7 @@ import type { IStaffContext } from '@savora/shared';
 import type { RequestHandler } from 'express';
 
 import { AppError } from './AppError';
+import type { TDb } from './db';
 import { verifyStaffToken } from './jwt';
 
 declare global {
@@ -15,15 +16,49 @@ declare global {
   }
 }
 
-/** Needs `Authorization: Bearer <token>` from a PIN or password sign-in. */
-export function createAuthenticateStaff(secret: string): RequestHandler {
+/**
+ * Needs `Authorization: Bearer <token>` from a PIN or password sign-in. The token is checked, and
+ * then the database, so an early cut-off works: a person made inactive or removed, or the device
+ * they signed in on being blocked, stops working at once instead of when the 12 hours end.
+ * (Permissions stay as they were at sign-in until the next sign-in.)
+ */
+export function createAuthenticateStaff(
+  db: TDb,
+  secret: string,
+): RequestHandler {
   return async (req, _res, next) => {
     const header = req.headers.authorization ?? '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
 
     if (!token) throw new AppError(401, 'auth.unauthorized', 'Please sign in.');
 
-    req.staff = await verifyStaffToken(secret, token);
+    const context = await verifyStaffToken(secret, token);
+
+    const staff = await db.staff.findFirst({
+      where: { id: context.staffId, deletedAt: null, status: 'active' },
+      select: { branchId: true },
+    });
+
+    if (staff?.branchId !== context.branchId) {
+      throw new AppError(401, 'auth.unauthorized', 'Please sign in.');
+    }
+
+    if (context.deviceId) {
+      const device = await db.device.findFirst({
+        where: { id: context.deviceId, deletedAt: null, status: 'approved' },
+        select: { id: true },
+      });
+
+      if (!device) {
+        throw new AppError(
+          403,
+          'device.not_approved',
+          'This device is not approved.',
+        );
+      }
+    }
+
+    req.staff = context;
     next();
   };
 }

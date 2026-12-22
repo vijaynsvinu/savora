@@ -1,0 +1,56 @@
+import { z } from 'zod';
+
+import { clientKindSchema, type TClientKind } from './events';
+import type { TDeviceStatus } from './status';
+
+/** A new device sends its secret in this header on every request (lower case, as Node reads it). */
+export const DEVICE_TOKEN_HEADER = 'x-device-token';
+/** A pairing code works once and only this long. */
+export const PAIRING_CODE_MINUTES = 10;
+
+/** What a new device sends to ask to join. The code comes from the QR on the main computer. */
+export const joinDeviceBodySchema = z.object({
+  code: z.string().trim().min(6).max(64),
+  name: z.string().trim().min(1).max(40),
+  platform: z.enum(['web', 'android', 'ios']),
+  kind: clientKindSchema,
+});
+
+export const updateDeviceBodySchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  kind: clientKindSchema,
+});
+
+export type TJoinDeviceBody = z.infer<typeof joinDeviceBodySchema>;
+export type TUpdateDeviceBody = z.infer<typeof updateDeviceBodySchema>;
+
+/** A device as the Devices screen and the device itself see it. The secret never appears here. */
+export interface IDevice {
+  id: string;
+  name: string;
+  platform: string;
+  kind: TClientKind;
+  status: TDeviceStatus;
+  lastSeenAt: string | null;
+  createdAt: string;
+}
+
+/** The QR on the main computer. `qr` is JSON text: `{ localUrl, tunnelUrl, code }`. */
+export interface IPairingCode {
+  qr: string;
+  code: string;
+  expiresAt: string;
+}
+
+/** The answer to a join. The secret is shown once, so the device must keep it. */
+export interface IJoinDeviceResponse {
+  deviceId: string;
+  secret: string;
+}
+
+/** The JSON inside the QR. A null address means that way in is not set up. */
+export interface IPairingQrPayload {
+  localUrl: string | null;
+  tunnelUrl: string | null;
+  code: string;
+}
