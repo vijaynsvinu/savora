@@ -81,6 +81,37 @@ describe('the numbering setting', () => {
   });
 });
 
+describe('the address settings', () => {
+  const schema = SETTING_DEFINITIONS['network.localUrl'].schema;
+
+  it('keeps only the address part of a good http or https address', () => {
+    expect(schema.parse('http://192.168.1.5:3000')).toBe(
+      'http://192.168.1.5:3000',
+    );
+    expect(schema.parse('https://savora.example.com/')).toBe(
+      'https://savora.example.com',
+    );
+    expect(schema.parse('https://savora.example.com/some/path?x=1')).toBe(
+      'https://savora.example.com',
+    );
+    expect(schema.parse('')).toBe('');
+  });
+
+  it('refuses spaces, other kinds of address and sign-in details', () => {
+    for (const bad of [
+      'http://192.168.1.5:3000 oops',
+      ' http://192.168.1.5:3000',
+      'javascript:alert(1)',
+      'ftp://files.example.com',
+      'http://',
+      'http://user:pass@192.168.1.5',
+      'savora.example.com',
+    ]) {
+      expect(schema.safeParse(bad).success, bad).toBe(false);
+    }
+  });
+});
+
 describe('the error body', () => {
   it('carries details only when there are some', () => {
     expect(buildErrorBody('a.b', 'Text')).toEqual({

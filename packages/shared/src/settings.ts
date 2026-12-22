@@ -67,13 +67,32 @@ export const DEFAULT_NUMBERING: TNumberingSetting = {
   kot: { prefix: 'K', restart: 'day' },
 };
 
-/** How the main computer is reached. Empty means "not set". Phones are sent here, so only http(s). */
+/** The address part of a web address (`http://192.168.1.5:3000`), or undefined when it is not a plain http(s) address. */
+function toOrigin(text: string): string | undefined {
+  if (/\s/.test(text)) return undefined;
+
+  try {
+    const url = new URL(text);
+    const isWeb = url.protocol === 'http:' || url.protocol === 'https:';
+
+    return isWeb && !url.username && !url.password ? url.origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * How the main computer is reached. Empty means "not set". Phones are sent here when they pair, so
+ * it must be a plain http(s) address with no spaces or sign-in details. Only the address part is kept.
+ */
 const addressSchema = z
   .string()
   .max(200)
-  .refine((value) => value === '' || /^https?:\/\/[^\s/?#]+/i.test(value), {
-    message: 'Use an address that starts with http:// or https://',
-  });
+  .refine((value) => value === '' || toOrigin(value) !== undefined, {
+    message:
+      'Use an address like http://192.168.1.5:3000 or https://savora.example.com',
+  })
+  .transform((value) => (value === '' ? '' : (toOrigin(value) ?? '')));
 
 export const SETTING_DEFINITIONS = {
   'tax.setup': { schema: taxSetupSchema, defaultValue: DEFAULT_TAX_SETUP },

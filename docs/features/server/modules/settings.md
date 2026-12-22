@@ -40,7 +40,7 @@ Also try: sign in as a person without `settings.manage` (the seed's cashier **As
 
 - Only `settings.manage` can save. The value is parsed by a schema first, so nothing odd is stored.
 - The bill number format is refused unless its widest number fits in 16 characters, so a payment can never meet a number it cannot write.
-- The address settings accept only `http://` or `https://`, because phones are sent there when they pair.
+- The address settings accept only a plain `http://` or `https://` address with no spaces or sign-in details, and keep only its address part (`https://savora.example.com/x` is saved as `https://savora.example.com`), because phones are sent there when they pair.
 - **Never put a secret, PIN or password in a setting.** Settings are readable by everyone signed in and are copied into the audit log.
 - A saved value that no longer fits its schema (for example a hand-edited database) falls back to the default instead of breaking every screen.
 
