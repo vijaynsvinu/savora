@@ -8,6 +8,12 @@ describe('parseUtcIso refuses dates that do not exist', () => {
     expect(parseUtcIso('2026-12-22T24:00:00Z')).toBeNull();
   });
 
+  it('refuses seconds and minutes that would roll over', () => {
+    expect(parseUtcIso('2026-12-22T10:30:75Z')).toBeNull();
+    expect(parseUtcIso('2026-12-22T10:60:00Z')).toBeNull();
+    expect(parseUtcIso('2026-12-22T10:30:60Z')).toBeNull();
+  });
+
   it('still reads real times', () => {
     expect(parseUtcIso('2026-12-22T08:30:00.000Z')?.toISOString()).toBe(
       '2026-12-22T08:30:00.000Z',

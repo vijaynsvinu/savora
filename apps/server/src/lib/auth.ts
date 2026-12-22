@@ -1,4 +1,4 @@
-import type { IStaffContext } from '@savora/shared';
+import { isPermission, type IStaffContext } from '@savora/shared';
 import type { RequestHandler } from 'express';
 
 import { AppError } from './AppError';
@@ -10,7 +10,7 @@ declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
-      /** Who is signed in. Set by `authenticateStaff`, read from the token and never from the body. */
+      /** Who is signed in, with their role and permissions as they are in the database now. Set by `authenticateStaff`, never from the body. */
       staff?: IStaffContext;
     }
   }
@@ -20,7 +20,9 @@ declare global {
  * Needs `Authorization: Bearer <token>` from a PIN or password sign-in. The token is checked, and
  * then the database, so an early cut-off works: a person made inactive or removed, or the device
  * they signed in on being blocked, stops working at once instead of when the 12 hours end.
- * (Permissions stay as they were at sign-in until the next sign-in.)
+ * The role and permissions are read from the database on every request too, so taking a permission
+ * away, or moving a person to another role, works at once as well. Only who signed in, and on which
+ * device, comes from the token.
  */
 export function createAuthenticateStaff(
   db: TDb,
@@ -35,8 +37,24 @@ export function createAuthenticateStaff(
     const context = await verifyStaffToken(secret, token);
 
     const staff = await db.staff.findFirst({
-      where: { id: context.staffId, deletedAt: null, status: 'active' },
-      select: { branchId: true },
+      where: {
+        id: context.staffId,
+        deletedAt: null,
+        status: 'active',
+        role: { deletedAt: null },
+      },
+      select: {
+        branchId: true,
+        roleId: true,
+        role: {
+          select: {
+            permissions: {
+              where: { deletedAt: null },
+              select: { permission: true },
+            },
+          },
+        },
+      },
     });
 
     if (staff?.branchId !== context.branchId) {
@@ -58,7 +76,14 @@ export function createAuthenticateStaff(
       }
     }
 
-    req.staff = context;
+    req.staff = {
+      ...context,
+      roleId: staff.roleId,
+      permissions: staff.role.permissions
+        .map((row) => row.permission)
+        .filter(isPermission)
+        .sort(),
+    };
     next();
   };
 }

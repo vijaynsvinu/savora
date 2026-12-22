@@ -17,12 +17,11 @@ export function parseUtcIso(text: string): Date | null {
 
   if (Number.isNaN(date.getTime())) return null;
 
-  // 2026-02-31 would roll over to March 3, and 24:00 to the next day: refuse both
-  const [datePart = '', timePart = ''] = text.split('T');
-  const sameDay = date.toISOString().startsWith(datePart);
-  const sameHour = date.toISOString().slice(11, 13) === timePart.slice(0, 2);
+  // 2026-02-31 would roll over to March 3, 24:00 to the next day and 10:30:75 to 10:31:15:
+  // the date and time to the second must come back unchanged
+  const sameToTheSecond = date.toISOString().slice(0, 19) === text.slice(0, 19);
 
-  return sameDay && sameHour ? date : null;
+  return sameToTheSecond ? date : null;
 }
 
 /** The branch's calendar date (`2026-12-22`) at the moment of `date`. */

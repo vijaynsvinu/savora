@@ -1,6 +1,7 @@
 import {
   PAIRING_CODE_MINUTES,
   clientKindSchema,
+  deviceLifecycle,
   type IDevice,
   type IJoinDeviceResponse,
   type IPairingCode,
@@ -8,7 +9,6 @@ import {
   type TJoinDeviceBody,
   type TUpdateDeviceBody,
 } from '@savora/shared';
-import { deviceLifecycle } from '@savora/shared';
 
 import { AppError } from '../../lib/AppError';
 import { writeAuditLog } from '../../lib/audit';
@@ -309,10 +309,27 @@ export async function blockDevice(
   return runInTransaction(db, async (tx) => {
     const before = await findInBranch(tx, actor.branchId, deviceId);
 
-    await tx.device.update({
-      where: { id: deviceId },
+    if (!deviceLifecycle.canMove(before.status, 'blocked')) {
+      throw new AppError(
+        409,
+        'request.conflict',
+        'This device is already blocked.',
+      );
+    }
+
+    // Only if it still has the status we just read, so two owners acting together cannot clash
+    const changed = await tx.device.updateMany({
+      where: { id: deviceId, status: before.status },
       data: { status: 'blocked' },
     });
+
+    if (changed.count !== 1) {
+      throw new AppError(
+        409,
+        'request.conflict',
+        'The device was changed by someone else. Look again.',
+      );
+    }
 
     const row = await findInBranch(tx, actor.branchId, deviceId);
 
@@ -343,9 +360,11 @@ export async function updateDevice(
     await audit(tx, row, 'device.update', actor.staffId, toDevice(before));
     await announce(tx, row, actor.staffId);
 
-    // A different kind means different live updates, so it connects again with the new kind
-    if (before.kind !== row.kind)
+    // A new kind means different live updates, and a new name shows in the list of who is connected.
+    // Both are read when a screen connects, so it connects again.
+    if (before.kind !== row.kind || before.name !== row.name) {
       afterCommit(tx, () => disconnectDevice(deviceId));
+    }
 
     return toDevice(row);
   });

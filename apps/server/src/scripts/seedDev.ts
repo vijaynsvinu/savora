@@ -1,14 +1,19 @@
 // Run with: pnpm db:seed
-// Adds sample data so you can try the app by hand. Refuses to run in production,
-// and refuses on a database that already holds a real restaurant.
+// Adds sample data so you can try the app by hand. Runs only when NODE_ENV is set to
+// development or test (the copied .env does that), and refuses on a database that
+// already holds a real restaurant.
 import { loadEnv } from '../env';
 import { createDb } from '../lib/db';
 import { SAMPLE, SeedRefusedError, seedDevData } from './seedDevData';
 
 const env = loadEnv();
 
-if (env.NODE_ENV === 'production') {
-  console.error('The sample data is for trying things out. Not in production.');
+// An unset NODE_ENV counts as development in the settings, so check what was really set:
+// a fresh restaurant computer with no NODE_ENV must not get the public sample passwords
+if (!['development', 'test'].includes(process.env.NODE_ENV ?? '')) {
+  console.error(
+    'The sample data is for trying things out. Set NODE_ENV=development in the .env file to run it.',
+  );
   process.exit(1);
 }
 

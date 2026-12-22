@@ -329,6 +329,21 @@ describe('approving and blocking', () => {
     expect(session.token).toBeTruthy();
   });
 
+  it('answers 409 and writes nothing when the device is already blocked', async () => {
+    const joined = await joinNewDevice();
+    const url = `/devices/${joined.deviceId}/block`;
+
+    await json(await call('POST', url, { token: ownerToken }));
+    const again = await call('POST', url, { token: ownerToken });
+
+    expect(again.status).toBe(409);
+    expect(
+      await testDb.db.auditLog.count({
+        where: { entityId: joined.deviceId, action: 'device.block' },
+      }),
+    ).toBe(1);
+  });
+
   it('writes an audit row and an event for each change', async () => {
     const joined = await joinNewDevice();
 
@@ -446,6 +461,19 @@ describe('approving and blocking', () => {
 
     expect(approve.status).toBe('approved');
     expect(pad.status).toBe(200);
+  });
+
+  it('connects the device again when it is renamed, so the list of who is connected shows the new name', async () => {
+    const joined = await joinNewDevice();
+    const spy = vi.spyOn(realtime, 'disconnectDevice');
+
+    await call('PUT', `/devices/${joined.deviceId}`, {
+      token: ownerToken,
+      body: { name: 'Back counter', kind: 'captain' },
+    });
+
+    expect(spy).toHaveBeenCalledWith(joined.deviceId);
+    spy.mockRestore();
   });
 
   it('renames a device and changes its kind', async () => {
