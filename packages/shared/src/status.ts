@@ -40,3 +40,20 @@ export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
 export const DEVICE_STATUSES = ['pending', 'approved', 'blocked'] as const;
 export type TDeviceStatus = (typeof DEVICE_STATUSES)[number];
 export const deviceStatusSchema = z.enum(DEVICE_STATUSES);
+
+export const NOTIFICATION_KINDS = [
+  'kitchen',
+  'stock',
+  'system',
+  'staff',
+] as const;
+export type TNotificationKind = (typeof NOTIFICATION_KINDS)[number];
+export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
+
+export const NUMBER_SERIES = ['bill', 'kot', 'token'] as const;
+export type TNumberSeries = (typeof NUMBER_SERIES)[number];
+export const numberSeriesSchema = z.enum(NUMBER_SERIES);
+
+export const SYNC_OPERATIONS = ['create', 'update', 'delete'] as const;
+export type TSyncOperation = (typeof SYNC_OPERATIONS)[number];
+export const syncOperationSchema = z.enum(SYNC_OPERATIONS);

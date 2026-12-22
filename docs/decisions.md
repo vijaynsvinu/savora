@@ -41,3 +41,13 @@ Everything in the approved prototype is version 1, including tables, captain ord
 11. **Bill design and payslip design:** three-pane editors (sections, a live preview you can tap, settings).
 12. **Real time like a chat app:** every device sees changes at once, with no refresh (BUILD-NOTES "Live updates").
 13. **Works without internet:** devices on the restaurant Wi-Fi talk to the restaurant PC directly; the internet is only for the owner's remote access and cloud backups.
+
+## Database (found while building 1.1, Prisma 7 on SQLite)
+
+1. **Enum-like columns.** A Prisma `enum` on SQLite becomes a plain `TEXT` column with no CHECK, so the database would accept any text. We still use Prisma enums (they give typed values and become real enums if we move to Postgres), and we add the `CHECK (...)` by hand in the migration SQL, as the feature plan asks. A test (`tests/lib/db.test.ts`) proves a wrong value is refused.
+2. **A rebuilt table loses its CHECK.** Prisma does not see CHECK constraints, so it reports no difference. Adding a column keeps them. But when a change makes SQLite rebuild a table (a column becomes optional, or its type or default changes), the new migration recreates the table without the CHECK. The rule: **when a migration rebuilds a table that has an enum-like column, copy the CHECK into that migration by hand.** `tests/prismaEnums.test.ts` fails if the CHECK is missing from the migrations, and a value list that no longer matches `packages/shared` fails the same test.
+3. **Enum values live in two places** (`schema.prisma` and `packages/shared`). The same test checks they match.
+4. **Event and SyncOutbox ids.** SQLite only counts upward on the primary key, so the `seq` number is the id of `Event` (and `SyncOutbox` uses a counting id too). They are append-only logs, so they have `createdAt` but no `updatedAt` or `deletedAt`. Every other table follows the rule.
+5. **One setting row per key.** SQLite treats two empty `branchId` values as different, so the unique rule on `(branchId, key)` does not stop two business-default rows for one key. The settings service (1.7) must prevent it.
+6. **Money columns (D4).** `Int` for prices. `BigInt` only where a report sum could pass about ₹2 crore, decided when a report needs it. No money column exists yet in 1.1.
+7. **Driver version.** The Prisma adapter needs `better-sqlite3` 12.x, so the server pins 12.11.1. A newer major would install a second copy that the adapter does not use.
