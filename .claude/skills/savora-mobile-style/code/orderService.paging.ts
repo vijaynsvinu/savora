@@ -10,8 +10,12 @@ export interface IOrdersPage {
   nextCursor: string | null;
 }
 
-export const fetchOrdersPage = async (cursor?: string): Promise<IOrdersPage> => {
-  const response = await apiClient.get('/orders', { params: { cursor, limit: 20 } });
+export const fetchOrdersPage = async (
+  cursor?: string,
+): Promise<IOrdersPage> => {
+  const response = await apiClient.get('/orders', {
+    params: { cursor, limit: 20 },
+  });
 
   return {
     orders: normalizeOrders(response.data?.items),

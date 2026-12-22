@@ -12,8 +12,11 @@ const EMPTY_ORDER_FORM: IOrderForm = {
 const useOrders = () => {
   // state
   const [orders, setOrders] = React.useState<IOrder[]>([]);
-  const [orderForm, setOrderForm] = React.useState<IOrderForm>(EMPTY_ORDER_FORM);
-  const [selectedStatus, setSelectedStatus] = React.useState<TOrderStatus | 'all'>('all');
+  const [orderForm, setOrderForm] =
+    React.useState<IOrderForm>(EMPTY_ORDER_FORM);
+  const [selectedStatus, setSelectedStatus] = React.useState<
+    TOrderStatus | 'all'
+  >('all');
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
   const [isSaving, setIsSaving] = React.useState<boolean>(false);
   const [loadError, setLoadError] = React.useState<string>('');
@@ -79,7 +82,9 @@ const useOrders = () => {
   };
 
   const handleDeleteOrder = async (orderId: string) => {
-    const isConfirmed = await confirmAction('Are you sure you want to delete this order?');
+    const isConfirmed = await confirmAction(
+      'Are you sure you want to delete this order?',
+    );
     if (!isConfirmed) return;
 
     try {

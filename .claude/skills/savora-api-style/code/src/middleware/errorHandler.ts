@@ -15,7 +15,9 @@ export const errorHandler = (
   }
 
   if (error instanceof ZodError) {
-    const fieldMessages = error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
+    const fieldMessages = error.issues.map(
+      (issue) => `${issue.path.join('.')}: ${issue.message}`,
+    );
 
     res.status(400).json({ message: fieldMessages.join(', '), data: null });
     return;

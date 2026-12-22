@@ -31,7 +31,11 @@ export const updateTask = async (req: Request, res: Response) => {
   const { taskId } = TaskIdParamsSchema.parse(req.params);
   const body = UpdateTaskSchema.parse(req.body);
 
-  const task = await taskService.updateTaskForUser(taskId, req.user!.userId, body);
+  const task = await taskService.updateTaskForUser(
+    taskId,
+    req.user!.userId,
+    body,
+  );
 
   res.status(200).json({ message: 'Task updated.', data: task });
 };

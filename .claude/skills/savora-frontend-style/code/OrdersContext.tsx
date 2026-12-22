@@ -14,7 +14,9 @@ interface IOrdersProviderProps {
 export const OrdersProvider = ({ children }: IOrdersProviderProps) => {
   const orders = useOrders();
 
-  return <OrdersContext.Provider value={orders}>{children}</OrdersContext.Provider>;
+  return (
+    <OrdersContext.Provider value={orders}>{children}</OrdersContext.Provider>
+  );
 };
 
 export const useOrdersContext = (): TOrdersContext => {

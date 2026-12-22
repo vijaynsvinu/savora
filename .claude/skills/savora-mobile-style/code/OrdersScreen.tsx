@@ -1,5 +1,12 @@
 import * as React from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ITheme, useThemedStyles } from '../../theme/theme';
 import useOrders from './useOrders';
@@ -19,7 +26,9 @@ const OrderRow = React.memo(({ order, onDelete }: IOrderRowProps) => {
     <View style={styles.orderRow}>
       <View style={styles.orderRowText}>
         <Text style={styles.orderRowTitle}>{order.customerName}</Text>
-        <Text style={styles.orderRowStatus}>{ORDER_STATUS_LABELS[order.status]}</Text>
+        <Text style={styles.orderRowStatus}>
+          {ORDER_STATUS_LABELS[order.status]}
+        </Text>
       </View>
 
       <Pressable
@@ -73,8 +82,12 @@ const OrdersScreen = () => {
       <FlatList
         data={visibleOrders}
         keyExtractor={(order) => order.id}
-        renderItem={({ item }) => <OrderRow order={item} onDelete={handleDeleteOrder} />}
-        ListEmptyComponent={<Text style={styles.messageText}>No orders yet.</Text>}
+        renderItem={({ item }) => (
+          <OrderRow order={item} onDelete={handleDeleteOrder} />
+        )}
+        ListEmptyComponent={
+          <Text style={styles.messageText}>No orders yet.</Text>
+        }
         ListFooterComponent={isLoadingMore ? <ActivityIndicator /> : null}
         refreshing={isRefreshing}
         onRefresh={handleRefresh}

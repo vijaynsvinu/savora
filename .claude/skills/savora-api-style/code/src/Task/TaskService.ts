@@ -1,6 +1,10 @@
 import { AppError } from '../utils/AppError.js';
 import * as taskRepo from './TaskRepo.js';
-import { TCreateTaskBody, TTaskListQuery, TUpdateTaskBody } from './TaskSchema.js';
+import {
+  TCreateTaskBody,
+  TTaskListQuery,
+  TUpdateTaskBody,
+} from './TaskSchema.js';
 
 // Business rules live here. A service throws AppError for expected failures and returns plain
 // data. It never sees req or res and never builds a response object.
@@ -9,11 +13,19 @@ export const createTask = async (ownerId: string, body: TCreateTaskBody) => {
   return taskRepo.insertTask(ownerId, body);
 };
 
-export const getTasksForUser = async (ownerId: string, query: TTaskListQuery) => {
-  const tasks = await taskRepo.findTasksByOwnerId(ownerId, query.limit, query.cursor);
+export const getTasksForUser = async (
+  ownerId: string,
+  query: TTaskListQuery,
+) => {
+  const tasks = await taskRepo.findTasksByOwnerId(
+    ownerId,
+    query.limit,
+    query.cursor,
+  );
 
   // The client sends this back as `cursor` to get the next page
-  const nextCursor = tasks.length === query.limit ? tasks[tasks.length - 1]?.task_id : null;
+  const nextCursor =
+    tasks.length === query.limit ? tasks[tasks.length - 1]?.task_id : null;
 
   return { tasks, nextCursor };
 };
@@ -29,13 +41,20 @@ const getOwnedTask = async (taskId: string, userId: string) => {
   return task;
 };
 
-export const updateTaskForUser = async (taskId: string, userId: string, body: TUpdateTaskBody) => {
+export const updateTaskForUser = async (
+  taskId: string,
+  userId: string,
+  body: TUpdateTaskBody,
+) => {
   await getOwnedTask(taskId, userId);
 
   return taskRepo.updateTask(taskId, body);
 };
 
-export const deleteTaskForUser = async (taskId: string, userId: string): Promise<void> => {
+export const deleteTaskForUser = async (
+  taskId: string,
+  userId: string,
+): Promise<void> => {
   await getOwnedTask(taskId, userId);
 
   await taskRepo.deleteTask(taskId);

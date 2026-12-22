@@ -17,7 +17,11 @@ declare global {
 }
 
 // Reads "Authorization: Bearer <token>" and puts the user on req.user
-export const authenticate = (req: Request, _res: Response, next: NextFunction): void => {
+export const authenticate = (
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+): void => {
   const token = req.headers.authorization?.replace('Bearer ', '');
 
   if (!token) throw new AppError(401, 'Please sign in.');

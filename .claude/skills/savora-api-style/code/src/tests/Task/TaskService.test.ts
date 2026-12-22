@@ -29,7 +29,9 @@ describe('TaskService', () => {
         .spyOn(taskRepo, 'updateTask')
         .mockResolvedValue(buildTask({ status: 'done' }));
 
-      const result = await updateTaskForUser('task-1', OWNER_ID, { status: 'done' });
+      const result = await updateTaskForUser('task-1', OWNER_ID, {
+        status: 'done',
+      });
 
       expect(result.status).toBe('done');
       expect(updateSpy).toHaveBeenCalledWith('task-1', { status: 'done' });
@@ -47,7 +49,9 @@ describe('TaskService', () => {
     });
 
     test('task belongs to someone else, throws 404 (hides that it exists)', async () => {
-      vi.spyOn(taskRepo, 'findTaskById').mockResolvedValue(buildTask({ owner_id: 'other' }));
+      vi.spyOn(taskRepo, 'findTaskById').mockResolvedValue(
+        buildTask({ owner_id: 'other' }),
+      );
 
       await expect(
         updateTaskForUser('task-1', OWNER_ID, { status: 'done' }),

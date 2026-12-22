@@ -74,7 +74,8 @@ export async function addBillItem(
       where: { id: body.menuItemId, branchId: staff.branchId, deletedAt: null },
     });
 
-    if (!dish) throw new AppError(404, 'menu_item.not_found', 'Dish not found.');
+    if (!dish)
+      throw new AppError(404, 'menu_item.not_found', 'Dish not found.');
 
     // Price is copied onto the line, so later menu price changes don't alter old bills
     const line = await tx.billItem.create({
@@ -87,7 +88,10 @@ export async function addBillItem(
       },
     });
 
-    await writeAuditLog(tx, staff, 'bill.item_added', { billId, lineId: line.id });
+    await writeAuditLog(tx, staff, 'bill.item_added', {
+      billId,
+      lineId: line.id,
+    });
 
     const updatedBill = await getBillWithTotals(tx, billId);
 
@@ -123,7 +127,9 @@ export class AppError extends Error {
 Response body for errors (confirm with Vijay in the first module's PR, then keep it):
 
 ```json
-{ "error": { "code": "bill.already_closed", "message": "This bill is closed." } }
+{
+  "error": { "code": "bill.already_closed", "message": "This bill is closed." }
+}
 ```
 
 Success responses return the resource as JSON (`res.json(bill)`, lists as `{ items, nextCursor }`). The typed client in `packages/api-client` turns an error body into an `ApiError` with `code`.

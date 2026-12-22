@@ -13,7 +13,9 @@ const OrderRow = ({ order, onDelete }: IOrderRowProps) => {
   return (
     <li className="OrderRow">
       <span className="OrderRowCustomer">{order.customerName}</span>
-      <span className="OrderStatusPill">{ORDER_STATUS_LABELS[order.status]}</span>
+      <span className="OrderStatusPill">
+        {ORDER_STATUS_LABELS[order.status]}
+      </span>
       <button className="OrderRowDelete" onClick={() => onDelete(order.id)}>
         Delete
       </button>
@@ -22,7 +24,6 @@ const OrderRow = ({ order, onDelete }: IOrderRowProps) => {
 };
 
 const OrderList = () => {
-  // prettier-ignore
   const {
     visibleOrders,
     isLoading,
@@ -34,7 +35,8 @@ const OrderList = () => {
   const hasOrders = visibleOrders.length > 0;
 
   // Loading, error and empty are all shown, so a failed request never looks like "no data"
-  if (isLoading) return <div className="OrderListMessage">Loading orders...</div>;
+  if (isLoading)
+    return <div className="OrderListMessage">Loading orders...</div>;
 
   if (loadError) {
     return (
@@ -53,7 +55,11 @@ const OrderList = () => {
         {hasOrders && (
           <ul className="OrderListItems">
             {visibleOrders.map((order) => (
-              <OrderRow key={order.id} order={order} onDelete={handleDeleteOrder} />
+              <OrderRow
+                key={order.id}
+                order={order}
+                onDelete={handleDeleteOrder}
+              />
             ))}
           </ul>
         )}

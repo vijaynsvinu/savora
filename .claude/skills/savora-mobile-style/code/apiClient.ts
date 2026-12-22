@@ -28,7 +28,10 @@ interface IRequestOptions {
   body?: any;
 }
 
-const buildUrl = (path: string, params?: Record<string, string | number | undefined>): string => {
+const buildUrl = (
+  path: string,
+  params?: Record<string, string | number | undefined>,
+): string => {
   const url = new URL(path, env.API_URL);
 
   for (const [key, value] of Object.entries(params || {})) {
@@ -78,14 +81,18 @@ const request = async (
       onUnauthorized();
     }
 
-    throw new ApiError(body?.message || 'Something went wrong. Please try again.', response.status);
+    throw new ApiError(
+      body?.message || 'Something went wrong. Please try again.',
+      response.status,
+    );
   }
 
   return { data: body?.data };
 };
 
 export const apiClient = {
-  get: (path: string, options?: IRequestOptions) => request('GET', path, options),
+  get: (path: string, options?: IRequestOptions) =>
+    request('GET', path, options),
   post: (path: string, body?: any) => request('POST', path, { body }),
   patch: (path: string, body?: any) => request('PATCH', path, { body }),
   delete: (path: string) => request('DELETE', path),

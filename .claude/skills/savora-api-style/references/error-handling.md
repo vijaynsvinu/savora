@@ -24,7 +24,8 @@ export const findUserByEmail = async (email: string) => {
 export const signUpUser = async (body: TSignUpBody) => {
   const existingUser = await authRepo.findUserByEmail(body.email);
 
-  if (existingUser) throw new AppError(409, 'An account with this email already exists.');
+  if (existingUser)
+    throw new AppError(409, 'An account with this email already exists.');
 
   return authRepo.insertUser(body);
 };

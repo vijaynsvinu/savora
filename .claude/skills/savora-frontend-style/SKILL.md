@@ -212,10 +212,9 @@ Medium granularity stays. For Savora:
 4. **Long assignments:** break after `=` and indent the value.
 5. **Chained calls** that don't fit on one line: one `.call()` per line.
 6. **Returned or built objects** with 2 or more properties: one property per line. Tiny ones like `{ isValid: true }` can stay inline.
-7. **Destructuring** of 4 or more names: one name per line, **even when it would fit on one line.**
+7. **Destructuring** of 4 or more names: one name per line **once the line gets long** (Prettier breaks it at 80 columns by itself).
 
    ```ts
-   // prettier-ignore
    const {
      visibleOrders,
      isLoading,
@@ -225,11 +224,11 @@ Medium granularity stays. For Savora:
    } = useOrders();
    ```
 
-   Not `const { visibleOrders, isLoading, loadError, handleRetryLoad, handleDeleteOrder } = useOrders();`. **Prettier note:** at the repo's `printWidth` of 100, Prettier joins a destructuring back onto one line when it fits (it only keeps object _literals_ vertical), and `pnpm format:check` then fails. Until the repo's `printWidth` is 80, put `// prettier-ignore` on the line above any destructuring you keep vertical on purpose.
+   Not `const { visibleOrders, isLoading, loadError, handleRetryLoad, handleDeleteOrder } = useOrders();`. A short one that fits in 80 columns, like `const { name, age, email, phone } = user;`, stays on one line, because Prettier joins it. The rule is about readability: when the horizontal line becomes big, go vertical.
 
 8. **Blank lines** go after guard clauses, between groups of declarations, before loops and before the final `return`.
 9. **Block bodies:** `=> { ... return ...; }` for anything beyond a trivial one-liner. No long implicit-return arrows, no nested ternaries (use `if` + `return`), no long `.filter().map()` chains (use `for...of`).
-10. **Indentation and quotes:** in the savora repo Prettier decides (2 spaces, single quotes, trailing commas, 100 columns), so run `pnpm format`. The 4-space, double-quote style in the examples is ET365's. Keep the vertical habits (blank lines, one idea per line) either way.
+10. **Indentation and quotes:** in the savora repo Prettier decides (2 spaces, single quotes, trailing commas, 80 columns), so run `pnpm format`. The 4-space, double-quote style in the examples is ET365's. Keep the vertical habits (blank lines, one idea per line) either way.
 11. **When you edit an existing file**, format only the code you add or change.
 
 ## 8. Final check (keep it short)

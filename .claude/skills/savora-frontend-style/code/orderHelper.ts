@@ -1,4 +1,10 @@
-import { IOrder, IOrderForm, IOrderLine, ORDER_STATUS_LABELS, TOrderStatus } from './OrderType';
+import {
+  IOrder,
+  IOrderForm,
+  IOrderLine,
+  ORDER_STATUS_LABELS,
+  TOrderStatus,
+} from './OrderType';
 
 export interface IValidationResult {
   isValid: boolean;
@@ -42,7 +48,10 @@ const calculateLineTotal = (line: IOrderLine): number => {
   return line.unitPrice * line.quantity * discountMultiplier;
 };
 
-export const calculateOrderTotal = (order: IOrder, taxPercent: number): number => {
+export const calculateOrderTotal = (
+  order: IOrder,
+  taxPercent: number,
+): number => {
   if (!order.lines.length) return 0;
 
   let subtotal = 0;
@@ -55,7 +64,10 @@ export const calculateOrderTotal = (order: IOrder, taxPercent: number): number =
   return Math.round(subtotal * (1 + taxPercent / 100) * 100) / 100;
 };
 
-export const getOrdersWithStatus = (orders: IOrder[], status: TOrderStatus | 'all'): IOrder[] => {
+export const getOrdersWithStatus = (
+  orders: IOrder[],
+  status: TOrderStatus | 'all',
+): IOrder[] => {
   if (status === 'all') return orders;
 
   return orders.filter((order) => order.status === status);

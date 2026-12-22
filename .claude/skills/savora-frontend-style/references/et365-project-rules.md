@@ -84,10 +84,16 @@ export const getOperatorLabel = (operator: TConditionOperator): string => {
 - **A value produced by a hook** (`settings` from `useAppSelector`, the `Sweet` function from `SweetAlerts`) can be passed to a Helper as a parameter, because the Helper can't call the hook itself.
 - Date format:
   ```ts
-  const settings: any = useAppSelector((state: any) => state?.ETSettingsValue?.Settings);
-  const hcmFormat: any = useAppSelector((state: any) => state.HCMSettingsSlice?.settingdateformat);
+  const settings: any = useAppSelector(
+    (state: any) => state?.ETSettingsValue?.Settings,
+  );
+  const hcmFormat: any = useAppSelector(
+    (state: any) => state.HCMSettingsSlice?.settingdateformat,
+  );
   const dateFormatType = settings?.DateFormat?.toUpperCase() || 'MM/DD/YYYY';
-  const displayDateFormat = isHRMS ? hcmFormat || dateFormatType : dateFormatType;
+  const displayDateFormat = isHRMS
+    ? hcmFormat || dateFormatType
+    : dateFormatType;
   ```
   Store and pass dates as `"MM/DD/YYYY"` strings, and format them for display only.
 
@@ -202,7 +208,10 @@ Never use hex, rgb or named colours. Use these variables, which `setThemeVariabl
 ```ts
 const { SweetAlert: Sweet, SweetPrompt } = SweetAlerts('#FeatureAlert');
 
-Sweet('error', strings?.PleaseFillRequiredFields || 'Please fill all required fields.');
+Sweet(
+  'error',
+  strings?.PleaseFillRequiredFields || 'Please fill all required fields.',
+);
 
 const result = await SweetPrompt(
   'warning',

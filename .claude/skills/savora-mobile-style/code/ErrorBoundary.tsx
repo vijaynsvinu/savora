@@ -14,7 +14,10 @@ interface IErrorBoundaryState {
   hasError: boolean;
 }
 
-class ErrorBoundary extends React.Component<IErrorBoundaryProps, IErrorBoundaryState> {
+class ErrorBoundary extends React.Component<
+  IErrorBoundaryProps,
+  IErrorBoundaryState
+> {
   state: IErrorBoundaryState = { hasError: false };
 
   static getDerivedStateFromError(): IErrorBoundaryState {
@@ -34,7 +37,14 @@ class ErrorBoundary extends React.Component<IErrorBoundaryProps, IErrorBoundaryS
 
     // Plain styles here on purpose: the theme itself may be what crashed
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 24,
+        }}
+      >
         <Text>Something went wrong.</Text>
         <Pressable onPress={this.handleTryAgain}>
           <Text>Try again</Text>

@@ -63,12 +63,21 @@ Used in the chat project for write-heavy data (messages). The API doesn't write 
 ```ts
 // utils/redis.ts
 export const enqueueJob = async (type: string, data: object): Promise<void> => {
-  await redis.xAdd('chat-stream', '*', { message: JSON.stringify({ type, Data: data }) });
+  await redis.xAdd('chat-stream', '*', {
+    message: JSON.stringify({ type, Data: data }),
+  });
 };
 
 // MessageRepo.ts
-export const enqueueMessage = async (conversationId: string, body: TMessageBody) => {
-  const message = { message_id: uuidv4(), conversation_id: conversationId, ...body };
+export const enqueueMessage = async (
+  conversationId: string,
+  body: TMessageBody,
+) => {
+  const message = {
+    message_id: uuidv4(),
+    conversation_id: conversationId,
+    ...body,
+  };
 
   await enqueueJob('SaveMessage', message);
 

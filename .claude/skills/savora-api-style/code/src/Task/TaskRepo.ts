@@ -32,7 +32,11 @@ export const findTaskById = async (taskId: string) => {
   });
 };
 
-export const findTasksByOwnerId = async (ownerId: string, limit: number, cursor?: string) => {
+export const findTasksByOwnerId = async (
+  ownerId: string,
+  limit: number,
+  cursor?: string,
+) => {
   return prisma.task.findMany({
     where: { owner_id: ownerId },
     select: TASK_SELECT,

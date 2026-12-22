@@ -17,7 +17,10 @@ const calculateLineTotal = (line: IOrderLine): number => {
   return line.unitPrice * line.quantity * discountMultiplier;
 };
 
-export const calculateOrderTotal = (order: IOrder, taxPercent: number): number => {
+export const calculateOrderTotal = (
+  order: IOrder,
+  taxPercent: number,
+): number => {
   if (!order.lines.length) return 0;
 
   let subtotal = 0;
@@ -148,7 +151,11 @@ const useOrders = () => {
 - Nested state is updated immutably:
 
 ```ts
-const handleLineChange = (lineIndex: number, key: keyof IOrderLine, value: string | number) => {
+const handleLineChange = (
+  lineIndex: number,
+  key: keyof IOrderLine,
+  value: string | number,
+) => {
   setOrderForm((previous) => ({
     ...previous,
     lines: previous.lines.map((line, index) =>
@@ -181,14 +188,19 @@ See [../code/OrderList.tsx](../code/OrderList.tsx).
 ### Before: compact (hard to scan)
 
 ```ts
-export const expandOrderForEdit = (order: IOrder, products?: IProduct[]): IOrder => {
+export const expandOrderForEdit = (
+  order: IOrder,
+  products?: IProduct[],
+): IOrder => {
   if (order.isLocked) return order;
   const saved: Record<string, IOrderLine> = {};
   for (const line of order.lines) {
     saved[line.productId] = line;
   }
   const productList = products || [];
-  const expanded = productList.map((product) => saved[product.id] || createEmptyLine(product));
+  const expanded = productList.map(
+    (product) => saved[product.id] || createEmptyLine(product),
+  );
   return { ...order, lines: expanded };
 };
 ```
@@ -197,7 +209,10 @@ export const expandOrderForEdit = (order: IOrder, products?: IProduct[]): IOrder
 
 ```ts
 // Saved orders only hold the products that were ordered, so edit mode adds the others back
-export const expandOrderForEdit = (order: IOrder, products?: IProduct[]): IOrder => {
+export const expandOrderForEdit = (
+  order: IOrder,
+  products?: IProduct[],
+): IOrder => {
   if (order.isLocked) return order;
 
   const savedLines: Record<string, IOrderLine> = {};

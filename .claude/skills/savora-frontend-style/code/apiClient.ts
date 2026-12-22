@@ -19,7 +19,10 @@ interface IRequestOptions {
   signal?: AbortSignal;
 }
 
-const buildUrl = (path: string, params?: Record<string, string | number | undefined>): string => {
+const buildUrl = (
+  path: string,
+  params?: Record<string, string | number | undefined>,
+): string => {
   const url = new URL(path, BASE_URL);
 
   for (const [key, value] of Object.entries(params || {})) {
@@ -64,17 +67,22 @@ const request = async (
       window.location.assign('/signin');
     }
 
-    throw new ApiError(body?.message || 'Something went wrong. Please try again.', response.status);
+    throw new ApiError(
+      body?.message || 'Something went wrong. Please try again.',
+      response.status,
+    );
   }
 
   return { data: body?.data };
 };
 
 export const apiClient = {
-  get: (path: string, options?: IRequestOptions) => request('GET', path, options),
+  get: (path: string, options?: IRequestOptions) =>
+    request('GET', path, options),
   post: (path: string, body?: any, options?: IRequestOptions) =>
     request('POST', path, { ...options, body }),
   patch: (path: string, body?: any, options?: IRequestOptions) =>
     request('PATCH', path, { ...options, body }),
-  delete: (path: string, options?: IRequestOptions) => request('DELETE', path, options),
+  delete: (path: string, options?: IRequestOptions) =>
+    request('DELETE', path, options),
 };

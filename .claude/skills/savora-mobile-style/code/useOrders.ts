@@ -11,7 +11,9 @@ import { IOrder, TOrderStatus } from './OrderType';
 const useOrders = () => {
   const [orders, setOrders] = React.useState<IOrder[]>([]);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
-  const [selectedStatus, setSelectedStatus] = React.useState<TOrderStatus | 'all'>('all');
+  const [selectedStatus, setSelectedStatus] = React.useState<
+    TOrderStatus | 'all'
+  >('all');
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = React.useState<boolean>(false);
   const [isLoadingMore, setIsLoadingMore] = React.useState<boolean>(false);
@@ -87,7 +89,9 @@ const useOrders = () => {
           try {
             await deleteOrder(orderId);
 
-            setOrders((previous) => previous.filter((order) => order.id !== orderId));
+            setOrders((previous) =>
+              previous.filter((order) => order.id !== orderId),
+            );
           } catch (error: any) {
             Alert.alert("Couldn't delete the order", error.message);
           }

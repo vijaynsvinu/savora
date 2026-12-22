@@ -13,7 +13,10 @@ interface IErrorBoundaryState {
   hasError: boolean;
 }
 
-class ErrorBoundary extends React.Component<IErrorBoundaryProps, IErrorBoundaryState> {
+class ErrorBoundary extends React.Component<
+  IErrorBoundaryProps,
+  IErrorBoundaryState
+> {
   state: IErrorBoundaryState = { hasError: false };
 
   static getDerivedStateFromError(): IErrorBoundaryState {
