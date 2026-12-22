@@ -2,6 +2,10 @@
 // Models are added from the data model in docs/feature-plan.md, following its rules:
 // UUID ids, createdAt/updatedAt/deletedAt on every table, branchId on branch data,
 // money in paise, quantities in thousandths, tax rates in basis points.
+//
+// Not every table follows the rules to the letter. Event and SyncOutbox are
+// append-only logs ordered by a number that always goes up, so that number is the
+// id. See "Enum-like columns and ids in SQLite" in docs/decisions.md.
 
 generator client {
   provider = "prisma-client"
@@ -10,4 +14,232 @@ generator client {
 
 datasource db {
   provider = "sqlite"
+}
+
+// ---------------------------------------------------------------------------
+// Enum-like columns. The values must match the lists in packages/shared
+// (a test checks this). SQLite stores them as text.
+// ---------------------------------------------------------------------------
+
+enum DeviceStatus {
+  pending
+  approved
+  blocked
+}
+
+enum NotificationKind {
+  kitchen
+  stock
+  system
+  staff
+}
+
+enum NumberSeries {
+  bill
+  kot
+  token
+}
+
+enum SyncOperation {
+  create
+  update
+  delete
+}
+
+// ---------------------------------------------------------------------------
+// Core
+// ---------------------------------------------------------------------------
+
+model Business {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  name     String
+  gstin    String?
+  logo     String?
+  branches Branch[]
+}
+
+model Branch {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+  name       String
+  code       String
+  address    String?
+  gstin      String?
+  fssaiNo    String?
+  isMain     Boolean  @default(false)
+
+  stations        Station[]
+  settings        Setting[]
+  events          Event[]
+  auditLogs       AuditLog[]
+  numberSequences NumberSequence[]
+  devices         Device[]
+  notifications   Notification[]
+
+  @@unique([businessId, code])
+}
+
+model TaxRate {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  name   String
+  rateBp Int // 5% = 500
+}
+
+model Station {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  branchId        String
+  branch          Branch  @relation(fields: [branchId], references: [id])
+  name            String
+  // Printers arrive in Phase 3. These two become links to the Printer table then.
+  printerId       String?
+  backupPrinterId String?
+
+  @@index([branchId])
+}
+
+model Setting {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  // No branch means the business default.
+  branchId String?
+  branch   Branch? @relation(fields: [branchId], references: [id])
+  key      String
+  value    String // JSON text
+
+  // SQLite treats two nulls as different, so the service must keep one
+  // business-default row per key itself.
+  @@unique([branchId, key])
+}
+
+// ---------------------------------------------------------------------------
+// Live events, sync and audit
+// ---------------------------------------------------------------------------
+
+// Append-only. `seq` is the id because SQLite only counts up on the primary key.
+model Event {
+  seq       Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+
+  branchId String
+  branch   Branch  @relation(fields: [branchId], references: [id])
+  type     String // like kot.created
+  entity   String
+  entityId String
+  payload  String // JSON text
+  deviceId String?
+  device   Device? @relation(fields: [deviceId], references: [id])
+  // Staff arrive in 1.4. This becomes a link then.
+  userId   String?
+
+  @@index([branchId, seq])
+}
+
+// Append-only. Rows written in each change's transaction for the later branch sync.
+model SyncOutbox {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+
+  tableName String
+  rowId     String
+  operation SyncOperation
+  syncedAt  DateTime?
+
+  @@index([syncedAt])
+}
+
+model AuditLog {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  branchId String
+  branch   Branch  @relation(fields: [branchId], references: [id])
+  entity   String
+  entityId String
+  action   String
+  userId   String?
+  reason   String?
+  before   String? // JSON text
+  after    String? // JSON text
+
+  @@index([entity, entityId])
+  @@index([branchId, createdAt])
+}
+
+model NumberSequence {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  branchId   String
+  branch     Branch       @relation(fields: [branchId], references: [id])
+  series     NumberSeries
+  // The financial year (2026-27) or the day (2026-12-22), or empty when it never restarts.
+  periodKey  String       @default("")
+  lastNumber Int          @default(0)
+
+  @@unique([branchId, series, periodKey])
+}
+
+// ---------------------------------------------------------------------------
+// Devices and notifications
+// ---------------------------------------------------------------------------
+
+model Device {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  branchId   String
+  branch     Branch       @relation(fields: [branchId], references: [id])
+  name       String
+  platform   String
+  tokenHash  String?
+  status     DeviceStatus @default(pending)
+  lastSeenAt DateTime?
+  events     Event[]
+
+  @@index([branchId, status])
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  branchId String
+  branch   Branch           @relation(fields: [branchId], references: [id])
+  // No staff means everyone with the right role. Staff arrive in 1.4.
+  staffId  String?
+  kind     NotificationKind
+  title    String
+  body     String
+  link     String?
+  readAt   DateTime?
+
+  @@index([branchId, staffId, readAt])
 }
