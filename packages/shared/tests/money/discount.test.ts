@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { calculateDiscountPaise } from './discount';
+import { calculateDiscountPaise } from '../../src/money/discount';
 
 describe('calculateDiscountPaise', () => {
   it('takes a percentage in basis points', () => {

@@ -6,7 +6,7 @@ import {
   divideAndRound,
   formatMoney,
   parseRupeesToPaise,
-} from './money';
+} from '../../src/money/money';
 
 describe('divideAndRound', () => {
   it('rounds halves away from zero', () => {

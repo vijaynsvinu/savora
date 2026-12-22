@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatQuantity, parseQuantityToThousandths } from './quantity';
+import {
+  formatQuantity,
+  parseQuantityToThousandths,
+} from '../../src/money/quantity';
 
 describe('parseQuantityToThousandths', () => {
   it('reads up to three decimals', () => {

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { calculateBillTotals, type IBillLineInput } from './billTotals';
+import {
+  calculateBillTotals,
+  type IBillLineInput,
+} from '../../src/money/billTotals';
 
 const masalaDosa = (quantity: number): IBillLineInput => ({
   unitPricePaise: 9000,

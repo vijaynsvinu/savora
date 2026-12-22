@@ -4,7 +4,7 @@ import {
   calculateGst,
   calculateGstForExclusiveAmount,
   calculateGstForInclusiveAmount,
-} from './tax';
+} from '../../src/money/tax';
 
 describe('calculateGstForExclusiveAmount', () => {
   it('adds half the rate as CGST and half as SGST', () => {
