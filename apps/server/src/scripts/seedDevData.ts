@@ -1,7 +1,7 @@
 import { PERMISSIONS, type TPermission } from '@savora/shared';
 
 import type { TDb } from '../lib/db';
-import { hashSecret } from '../lib/passwords';
+import { hashSecret, verifySecret } from '../lib/passwords';
 
 /**
  * SAMPLE DATA FOR TRYING THE APP BY HAND. Not for a real restaurant.
@@ -107,9 +107,11 @@ export class SeedRefusedError extends Error {
 }
 
 /**
- * Refuses when any business, branch, role or person is not one of the sample
- * ones (soft-deleted rows count too). Only an empty database, or one that
- * holds nothing but the sample data, may be seeded.
+ * Refuses when the database holds anything that is not the untouched sample:
+ * another business, branch, role, person, sign-in account or device, or a
+ * sample PIN or password that was changed (soft-deleted rows count too). Only an
+ * empty database, or one that holds just the sample data as seeded, may be
+ * seeded. Add a check here whenever a module adds a table with real data.
  */
 async function assertOnlySampleData(db: TDb): Promise<void> {
   const notSample = (ids: string[]) => ({ id: { notIn: ids } });
@@ -141,13 +143,58 @@ async function assertOnlySampleData(db: TDb): Promise<void> {
         ]),
       }),
     ],
+    [
+      'sign-in account',
+      await db.userAccount.count({
+        where: {
+          NOT: {
+            staffId: SAMPLE.owner.staffId,
+            username: SAMPLE.owner.username,
+          },
+        },
+      }),
+    ],
+    ['device', await db.device.count()],
   ] as const;
 
   for (const [name, count] of checks) {
     if (count > 0) found.push(`${count} ${name}`);
   }
 
+  found.push(...(await changedSampleLogins(db)));
+
   if (found.length > 0) throw new SeedRefusedError(found.join(', '));
+}
+
+/**
+ * A sample person whose PIN, or the owner whose password, is no longer the
+ * sample one has been taken into real use. Seeding again would put the known
+ * sample login back, so that counts as real data too.
+ */
+async function changedSampleLogins(db: TDb): Promise<string[]> {
+  const changed: string[] = [];
+  const people = [SAMPLE.owner, SAMPLE.cashier, SAMPLE.cook];
+
+  for (const person of people) {
+    const staff = await db.staff.findUnique({ where: { id: person.staffId } });
+
+    if (staff && !(await verifySecret(person.pin, staff.pinHash ?? ''))) {
+      changed.push('a sample PIN that was changed');
+    }
+  }
+
+  const account = await db.userAccount.findUnique({
+    where: { staffId: SAMPLE.owner.staffId },
+  });
+
+  if (
+    account &&
+    !(await verifySecret(SAMPLE.owner.password, account.passwordHash))
+  ) {
+    changed.push('a sample password that was changed');
+  }
+
+  return changed;
 }
 
 /**

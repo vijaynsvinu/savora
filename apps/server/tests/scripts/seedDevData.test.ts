@@ -1,5 +1,13 @@
 import { PERMISSIONS } from '@savora/shared';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
 
 import {
   signInWithPassword,
@@ -10,6 +18,7 @@ import {
   SeedRefusedError,
   seedDevData,
 } from '../../src/scripts/seedDevData';
+import { hashSecret } from '../../src/lib/passwords';
 import { testEnv } from '../helpers/testApp';
 import { createTestDb, type ITestDb } from '../helpers/testDb';
 
@@ -81,11 +90,11 @@ describe('seedDevData', () => {
 describe('seedDevData on a database with real data', () => {
   let realDb: ITestDb;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     realDb = await createTestDb();
   });
 
-  afterAll(async () => {
+  afterEach(async () => {
     await realDb.cleanup();
   });
 
@@ -101,19 +110,66 @@ describe('seedDevData on a database with real data', () => {
     expect(await realDb.db.staff.count()).toBe(0);
   });
 
-  it('also refuses when only a real person was added next to the sample', async () => {
-    // testDb already holds the sample data; add one person who is not sample
-    await testDb.db.staff.create({
+  it('refuses when a real person was added next to the sample', async () => {
+    await seedDevData(realDb.db);
+    await realDb.db.staff.create({
       data: {
         id: crypto.randomUUID(),
         branchId: SAMPLE.branchId,
         roleId: SAMPLE.cashier.roleId,
         name: 'Real Person',
         staffCode: 'REAL1',
-        pinHash: 'x',
       },
     });
 
-    await expect(seedDevData(testDb.db)).rejects.toThrow(/1 staff/);
+    await expect(seedDevData(realDb.db)).rejects.toThrow(/1 staff/);
+  });
+
+  it('refuses when the sample owner password was changed, and keeps the new one', async () => {
+    await seedDevData(realDb.db);
+    const newHash = await hashSecret('a-real-owner-password');
+    await realDb.db.userAccount.update({
+      where: { staffId: SAMPLE.owner.staffId },
+      data: { passwordHash: newHash },
+    });
+
+    await expect(seedDevData(realDb.db)).rejects.toThrow(/password.*changed/);
+
+    const account = await realDb.db.userAccount.findUnique({
+      where: { staffId: SAMPLE.owner.staffId },
+    });
+
+    expect(account?.passwordHash).toBe(newHash);
+  });
+
+  it('refuses when a sample PIN was changed, and keeps the new one', async () => {
+    await seedDevData(realDb.db);
+    const newHash = await hashSecret('9999');
+    await realDb.db.staff.update({
+      where: { id: SAMPLE.cashier.staffId },
+      data: { pinHash: newHash },
+    });
+
+    await expect(seedDevData(realDb.db)).rejects.toThrow(/PIN.*changed/);
+
+    const staff = await realDb.db.staff.findUnique({
+      where: { id: SAMPLE.cashier.staffId },
+    });
+
+    expect(staff?.pinHash).toBe(newHash);
+  });
+
+  it('refuses when another sign-in account exists', async () => {
+    await seedDevData(realDb.db);
+    await realDb.db.userAccount.create({
+      data: {
+        id: crypto.randomUUID(),
+        staffId: SAMPLE.cashier.staffId,
+        username: 'asha',
+        passwordHash: await hashSecret('another-password'),
+      },
+    });
+
+    await expect(seedDevData(realDb.db)).rejects.toThrow(/1 sign-in account/);
   });
 });

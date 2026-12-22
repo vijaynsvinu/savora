@@ -17,17 +17,15 @@ const db = await createDb(env.DATABASE_URL);
 try {
   await seedDevData(db);
 } catch (error) {
+  if (!(error instanceof SeedRefusedError)) throw error;
+
+  console.error(error.message);
+  process.exitCode = 1;
+} finally {
   await db.$disconnect();
-
-  if (error instanceof SeedRefusedError) {
-    console.error(error.message);
-    process.exit(1);
-  }
-
-  throw error;
 }
 
-await db.$disconnect();
+if (process.exitCode === 1) process.exit();
 
 console.info(`Sample data is ready in ${env.DATABASE_URL}
 
