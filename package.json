@@ -13,7 +13,7 @@
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "check": "turbo run lint typecheck build",
+    "check": "turbo run lint typecheck build test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:generate": "pnpm --filter @savora/server db:generate",
@@ -21,7 +21,8 @@
     "docker:build": "docker build -f docker/Dockerfile -t savora:local .",
     "docker:up": "docker compose -f docker/docker-compose.yml up -d",
     "clean": "turbo run clean && rm -rf node_modules .turbo",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test": "turbo run test"
   },
   "devDependencies": {
     "@savora/config": "workspace:*",

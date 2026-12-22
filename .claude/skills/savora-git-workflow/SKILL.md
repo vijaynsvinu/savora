@@ -69,7 +69,7 @@ If you are already on `main` or `develop` with uncommitted edits, **stop**. Move
 
 ```bash
 pnpm format          # Prettier
-pnpm check           # lint + typecheck + build, same as CI
+pnpm check           # lint + typecheck + build + test, same as CI
 git fetch origin
 git merge origin/develop     # bring the parent in (merge, not rebase, so nothing needs a force push)
 pnpm check                   # again if the merge brought changes

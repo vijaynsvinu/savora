@@ -35,6 +35,6 @@
 ## Checks
 
 - [ ] `pnpm format` run
-- [ ] `pnpm check` passes (lint, typecheck, build)
+- [ ] `pnpm check` passes (lint, typecheck, build, test)
 - [ ] Money in paise, quantities in thousandths, tax in basis points, times in UTC
 - [ ] No secrets, `.env` or generated files committed
