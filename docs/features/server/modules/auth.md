@@ -89,7 +89,7 @@ You can skip retesting these (28 tests, in `apps/server/tests/modules/auth.test.
 
 ## Good to know, and not built yet
 
-- **A person's permissions are fixed into the token.** If you change a role, the person sees it at their next sign-in (up to 12 hours). Cutting off a lost phone at once comes with device blocking in item 1.5.
+- **A person's permissions are read from the database on every request.** If you change a role, remove a permission or move a person to another role, it works on their next request, not at their next sign-in (decision 43).
 - **The list of staff names for the PIN pad** is not built. It must only work on an approved device, so it comes in 1.5. Until then PIN sign-in needs the staff id.
 - **No screens yet.** This is the server only. The sign-in screens come with the web and phone apps.
 - **No way to add staff yet** except `pnpm db:seed`. Staff screens come later.

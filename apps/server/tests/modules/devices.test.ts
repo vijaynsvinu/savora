@@ -463,6 +463,19 @@ describe('approving and blocking', () => {
     expect(pad.status).toBe(200);
   });
 
+  it('connects the device again when it is renamed, so the list of who is connected shows the new name', async () => {
+    const joined = await joinNewDevice();
+    const spy = vi.spyOn(realtime, 'disconnectDevice');
+
+    await call('PUT', `/devices/${joined.deviceId}`, {
+      token: ownerToken,
+      body: { name: 'Back counter', kind: 'captain' },
+    });
+
+    expect(spy).toHaveBeenCalledWith(joined.deviceId);
+    spy.mockRestore();
+  });
+
   it('renames a device and changes its kind', async () => {
     const joined = await joinNewDevice();
     const updated = await json<IDevice>(

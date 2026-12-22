@@ -1,6 +1,7 @@
 import {
   PAIRING_CODE_MINUTES,
   clientKindSchema,
+  deviceLifecycle,
   type IDevice,
   type IJoinDeviceResponse,
   type IPairingCode,
@@ -8,7 +9,6 @@ import {
   type TJoinDeviceBody,
   type TUpdateDeviceBody,
 } from '@savora/shared';
-import { deviceLifecycle } from '@savora/shared';
 
 import { AppError } from '../../lib/AppError';
 import { writeAuditLog } from '../../lib/audit';
@@ -360,9 +360,11 @@ export async function updateDevice(
     await audit(tx, row, 'device.update', actor.staffId, toDevice(before));
     await announce(tx, row, actor.staffId);
 
-    // A different kind means different live updates, so it connects again with the new kind
-    if (before.kind !== row.kind)
+    // A new kind means different live updates, and a new name shows in the list of who is connected.
+    // Both are read when a screen connects, so it connects again.
+    if (before.kind !== row.kind || before.name !== row.name) {
       afterCommit(tx, () => disconnectDevice(deviceId));
+    }
 
     return toDevice(row);
   });

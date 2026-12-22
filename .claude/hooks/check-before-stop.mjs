@@ -32,14 +32,22 @@ const status = run('git', ['status', '--porcelain', '-z']);
 
 if (status.status !== 0) process.exit(0);
 
-const changedCode = status.stdout
-  .split('\0')
-  .map((entry) => entry.slice(3))
-  .filter(
-    (path) =>
-      /\.(ts|tsx|js|mjs|cjs|json|prisma)$/.test(path) &&
-      !path.startsWith('docs/'),
-  );
+// With -z a rename or copy (`R  new`) is followed by one more entry holding only the old path
+const entries = status.stdout.split('\0');
+const paths = [];
+
+for (let i = 0; i < entries.length; i += 1) {
+  const entry = entries[i];
+
+  paths.push(entry.slice(3));
+  if (/^[RC]/.test(entry)) i += 1;
+}
+
+const changedCode = paths.filter(
+  (path) =>
+    /\.(ts|tsx|js|mjs|cjs|json|prisma)$/.test(path) &&
+    !path.startsWith('docs/'),
+);
 
 if (changedCode.length === 0) process.exit(0);
 

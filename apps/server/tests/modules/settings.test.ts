@@ -125,6 +125,24 @@ describe('reading settings', () => {
 });
 
 describe('saving a setting', () => {
+  it('stops a person at once when settings.manage is taken from their role', async () => {
+    const manager = await createStaff(testDb.db, {
+      branchId,
+      permissions: ['settings.manage'],
+      account: { username: 'mgr', password: 'mgr-password-1' },
+    });
+    const token = await signIn('mgr', 'mgr-password-1');
+
+    expect((await save('discount.limits', {}, 0, token)).status).toBe(200);
+
+    await testDb.db.rolePermission.deleteMany({
+      where: { roleId: manager.roleId, permission: 'settings.manage' },
+    });
+
+    // Same token, one request later
+    expect((await save('discount.limits', {}, 1, token)).status).toBe(403);
+  });
+
   it('saves with version 0, counts up, and shows the saved value', async () => {
     const taxSetup = { ...DEFAULT_TAX_SETUP, priceMode: 'inclusive' };
 
