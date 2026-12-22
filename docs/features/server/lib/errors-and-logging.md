@@ -62,6 +62,8 @@ On Linux (the restaurant's mini PC) you also see `Shutting down...`. On Windows,
 
 ## Good to know
 
+- **The server never translates.** It sends a stable `code` and, for the numbers inside a sentence, `details` (like `{ minutes: 5 }`). A screen calls `translateApiError(language, body)` from `@savora/shared`, which finds the text for `errors.<code>` in the person's language and fills the numbers in. The English `message` is only for logs and developers.
+
 - Error **messages** are in English. The `code` is what screens translate (`errors.<code>` in `packages/shared`).
 - Shutdown waits up to 10 seconds for running requests to finish. After that it exits anyway.
 

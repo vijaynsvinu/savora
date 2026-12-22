@@ -36,6 +36,12 @@ export function getBusinessDate(
 
 /** The Indian financial year (April to March) of a business date, like `2026-27`. */
 export function getFinancialYear(businessDate: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(businessDate)) {
+    throw new Error(
+      `A business date looks like 2026-12-22, not "${businessDate}".`,
+    );
+  }
+
   const year = Number(businessDate.slice(0, 4));
   const month = Number(businessDate.slice(5, 7));
   const startYear = month >= 4 ? year : year - 1;
