@@ -9,7 +9,7 @@ Each spec says what the feature must do, with two diagrams, so that:
 - **Vijay can check a feature without reading code:** open its spec, look at
   the two diagrams, and compare with what the pull request does.
 
-Specs are not the same as the guides in `docs/features/` (pull request #13):
+Specs are not the same as the guides in [`docs/features/`](../features/README.md):
 a spec says **what to build**, before it is built; a guide says **how to try
 it**, after it is built.
 
