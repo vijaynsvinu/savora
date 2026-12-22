@@ -8,6 +8,7 @@ import type { RequestHandler } from 'express';
 import { AppError } from './AppError';
 import type { TDb } from './db';
 import { hashDeviceSecret } from './deviceSecret';
+import { logger } from './logger';
 import type { ISocketIdentity, TSocketAuthenticator } from './realtime';
 
 declare global {
@@ -50,10 +51,12 @@ export async function findDeviceBySecret(
     !device.lastSeenAt ||
     now.getTime() - device.lastSeenAt.getTime() > LAST_SEEN_EVERY_MS
   ) {
-    await db.device.updateMany({
-      where: { id: device.id },
-      data: { lastSeenAt: now },
-    });
+    // Only a note for the Devices list: a busy database must not turn a good request into an error
+    await db.device
+      .updateMany({ where: { id: device.id }, data: { lastSeenAt: now } })
+      .catch((error: unknown) => {
+        logger.error('Could not save when a device was last seen.', error);
+      });
   }
 
   return {

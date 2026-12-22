@@ -11,7 +11,10 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import * as realtime from '../../src/lib/realtime';
-import { requestJoin } from '../../src/modules/devices/devices.service';
+import {
+  getLocalOrigin,
+  requestJoin,
+} from '../../src/modules/devices/devices.service';
 import { createBranch, createDevice, createStaff } from '../helpers/seed';
 import {
   createTestApp,
@@ -150,6 +153,32 @@ describe('making a pairing code', () => {
     expect(payload.tunnelUrl).toBe('https://savora.example.com');
 
     await testDb.db.setting.deleteMany({ where: { branchId } });
+  });
+});
+
+describe('the local address in the QR', () => {
+  it('keeps an address inside the restaurant and leaves out a public name', () => {
+    expect(getLocalOrigin('http://192.168.1.10:3000')).toBe(
+      'http://192.168.1.10:3000',
+    );
+    expect(getLocalOrigin('http://10.0.0.5')).toBe('http://10.0.0.5');
+    expect(getLocalOrigin('http://172.20.1.1:3000')).toBe(
+      'http://172.20.1.1:3000',
+    );
+    expect(getLocalOrigin('http://localhost:3000')).toBe(
+      'http://localhost:3000',
+    );
+    expect(getLocalOrigin('http://savora-pc:3000')).toBe(
+      'http://savora-pc:3000',
+    );
+    expect(getLocalOrigin('http://savora-pc.local')).toBe(
+      'http://savora-pc.local',
+    );
+    // Through the tunnel, or a made-up outside address
+    expect(getLocalOrigin('https://savora.example.com')).toBeNull();
+    expect(getLocalOrigin('http://8.8.8.8')).toBeNull();
+    expect(getLocalOrigin('http://172.32.0.1')).toBeNull();
+    expect(getLocalOrigin('nonsense')).toBeNull();
   });
 });
 
@@ -401,18 +430,22 @@ describe('approving and blocking', () => {
     spy.mockRestore();
   });
 
-  it('declines a waiting device by blocking it, and a blocked one cannot be approved', async () => {
+  it('declines a waiting device by blocking it, and a blocked device found again can be approved', async () => {
     const joined = await joinNewDevice();
 
     await call('POST', `/devices/${joined.deviceId}/block`, {
       token: ownerToken,
     });
 
-    const approve = await call('POST', `/devices/${joined.deviceId}/approve`, {
-      token: ownerToken,
-    });
+    const approve = await json<IDevice>(
+      await call('POST', `/devices/${joined.deviceId}/approve`, {
+        token: ownerToken,
+      }),
+    );
+    const pad = await call('GET', '/auth/pin-pad', { device: joined.secret });
 
-    expect(approve.status).toBe(409);
+    expect(approve.status).toBe('approved');
+    expect(pad.status).toBe(200);
   });
 
   it('renames a device and changes its kind', async () => {

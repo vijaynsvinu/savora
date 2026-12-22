@@ -8,6 +8,7 @@ import {
   type TJoinDeviceBody,
   type TUpdateDeviceBody,
 } from '@savora/shared';
+import { deviceLifecycle } from '@savora/shared';
 
 import { AppError } from '../../lib/AppError';
 import type { TDb } from '../../lib/db';
@@ -60,6 +61,24 @@ async function readAddressSetting(
   }
 }
 
+const LOCAL_HOST_PATTERN =
+  /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[^.]+|[^.]+\.local)$/i;
+
+/**
+ * The address the owner is using counts as the Wi-Fi address only when it looks like one (an address
+ * inside the restaurant, or a plain computer name). If the code is made through the tunnel, a public
+ * name is not the Wi-Fi address, so it is left out and the setting must say it.
+ */
+export function getLocalOrigin(origin: string): string | null {
+  try {
+    const { hostname } = new URL(origin);
+
+    return LOCAL_HOST_PATTERN.test(hostname) ? origin : null;
+  } catch {
+    return null;
+  }
+}
+
 interface IPairingCodeInput {
   staffId: string;
   branchId: string;
@@ -102,7 +121,7 @@ export async function makePairingCode(
   const payload: IPairingQrPayload = {
     localUrl:
       (await readAddressSetting(db, input.branchId, 'network.localUrl')) ??
-      input.requestOrigin,
+      getLocalOrigin(input.requestOrigin),
     tunnelUrl: await readAddressSetting(
       db,
       input.branchId,
@@ -241,7 +260,7 @@ interface IActor {
   branchId: string;
 }
 
-/** Only a waiting device can be approved. A blocked one stays blocked: pair it again with a new code. */
+/** A waiting device is approved, and a blocked one can be approved again (a phone that was found). */
 export async function approveDevice(
   db: TDb,
   actor: IActor,
@@ -250,8 +269,17 @@ export async function approveDevice(
   return runInTransaction(db, async (tx) => {
     const before = await findInBranch(tx, actor.branchId, deviceId);
 
+    if (!deviceLifecycle.canMove(before.status, 'approved')) {
+      throw new AppError(
+        409,
+        'request.conflict',
+        'This device is already approved.',
+      );
+    }
+
+    // Only if it still has the status we just read, so two owners acting together cannot clash
     const changed = await tx.device.updateMany({
-      where: { id: deviceId, status: 'pending' },
+      where: { id: deviceId, status: before.status },
       data: { status: 'approved' },
     });
 
@@ -259,7 +287,7 @@ export async function approveDevice(
       throw new AppError(
         409,
         'request.conflict',
-        'Only a device that is waiting can be approved.',
+        'The device was changed by someone else. Look again.',
       );
     }
 

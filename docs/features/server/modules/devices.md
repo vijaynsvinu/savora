@@ -20,17 +20,18 @@ Do the one-time steps in the [README](../../README.md#before-you-try-anything-on
 
 Open [docs/api/devices.http](../../../api/devices.http) and send the calls from top to bottom.
 
-| Step | Call                          | You should see                                                                 |
-| ---- | ----------------------------- | ------------------------------------------------------------------------------ |
-| 1    | Owner signs in with password  | **200**. No device is needed for this                                          |
-| 2    | Make a pairing code           | **201** with an 8 letter `code`, `expiresAt` 10 minutes ahead, and a `qr` text |
-| 3    | New phone joins with the code | **201** `{ deviceId, secret }`. Keep the secret: it is never shown again       |
-| 4    | `GET /devices/me`             | `"status": "pending"`                                                          |
-| 5    | `GET /auth/pin-pad` (waiting) | **403** `device.not_approved`                                                  |
-| 6    | Approve                       | `"status": "approved"`                                                         |
-| 7    | `GET /auth/pin-pad`           | **200**, the names: Asha, Owner, Ravi                                          |
-| 8    | Block                         | `"status": "blocked"`                                                          |
-| 9    | `GET /auth/pin-pad`           | **403** `device.not_approved` again, at once                                   |
+| Step | Call                                        | You should see                                                                 |
+| ---- | ------------------------------------------- | ------------------------------------------------------------------------------ |
+| 1    | Owner signs in with password                | **200**. No device is needed for this                                          |
+| 2    | Make a pairing code                         | **201** with an 8 letter `code`, `expiresAt` 10 minutes ahead, and a `qr` text |
+| 3    | New phone joins with the code               | **201** `{ deviceId, secret }`. Keep the secret: it is never shown again       |
+| 4    | `GET /devices/me`                           | `"status": "pending"`                                                          |
+| 5    | `GET /auth/pin-pad` (waiting)               | **403** `device.not_approved`                                                  |
+| 6    | Approve                                     | `"status": "approved"`                                                         |
+| 7    | `GET /auth/pin-pad`                         | **200**, the names: Asha, Owner, Ravi                                          |
+| 8    | Block                                       | `"status": "blocked"`                                                          |
+| 9    | `GET /auth/pin-pad`                         | **403** `device.not_approved` again, at once                                   |
+| 10   | Approve the same device again after a block | **200** `approved`: a phone that was found can be approved again               |
 
 Also try:
 
@@ -57,7 +58,7 @@ Also try:
 - a code works once, only 10 minutes, typed in any case, and only one of eight phones at the same moment gets in
 - a waiting or blocked device is refused on the PIN pad, PIN sign-in and live connection; an unknown secret is a plain 401
 - the secret is not stored or returned in plain form
-- approve only a waiting device, only in your branch; a blocked one stays blocked
+- approve a waiting device, or a blocked one that was found again; only in your branch; approving one that is already approved gives 409
 - a blocked device's sign-in token stops working at once; its live connections are cut (25 milliseconds in a real run)
 - the PIN pad lists only active people of the branch who have a PIN, and nothing secret
 - a made-inactive or removed person is cut off at once
@@ -67,7 +68,7 @@ Also try:
 ## Good to know, and not built yet
 
 - **No screens yet.** The Devices screen and the pairing screens come with the web and phone apps. Until then, use the request file.
-- **Addresses in the QR:** the local address is the one the owner is using. The tunnel address stays empty until the settings screen (item 1.7) can save `network.tunnelUrl`.
+- **Addresses in the QR:** the local address is the one the owner is using, only when it looks like a restaurant address (a number like `192.168.1.10`, `localhost` or a plain computer name). If the code is made through the tunnel, the QR leaves the local address empty instead of telling phones that the tunnel name is the Wi-Fi. The tunnel address stays empty until the settings screen (item 1.7) can save `network.tunnelUrl`.
 - **The main computer's own browser** is not approved by default. The owner signs in there with the password and pairs it like any other screen.
 - **People on shift first** on the PIN pad comes with attendance. For now nobody is marked on shift.
 - Waiting devices are not removed after a while. A cleanup comes later.
