@@ -61,10 +61,12 @@ model Business {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  name     String
-  gstin    String?
-  logo     String?
-  branches Branch[]
+  name        String
+  // What prints at the top of a bill, when it is not the same as the name.
+  nameOnBills String?
+  gstin       String?
+  logo        String?
+  branches    Branch[]
 }
 
 model Branch {
@@ -78,8 +80,15 @@ model Branch {
   name       String
   code       String
   address    String?
+  city       String?
+  state      String?
+  pinCode    String?
+  phone      String?
+  email      String?
   gstin      String?
   fssaiNo    String?
+  // For the payment QR on the bill.
+  upiId      String?
   isMain     Boolean  @default(false)
 
   stations        Station[]

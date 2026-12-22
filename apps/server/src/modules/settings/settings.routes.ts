@@ -5,7 +5,11 @@ import { z } from 'zod';
 import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
 import type { TDb } from '../../lib/db';
 import { requirePermission } from '../../lib/permissions';
-import { listSettings, saveSetting } from './settings.service';
+import {
+  getNumberingPreview,
+  listSettings,
+  saveSetting,
+} from './settings.service';
 
 const settingKeySchema = z.string().min(1).max(60);
 
@@ -29,6 +33,15 @@ export function createSettingsRouter(
       const body = saveSettingBodySchema.parse(req.body);
 
       res.json(await saveSetting(db, getSignedInStaff(req), key, body));
+    },
+  );
+
+  router.get(
+    '/numbering/preview',
+    requireStaff,
+    requirePermission('settings.manage'),
+    async (req, res) => {
+      res.json(await getNumberingPreview(db, getSignedInStaff(req).branchId));
     },
   );
 

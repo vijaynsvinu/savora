@@ -1,0 +1,57 @@
+@baseUrl = http://localhost:3000/api/v1
+# Needs the REST Client extension for VS Code. Click "Send Request" above a call.
+# Guide: docs/features/server/modules/business.md
+# Run `pnpm db:seed` and `pnpm dev` first. Send the calls from top to bottom.
+
+### 1. The owner signs in
+# @name owner
+POST {{baseUrl}}/auth/password
+Content-Type: application/json
+
+{ "username": "owner", "password": "owner-password-1" }
+
+### 2. Read the business, with this branch inside it
+GET {{baseUrl}}/business
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 3. Save the business
+PUT {{baseUrl}}/business
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "name": "Mane Nanna Hotel", "nameOnBills": "Mane Nanna", "gstin": "29ABCDE1234F1Z5" }
+
+### 4. REFUSED: a GSTIN that is not 15 characters
+# 400 validation.failed
+PUT {{baseUrl}}/business
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "name": "Mane Nanna Hotel", "nameOnBills": null, "gstin": "123" }
+
+### 5. Save this branch (use the branch id from call 2)
+PUT {{baseUrl}}/branches/00000000-0000-4000-8000-000000000002
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "name": "Main branch", "address": "12 Temple Road", "city": "Mysuru", "state": "Karnataka", "pinCode": "570001", "phone": "9876543210", "email": null, "fssaiNo": "12345678901234", "upiId": "manenanna@okicici" }
+
+### 6. Save the GST rates (the whole list)
+PUT {{baseUrl}}/tax-rates
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "rates": [ { "id": "0190a000-0000-7000-8000-000000000001", "name": "GST 5%", "rateBp": 500 }, { "id": "0190a000-0000-7000-8000-000000000002", "name": "GST 18%", "rateBp": 1800 } ] }
+
+### 7. REFUSED: a rate above 28%
+# 400 validation.failed
+PUT {{baseUrl}}/tax-rates
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "rates": [ { "id": "0190a000-0000-7000-8000-000000000001", "name": "GST 29%", "rateBp": 2900 } ] }
+
+### 8. The next bill and KOT numbers, without using one
+# 200 { nextBillNo: "26-27/00001", nextKotNo: "K-1" }
+GET {{baseUrl}}/numbering/preview
+Authorization: Bearer {{owner.response.body.$.token}}

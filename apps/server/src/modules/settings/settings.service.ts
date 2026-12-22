@@ -1,11 +1,16 @@
 import {
+  formatBillNumber,
+  formatKotNumber,
+  getBusinessDate,
   isSettingKey,
   SETTING_DEFINITIONS,
   SETTING_KEYS,
   type ISetting,
+  type INumberingPreview,
   type ISettingChangedPayload,
   type ISettings,
   type IStaffContext,
+  type TNumberingSetting,
   type TSaveSettingBody,
   type TSettingKey,
 } from '@savora/shared';
@@ -15,6 +20,7 @@ import { AppError } from '../../lib/AppError';
 import { writeAuditLog } from '../../lib/audit';
 import type { TDb } from '../../lib/db';
 import { saveAndEmitEvent } from '../../lib/events';
+import { getPeriodKey, peekNextNumber } from '../../lib/numbering';
 import { runInTransaction, type TTx } from '../../lib/transaction';
 
 interface ISettingRow {
@@ -204,4 +210,42 @@ function conflict(current: ISetting): AppError {
     'Someone else saved this setting. Check their change and try again.',
     current,
   );
+}
+
+/**
+ * The next bill and KOT numbers as the owner's numbering setting would write them, without using
+ * them. For the numbering screen. A KOT series that restarts each shift shows 1, because the next
+ * shift has not started.
+ */
+export async function getNumberingPreview(
+  db: TDb,
+  branchId: string,
+  now: Date = new Date(),
+): Promise<INumberingPreview> {
+  const settings = await listSettings(db, branchId);
+  // The value was checked against its schema when it was read
+  const numbering = settings.numbering.value as TNumberingSetting;
+
+  const billNumber = await peekNextNumber(db, {
+    branchId,
+    series: 'bill',
+    periodKey: getPeriodKey(numbering.bill.restart, now),
+  });
+  const kotNumber =
+    numbering.kot.restart === 'shift'
+      ? 1
+      : await peekNextNumber(db, {
+          branchId,
+          series: 'kot',
+          periodKey: getPeriodKey(numbering.kot.restart, now),
+        });
+
+  return {
+    nextBillNo: formatBillNumber(
+      numbering.bill,
+      getBusinessDate(now),
+      billNumber,
+    ),
+    nextKotNo: formatKotNumber(numbering.kot.prefix, kotNumber),
+  };
 }

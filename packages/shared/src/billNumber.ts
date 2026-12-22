@@ -83,3 +83,8 @@ export function isBillNumberFormatAllowed(format: IBillNumberFormat): boolean {
 
   return isAllowedText(build(format, '2099-12-31', 10 ** digits - 1));
 }
+
+/** `K-125`, or just `125` when the prefix is empty. A KOT number is short so the kitchen can call it out. */
+export function formatKotNumber(prefix: string, number: number): string {
+  return prefix === '' ? String(number) : `${prefix}-${number}`;
+}
