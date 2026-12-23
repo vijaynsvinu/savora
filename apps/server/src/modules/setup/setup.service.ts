@@ -362,28 +362,57 @@ export async function savePeopleStep(
       });
     }
 
-    // The list on the screen is the whole list: the earlier staff of this step are replaced
-    await tx.staff.updateMany({
-      where: {
-        branchId: branch.id,
-        deletedAt: null,
-        id: { not: ownerId },
-      },
-      data: { deletedAt: new Date() },
+    // The list on the screen is the whole list. A person who is still on it (same name, same
+    // role) stays the same person with the same id, so nothing that points at them breaks. The
+    // others are removed, and new people are added.
+    const existing = await tx.staff.findMany({
+      where: { branchId: branch.id, deletedAt: null, id: { not: ownerId } },
+      select: { id: true, name: true, roleId: true },
     });
+    const kept = new Set<string>();
 
     for (const [index, person] of body.staff.entries()) {
+      const roleId = roleIds.get(person.roleKey)!;
+      const same = existing.find(
+        (row) =>
+          !kept.has(row.id) &&
+          row.name === person.name &&
+          row.roleId === roleId,
+      );
+
+      if (same) {
+        kept.add(same.id);
+        await tx.staff.update({
+          where: { id: same.id },
+          data: {
+            pinHash: staffPins[index],
+            failedPinCount: 0,
+            pinLockedUntil: null,
+          },
+        });
+        continue;
+      }
+
       await tx.staff.create({
         data: {
           id: newId(),
           branchId: branch.id,
-          roleId: roleIds.get(person.roleKey)!,
+          roleId,
           name: person.name,
           staffCode: nextStaffCode(),
           pinHash: staffPins[index],
         },
       });
     }
+
+    await tx.staff.updateMany({
+      where: {
+        id: {
+          in: existing.filter((row) => !kept.has(row.id)).map((row) => row.id),
+        },
+      },
+      data: { deletedAt: new Date() },
+    });
 
     await writeAuditLog(tx, {
       branchId: branch.id,

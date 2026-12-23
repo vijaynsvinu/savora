@@ -12,7 +12,7 @@ The first time the server starts on a new computer, setup gets the restaurant re
 4. **People:** the six default roles (owner, manager, cashier, captain, cook, helper) with their permissions, the owner with a username, password and PIN, and the staff with their PINs.
 5. **Finish:** needs the three steps above. It closes setup **for good**: every setup route then answers 409, even with the right code.
 
-Each step can be saved again until you finish. Saving **people** again replaces the staff list and keeps the same owner.
+Each step can be saved again until you finish. Saving **people** again keeps the same owner and the same staff who are still on the list (same name and role), and removes the others.
 
 ## Try it by hand
 

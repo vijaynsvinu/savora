@@ -391,6 +391,43 @@ describe('the people step', () => {
     ).toBe(401);
   });
 
+  it('keeps the same person, with the same id, when saved again with them still on the list', async () => {
+    await json(await putStep('restaurant', restaurant));
+    await json(await putStep('people', people));
+
+    const before = await testDb.db.staff.findMany({
+      where: { name: { in: ['Asha', 'Kumar'] } },
+    });
+
+    await json(
+      await putStep('people', {
+        ...people,
+        staff: [
+          { name: 'Asha', roleKey: 'cashier', pin: '9999' },
+          { name: 'Meena', roleKey: 'captain', pin: '2468' },
+        ],
+      }),
+    );
+
+    const active = await testDb.db.staff.findMany({
+      where: { deletedAt: null, role: { name: { not: 'Owner' } } },
+    });
+    const asha = active.find((person) => person.name === 'Asha');
+    const oldAsha = before.find((person) => person.name === 'Asha');
+    const oldKumar = before.find((person) => person.name === 'Kumar');
+
+    expect(active.map((person) => person.name).sort()).toEqual([
+      'Asha',
+      'Meena',
+    ]);
+    expect(asha?.id).toBe(oldAsha?.id);
+    expect(await verifySecret('9999', asha?.pinHash ?? '')).toBe(true);
+    expect(
+      (await testDb.db.staff.findUniqueOrThrow({ where: { id: oldKumar!.id } }))
+        .deletedAt,
+    ).not.toBeNull();
+  });
+
   it('refuses a username that another person already has', async () => {
     await json(await putStep('restaurant', restaurant));
 
