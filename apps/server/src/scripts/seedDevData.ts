@@ -174,8 +174,37 @@ async function assertOnlySampleData(db: TTx): Promise<void> {
   }
 
   found.push(...(await changedSampleLogins(db)));
+  found.push(...(await removedSampleRows(db)));
 
   if (found.length > 0) throw new SeedRefusedError(found.join(', '));
+}
+
+/**
+ * A sample person or role that was removed or switched off means the restaurant is in real use.
+ * Seeding would bring the known sample login back.
+ */
+async function removedSampleRows(db: TTx): Promise<string[]> {
+  const people = [SAMPLE.owner, SAMPLE.cashier, SAMPLE.cook];
+  const removed: string[] = [];
+
+  const staff = await db.staff.count({
+    where: {
+      id: { in: people.map((person) => person.staffId) },
+      OR: [{ deletedAt: { not: null } }, { status: { not: 'active' } }],
+    },
+  });
+  const roles = await db.role.count({
+    where: {
+      id: { in: people.map((person) => person.roleId) },
+      deletedAt: { not: null },
+    },
+  });
+
+  if (staff > 0)
+    removed.push('a sample person who was removed or switched off');
+  if (roles > 0) removed.push('a sample role that was removed');
+
+  return removed;
 }
 
 /**

@@ -53,6 +53,10 @@ export function formatBillNumber(
   businessDate: string,
   number: number,
 ): string {
+  if (!Number.isSafeInteger(number) || number < 1) {
+    throw new Error(`A bill number starts at 1, not ${number}.`);
+  }
+
   const text = build(format, businessDate, number);
 
   if (!isAllowedText(text)) {

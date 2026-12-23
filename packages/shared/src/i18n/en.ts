@@ -22,6 +22,8 @@ export const en = {
   'errors.setting.unknown': 'We do not know that setting.',
   'errors.setting.changed_elsewhere':
     'Someone else saved this setting. Check their change and try again.',
+  'errors.setting.numbering_locked':
+    'Bills already have numbers, so the yearly restart cannot change. It would repeat numbers that are already on bills.',
   'errors.request.not_found': 'We could not find that.',
   'errors.request.conflict':
     'Someone else changed this. Please check and try again.',

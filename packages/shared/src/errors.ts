@@ -17,6 +17,7 @@ export const ERROR_CODES = [
   'device.code_invalid',
   'setting.unknown',
   'setting.changed_elsewhere',
+  'setting.numbering_locked',
   'request.not_found',
   'request.conflict',
   'request.id_reused',

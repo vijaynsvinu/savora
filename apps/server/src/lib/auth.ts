@@ -63,7 +63,12 @@ export function createAuthenticateStaff(
 
     if (context.deviceId) {
       const device = await db.device.findFirst({
-        where: { id: context.deviceId, deletedAt: null, status: 'approved' },
+        where: {
+          id: context.deviceId,
+          branchId: context.branchId,
+          deletedAt: null,
+          status: 'approved',
+        },
         select: { id: true },
       });
 
