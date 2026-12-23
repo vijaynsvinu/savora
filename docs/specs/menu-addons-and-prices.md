@@ -147,7 +147,7 @@ interface IAddonGroup {
 
 ## Permissions
 
-`menu.manage` to change; `menu.view` to read.
+`menu.manage` to change; `menu.view` to read. Prices by branch and hiding are for **the person's own branch only**, unless they hold `branch.all` (the Owner): another branch, or "every branch", answers 403 (decision 94).
 
 ## Rules and edge cases
 

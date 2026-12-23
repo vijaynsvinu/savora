@@ -25,6 +25,7 @@ let branchB: string;
 let ownerToken: string;
 let viewerToken: string;
 let viewerBToken: string;
+let managerToken: string;
 let categoryId: string;
 let taxRateId: string;
 let stationId: string;
@@ -165,7 +166,8 @@ beforeAll(async () => {
   ).id;
   await createStaff(testDb.db, {
     branchId: branchA,
-    permissions: ['menu.view', 'menu.manage'],
+    // The owner works on every branch
+    permissions: ['menu.view', 'menu.manage', 'branch.all'],
     account: { username: 'boss', password: 'boss-password-1' },
   });
   await createStaff(testDb.db, {
@@ -178,7 +180,14 @@ beforeAll(async () => {
     permissions: ['menu.view'],
     account: { username: 'viewerb', password: 'viewerb-password-1' },
   });
+  // A manager of branch A: may manage the menu, but only works on their own branch
+  await createStaff(testDb.db, {
+    branchId: branchA,
+    permissions: ['menu.view', 'menu.manage'],
+    account: { username: 'manager', password: 'manager-password-1' },
+  });
   ownerToken = await signIn('boss', 'boss-password-1');
+  managerToken = await signIn('manager', 'manager-password-1');
   viewerToken = await signIn('viewer', 'viewer-password-1');
   viewerBToken = await signIn('viewerb', 'viewerb-password-1');
   categoryId = (
@@ -791,5 +800,120 @@ describe('telling every branch', () => {
       kind: 'item',
       ids: [item.id],
     });
+  });
+});
+
+describe('a branch manager works on their own branch only', () => {
+  it('may price and hide a dish in their own branch', async () => {
+    const item = await addItem();
+    const variantId = item.variants[0]!.id;
+    const saved = await json<IMenuItemDetail>(
+      await savePricing(
+        item.id,
+        pricingBody({
+          overrides: [
+            {
+              variantId,
+              branchId: branchA,
+              orderType: 'parcel',
+              pricePaise: 7000,
+            },
+          ],
+          hiddenInBranchIds: [branchA],
+        }),
+        managerToken,
+      ),
+    );
+
+    expect(saved.overrides).toHaveLength(1);
+    expect(saved.hiddenInBranchIds).toEqual([branchA]);
+  });
+
+  it('is refused a price or hiding for another branch, for every branch, and saves nothing', async () => {
+    const item = await addItem();
+    const variantId = item.variants[0]!.id;
+    const refused = [
+      {
+        overrides: [
+          { variantId, branchId: branchB, orderType: null, pricePaise: 1 },
+        ],
+      },
+      {
+        overrides: [
+          { variantId, branchId: null, orderType: 'parcel', pricePaise: 1 },
+        ],
+      },
+      { hiddenInBranchIds: [branchB] },
+      // Own branch in the same save does not make the rest allowed
+      {
+        overrides: [
+          { variantId, branchId: branchA, orderType: null, pricePaise: 2 },
+          { variantId, branchId: branchB, orderType: null, pricePaise: 3 },
+        ],
+      },
+    ];
+
+    for (const overrides of refused) {
+      const response = await savePricing(
+        item.id,
+        pricingBody(overrides),
+        managerToken,
+      );
+
+      expect(response.status, JSON.stringify(overrides)).toBe(403);
+      expect((await errorOf(response)).code).toBe('auth.forbidden');
+    }
+
+    const after = await json<IMenuItemDetail>(
+      await call('GET', `/menu-items/${item.id}`, { token: viewerToken }),
+    );
+
+    expect(after.overrides).toEqual([]);
+    expect(after.hiddenInBranchIds).toEqual([]);
+  });
+
+  it('leaves what the owner set for other branches, and for every branch, as it was', async () => {
+    const item = await addItem();
+    const variantId = item.variants[0]!.id;
+    const owners = [
+      { variantId, branchId: branchB, orderType: null, pricePaise: 11000 },
+      { variantId, branchId: null, orderType: 'parcel', pricePaise: 9000 },
+    ];
+
+    await json(
+      await savePricing(
+        item.id,
+        pricingBody({ overrides: owners, hiddenInBranchIds: [branchB] }),
+      ),
+    );
+
+    // The manager saves their own branch, sending nothing for the rest
+    const saved = await json<IMenuItemDetail>(
+      await savePricing(
+        item.id,
+        pricingBody({
+          overrides: [
+            { variantId, branchId: branchA, orderType: null, pricePaise: 8000 },
+          ],
+          hiddenInBranchIds: [branchA],
+        }),
+        managerToken,
+      ),
+    );
+
+    expect(saved.overrides).toHaveLength(3);
+    expect(saved.overrides).toEqual(expect.arrayContaining(owners));
+    expect([...saved.hiddenInBranchIds].sort()).toEqual(
+      [branchA, branchB].sort(),
+    );
+
+    // And showing the dish again in their own branch leaves branch B hidden
+    const shown = await json<IMenuItemDetail>(
+      await savePricing(item.id, pricingBody(), managerToken),
+    );
+
+    expect(shown.hiddenInBranchIds).toEqual([branchB]);
+    expect(shown.overrides).toHaveLength(2);
+    expect(shown.overrides).toEqual(expect.arrayContaining(owners));
   });
 });
