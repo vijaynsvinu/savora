@@ -109,6 +109,16 @@ describe('wrong passwords', () => {
     ]);
   });
 
+  it('count a name in any letter case as the same name', async () => {
+    await start();
+
+    for (const name of ['Ravi', 'RAVI', 'rAvI', 'ravi ', ' RaVi']) {
+      await signInAs(name, 'nope');
+    }
+
+    expect((await signInAs('ravi', 'nope')).status).toBe(429);
+  });
+
   it('never lock the PIN pad of the same person', async () => {
     await start();
 

@@ -17,7 +17,9 @@ services:
     environment:
       TZ: ${TZ:-Asia/Kolkata}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in docker/.env}
-      TRUST_PROXY: ${TRUST_PROXY:-}
+      # The tunnel connector below has a fixed address, so the wrong-try limits see each visitor's own
+      # address. Only that one address is trusted, so nobody on the Wi-Fi can invent one.
+      TRUST_PROXY: ${TRUST_PROXY:-172.28.0.10}
     volumes:
       - savora-data:/data
     # USB bill printers are passed through here later, for example:
@@ -33,6 +35,15 @@ services:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN in docker/.env}
     depends_on:
       - app
+    networks:
+      default:
+        ipv4_address: 172.28.0.10
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
 
 volumes:
   savora-data:

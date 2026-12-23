@@ -32,9 +32,10 @@ still sign in with their PIN at an approved device. The PIN keeps its own locks
 The address of the connection. Behind the Cloudflare Tunnel that is the tunnel
 connector, so everyone from the internet would share one address, which makes
 the address limit one limit for the whole internet. To count each visitor
-separately, set `TRUST_PROXY` in `apps/server/.env` (or `docker/.env`) to the
-connector's address. Leave it empty if you do not know it: a wide range would let
-anyone on the Wi-Fi invent an address.
+separately, set `TRUST_PROXY` in `apps/server/.env` to the connector's address.
+The Docker compose file already does this: the connector has the fixed address
+`172.28.0.10` and only that address is trusted. Do not trust a wide range: it
+would let anyone on the Wi-Fi invent an address.
 
 ## Try it by hand
 

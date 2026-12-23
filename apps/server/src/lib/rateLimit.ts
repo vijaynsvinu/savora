@@ -4,8 +4,9 @@ import { AppError } from './AppError';
 
 export const RATE_WINDOW_MS = 15 * 60_000;
 
-// When the list of keys grows past this, windows that have ended are dropped
+// When the list of keys grows past this, windows that have ended are dropped, at most once a minute
 const PRUNE_ABOVE = 5_000;
+const PRUNE_EVERY_MS = 60_000;
 
 interface IWindow {
   count: number;
@@ -26,6 +27,7 @@ interface IRelease {
  */
 export class TryLimit {
   private readonly windows = new Map<string, IWindow>();
+  private lastPrunedAt = 0;
 
   constructor(
     readonly maxTries: number,
@@ -89,6 +91,9 @@ export class TryLimit {
 
   private prune(): void {
     if (this.windows.size <= PRUNE_ABOVE) return;
+    if (this.now() - this.lastPrunedAt < PRUNE_EVERY_MS) return;
+
+    this.lastPrunedAt = this.now();
 
     for (const key of [...this.windows.keys()]) this.getOpenWindow(key);
   }

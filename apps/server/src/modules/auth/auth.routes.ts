@@ -43,7 +43,7 @@ export function createAuthRouter(
       await runWithTries(
         [
           [limits.passwordByAddress, getClientAddress(req)],
-          [limits.passwordByName, body.username],
+          [limits.passwordByName, body.username.toLowerCase()],
         ],
         () => signInWithPassword(db, jwtSecret, body),
       ),
