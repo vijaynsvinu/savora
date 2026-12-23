@@ -1,12 +1,12 @@
 # Menu items, categories and the billing catalogue
 
-| Key        | Value                                                                                                         |
-| ---------- | ------------------------------------------------------------------------------------------------------------- |
-| Module     | Menu (feature plan, Module 2, items 1, 2, 3, 6, 8)                                                            |
-| Build plan | 2.1 `feature/menu-schema`, 2.2 `feature/menu-items-api`, W2 (screens)                                         |
-| Screens    | Menu items `menu-items`, item editor `menu-editor`, phone `menu-phone`                                        |
-| Depends on | [Business and tax settings](settings-business-tax-numbering.md) (tax rates), [Stations](everyday-printing.md) |
-| Status     | Tables built in 2.1 (Category, MenuItem, ItemVariant, Translation). The routes come in 2.2.                   |
+| Key        | Value                                                                                                                   |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Module     | Menu (feature plan, Module 2, items 1, 2, 3, 6, 8)                                                                      |
+| Build plan | 2.1 `feature/menu-schema`, 2.2 `feature/menu-items-api`, W2 (screens)                                                   |
+| Screens    | Menu items `menu-items`, item editor `menu-editor`, phone `menu-phone`                                                  |
+| Depends on | [Business and tax settings](settings-business-tax-numbering.md) (tax rates), [Stations](everyday-printing.md)           |
+| Status     | Built: tables (2.1) and the routes, translations and catalogue (2.2). Photo upload is 2.2b. Base prices only until 2.3. |
 
 ## What it does
 
@@ -104,20 +104,20 @@ sequenceDiagram
 
 ## API
 
-| Method | Path                                    | Permission    | Body                     | Answer                |
-| ------ | --------------------------------------- | ------------- | ------------------------ | --------------------- |
-| GET    | `/menu/catalogue?orderType=&lang=`      | `menu.view`   | none                     | `IMenuCatalogue`      |
-| GET    | `/categories`                           | `menu.view`   | none                     | `ICategory[]`         |
-| POST   | `/categories`                           | `menu.manage` | `saveCategoryBodySchema` | `201 ICategory`       |
-| PUT    | `/categories/:categoryId`               | `menu.manage` | `saveCategoryBodySchema` | `ICategory`           |
-| PUT    | `/category-order`                       | `menu.manage` | `reorderBodySchema`      | `ICategory[]`         |
-| DELETE | `/categories/:categoryId`               | `menu.manage` | none                     | `204`                 |
-| GET    | `/menu-items?categoryId=&stationId=&q=` | `menu.view`   | none                     | `IMenuItemRow[]`      |
-| GET    | `/menu-items/:itemId`                   | `menu.view`   | none                     | `IMenuItemDetail`     |
-| POST   | `/menu-items`                           | `menu.manage` | `saveMenuItemBodySchema` | `201 IMenuItemDetail` |
-| PUT    | `/menu-items/:itemId`                   | `menu.manage` | `saveMenuItemBodySchema` | `IMenuItemDetail`     |
-| DELETE | `/menu-items/:itemId`                   | `menu.manage` | none                     | `204`                 |
-| POST   | `/menu-items/:itemId/photo`             | `menu.manage` | image file (multipart)   | `{ photoUrl }`        |
+| Method | Path                                    | Permission    | Body                          | Answer                                   |
+| ------ | --------------------------------------- | ------------- | ----------------------------- | ---------------------------------------- |
+| GET    | `/menu/catalogue?orderType=&lang=`      | `menu.view`   | none                          | `IMenuCatalogue`                         |
+| GET    | `/categories`                           | `menu.view`   | none                          | `ICategory[]`                            |
+| POST   | `/categories`                           | `menu.manage` | `saveCategoryBodySchema`      | `201 ICategory`                          |
+| PUT    | `/categories/:categoryId`               | `menu.manage` | `saveCategoryBodySchema`      | `ICategory`                              |
+| PUT    | `/category-order`                       | `menu.manage` | `reorderCategoriesBodySchema` | `ICategory[]`                            |
+| DELETE | `/categories/:categoryId`               | `menu.manage` | none                          | `204`                                    |
+| GET    | `/menu-items?categoryId=&stationId=&q=` | `menu.view`   | none                          | `IMenuItemRow[]`                         |
+| GET    | `/menu-items/:itemId`                   | `menu.view`   | none                          | `IMenuItemDetail`                        |
+| POST   | `/menu-items`                           | `menu.manage` | `saveMenuItemBodySchema`      | `201 IMenuItemDetail`                    |
+| PUT    | `/menu-items/:itemId`                   | `menu.manage` | `saveMenuItemBodySchema`      | `IMenuItemDetail`                        |
+| DELETE | `/menu-items/:itemId`                   | `menu.manage` | none                          | `204`                                    |
+| POST   | `/menu-items/:itemId/photo`             | `menu.manage` | image file (multipart)        | `{ photoUrl }` (**2.2b, not built yet**) |
 
 ```ts
 saveMenuItemBodySchema = z.object({
@@ -183,6 +183,24 @@ interface IMenuCatalogue {
 }
 ```
 
+### What 2.2 built, and how it differs from the plan above
+
+- The schemas are in `packages/shared/src/menu.ts`. The nine languages are `MENU_LANGUAGES` (decision 74).
+- **POST with an id that exists** answers 409 `request.conflict`. **PUT** takes the id from the path (decision 77).
+- `PUT /category-order` takes `{ parentId, ids }`: all the live categories under that parent, in the new order, or it answers 409.
+- A category can sit at most **3 levels deep**, and cannot move inside itself (400 `menu.category_cycle`).
+- The catalogue gives **base prices** and every dish as available until 2.3 (prices by order type and branch) and 2.4 (sold out). `quickKey` is `null`, `addonGroups` and `combos` are empty until those features.
+- `version` is the number of the last `menu.changed` event of the branch (0 if none).
+- A removed GST rate is refused while a live dish uses it (409 `tax_rate.in_use`, in the business save).
+
+| Code                      | Status | When                                                                      |
+| ------------------------- | ------ | ------------------------------------------------------------------------- |
+| `menu.code_taken`         | 409    | Another live dish has the short code (any letter case)                    |
+| `menu.category_not_empty` | 409    | The category still has dishes or sub-categories (`{ items, categories }`) |
+| `menu.category_cycle`     | 400    | The move puts a category inside itself, or deeper than 3 levels           |
+| `menu.unknown_reference`  | 400    | The category, parent, GST rate or station does not exist (`{ field }`)    |
+| `tax_rate.in_use`         | 409    | A GST rate that live dishes use was removed (`{ items }`)                 |
+
 ## Data
 
 | Table                       | Reads or writes | What changes                                     |
@@ -196,9 +214,9 @@ interface IMenuCatalogue {
 
 ## Live events
 
-| Event                | Sent when                                     | Screens that update                                        |
-| -------------------- | --------------------------------------------- | ---------------------------------------------------------- |
-| `menu.changed` (new) | A category or item is saved, moved or removed | Billing tiles, captain phones, menu screens, sold out list |
+| Event                | Sent when                                                                                    | Screens that update                                        |
+| -------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `menu.changed` (new) | A category or item is saved, moved or removed. Payload `{ kind: 'category' \| 'item', ids }` | Billing tiles, captain phones, menu screens, sold out list |
 
 ## Permissions
 
@@ -224,21 +242,20 @@ interface IMenuCatalogue {
 
 ## Done when
 
-- [ ] An item without a variant, a repeated code, or a missing station or tax
+- [x] An item without a variant, a repeated code, or a missing station or tax
       rate is refused.
-- [ ] Saving changes variants, translations and basics in one transaction
+- [x] Saving changes variants, translations and basics in one transaction
       with one audit row.
 - [ ] The catalogue gives the parcel price for parcel orders and the branch
-      price where one is set.
-- [ ] A missing translation falls back to English.
-- [ ] An item on an open bill can be removed and the bill keeps its line.
-- [ ] `menu.changed` makes a second device update its tile.
-- [ ] A translation for an unknown language, field or owner is refused (the table has no link to its owner, so the service checks it).
+      price where one is set. (Waits for 2.3; 2.2 gives base prices.)
+- [x] A missing translation falls back to English.
+- [ ] An item on an open bill can be removed and the bill keeps its line. (Waits for billing; removing is a soft delete and the size rows stay.)
+- [x] `menu.changed` is sent with the ids (the screen that listens comes with the menu screens).
+- [x] A translation for an unknown language or field is refused. The owner is always the one being saved, so it cannot point elsewhere.
 
 ## Open questions
 
-- **Quick keys:** best sellers worked out by the app (this spec), or picked by
-  the owner per branch?
+- **Quick keys:** decided in decision 73 (worked out by the app). Built later.
 - **Favourites** (feature plan item 3, "favourites" in fast item entry): set
   by the owner, or per cashier? No table holds them yet.
 - **Category icon or colour:** the data model has `colour` only; the plan says

@@ -70,7 +70,7 @@ merged.
 | 1.7           | [First-run setup](everyday-first-run-setup.md)                                                                     | Built so far (1.7c)              |
 | 1.7, 4.9      | [Start of shift and day close](billing-shift-and-day-close.md)                                                     | Not built                        |
 | 1.7, W1, W8   | [Staff and kitchen rules, module switches, theme](settings-rules-modules-theme.md)                                 | Not built                        |
-| 2.1, 2.2      | [Menu items, categories and the billing catalogue](menu-items-and-categories.md)                                   | Tables built (2.1)               |
+| 2.1, 2.2      | [Menu items, categories and the billing catalogue](menu-items-and-categories.md)                                   | Built (2.1, 2.2). Photo: 2.2b    |
 | 2.3           | [Add-ons, prices by order type and branch](menu-addons-and-prices.md)                                              | Not built                        |
 | 2.4           | [Sold out and time-limited dishes](menu-availability.md)                                                           | Not built                        |
 | 2.5           | [Combos](menu-combos.md)                                                                                           | Not built                        |

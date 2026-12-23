@@ -178,7 +178,7 @@ export async function listTaxRates(db: TDb): Promise<ITaxRate[]> {
 /**
  * Saves the whole list of GST rates. A rate that is not in the list is removed (kept in the
  * database as deleted, so a bill that used it still reads right). Rates are shared by the whole
- * business. A rate that menu items use cannot be removed: that check comes with the menu.
+ * business. A rate that dishes still use cannot be removed (409 tax_rate.in_use).
  */
 export async function saveTaxRates(
   db: TDb,
@@ -188,6 +188,18 @@ export async function saveTaxRates(
   return runInTransaction(db, async (tx) => {
     const before = await readTaxRates(tx);
     const keptIds = body.rates.map((rate) => rate.id);
+    const inUse = await tx.menuItem.count({
+      where: { deletedAt: null, taxRateId: { notIn: keptIds } },
+    });
+
+    if (inUse > 0) {
+      throw new AppError(
+        409,
+        'tax_rate.in_use',
+        'Dishes still use this GST rate. Change their rate first.',
+        { items: inUse },
+      );
+    }
 
     await tx.taxRate.updateMany({
       where: { deletedAt: null, id: { notIn: keptIds } },

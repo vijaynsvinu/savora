@@ -1,0 +1,28 @@
+# Menu: categories, dishes and the catalogue
+
+**Code:** `apps/server/src/modules/menu/`, `packages/shared/src/menu.ts`. **Built in:** item 2.2 (the tables are 2.1). **Spec:** [menu-items-and-categories](../../../specs/menu-items-and-categories.md).
+
+## What it does
+
+One menu for the whole business (decision 68).
+
+- **Categories** nest up to 3 levels. They have a name, an optional colour and names in the nine menu languages. They can be moved and put in order. One that still holds dishes or sub-categories cannot be removed (409).
+- **Dishes** have a short code (kept in capitals, unique among live dishes in any letter case), a name, description, food type (veg, non-veg, egg), GST rate, kitchen station, **at least one size** with a price in paise (exactly one is "shown first"), and translations of the name and description.
+- **A save replaces everything in one go:** the dish, its sizes and its translations, with one audit row and one `menu.changed` event. Sizes you leave out are kept as removed, so an old bill line can still point to one.
+- **The catalogue** (`GET /menu/catalogue`) is the whole menu in one call for billing and captain phones, with names in the asked language and English where a name is missing. For now it gives base prices and every dish as available; prices by order type, sold out, add-ons and combos come with 2.3 to 2.5.
+- **Everyone with `menu.view` can read; `menu.manage` is needed to change** (the owner and manager by default).
+- A GST rate that a live dish uses can no longer be removed (409 `tax_rate.in_use`).
+- **Not here yet:** the photo upload (2.2b), so `photoUrl` is always empty.
+
+## Try it by hand
+
+1. `pnpm db:seed` (it adds a "Main kitchen" station and a "GST 5%" rate), then `pnpm dev`.
+2. Open [docs/api/menu.http](../../../api/menu.http) in VS Code (REST Client) and send the calls from top to bottom.
+3. You should see: the category and the dish saved (the code `msd` comes back as `MSD`), the dish in the list, the catalogue in Kannada with the Kannada names, the same code refused with 409, a dish with no size refused with 400, the category refused with 409 while it holds the dish, then both removed with 204.
+4. Sign in as a cashier (PIN) and try a save: it answers 403.
+
+## Good to know
+
+- Saves from the screens will use ids the device makes (UUID v7). A POST with an id that exists answers 409; on a PUT the id in the path wins.
+- Open bills are not touched by a menu change: a bill keeps the price it was made with.
+- The catalogue's `version` is the number of the last `menu.changed` event, so a screen can tell whether it is up to date.

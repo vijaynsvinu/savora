@@ -24,4 +24,5 @@ The facts that go on every bill and report: who the restaurant is, where it is, 
 
 - A save **replaces the whole thing and the last save wins**. The spec's bodies have no version, so two people saving at once do not get a 409 here (settings do).
 - GST rates belong to the **business**, not a branch.
-- **Left for later:** the logo upload, and refusing to remove a rate that a menu item uses (both wait for the menu).
+- A rate that a live dish uses cannot be removed: the save answers 409 `tax_rate.in_use`.
+- **Left for later:** the logo upload.

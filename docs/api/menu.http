@@ -1,0 +1,110 @@
+@baseUrl = http://localhost:3000/api/v1
+# Needs the REST Client extension for VS Code. Click "Send Request" above a call.
+# Guide: docs/features/server/modules/menu.md
+# Run `pnpm db:seed` and `pnpm dev` first. Send the calls from top to bottom.
+# The seed adds a "Main kitchen" station and a "GST 5%" rate, so a dish can be saved.
+
+@stationId = 00000000-0000-4000-8000-000000000301
+@taxRateId = 00000000-0000-4000-8000-000000000401
+@categoryId = 018f0000-0000-7000-8000-000000000001
+@itemId = 018f0000-0000-7000-8000-000000000002
+
+### 1. The owner signs in
+# @name owner
+POST {{baseUrl}}/auth/password
+Content-Type: application/json
+
+{ "username": "owner", "password": "owner-password-1" }
+
+### 2. Add a category, with a Kannada name
+POST {{baseUrl}}/categories
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "id": "{{categoryId}}",
+  "parentId": null,
+  "name": "Tiffin",
+  "colour": "#1F7A4D",
+  "translations": [{ "language": "kn", "value": "ತಿಂಡಿ" }]
+}
+
+### 3. Add a dish with two sizes (the short code is kept in capitals)
+POST {{baseUrl}}/menu-items
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "id": "{{itemId}}",
+  "categoryId": "{{categoryId}}",
+  "code": "msd",
+  "name": "Masala dosa",
+  "description": "Crisp, with potato palya",
+  "foodType": "veg",
+  "taxRateId": "{{taxRateId}}",
+  "stationId": "{{stationId}}",
+  "variants": [
+    { "id": "018f0000-0000-7000-8000-000000000003", "name": "Regular", "pricePaise": 9000, "isDefault": true },
+    { "id": "018f0000-0000-7000-8000-000000000004", "name": "Large", "pricePaise": 12000, "isDefault": false }
+  ],
+  "translations": [{ "language": "kn", "field": "name", "value": "ಮಸಾಲೆ ದೋಸೆ" }]
+}
+
+### 4. The dish list, with a search on name or code
+GET {{baseUrl}}/menu-items?q=msd
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 5. The catalogue in Kannada (a name that is not translated shows in English)
+GET {{baseUrl}}/menu/catalogue?lang=kn
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 6. REFUSED: the same short code on another dish
+# 409 menu.code_taken
+POST {{baseUrl}}/menu-items
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "id": "018f0000-0000-7000-8000-000000000005",
+  "categoryId": "{{categoryId}}",
+  "code": "MSD",
+  "name": "Another dosa",
+  "description": null,
+  "foodType": "veg",
+  "taxRateId": "{{taxRateId}}",
+  "stationId": "{{stationId}}",
+  "variants": [{ "id": "018f0000-0000-7000-8000-000000000006", "name": "Regular", "pricePaise": 5000, "isDefault": true }],
+  "translations": []
+}
+
+### 7. REFUSED: a dish with no size
+# 400 validation.failed
+POST {{baseUrl}}/menu-items
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "id": "018f0000-0000-7000-8000-000000000007",
+  "categoryId": "{{categoryId}}",
+  "code": "NOV",
+  "name": "No size",
+  "description": null,
+  "foodType": "veg",
+  "taxRateId": "{{taxRateId}}",
+  "stationId": "{{stationId}}",
+  "variants": [],
+  "translations": []
+}
+
+### 8. REFUSED: removing a category that still has a dish
+# 409 menu.category_not_empty
+DELETE {{baseUrl}}/categories/{{categoryId}}
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9. Remove the dish, then the category (both answer 204)
+DELETE {{baseUrl}}/menu-items/{{itemId}}
+Authorization: Bearer {{owner.response.body.$.token}}
+
+###
+DELETE {{baseUrl}}/categories/{{categoryId}}
+Authorization: Bearer {{owner.response.body.$.token}}
