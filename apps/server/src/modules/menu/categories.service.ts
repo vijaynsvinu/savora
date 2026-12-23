@@ -39,21 +39,37 @@ function notFound(): AppError {
   return new AppError(404, 'request.not_found', 'We could not find that.');
 }
 
-/** Tells every screen which menu parts changed, so they ask for them again. */
+/**
+ * Tells every screen of every branch which menu parts changed, so they ask for them again. The menu
+ * is one for the business and a price can be set for another branch, so each branch gets its own
+ * event (its own number, for catching up after a dropped connection).
+ */
 export async function announceMenuChanged(
   tx: TTx,
   actor: IStaffContext,
   entityId: string,
   payload: IMenuChangedPayload,
 ): Promise<void> {
-  await saveAndEmitEvent(tx, {
-    branchId: actor.branchId,
-    type: 'menu.changed',
-    entity: payload.kind,
-    entityId,
-    payload,
-    userId: actor.staffId,
+  const mine = await tx.branch.findFirstOrThrow({
+    where: { id: actor.branchId },
+    select: { businessId: true },
   });
+  const branches = await tx.branch.findMany({
+    where: { businessId: mine.businessId, deletedAt: null },
+    select: { id: true },
+    orderBy: { id: 'asc' },
+  });
+
+  for (const branch of branches) {
+    await saveAndEmitEvent(tx, {
+      branchId: branch.id,
+      type: 'menu.changed',
+      entity: payload.kind,
+      entityId,
+      payload,
+      userId: actor.staffId,
+    });
+  }
 }
 
 async function readRows(db: TDb | TTx): Promise<TCategoryRow[]> {

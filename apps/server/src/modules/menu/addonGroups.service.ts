@@ -177,6 +177,10 @@ export async function deleteAddonGroup(
   await runInTransaction(db, async (tx) => {
     const before = await readGroup(tx, id);
     const now = new Date();
+    const offeredOn = await tx.itemAddonGroup.findMany({
+      where: { groupId: id, deletedAt: null, item: { deletedAt: null } },
+      select: { itemId: true },
+    });
 
     await tx.itemAddonGroup.updateMany({
       where: { groupId: id, deletedAt: null },
@@ -199,5 +203,15 @@ export async function deleteAddonGroup(
       kind: 'addon_group',
       ids: [id],
     });
+
+    // The dishes that offered it changed too, for a screen that reloads dishes and not groups
+    if (offeredOn.length > 0) {
+      const itemIds = offeredOn.map((link) => link.itemId);
+
+      await announceMenuChanged(tx, actor, itemIds[0]!, {
+        kind: 'item',
+        ids: itemIds,
+      });
+    }
   });
 }

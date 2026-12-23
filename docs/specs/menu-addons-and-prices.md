@@ -125,7 +125,7 @@ interface IAddonGroup {
 - `PUT /menu-items/:itemId/pricing` **replaces all three lists**. A price is identified by size, branch and order type, and at most one is kept for each. A price needs a branch, an order type, or both (with neither it would be the size's own price). A size, branch or group that does not exist answers 400 `menu.unknown_reference` with `{ field }`.
 - `IMenuItemDetail` now also carries `addonGroupIds` (in order), `overrides` and `hiddenInBranchIds`, so the editor can load and save them.
 - The catalogue gives each size's price for the asked branch and order type (the rule below), leaves out dishes hidden in that branch, and carries `addonGroupIds` per dish and the `addonGroups` those dishes use.
-- `menu.changed` for a group has `kind: 'addon_group'` and the group id. Removing a group takes it off every dish.
+- `menu.changed` for a group has `kind: 'addon_group'` and the group id. Removing a group takes it off every dish, and also sends the dishes that offered it. Every menu change is saved and sent for every branch of the business (decision 93).
 - Removing a size, or a dish, removes its prices. Takeaway has no price of its own (decision 86), and an add-on takes the dish's GST rate (decision 87).
 - The picks check is `checkAddonPicks` in `packages/shared`. Billing calls it when it adds a line (decision 92).
 

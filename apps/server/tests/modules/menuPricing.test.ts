@@ -752,3 +752,44 @@ describe('the catalogue with prices, hiding and add-ons', () => {
     expect(inA.addonGroups.find((g) => g.id === used.id)).toEqual(used);
   });
 });
+
+describe('telling every branch', () => {
+  it('sends a menu change to each branch of the business, with its own event number', async () => {
+    const before = await catalogueFor(viewerBToken, 'table');
+    const item = await addItem();
+
+    await json(
+      await savePricing(item.id, pricingBody({ hiddenInBranchIds: [branchB] })),
+    );
+
+    const eventsInB = await testDb.db.event.findMany({
+      where: { branchId: branchB, type: 'menu.changed', entityId: item.id },
+    });
+    const after = await catalogueFor(viewerBToken, 'table');
+
+    // Branch B did not make the change, and still hears about it
+    expect(eventsInB.length).toBeGreaterThanOrEqual(2);
+    expect(after.version).toBeGreaterThan(before.version);
+  });
+
+  it('tells about the dishes that offered a group when it is removed', async () => {
+    const group = await addGroup('Told about');
+    const item = await addItem();
+
+    await json(
+      await savePricing(item.id, pricingBody({ addonGroupIds: [group.id] })),
+    );
+    await call('DELETE', `/addon-groups/${group.id}`, { token: ownerToken });
+
+    const events = await testDb.db.event.findMany({
+      where: { branchId: branchA, type: 'menu.changed', entity: 'item' },
+      orderBy: { seq: 'desc' },
+      take: 1,
+    });
+
+    expect(JSON.parse(events[0]?.payload ?? '{}')).toEqual({
+      kind: 'item',
+      ids: [item.id],
+    });
+  });
+});
