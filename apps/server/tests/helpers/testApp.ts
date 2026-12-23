@@ -45,8 +45,14 @@ export async function startTestServer(app: Express): Promise<ITestServer> {
   };
 }
 
-export function createTestApp(db: TDb): Express {
-  return createApp({ db, env: testEnv, version: 'test' });
+/** The setup code the test apps accept, for the first-run setup routes. */
+export const TEST_SETUP_CODE = 'SETUP234';
+
+export function createTestApp(
+  db: TDb,
+  setupCode: string | null = null,
+): Express {
+  return createApp({ db, env: testEnv, version: 'test', setupCode });
 }
 
 /** Reads an error answer as the shared error body. */

@@ -66,6 +66,8 @@ model Business {
   nameOnBills String?
   gstin       String?
   logo        String?
+  // Set when first-run setup is finished. After that the setup routes answer 409 for good.
+  setupDoneAt DateTime?
   branches    Branch[]
 }
 

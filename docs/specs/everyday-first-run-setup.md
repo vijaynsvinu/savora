@@ -6,7 +6,7 @@
 | Build plan | 1.7 `feature/settings-and-setup` (endpoints), W1 (screens)                                                                                                                                                                         |
 | Screens    | First-run setup `common-setup`                                                                                                                                                                                                     |
 | Depends on | [Business and tax settings](settings-business-tax-numbering.md), [Printing](everyday-printing.md), [Service style](settings-service-style.md), [Staff profiles](staff-profiles-and-roles.md), [Menu import](menu-import-export.md) |
-| Status     | Not built                                                                                                                                                                                                                          |
+| Status     | Built so far: setup code, status, the restaurant, tax and people steps, and finish (1.7c). Not built: the printers and menu steps and the screens (they wait for printing, the menu and W1)                                        |
 
 ## What it does
 
@@ -69,34 +69,38 @@ sequenceDiagram
   participant API as /api/v1/setup
   participant SVC as setup.service
   participant DB as SQLite (Prisma)
+  Note over P,UI: The server printed a setup code on the main computer, the owner types it once
   UI->>API: GET /setup/status
   API-->>UI: done false, steps saved so far
   P->>UI: Fills step 1, Next
-  UI->>API: PUT /setup/steps/restaurant (body)
+  UI->>API: PUT /setup/steps/restaurant (body, header x-setup-code)
   API->>SVC: saveSetupStep(step, body)
   alt Setup already finished
     SVC-->>UI: 409 setup.done
+  else Wrong or missing setup code
+    API-->>UI: 403 setup.code_invalid
   end
   SVC->>DB: Transaction: Business, Branch (and Setting, TaxRate, Printer, Staff, Role, menu rows by step), AuditLog
   SVC-->>UI: 200 ISetupStatus
   P->>UI: Ready
   UI->>API: POST /setup/finish
   API->>SVC: finishSetup()
-  SVC->>DB: Check business, owner and tax exist, mark setup done (Setting setup.done)
+  SVC->>DB: Check business, owner and tax exist, mark setup done (Business.setupDoneAt)
   SVC-->>UI: 200, then the sign in screen
 ```
 
 ## API
 
-| Method | Path                   | Permission                               | Body              | Answer            |
-| ------ | ---------------------- | ---------------------------------------- | ----------------- | ----------------- |
-| GET    | `/setup/status`        | none (only before setup is done)         | none              | `ISetupStatus`    |
-| PUT    | `/setup/steps/:step`   | none before the owner exists, then owner | the step's schema | `ISetupStatus`    |
-| GET    | `/setup/printers/scan` | same                                     | none              | `IFoundPrinter[]` |
-| POST   | `/setup/finish`        | same                                     | none              | `ISetupStatus`    |
+| Method | Path                   | Permission                          | Body              | Answer            |
+| ------ | ---------------------- | ----------------------------------- | ----------------- | ----------------- |
+| GET    | `/setup/status`        | none (only before setup is done)    | none              | `ISetupStatus`    |
+| PUT    | `/setup/steps/:step`   | setup code (header `x-setup-code`)  | the step's schema | `ISetupStatus`    |
+| GET    | `/setup/printers/scan` | not built yet (comes with printing) | none              | `IFoundPrinter[]` |
+| POST   | `/setup/finish`        | setup code                          | none              | `ISetupStatus`    |
 
-Steps: `restaurant`, `tax`, `printers`, `people` (owner, staff, service
-style), `menu`. Each step's schema reuses the matching settings schema.
+Steps: `restaurant`, `tax`, `people` (owner and staff; the service style comes
+with its own feature) are built. `printers` and `menu` come with printing and
+the menu. Each step's schema reuses the matching settings schema.
 
 ## Data
 
@@ -114,9 +118,11 @@ None: no other device is paired yet.
 
 ## Permissions
 
-Open only while setup is not done and only from the main computer (or the
-local network); once the owner account exists, the remaining steps need the
-owner's sign in. After `setup.done`, every setup route answers 409.
+Open only while setup is not done, and only with the **setup code** the server
+prints on the main computer each time it starts (decision 56). After
+`setup.done`, every setup route answers 409, even with the right code. The
+status route is open to everyone and says only whether setup is finished and
+which steps are saved.
 
 ## Rules and edge cases
 
@@ -129,15 +135,13 @@ owner's sign in. After `setup.done`, every setup route answers 409.
 
 ## Done when
 
-- [ ] Setup routes work only before setup is done, and 409 after.
-- [ ] Each step saves and can be revisited.
-- [ ] Finish refuses until business, tax and owner exist.
-- [ ] The printer scan lists USB and network printers it can reach.
-- [ ] The sample menu loads a working menu.
+- [x] Setup routes work only before setup is done, and 409 after.
+- [x] Each step saves and can be revisited (restaurant, tax and people; the other two wait).
+- [x] Finish refuses until business, tax and owner exist.
+- [ ] The printer scan lists USB and network printers it can reach (waits for printing).
+- [ ] The sample menu loads a working menu (waits for the menu).
 
 ## Open questions
 
-- **Composition scheme** is in the prototype but not in the plan's tax setup.
-  Add it as a tax mode?
-- **Who may run setup before the owner exists:** anyone on the main computer's
-  screen, or also from the Wi-Fi?
+- **Composition scheme:** answered. `tax.setup.gstScheme` has `regular`, `composition` and `none` (decision 33).
+- **Who may run setup before the owner exists:** answered. Only a person with the setup code printed on the main computer (decision 56).

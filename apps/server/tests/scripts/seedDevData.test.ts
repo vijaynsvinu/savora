@@ -43,6 +43,14 @@ afterAll(async () => {
 });
 
 describe('seedDevData', () => {
+  it('marks the sample restaurant as already set up, so it asks for no setup code', async () => {
+    const business = await testDb.db.business.findUniqueOrThrow({
+      where: { id: SAMPLE.businessId },
+    });
+
+    expect(business.setupDoneAt).not.toBeNull();
+  });
+
   it('lets the cashier, the cook and the owner sign in as the guides say', async () => {
     const cashier = await signInWithPin(
       testDb.db,

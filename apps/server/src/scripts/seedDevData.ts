@@ -253,8 +253,13 @@ export async function seedDevData(client: TDb): Promise<void> {
 async function writeSampleData(db: TTx): Promise<void> {
   await db.business.upsert({
     where: { id: SAMPLE.businessId },
-    create: { id: SAMPLE.businessId, name: 'Sample Hotel' },
-    update: { name: 'Sample Hotel', deletedAt: null },
+    // The sample restaurant is already set up, so no setup code is asked for
+    create: {
+      id: SAMPLE.businessId,
+      name: 'Sample Hotel',
+      setupDoneAt: new Date(),
+    },
+    update: { name: 'Sample Hotel', deletedAt: null, setupDoneAt: new Date() },
   });
   await db.branch.upsert({
     where: { id: SAMPLE.branchId },
