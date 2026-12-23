@@ -46,7 +46,7 @@ export function createApiRouter({
   router.use(createDevicesRouter(db, auth, limits));
   router.use(createSettingsRouter(db, auth));
   router.use(createBusinessRouter(db, auth));
-  router.use(createMenuRouter(db, auth));
+  router.use(createMenuRouter(db, auth, env.MEDIA_DIR));
   router.use(createSetupRouter(db, setupCode, limits));
 
   return router;

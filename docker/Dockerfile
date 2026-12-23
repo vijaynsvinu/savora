@@ -33,6 +33,7 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000 \
     DATABASE_URL=file:/data/savora.db \
+    MEDIA_DIR=/data/media \
     WEB_DIST_DIR=/app/public \
     APP_VERSION=${APP_VERSION}
 

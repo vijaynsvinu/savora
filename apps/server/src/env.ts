@@ -29,6 +29,8 @@ const envSchema = z.object({
             .filter(Boolean)
         : [],
     ),
+  // Where uploaded photos are kept, with the database in the backups. Docker sets /data/media.
+  MEDIA_DIR: z.string().min(1).default('./data/media'),
   WEB_DIST_DIR: z
     .string()
     .optional()

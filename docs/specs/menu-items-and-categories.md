@@ -6,7 +6,7 @@
 | Build plan | 2.1 `feature/menu-schema`, 2.2 `feature/menu-items-api`, W2 (screens)                                                   |
 | Screens    | Menu items `menu-items`, item editor `menu-editor`, phone `menu-phone`                                                  |
 | Depends on | [Business and tax settings](settings-business-tax-numbering.md) (tax rates), [Stations](everyday-printing.md)           |
-| Status     | Built: tables (2.1) and the routes, translations and catalogue (2.2). Photo upload is 2.2b. Base prices only until 2.3. |
+| Status     | Built: tables (2.1) and the routes, translations and catalogue (2.2). Photos built in 2.2b. Base prices only until 2.3. |
 
 ## What it does
 
@@ -104,20 +104,21 @@ sequenceDiagram
 
 ## API
 
-| Method | Path                                    | Permission    | Body                          | Answer                                   |
-| ------ | --------------------------------------- | ------------- | ----------------------------- | ---------------------------------------- |
-| GET    | `/menu/catalogue?orderType=&lang=`      | `menu.view`   | none                          | `IMenuCatalogue`                         |
-| GET    | `/categories`                           | `menu.view`   | none                          | `ICategory[]`                            |
-| POST   | `/categories`                           | `menu.manage` | `saveCategoryBodySchema`      | `201 ICategory`                          |
-| PUT    | `/categories/:categoryId`               | `menu.manage` | `saveCategoryBodySchema`      | `ICategory`                              |
-| PUT    | `/category-order`                       | `menu.manage` | `reorderCategoriesBodySchema` | `ICategory[]`                            |
-| DELETE | `/categories/:categoryId`               | `menu.manage` | none                          | `204`                                    |
-| GET    | `/menu-items?categoryId=&stationId=&q=` | `menu.view`   | none                          | `IMenuItemRow[]`                         |
-| GET    | `/menu-items/:itemId`                   | `menu.view`   | none                          | `IMenuItemDetail`                        |
-| POST   | `/menu-items`                           | `menu.manage` | `saveMenuItemBodySchema`      | `201 IMenuItemDetail`                    |
-| PUT    | `/menu-items/:itemId`                   | `menu.manage` | `saveMenuItemBodySchema`      | `IMenuItemDetail`                        |
-| DELETE | `/menu-items/:itemId`                   | `menu.manage` | none                          | `204`                                    |
-| POST   | `/menu-items/:itemId/photo`             | `menu.manage` | image file (multipart)        | `{ photoUrl }` (**2.2b, not built yet**) |
+| Method | Path                                    | Permission    | Body                          | Answer                |
+| ------ | --------------------------------------- | ------------- | ----------------------------- | --------------------- |
+| GET    | `/menu/catalogue?orderType=&lang=`      | `menu.view`   | none                          | `IMenuCatalogue`      |
+| GET    | `/categories`                           | `menu.view`   | none                          | `ICategory[]`         |
+| POST   | `/categories`                           | `menu.manage` | `saveCategoryBodySchema`      | `201 ICategory`       |
+| PUT    | `/categories/:categoryId`               | `menu.manage` | `saveCategoryBodySchema`      | `ICategory`           |
+| PUT    | `/category-order`                       | `menu.manage` | `reorderCategoriesBodySchema` | `ICategory[]`         |
+| DELETE | `/categories/:categoryId`               | `menu.manage` | none                          | `204`                 |
+| GET    | `/menu-items?categoryId=&stationId=&q=` | `menu.view`   | none                          | `IMenuItemRow[]`      |
+| GET    | `/menu-items/:itemId`                   | `menu.view`   | none                          | `IMenuItemDetail`     |
+| POST   | `/menu-items`                           | `menu.manage` | `saveMenuItemBodySchema`      | `201 IMenuItemDetail` |
+| PUT    | `/menu-items/:itemId`                   | `menu.manage` | `saveMenuItemBodySchema`      | `IMenuItemDetail`     |
+| DELETE | `/menu-items/:itemId`                   | `menu.manage` | none                          | `204`                 |
+| POST   | `/menu-items/:itemId/photo`             | `menu.manage` | the picture itself (raw body) | `{ photoUrl }`        |
+| DELETE | `/menu-items/:itemId/photo`             | `menu.manage` | none                          | `204`                 |
 
 ```ts
 saveMenuItemBodySchema = z.object({
@@ -235,8 +236,15 @@ interface IMenuCatalogue {
   and print.
 - **Quick keys 1 to 0** are the ten best sellers of the last 7 days in this
   branch (this spec's proposal), worked out when the catalogue loads.
-- **Photos** are saved on the main computer's data folder, made smaller (at
-  most 800 px), and served under `/media`; they are part of backups.
+- **Photos** (2.2b): the picture is the request body, sent with its own
+  Content-Type (`image/*`, or `application/octet-stream`), up to 8 MB and 50
+  megapixels. The server reads the real content (a cut-off picture, an SVG or a
+  GIF is refused with 400 `menu.photo_invalid`), turns it the right way up,
+  makes it fit inside 800 x 800 px (never bigger), drops the camera data and
+  saves it as WebP in `MEDIA_DIR` (Docker: `/data/media`, so backups include
+  it). Every upload gets a new file name and the old file is removed. `DELETE`
+  takes the photo off. Files are served under `/media`. Removing a dish keeps
+  its file.
 - **Catalogue size:** one call returns the whole menu (a restaurant menu is a
   few hundred items), so billing search is instant on the device.
 

@@ -53,8 +53,8 @@ function conflict(): AppError {
   );
 }
 
-/** The photo is saved as a path under the media folder; photos come with their own feature. */
-function toPhotoUrl(photoPath: string | null): string | null {
+/** The photo is saved as a path under the media folder (see menuPhotos.service.ts); the app serves it under /media. */
+export function toPhotoUrl(photoPath: string | null): string | null {
   return photoPath ? `/media/${photoPath}` : null;
 }
 
