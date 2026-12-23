@@ -1,102 +1,95 @@
 # Architecture
 
-## 1. Request flow
+## 1. Folder layout
+
+```text
+apps/server/
+├── prisma/
+│   ├── schema.prisma            # the data model (see docs/feature-plan.md)
+│   └── migrations/              # committed; read the SQL Prisma writes (CHECKs)
+├── src/
+│   ├── index.ts                 # loadEnv, createDb, createApp, Socket.IO, listen, shutdown
+│   ├── app.ts                   # createApp({ db, env }): JSON body, /api/v1, web app, errorHandler last
+│   ├── api.ts                   # createApiRouter: builds the auth checks once, mounts every module
+│   ├── env.ts                   # loadEnv(): Zod-checked settings, stops on a bad one
+│   ├── lib/                     # shared server parts (table below)
+│   ├── modules/<module>/        # <module>.routes.ts + <module>.service.ts
+│   ├── scripts/                 # seedDev, liveListen (development only)
+│   └── generated/prisma/        # made by `pnpm db:generate`, never edited
+└── tests/
+    ├── helpers/                 # createTestDb, startTestServer, seed helpers
+    ├── lib/                     # one test file per lib helper
+    └── modules/                 # one test file per module
+```
+
+## 2. Request flow
 
 ```text
 HTTP request
-  → app.ts: helmet, cors, express.json
-  → Route:      matches method + path, runs `authenticate` if protected
-  → Controller: Zod-parses req.body / req.params / req.query, calls one service function
-  → Service:    business rules, throws AppError, calls repos
-  → Repo:       Prisma / Redis
-  ← Service returns plain data
-  ← Controller sends { message, data }
-  ← (any throw, at any step) errorHandler sends { message, data: null }
+  → app.ts: requestLogger, express.json({ limit: '1mb' })
+  → api.ts: the module's router
+  → requireStaff / requireDevice (built once in api.ts): sets req.staff / req.device
+  → requirePermission('<key>')
+  → route handler: Zod-parse params, query, body, then one service call
+  → service: guards (throw AppError), runInTransaction: Prisma, audit row, event row
+  ← commit, then afterCommit callbacks (the Socket.IO emit, later printing)
+  ← route: res.json(result) or res.status(201).json(result)
+  ← (a throw at any step) errorHandler: { error: { code, message, details } }
 ```
 
-A throw anywhere in this chain skips to `errorHandler`. That is why no layer needs its own try/catch.
+A throw anywhere skips straight to `errorHandler`, which is why no step needs its own try/catch.
 
-## 2. Layer rules in detail
+## 3. The lib/ helpers
 
-**Controller**
+| File                                           | Use it for                                                                                                 |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `db.ts`                                        | `createDb(url)` and the `TDb` type. WAL, busy timeout. The only SQLite-specific code                       |
+| `AppError.ts`                                  | `new AppError(status, code, message, details?)` for every expected failure                                 |
+| `errorHandler.ts`                              | `errorHandler` and `notFoundHandler`, mounted in `app.ts`. Nothing else turns errors into answers          |
+| `transaction.ts`                               | `runInTransaction(db, (tx) => ...)`, `TTx`, `afterCommit(tx, fn)` for work after the commit                |
+| `audit.ts`                                     | `writeAuditLog(tx, { branchId, entity, entityId, action, userId, reason, before, after })`                 |
+| `events.ts`                                    | `saveAndEmitEvent(tx, { branchId, type, entity, entityId, payload, userId, deviceId })`, `getEventsSince`  |
+| `numbering.ts`                                 | `takeNextNumber(tx, { branchId, series, periodKey })`, `getPeriodKey`, `peekNextNumber`                    |
+| `clientRequests.ts`                            | `runOnce(db, { id, branchId, kind, body }, (tx) => ...)` for safe resends of device-made request ids       |
+| `auth.ts`                                      | `createAuthenticateStaff` (built in `api.ts` as `requireStaff`), `getSignedInStaff(req)`, `IRouteAuth`     |
+| `deviceAuth.ts`                                | `createRequireDevice` (built in `api.ts`), `getRequestDevice(req)`, `findDeviceBySecret`, the socket check |
+| `permissions.ts`                               | `requirePermission(...keys)`                                                                               |
+| `jwt.ts`, `passwords.ts`, `deviceSecret.ts`    | Sign-in tokens, scrypt hashes, device secrets and pairing codes. Only auth and devices use them            |
+| `realtime.ts`                                  | Socket.IO rooms per branch and device, `disconnectDevice`                                                  |
+| `logger.ts`, `requestLogger.ts`, `shutdown.ts` | Log lines (quiet in tests), one line per request, a safe stop                                              |
 
-- One service call per handler. If you need two, the Service should do the combining.
-- Gets the current user from `req.user!.userId` (set by `authenticate`). The `!` is safe because the route is protected, and a missing user would already be a `401`.
-- Sends `res.status(code).json({ message, data })`. The success code is chosen here (`201` for create).
+Live events: see `savora-project-rules/references/realtime-events.md` and `docs/rules/live-events.md` for the event names and payloads.
 
-**Service**
+## 4. Adding a module
 
-- Takes typed arguments, not `req`.
-- Does the ownership check (`getOwnedTask` in `code/src/Task/TaskService.ts`).
-- Returns data. Never `{ statusCode, status, data, statusText }`.
-- May call another feature's service (`UserService.assertUserExists(id)`), never another feature's repo.
+1. Read the spec. Add the Prisma model and a migration if the spec needs new tables or columns.
+2. Add the Zod schemas, `I...` answer types, permission keys and error codes (with their English text) to `packages/shared`.
+3. Write `src/modules/<module>/<module>.service.ts`: one exported function per route, `fn(db, actor, ...inputs)`.
+4. Write `src/modules/<module>/<module>.routes.ts`:
 
-**Repo**
+   ```ts
+   export function createMenuRouter(
+     db: TDb,
+     { requireStaff }: IRouteAuth,
+   ): Router {
+     const router = Router();
 
-- One function = one query (or one transaction). Named after the query: `findTaskById`, `findTasksByOwnerId`.
-- `findX` returns the record or `null`. `findXs` returns an array (possibly empty).
-- Has `select` on every query.
+     // routes
 
-## 3. Cross-feature calls
+     return router;
+   }
+   ```
 
-Conversation needs to check that a user exists:
+5. Mount it in `src/api.ts`: `router.use(createMenuRouter(db, auth));`.
+6. Tests in `tests/modules/<module>.test.ts`, one per "Done when" line and rule id.
+7. `docs/api/<module>.http` and the guide `docs/features/server/modules/<module>.md`.
 
-```ts
-// ConversationService.ts
-import * as userService from '../User/UserService.js';
+## 5. Where something goes
 
-await userService.assertUserExists(otherUserId); // throws AppError(404) itself
-```
-
-Not `UserRepo.checkValidUserOrNot` from the Conversation feature. The Service owns the rule and its message.
-
-## 4. Auth feature (what it contains)
-
-- `POST /auth/signup`: Zod parse → `409` if the email exists → hash with bcrypt (`env.SALT_ROUNDS`) → insert → return the user **without** `password`.
-- `POST /auth/signin`: find by email → bcrypt compare → sign JWT `{ userId, email }` with `expiresIn: env.JWT_EXPIRES_IN`. Use the same message for "no such email" and "wrong password" (`"Invalid email or password."`, `401`) so attackers can't discover which emails exist.
-- `GET /auth/me` (protected): replaces the old `/verify` that took a token in the body. The token comes from the header, and `authenticate` has already verified it.
-
-## 5. Queued writes: the Redis stream pattern
-
-Used in the chat project for write-heavy data (messages). The API doesn't write to Postgres. It pushes a job to a Redis stream, and `backend-worker` reads the stream and saves in batches. This keeps API responses fast and protects the database during spikes.
-
-```ts
-// utils/redis.ts
-export const enqueueJob = async (type: string, data: object): Promise<void> => {
-  await redis.xAdd('chat-stream', '*', {
-    message: JSON.stringify({ type, Data: data }),
-  });
-};
-
-// MessageRepo.ts
-export const enqueueMessage = async (
-  conversationId: string,
-  body: TMessageBody,
-) => {
-  const message = {
-    message_id: uuidv4(),
-    conversation_id: conversationId,
-    ...body,
-  };
-
-  await enqueueJob('SaveMessage', message);
-
-  return message;
-};
-
-// MessageController.ts: 202 = accepted, not yet saved
-res.status(202).json({ message: 'Message accepted.', data: message });
-```
-
-Rules:
-
-- **Generate the id in the API** (uuid) so the client has it before the worker saves.
-- **`await` the push.** The source calls `sendMessage(...)` without `await`, so a Redis failure is silently lost and the client is told "saved".
-- Job `type` is PascalCase verb+noun (`SaveMessage`, `UpdateMessage`, `DeleteMessage`) and must match a handler in the worker.
-- Validate everything **before** enqueueing. The worker can't send an error back to the user.
-- Reads still go straight to Postgres. Be aware a just-queued write may not be readable for a moment.
-- Connect Redis once at startup and fail startup if it can't connect (the source logs and continues, and then every write fails).
-
-## 6. Worker (separate package)
-
-`backend-worker/src/jobs/*`: reads the stream with a consumer group, groups jobs by `type`, writes each group with `createMany`/transactions, then `xAck`s. A bad job is logged and acked to a dead-letter stream so one poison message can't block the queue. Same `AppError`-free style: the worker has no HTTP, so it logs errors and decides retry or dead-letter.
+| Code                                                        | Place                           |
+| ----------------------------------------------------------- | ------------------------------- |
+| A schema, type, permission key or error code the apps need  | `packages/shared`               |
+| A rule for one module                                       | that module's service           |
+| A helper only one module uses                               | a file in that module's folder  |
+| Something two or more modules use (stock posting, printing) | `src/lib/`                      |
+| A new environment setting                                   | `src/env.ts` and `.env.example` |

@@ -1,80 +1,64 @@
 # Conventions
 
-## Naming
+## Names
 
-| Thing                 | Style                                       | Example                                            |
-| --------------------- | ------------------------------------------- | -------------------------------------------------- |
-| Feature folder, files | PascalCase                                  | `Conversation/ConversationService.ts`              |
-| Functions             | camelCase, verb first, says what comes back | `getTasksForUser`, `findTaskById`, `insertTask`    |
-| Zod schemas           | PascalCase + `Schema`                       | `CreateTaskSchema`                                 |
-| Types from schemas    | `T` prefix                                  | `TCreateTaskBody`                                  |
-| Interfaces            | `I` prefix                                  | `IAuthUser`                                        |
-| Constants             | `UPPER_SNAKE_CASE`                          | `TASK_SELECT`                                      |
-| DB columns            | `snake_case` as in Prisma                   | `owner_id`                                         |
-| Env vars              | `UPPER_SNAKE_CASE`                          | `JWT_SECRET` (fix the source's `JWT_SECRETE` typo) |
+| Thing                    | Style                                                    | Example                                                         |
+| ------------------------ | -------------------------------------------------------- | --------------------------------------------------------------- |
+| Module folder and files  | lower case, dot-separated                                | `modules/settings/settings.routes.ts`, `settings.service.ts`    |
+| Router factory           | `create<Module>Router`                                   | `createDevicesRouter`                                           |
+| Service functions        | camelCase, verb first, says what comes back              | `listSettings`, `saveSetting`, `approveDevice`, `signInWithPin` |
+| Small query helpers      | `find...`, `count...`                                    | `findActiveStaff`, `findDeviceBySecret`                         |
+| Zod schemas (in shared)  | camelCase + `Schema`; request bodies end in `BodySchema` | `saveSettingBodySchema`, `pinSignInBodySchema`                  |
+| Types from schemas       | `T` prefix                                               | `TSaveSettingBody`                                              |
+| Interfaces               | `I` prefix                                               | `ISetting`, `IRouteAuth`, `IRequestDevice`                      |
+| Constants                | `UPPER_SNAKE_CASE`                                       | `MAX_WRONG_PINS`, `DEVICE_TOKEN_HEADER`                         |
+| Error codes              | `area.problem`                                           | `setting.changed_elsewhere`, `auth.pin_locked`                  |
+| Event types              | `entity.what_happened`                                   | `setting.changed`, `kot.created`                                |
+| Prisma models and fields | PascalCase models, camelCase fields                      | `Device.failedPinCount`                                         |
+| Env settings             | `UPPER_SNAKE_CASE`                                       | `JWT_SECRET`                                                    |
 
-The source repo mixes `GetAllConverationForParticularUser` (PascalCase, typo), `addConversation` and `signup`. Use camelCase and check spelling.
-
-Layer verbs:
-
-- **Controller:** `createX`, `getXList`, `getX`, `updateX`, `deleteX` (the HTTP action).
-- **Service:** says the rule, `getTasksForUser`, `updateTaskForUser`, `assertUserExists`.
-- **Repo:** says the query, `findXById`, `findXsByYId`, `insertX`, `updateX`, `deleteX`, `countXs`.
-
-Same naming rules as the frontend skill: plain words, no vague `data`/`item`/`result` alone, booleans as questions, long is fine up to about 5 words.
+Plain words, no vague `data`, `item` or `result` alone, booleans as questions (`isLocked`), up to about 5 words is fine.
 
 ## Routes
 
-- Plural nouns, ids in the path, HTTP verb carries the action.
-  - `GET /conversations` (the current user's, from the token, not `/conversations/:userId`)
-  - `GET /conversations/:conversationId`
-  - `POST /conversations`
-  - `GET /conversations/:conversationId/messages?cursor=…&limit=20`
-  - `POST /conversations/:conversationId/messages`
-  - `PATCH /messages/:messageId`, `DELETE /messages/:messageId`
-- `conversationId` goes in the **path**, not the query string (the source mixes both).
-- No trailing spaces or slashes. (The source has `"/messages/:message_id "` with a trailing space, which never matches.)
-- Group by prefix in `app.ts` if you want versioning: `app.use("/api/v1", router)`.
+- Everything is under `/api/v1` (set in `app.ts`); a router's paths start at the module: `/settings/:key`.
+- Plural nouns, ids in the path, the HTTP method is the action: `GET /devices`, `PUT /devices/:deviceId`.
+- An action that is not plain create, read, update or delete is a POST on the record: `/devices/:deviceId/approve`, `/bills/:billId/cancel`.
+- Quantities in a change are absolute ("set it to 4"), never "+1", so the last change to arrive wins cleanly (rule CL-02).
+- The current person's things come from the token (`GET /auth/me`), never `/staff/:myId`.
 
 ## Response shape
 
-```json
-{ "message": "Task created.", "data": { "...": "..." } }
-```
+- Success: the object itself, 200, or 201 for a create. A resend of a create: 200 with the saved object.
+- Small bounded lists: an array. Lists that grow every day: `{ rows, nextCursor }` (at most 50 a page), as each spec defines.
+- Errors: `{ error: { code, message, details? } }`, always from `errorHandler` through `buildErrorBody`.
+- Dates go out as ISO strings in UTC (JSON does this for `Date`). Money as integer paise.
 
-Errors: `{ "message": "Task not found.", "data": null }`. Lists: `data: { items: [...], nextCursor: "..." | null }`.
+## Validation (Zod 4, schemas in packages/shared)
 
-## Validation (Zod 4)
+- Parse in the route: `const body = saveSettingBodySchema.parse(req.body);`. A failure throws, and the handler answers 400.
+- Strings: `.trim()`, `.min()`, `.max()`. Ids: `z.uuid()`. Fixed choices: `z.enum([...])`. Query numbers: `z.coerce.number().int()` with limits. Money: `amountPaiseSchema` from `schemas/limits.ts`.
+- A JSON value read back from the database is parsed with its schema too, falling back to the default when it no longer fits (see `readValue` in `settings.service.ts`).
+- Types come from the schema (`z.infer`), never written twice.
 
-- `z.email()` for emails, `.trim()` and `.max()` on strings, `.min(8).max(72)` on passwords (bcrypt truncates at 72 bytes), `z.enum([...])` for fixed choices, `z.coerce.number()` for query numbers.
-- Parse in the controller: `Schema.parse(req.body)`. Don't use `safeParse` + manual `if (!success) return res.status(...)`, the thrown `ZodError` already becomes `400`.
-- Never trust `req.body` types: no `req.body as X`.
+## Auth
 
-## Auth and security
+- Two layers. **Device:** the `X-Device-Token` header, a random secret stored as a SHA-256 hash. `requireDevice` refuses an unknown secret (401) and a waiting or blocked device (403 `device.not_approved`). **Staff:** a PIN on an approved device, or the owner's password, gives a 12 hour JWT. `requireStaff` checks the token and then the database on every request, so removing a person, a role or a permission, or blocking their device, works at once.
+- PINs and passwords are scrypt hashes (`lib/passwords.ts`). Every failure gets the same 401 (wrong PIN, unknown name, other branch), and a missing name takes as long to check as a wrong PIN.
+- Wrong tries: 3 in a row lock a name for 5 minutes; 10 within 15 minutes on one device lock its PIN pad for 15 minutes (a right PIN never clears the device's count). The try is claimed before the slow check (`modules/auth/signInLocks.ts`).
+- Never log, return, audit or emit a PIN, password, hash, token or device secret.
 
-- JWT payload `{ userId, email }`, signed with `env.JWT_SECRET`, with `expiresIn`. Verify in `authenticate` only.
-- Passwords: bcrypt, `env.SALT_ROUNDS` (10–12). Never in a response, a log or a JWT.
-- Ownership: every read/update/delete of a user-owned record checks `record.owner_id === req.user.userId`. Return `404` when it isn't theirs.
-- Don't accept `sender_id`/`user_id` from the body when it should be the logged-in user. (The source's `MessageBodySchema` takes `sender_id` from the client, so anyone can send as anyone.)
-- `helmet()`, `cors({ origin })` with a fixed origin list in production, `express.json({ limit })`.
-- Rate-limit `/auth/*` (`express-rate-limit`), for example 10 requests per minute per IP.
-- Secrets come from `env`. `.env` is in `.gitignore` and `.dockerignore`.
+## Settings (environment)
 
-## Environment
+`loadEnv()` in `src/env.ts` parses `process.env` with Zod once at start and stops on a missing or wrong value. `createApp` receives the result as `env`, and code below it gets the values it needs as arguments (`env.JWT_SECRET` into `createAuthRouter`). Never read `process.env.X` elsewhere, and never add a fallback secret. A new setting also goes into `.env.example` with a comment.
 
-`config/env.ts` parses `process.env` with Zod once. Everywhere else import `env`. Never read `process.env.X` directly, and never add `|| "default-secret"`.
+Business rules the owner can change (discount limits, numbering) are not env settings: they are `Setting` rows read through `src/modules/settings/` with defaults in `packages/shared/src/rules/ruleSettings.ts`.
 
 ## Prisma
 
-- `utils/prisma.ts` has the only client. Only `*Repo.ts` imports it.
-- Always `select`. Keep a `<MODEL>_SELECT` constant for public fields. Never select `password` outside the Auth repo.
-- `findUnique` when filtering by `@id`/`@unique` (the source uses `findFirst` for those).
-- Cursor pagination (`take`, `cursor`, `skip: 1`) ordered by a unique, indexed column. Cap `limit` at 50.
-- Several writes that must succeed together: `prisma.$transaction([...])`.
-- Prisma's unique-violation error code is `P2002`, not found on update/delete is `P2025`.
-- Migrations: `npx prisma migrate dev --name <what_changed>` locally, `migrate deploy` in CI/production. Names say what changed (`add_public_key`), not `removed` or `init2`.
-- `BigInt` ids: `setupBigIntSerialization()` is already called in `app.ts`.
-
-## Formatting
-
-Same as the frontend skill: 4 spaces, double quotes, semicolons, one parameter per line when there are 2+, blank line before the final `return`, comments only for why. No `console.log`, no commented-out code (git remembers it).
+- `select` what you return. Never select a hash or secret outside auth and devices.
+- `findUnique` on `@id`/`@unique`; `findFirst` with `deletedAt: null` and `branchId`.
+- A conditional update (`updateMany` with the expected state or version in `where`, then check `count`) is how a change refuses to overwrite someone else's.
+- Changes that touch two or more tables, or write an audit row or event, go in `runInTransaction`.
+- Migrations: `pnpm db:migrate` locally, commit the folder, name it for what changed (`device_pin_lock`). Check the SQL for table rebuilds that would drop hand-written CHECKs.
+- A unique violation is `P2002`, not found on update is `P2025` (`Prisma.PrismaClientKnownRequestError`).

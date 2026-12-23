@@ -191,7 +191,7 @@ the data model, so they are worth answering first.
 10. **Columns and tables the specs need that the data model lacks:**
     purchase orders, purchase status and due date, item time windows and HSN
     codes, shift note and float, roster kinds and published mark, attendance
-    fix requests, half-day leave, a `ClientRequest` table for safe resends,
+    fix requests, half-day leave,
     notification read marks per person, a KOT late mark, and a cancelled
     quantity with one row per cancel on order lines. Each is listed
     in its spec.

@@ -1,7 +1,5 @@
 import {
   isPermission,
-  MAX_WRONG_PINS,
-  PIN_LOCK_MINUTES,
   type IPinPadPerson,
   type ISignInResponse,
   type TPasswordSignInBody,
@@ -13,6 +11,14 @@ import type { TDb } from '../../lib/db';
 import type { IRequestDevice } from '../../lib/deviceAuth';
 import { signStaffToken } from '../../lib/jwt';
 import { hashSecret, verifySecret } from '../../lib/passwords';
+import {
+  claimTry,
+  deviceTryCounter,
+  isLocked,
+  recordWrongTry,
+  staffTryCounter,
+  throwLocked,
+} from './signInLocks';
 
 const staffWithRole = {
   role: { include: { permissions: { where: { deletedAt: null } } } },
@@ -41,77 +47,6 @@ async function spendTimeLikeARealCheck(secret: string): Promise<void> {
   await verifySecret(secret, await missingNameHash);
 }
 
-function getMinutesLeft(lockedUntil: Date, now: Date): number {
-  return Math.max(
-    1,
-    Math.ceil((lockedUntil.getTime() - now.getTime()) / 60_000),
-  );
-}
-
-function throwLocked(lockedUntil: Date, now: Date): never {
-  const minutes = getMinutesLeft(lockedUntil, now);
-
-  throw new AppError(
-    429,
-    'auth.pin_locked',
-    `Too many wrong tries. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`,
-    // The screens fill the {minutes} in their own translation of the code
-    { minutes },
-  );
-}
-
-/** Locks the name for 5 minutes, then answers that it is locked. */
-async function lockName(db: TDb, staffId: string, now: Date): Promise<never> {
-  const lockedUntil = new Date(now.getTime() + PIN_LOCK_MINUTES * 60_000);
-
-  // Only the first one in sets the time, so tries arriving together do not push it later
-  await db.staff.updateMany({
-    where: { id: staffId, pinLockedUntil: null },
-    data: { pinLockedUntil: lockedUntil },
-  });
-
-  const staff = await db.staff.findUniqueOrThrow({
-    where: { id: staffId },
-    select: { pinLockedUntil: true },
-  });
-
-  return throwLocked(staff.pinLockedUntil ?? lockedUntil, now);
-}
-
-/**
- * Uses up one of the three tries BEFORE the PIN or password is checked, in one step that cannot be
- * split. So a hundred guesses sent at the same moment get only three real checks, and the rest are
- * told the name is locked. Returns which try this is (1, 2 or 3).
- */
-async function claimTry(db: TDb, staff: TStaff, now: Date): Promise<number> {
-  if (staff.pinLockedUntil && staff.pinLockedUntil > now) {
-    throwLocked(staff.pinLockedUntil, now);
-  }
-
-  // The 5 minutes are over: start counting again
-  if (staff.pinLockedUntil) {
-    await db.staff.updateMany({
-      where: { id: staff.id, pinLockedUntil: { lte: now } },
-      data: { failedPinCount: 0, pinLockedUntil: null },
-    });
-  }
-
-  const { failedPinCount } = await db.staff.update({
-    where: { id: staff.id },
-    data: { failedPinCount: { increment: 1 } },
-    select: { failedPinCount: true },
-  });
-
-  if (failedPinCount > MAX_WRONG_PINS) await lockName(db, staff.id, now);
-
-  return failedPinCount;
-}
-
-/** After a wrong try: the third one locks the name. */
-async function failTry(db: TDb, staffId: string, now: Date, tryNumber: number) {
-  if (tryNumber >= MAX_WRONG_PINS) await lockName(db, staffId, now);
-}
-
 async function startSession(
   db: TDb,
   jwtSecret: string,
@@ -121,10 +56,7 @@ async function startSession(
 ): Promise<ISignInResponse> {
   // A right answer clears the tries. A lock that was set while this check was running stays,
   // so a right answer cannot undo a lock the guesses just earned.
-  await db.staff.updateMany({
-    where: { id: staff.id, pinLockedUntil: null },
-    data: { failedPinCount: 0 },
-  });
+  await staffTryCounter(db, staff.id).clearTries();
 
   const permissions = staff.role.permissions
     .map((row) => row.permission)
@@ -185,8 +117,10 @@ export async function listPinPadStaff(
 }
 
 /**
- * PIN sign-in on an approved device. Three wrong PINs in a row lock the name for 5 minutes.
- * A person of another branch cannot sign in on this device: that is the same 401 as a wrong PIN.
+ * PIN sign-in on an approved device. Three wrong PINs in a row lock the name for 5 minutes, and ten
+ * wrong PINs within 15 minutes on one device, whichever names were picked, lock that device's PIN
+ * pad for 15 minutes. A person of another branch cannot sign in on this device: that is the same 401 as a wrong
+ * PIN, and it counts against the device too.
  */
 export async function signInWithPin(
   db: TDb,
@@ -197,17 +131,50 @@ export async function signInWithPin(
 ): Promise<ISignInResponse> {
   const found = await findActiveStaff(db, body.staffId);
   const staff = found?.branchId === device.branchId ? found : null;
-  const tryNumber = staff ? await claimTry(db, staff, now) : 0;
+  const deviceTries = deviceTryCounter(db, device.id);
+  const staffTries = staff ? staffTryCounter(db, staff.id) : null;
+  const deviceLockedUntil = await deviceTries.readLockedUntil();
+
+  // A locked PIN pad refuses before anything is counted, so waiting people do not lock their names
+  if (deviceLockedUntil && isLocked(deviceLockedUntil, now)) {
+    throwLocked(deviceTries.rule, deviceLockedUntil, now);
+  }
+
+  // The name's try first: a burst of guesses on one name is stopped by its own lock and never
+  // reaches the device's count
+  const staffTry =
+    staff && staffTries
+      ? await claimTry(staffTries, staff.pinLockedUntil, now)
+      : 0;
+  const deviceTry = await claimTry(deviceTries, deviceLockedUntil, now).catch(
+    async (error: unknown) => {
+      // The device refused before the PIN was checked: the name's try was never used, so give it back
+      await staffTries?.releaseTry();
+      throw error;
+    },
+  );
 
   const isCorrect = staff?.pinHash
     ? await verifySecret(body.pin, staff.pinHash)
     : await spendTimeLikeARealCheck(body.pin).then(() => false);
 
   if (!staff || !isCorrect) {
-    if (staff) await failTry(db, staff.id, now, tryNumber);
+    const nameLockEnds = staffTries
+      ? await recordWrongTry(staffTries, staffTry, now)
+      : null;
+    const deviceLockEnds = await recordWrongTry(deviceTries, deviceTry, now);
+
+    // The device lock says more: no name can sign in here until it ends
+    if (deviceLockEnds) throwLocked(deviceTries.rule, deviceLockEnds, now);
+    if (staffTries && nameLockEnds) {
+      throwLocked(staffTries.rule, nameLockEnds, now);
+    }
 
     throw new AppError(401, 'auth.invalid_pin', 'That PIN is not correct.');
   }
+
+  // A right PIN gives back only its own try, so nobody can wipe the device's count with their PIN
+  await deviceTries.releaseTry();
 
   return startSession(db, jwtSecret, staff, now, device.id);
 }
@@ -226,14 +193,23 @@ export async function signInWithPassword(
     where: { username: body.username, isActive: true, deletedAt: null },
   });
   const staff = account ? await findActiveStaff(db, account.staffId) : null;
-  const tryNumber = staff ? await claimTry(db, staff, now) : 0;
+  const staffTries = staff ? staffTryCounter(db, staff.id) : null;
+  const tryNumber =
+    staff && staffTries
+      ? await claimTry(staffTries, staff.pinLockedUntil, now)
+      : 0;
 
   const isCorrect = account
     ? await verifySecret(body.password, account.passwordHash)
     : await spendTimeLikeARealCheck(body.password).then(() => false);
 
   if (!staff || !isCorrect) {
-    if (staff) await failTry(db, staff.id, now, tryNumber);
+    const lockedUntil = staffTries
+      ? await recordWrongTry(staffTries, tryNumber, now)
+      : null;
+
+    if (staffTries && lockedUntil)
+      throwLocked(staffTries.rule, lockedUntil, now);
 
     throw new AppError(
       401,

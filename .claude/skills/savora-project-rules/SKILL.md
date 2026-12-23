@@ -11,7 +11,7 @@ Related skills: `savora-frontend-style`, `savora-api-style`, `savora-mobile-styl
 
 Files here:
 
-- [references/server-modules.md](references/server-modules.md): server folder layout, a module example, errors, auth/permissions, audit and numbering.
+- [references/server-modules.md](references/server-modules.md): where the server's own rules live (they are in `savora-api-style` now) and the cross-app points the server must keep.
 - [references/realtime-events.md](references/realtime-events.md): the numbered event log, emitting, reconnect catch-up, the client hook.
 - [references/web-and-mobile.md](references/web-and-mobile.md): tokens, i18n, api-client, the UI rules from decisions.md, Expo notes.
 
@@ -51,33 +51,27 @@ Rule: **a rule that two apps need is written once, in `packages/shared`.** Never
 
 ## 3. What differs from the generic skills
 
-| Topic                            | Generic style skills                         | **Savora repo (use this)**                                                                                                                                                                                                                                               |
-| -------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Formatting                       | 4 spaces, double quotes                      | **Prettier**: 2 spaces, single quotes, trailing commas, 80 columns (`.prettierrc.json`, `.editorconfig`). Run `pnpm format`, CI runs `format:check`. Keep the vertical-readability habits (blank lines before loops/return, one idea per line) inside Prettier's output. |
-| Database                         | PostgreSQL                                   | **SQLite** (better-sqlite3 adapter) through Prisma 7                                                                                                                                                                                                                     |
-| Queue                            | Redis stream + worker                        | **None.** Writes are saved directly, then a Socket.IO event is sent. See references/realtime-events.md.                                                                                                                                                                  |
-| Server layers                    | Route / Controller / Service / Repo / Schema | `modules/<module>/`: **routes** (parse, call service, respond) + **service** (rules + Prisma) + **schemas**. A separate repo/queries file only when the service passes about 400 lines.                                                                                  |
-| Schemas                          | `<Feature>Schema.ts` next to the feature     | **In `packages/shared`**, so the clients validate with the same schema                                                                                                                                                                                                   |
-| Imports                          | `.js` suffix                                 | **No suffix** (`'./env'`), the build is tsup/Vite (check `tsconfig`)                                                                                                                                                                                                     |
-| Names                            | PascalCase files                             | Follow the existing files in each app: lower-case with dots on the server (`billing.service.ts`), PascalCase for React components                                                                                                                                        |
-| Config                           | `config/env.ts` constant                     | `loadEnv()` in `apps/server/src/env.ts`. New settings go there **and** in `.env.example`                                                                                                                                                                                 |
-| Auth                             | single JWT                                   | **Two layers:** approved device token, then staff PIN/password → short-lived JWT with the role's permissions                                                                                                                                                             |
-| UI text                          | `strings?.Key \|\| "English"`                | **i18n keys from `packages/shared`**, 9 languages. No hard-coded text in JSX. Add the key (English first) in shared.                                                                                                                                                     |
-| Colours / spacing (web + mobile) | theme object with hex                        | **`@savora/tokens` only.** Never a hex or a pixel value that has a token.                                                                                                                                                                                                |
-| Build commands                   | "Don't run build / tsc" (ET365 only)         | **Run `pnpm check` (lint + typecheck + build + test) and `pnpm format:check` before every push.** Never run `pnpm dev` or Expo in the background without being asked.                                                                                                    |
-| Tests                            | Vitest                                       | **Vitest** (chosen, set up in plan item 0.3). Unit tests for helpers and services, with no real database or network. Test money and tax first.                                                                                                                           |
+The server is not in this table: `savora-api-style` already describes the real server (SQLite, two-file modules, no `.js` imports, `loadEnv()`, two-layer auth, the `{ error: { code, message, details } }` body), so there is nothing to override.
+
+| Topic                            | Generic style skills                 | **Savora repo (use this)**                                                                                                                                                                                                                                               |
+| -------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Formatting                       | 4 spaces, double quotes              | **Prettier**: 2 spaces, single quotes, trailing commas, 80 columns (`.prettierrc.json`, `.editorconfig`). Run `pnpm format`, CI runs `format:check`. Keep the vertical-readability habits (blank lines before loops/return, one idea per line) inside Prettier's output. |
+| Names                            | PascalCase files                     | Follow the existing files in each app: lower-case with dots on the server (`billing.service.ts`), PascalCase for React components                                                                                                                                        |
+| UI text                          | `strings?.Key \|\| "English"`        | **i18n keys from `packages/shared`**, 9 languages. No hard-coded text in JSX. Add the key (English first) in shared.                                                                                                                                                     |
+| Colours / spacing (web + mobile) | theme object with hex                | **`@savora/tokens` only.** Never a hex or a pixel value that has a token.                                                                                                                                                                                                |
+| Build commands                   | "Don't run build / tsc" (ET365 only) | **Run `pnpm check` (lint + typecheck + build + test) and `pnpm format:check` before every push.** Never run `pnpm dev` or Expo in the background without being asked.                                                                                                    |
+| Tests                            | Vitest                               | **Vitest** (chosen, set up in plan item 0.3). Shared helpers get plain unit tests (money and tax first). Server tests run against a real temporary SQLite database, never mocks (`savora-api-style/references/testing.md`). No real network.                             |
 
 ## 4. Server rules in short
 
-Details and code: [references/server-modules.md](references/server-modules.md).
+The full guide is `savora-api-style` (it describes the real code). In short:
 
-- REST under **`/api/v1`**, plural nouns, ids in the path (`/bills/:id/cancel` for an action that isn't plain CRUD).
-- Routes parse with the **shared** Zod schema, call one service function, send the response.
-- Services throw `AppError(statusCode, code, message)` for expected failures. **No try/catch** in routes, services or queries. One `errorHandler` (in `lib/`) sends the response. Express 5 forwards async errors by itself.
-- The error `code` is a stable key (`bill.already_paid`) that the clients translate. Don't rely on the English `message` in the UI.
-- Every protected route has `authenticate` and `requirePermission('<permission.key>')` with keys from `packages/shared`.
-- Every state-changing service writes an **audit log** row and emits a **live event** in the same transaction (see realtime-events.md).
-- Bill, KOT and token numbers come from the numbering helper in `lib/`, never from `count + 1`.
+- REST under **`/api/v1`**, plural nouns, ids in the path (`/bills/:billId/cancel` for an action that isn't plain CRUD).
+- A module is `<module>.routes.ts` (a `create<Module>Router(db, auth)` factory, mounted in `src/api.ts`) and `<module>.service.ts`. Routes parse with the **shared** Zod schema, call one service function and send the object itself (201 on create).
+- Auth checks are built once in `src/api.ts` and passed in as `IRouteAuth`; routes read the caller with `getSignedInStaff(req)` / `getRequestDevice(req)`, plus `requirePermission('<permission.key>')` with keys from `packages/shared`.
+- Services throw `AppError(status, code, message, details?)`. **No try/catch** in routes or services. One `errorHandler` sends `{ error: { code, message, details } }`. The `code` is a stable key in `packages/shared` (`errors.<code>` in i18n) that the clients translate.
+- Every state-changing service runs in `runInTransaction`, writes an **audit log** row and emits a **live event** in that transaction (see realtime-events.md).
+- Bill, KOT and token numbers come from `takeNextNumber` in `lib/numbering.ts`, never from `count + 1`. Creating bills, payments and KOTs is **safe to resend**: a change that makes a row uses the device-made id as the row's id and looks it up first; a send or cancel that makes no such row uses `runOnce` in `lib/clientRequests.ts` (savora-api-style section 6).
 - Never return a PIN, password hash or device secret. Always `select` columns.
 
 ## 5. Web and mobile rules in short

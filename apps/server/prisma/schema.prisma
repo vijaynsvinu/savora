@@ -99,6 +99,7 @@ model Branch {
   devices         Device[]
   pairingCodes    PairingCode[]
   notifications   Notification[]
+  clientRequests  ClientRequest[]
   staff           Staff[]
 
   @@unique([businessId, code])
@@ -172,6 +173,29 @@ model Event {
   @@index([branchId, seq])
 }
 
+// One row per change a device sent with an id it made itself (decision D6), like a send to the kitchen.
+// A resend after a dropped connection finds the row and gets the saved answer, so nothing is done twice.
+// Written by `runOnce` in lib/clientRequests.ts, in the same transaction as the change. A clean-up of old
+// rows (an open question) must delete them, not set deletedAt: the id stays taken while the row exists.
+model ClientRequest {
+  // The id the device made (UUID v7), not one made here.
+  id        String    @id
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  branchId String
+  branch   Branch @relation(fields: [branchId], references: [id])
+  // What the request was, like kot.send. The same id for a different kind is refused.
+  kind        String
+  // SHA-256 of the request's parsed body. The same id with a different body is refused, never answered.
+  requestHash String
+  // The answer that was sent the first time, as JSON text.
+  response String
+
+  @@index([branchId, createdAt])
+}
+
 // Append-only. Rows written in each change's transaction for the later branch sync.
 model SyncOutbox {
   id        Int      @id @default(autoincrement())
@@ -232,18 +256,23 @@ model Device {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  branchId   String
-  branch     Branch       @relation(fields: [branchId], references: [id])
-  name       String
-  platform   String
+  branchId       String
+  branch         Branch       @relation(fields: [branchId], references: [id])
+  name           String
+  platform       String
   // What the screen is used for: counter, kitchen, captain, owner, token_screen or kiosk.
   // A CHECK in the migration keeps it to that list (Prisma does not make one).
-  kind       String       @default("counter")
+  kind           String       @default("counter")
   // SHA-256 of the device secret (the secret itself is random and shown once, so a fast hash is enough).
-  tokenHash  String?      @unique
-  status     DeviceStatus @default(pending)
-  lastSeenAt DateTime?
-  events     Event[]
+  tokenHash      String?      @unique
+  status         DeviceStatus @default(pending)
+  lastSeenAt     DateTime?
+  // Wrong PINs on this device since pinTriesSince, whoever's name was picked. Ten within 15 minutes
+  // lock its PIN pad for 15 minutes, so trying one name after another cannot get past each name's lock.
+  failedPinCount Int          @default(0)
+  pinTriesSince  DateTime?
+  pinLockedUntil DateTime?
+  events         Event[]
 
   @@index([branchId, status])
 }
