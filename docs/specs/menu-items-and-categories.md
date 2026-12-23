@@ -6,7 +6,7 @@
 | Build plan | 2.1 `feature/menu-schema`, 2.2 `feature/menu-items-api`, W2 (screens)                                         |
 | Screens    | Menu items `menu-items`, item editor `menu-editor`, phone `menu-phone`                                        |
 | Depends on | [Business and tax settings](settings-business-tax-numbering.md) (tax rates), [Stations](everyday-printing.md) |
-| Status     | Not built                                                                                                     |
+| Status     | Tables built in 2.1 (Category, MenuItem, ItemVariant, Translation). The routes come in 2.2.                   |
 
 ## What it does
 
@@ -126,7 +126,7 @@ saveMenuItemBodySchema = z.object({
   code: z.string().trim().min(1).max(8), // short code, unique in the business
   name: z.string().trim().min(1).max(80), // English, the default
   description: z.string().max(300).optional(),
-  foodType: z.enum(['veg', 'nonveg', 'egg']),
+  foodType: z.enum(['veg', 'non_veg', 'egg']),
   taxRateId: z.uuid(),
   stationId: z.uuid(),
   variants: z
@@ -163,7 +163,7 @@ interface IMenuCatalogue {
     code: string;
     name: string; // in the asked language, English if missing
     categoryId: string;
-    foodType: 'veg' | 'nonveg' | 'egg';
+    foodType: 'veg' | 'non_veg' | 'egg';
     photoUrl: string | null;
     isCombo: boolean;
     isAvailable: boolean;

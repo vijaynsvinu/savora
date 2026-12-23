@@ -198,18 +198,18 @@ SQLite with Prisma on each branch PC, written so it can move to Postgres later. 
 
 Every item has at least one variant (“Regular” when it has no sizes), so prices, recipes and bill lines always point to a variant.
 
-| Table                             | Key fields                                                                              |
-| --------------------------------- | --------------------------------------------------------------------------------------- |
-| Category                          | parentId, name, sortOrder, colour                                                       |
-| MenuItem                          | categoryId, code, name, foodType (veg, non-veg, egg), taxRateId, stationId, isCombo     |
-| ItemVariant                       | itemId, name, pricePaise                                                                |
-| AddonGroup, Addon, ItemAddonGroup | group min and max picks; add-on pricePaise; link to items                               |
-| PriceOverride                     | variantId, optional branchId and orderType, pricePaise                                  |
-| BranchItem                        | branchId, itemId, isAvailable, unavailableUntil (a time, end of day, or none), isHidden |
-| ComboComponent                    | comboItemId, variantId, quantity (fixed parts)                                          |
-| Translation                       | entity, entityId, field, language, value                                                |
-| ComboChoiceGroup                  | comboItemId, name (like Choose a drink), minPick, maxPick, sortOrder                    |
-| ComboChoiceOption                 | groupId, variantId, extraPricePaise                                                     |
+| Table                             | Key fields                                                                                                  |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Category                          | parentId, name, sortOrder, colour                                                                           |
+| MenuItem                          | categoryId, code, name, description, photoPath, foodType (veg, non_veg, egg), taxRateId, stationId, isCombo |
+| ItemVariant                       | itemId, name, pricePaise, isDefault, sortOrder                                                              |
+| AddonGroup, Addon, ItemAddonGroup | group min and max picks; add-on pricePaise; link to items                                                   |
+| PriceOverride                     | variantId, optional branchId and orderType, pricePaise                                                      |
+| BranchItem                        | branchId, itemId, isAvailable, unavailableUntil (a time, end of day, or none), isHidden                     |
+| ComboComponent                    | comboItemId, variantId, quantity (fixed parts)                                                              |
+| Translation                       | entity, entityId, field, language, value                                                                    |
+| ComboChoiceGroup                  | comboItemId, name (like Choose a drink), minPick, maxPick, sortOrder                                        |
+| ComboChoiceOption                 | groupId, variantId, extraPricePaise                                                                         |
 
 ### Billing
 
@@ -358,13 +358,17 @@ erDiagram
         uuid stationId FK
         string code
         string name
-        string foodType "veg, nonveg, egg"
+        string description "nullable"
+        string photoPath "nullable"
+        string foodType "veg, non_veg, egg"
         bool isCombo
     }
     ITEM_VARIANT {
         uuid itemId FK
         string name "Regular, Half, Full"
         int pricePaise
+        bool isDefault "shown first on the tile"
+        int sortOrder
     }
     PRICE_OVERRIDE {
         uuid variantId FK

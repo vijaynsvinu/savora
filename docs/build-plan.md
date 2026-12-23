@@ -64,7 +64,7 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the same p
 
 **Phase 2: menu**
 
-- [ ] 2.1 `feature/menu-schema`
+- [x] 2.1 `feature/menu-schema`
 - [ ] 2.2 `feature/menu-items-api`
 - [ ] 2.3 `feature/menu-addons-prices`
 - [ ] 2.4 `feature/menu-availability`

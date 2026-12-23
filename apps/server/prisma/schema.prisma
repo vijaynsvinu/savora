@@ -27,6 +27,12 @@ enum DeviceStatus {
   blocked
 }
 
+enum FoodType {
+  veg
+  non_veg
+  egg
+}
+
 enum NotificationKind {
   kitchen
   stock
@@ -113,8 +119,9 @@ model TaxRate {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  name   String
-  rateBp Int // 5% = 500
+  name      String
+  rateBp    Int // 5% = 500
+  menuItems MenuItem[]
 }
 
 model Station {
@@ -124,11 +131,12 @@ model Station {
   deletedAt DateTime?
 
   branchId        String
-  branch          Branch  @relation(fields: [branchId], references: [id])
+  branch          Branch     @relation(fields: [branchId], references: [id])
   name            String
   // Printers arrive in Phase 3. These two become links to the Printer table then.
   printerId       String?
   backupPrinterId String?
+  menuItems       MenuItem[]
 
   @@index([branchId])
 }
@@ -186,14 +194,14 @@ model ClientRequest {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  branchId String
-  branch   Branch @relation(fields: [branchId], references: [id])
+  branchId    String
+  branch      Branch @relation(fields: [branchId], references: [id])
   // What the request was, like kot.send. The same id for a different kind is refused.
   kind        String
   // SHA-256 of the request's parsed body. The same id with a different body is refused, never answered.
   requestHash String
   // The answer that was sent the first time, as JSON text.
-  response String
+  response    String
 
   @@index([branchId, createdAt])
 }
@@ -396,4 +404,98 @@ model UserAccount {
   username     String  @unique
   passwordHash String
   isActive     Boolean @default(true)
+}
+
+// ---------------------------------------------------------------------------
+// Menu (docs/specs/menu-items-and-categories.md)
+// One menu for the whole business, so these tables have no branchId. What differs per branch
+// (prices, sold out) comes later in PriceOverride and BranchItem.
+// ---------------------------------------------------------------------------
+
+model Category {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  // Categories nest: a category with no parent is at the top
+  parentId  String?
+  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children  Category[] @relation("CategoryTree")
+  name      String
+  sortOrder Int        @default(0)
+  // A hex colour like #1F7A4D, or empty. A CHECK in the migration keeps sortOrder at 0 or more.
+  colour    String?
+  items     MenuItem[]
+
+  @@index([parentId])
+}
+
+model MenuItem {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  categoryId  String
+  category    Category      @relation(fields: [categoryId], references: [id])
+  taxRateId   String
+  taxRate     TaxRate       @relation(fields: [taxRateId], references: [id])
+  stationId   String
+  station     Station       @relation(fields: [stationId], references: [id])
+  // The short code typed at billing, kept in capital letters. Unique among items that are not
+  // removed; the menu service checks that in the save, so a removed item's code can be used again.
+  code        String
+  name        String
+  description String?
+  // Where the photo is saved under the media folder, like menu/<id>.jpg. The API turns it into a URL.
+  photoPath   String?
+  foodType    FoodType
+  isCombo     Boolean       @default(false)
+  variants    ItemVariant[]
+
+  @@index([code])
+  @@index([categoryId])
+  @@index([stationId])
+  @@index([taxRateId])
+}
+
+// Every item has at least one variant, "Regular" when it has no sizes. The menu service keeps that
+// rule, because a table cannot. A CHECK in the migration keeps pricePaise at 0 or more.
+model ItemVariant {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  itemId     String
+  item       MenuItem @relation(fields: [itemId], references: [id])
+  name       String
+  pricePaise Int
+  // The one shown first on the billing tile
+  isDefault  Boolean  @default(false)
+  sortOrder  Int      @default(0)
+
+  @@index([itemId])
+}
+
+// A name or description of anything in another language. It points at its owner by entity name and
+// id, with no table link, so one table serves the menu now and add-ons and combos later.
+model Translation {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  // menu_item or category for now
+  entity   String
+  entityId String
+  // name or description
+  field    String
+  // A language code from packages/shared
+  language String
+  value    String
+
+  @@unique([entity, entityId, field, language])
+  @@index([entity, entityId])
 }

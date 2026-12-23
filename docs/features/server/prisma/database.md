@@ -8,12 +8,13 @@ One file, `apps/server/data/savora.db` (SQLite), on the restaurant's mini PC. Ev
 
 ## The tables so far
 
-| Group             | Tables                                         | What they hold                                                          |
-| ----------------- | ---------------------------------------------- | ----------------------------------------------------------------------- |
-| Business setup    | Business, Branch, TaxRate, Station, Setting    | The restaurant, its branches, GST rates, kitchen stations, settings     |
-| Staff and sign-in | Role, RolePermission, Staff, UserAccount       | Who works here, what each role may do, PINs and passwords (hashed)      |
-| Live updates      | Event, SyncOutbox                              | The numbered change log, and changes waiting for a later branch sync    |
-| Records           | AuditLog, NumberSequence, Notification, Device | Who did what, bill and KOT numbers, alerts, approved phones and screens |
+| Group             | Tables                                         | What they hold                                                                                                                  |
+| ----------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Business setup    | Business, Branch, TaxRate, Station, Setting    | The restaurant, its branches, GST rates, kitchen stations, settings                                                             |
+| Staff and sign-in | Role, RolePermission, Staff, UserAccount       | Who works here, what each role may do, PINs and passwords (hashed)                                                              |
+| Live updates      | Event, SyncOutbox                              | The numbered change log, and changes waiting for a later branch sync                                                            |
+| Records           | AuditLog, NumberSequence, Notification, Device | Who did what, bill and KOT numbers, alerts, approved phones and screens                                                         |
+| Menu              | Category, MenuItem, ItemVariant, Translation   | Nested categories, dishes with a short code, GST rate and kitchen station, their sizes and prices, and names in other languages |
 
 The full design, with diagrams, is in the [feature plan](../../../feature-plan.md). More tables come with each feature (menu, orders, bills, and so on).
 
@@ -64,6 +65,7 @@ Stop the server, delete the three files starting with `savora.db` in `apps/serve
 - every column that holds a fixed choice (a device's status, a notification's kind, a number series, a sync operation) **refuses any other word**, checked on the finished database
 - the choices in the database match the lists the apps use
 - event numbers only go up
+- the menu tables: a dish points to a real category, GST rate and kitchen station, a size to a real dish, a category with sub-categories cannot be removed, a translation is unique for each owner, field and language, and a food type outside veg, non_veg and egg or a negative price is **refused** (`tests/lib/menuSchema.test.ts`)
 - the sample data can be added twice, and puts a locked person back to normal
 
 ## Good to know

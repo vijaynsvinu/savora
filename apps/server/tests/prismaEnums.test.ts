@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import {
   DEVICE_STATUSES,
+  FOOD_TYPES,
   NOTIFICATION_KINDS,
   NUMBER_SERIES,
   STAFF_STATUSES,
@@ -27,6 +28,7 @@ function getEnumValues(name: string): string[] {
 describe('enums in schema.prisma match packages/shared', () => {
   it.each([
     ['DeviceStatus', DEVICE_STATUSES],
+    ['FoodType', FOOD_TYPES],
     ['NotificationKind', NOTIFICATION_KINDS],
     ['NumberSeries', NUMBER_SERIES],
     ['StaffStatus', STAFF_STATUSES],
