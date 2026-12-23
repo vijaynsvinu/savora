@@ -10,6 +10,7 @@ import { createDb } from './lib/db';
 import { createSocketAuthenticator } from './lib/deviceAuth';
 import { setEventEmitter } from './lib/events';
 import { logger } from './lib/logger';
+import { ensureOwnerPermissions } from './lib/ownerPermissions';
 import { installProcessGuards } from './lib/processGuards';
 import { registerRealtime, setDeviceDisconnecter } from './lib/realtime';
 import { createShutdown } from './lib/shutdown';
@@ -18,6 +19,8 @@ import { newSetupCode } from './modules/setup/setupCode';
 
 const env = loadEnv();
 const db = await createDb(env.DATABASE_URL);
+// A version that adds a permission gives it to the Owner of a restaurant that is already set up
+await ensureOwnerPermissions(db);
 // A restaurant that is not set up yet gets a setup code, so only the person at this computer can
 // run first-run setup. It changes every time the server starts.
 const setupCode = (await isSetupDone(db)) ? null : newSetupCode();

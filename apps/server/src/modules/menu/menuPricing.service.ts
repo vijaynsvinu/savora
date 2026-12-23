@@ -63,13 +63,28 @@ async function checkReferences(
     throw unknownReference('variantId');
   }
 
-  // A branch manager changes their own branch only: not another one, and not "every branch"
-  if (
-    scope &&
-    (body.overrides.some((o) => o.branchId !== scope) ||
-      body.hiddenInBranchIds.some((id) => id !== scope))
-  ) {
-    throw forbiddenBranch();
+  // A branch manager changes their own branch only: not another one, and not "every branch". What
+  // the screen sends back unchanged for the others is fine, so it may send the whole list.
+  if (scope) {
+    const storedPrices = new Set(
+      item.overrides.map(
+        (o) =>
+          `${overrideKey(o.variantId, o.branchId, o.orderType)}|${o.pricePaise}`,
+      ),
+    );
+    const changesOthers =
+      body.overrides.some(
+        (o) =>
+          o.branchId !== scope &&
+          !storedPrices.has(
+            `${overrideKey(o.variantId, o.branchId, o.orderType)}|${o.pricePaise}`,
+          ),
+      ) ||
+      body.hiddenInBranchIds.some(
+        (id) => id !== scope && !item.hiddenInBranchIds.includes(id),
+      );
+
+    if (changesOthers) throw forbiddenBranch();
   }
 
   // One menu for the business, so a price may be set for any branch of this business
@@ -137,10 +152,10 @@ async function syncOverrides(
     select: { id: true, variantId: true, branchId: true, orderType: true },
   });
   const wanted = new Map(
-    overrides.map((o) => [
-      overrideKey(o.variantId, o.branchId, o.orderType),
-      o,
-    ]),
+    overrides
+      // A branch manager's save only works on their own branch's prices
+      .filter((o) => !scope || o.branchId === scope)
+      .map((o) => [overrideKey(o.variantId, o.branchId, o.orderType), o]),
   );
   const kept = new Set<string>();
   const now = new Date();
@@ -197,6 +212,8 @@ async function syncHidden(
   });
 
   for (const branchId of hiddenInBranchIds) {
+    if (scope && branchId !== scope) continue;
+
     await tx.branchItem.upsert({
       where: { branchId_itemId: { branchId, itemId } },
       create: { branchId, itemId, isHidden: true },
