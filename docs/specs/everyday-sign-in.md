@@ -1,12 +1,12 @@
 # Sign in
 
-| Key        | Value                                                                                                                                                                                               |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Module     | Everyday screens (feature plan, item 1); Staff item 3                                                                                                                                               |
-| Build plan | 1.4 `feature/auth-schema-and-pin` (built), 1.5 (PIN pad names), W0 and M0 (screens)                                                                                                                 |
-| Screens    | Sign in at the counter `common-signin`, phone sign in `common-ph-signin`                                                                                                                            |
-| Depends on | [Device pairing](everyday-device-pairing.md) (the PIN pad's names need an approved device)                                                                                                          |
-| Status     | Built in PR #12 and #15: PIN and password sign in, 12 hour token, 5 minute lock. Built in 1.5: the PIN pad names and the approved-device check on PIN sign in. Not built: sign out, and the screens |
+| Key        | Value                                                                                                                                                                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Module     | Everyday screens (feature plan, item 1); Staff item 3                                                                                                                                                                                                                                      |
+| Build plan | 1.4 `feature/auth-schema-and-pin` (built), 1.5 (PIN pad names), W0 and M0 (screens)                                                                                                                                                                                                        |
+| Screens    | Sign in at the counter `common-signin`, phone sign in `common-ph-signin`                                                                                                                                                                                                                   |
+| Depends on | [Device pairing](everyday-device-pairing.md) (the PIN pad's names need an approved device)                                                                                                                                                                                                 |
+| Status     | Built in PR #12 and #15: PIN and password sign in, 12 hour token, 5 minute lock. Built in 1.5: the PIN pad names and the approved-device check on PIN sign in. Built in PR (API review): 15 minute device lock after 10 wrong PINs within 15 minutes. Not built: sign out, and the screens |
 
 ## What it does
 
@@ -14,7 +14,8 @@ At the counter, staff pick their name on a PIN pad and type their PIN; the
 owner signs in with a password. On phones, staff sign in with a PIN. The
 server answers with a sign-in token that lasts one shift (12 hours) and
 carries the person's permissions. Three wrong tries lock that name for 5
-minutes. Everything a person does is saved under their name.
+minutes, and ten wrong PINs on one device within 15 minutes of the first PIN tried,
+whichever names were picked, lock that device's PIN pad for 15 minutes. Everything a person does is saved under their name.
 
 ## User flow
 
@@ -31,6 +32,7 @@ flowchart TD
   d2 -->|Wrong, under 3 tries| w1["App: That PIN is not correct (the same message for every failure)"]
   w1 --> a2
   d2 -->|Third wrong, or locked| w2["App: Locked. Try again in 5 minutes."]
+  d2 -->|Tenth wrong on this device within 15 minutes, or device locked| w3["App: Too many wrong PINs on this device. Try again in 15 minutes, or use another device."]
   d2 -->|Yes| d3{"Shift open? (counter only)"}
   d3 -->|No| sh[["Start of shift (common-shift)"]]
   d3 -->|Yes| home["App: Opens Billing (or the role's first screen)"]
@@ -46,7 +48,9 @@ flowchart TD
 3. **Owner**: type the username and password.
 4. A wrong PIN shows "That PIN is not correct." (no count, so it gives
    nothing away); the third wrong try in a row locks the name for 5
-   minutes.
+   minutes. Ten wrong PINs within 15 minutes on one device, across any names, lock
+   that device's PIN pad for 15 minutes (other devices and the owner's
+   password still work).
 5. Signed in: Billing opens (or the Start of shift screen when no shift is
    open). After 12 hours the person signs in again.
 
@@ -67,14 +71,20 @@ sequenceDiagram
   P->>UI: Taps Asha, types 1234
   UI->>API: POST /auth/pin (staffId, pin)
   API->>SVC: signInWithPin(body)
-  SVC->>DB: Read Staff (pinHash, failedPinCount, pinLockedUntil)
-  alt Locked
-    SVC-->>UI: 429 auth.pin_locked
-  else Wrong PIN, unknown or inactive person
-    SVC->>DB: failedPinCount + 1, lock on the third
-    SVC-->>UI: 401 auth.invalid_pin (same answer for every failure)
+  SVC->>DB: Read Staff (pinHash, failedPinCount, pinLockedUntil) and the device's lock
+  alt Device locked
+    SVC-->>UI: 429 auth.device_pin_locked (nothing is counted)
+  end
+  SVC->>DB: Staff failedPinCount + 1 (before the PIN check)
+  alt Name locked
+    SVC-->>UI: 429 auth.pin_locked (the device's count is not touched)
+  end
+  SVC->>DB: Device failedPinCount + 1 within the 15 minute window (before the PIN check)
+  alt Wrong PIN, unknown or inactive person
+    SVC->>DB: Lock the name on the third, the device on the tenth
+    SVC-->>UI: 401 auth.invalid_pin (same answer for every failure), or 429 when it just locked
   else Right PIN
-    SVC->>DB: Reset failedPinCount, read role permissions
+    SVC->>DB: Reset the name's count, give back the device's one try, read role permissions
     SVC-->>UI: 200 ISignInResponse (token, expiresAt, staff, permissions)
   end
   UI->>UI: Keeps the token in memory (secure store on phones), hides what the permissions do not allow
@@ -103,13 +113,13 @@ interface IPinPadPerson {
 
 ## Data
 
-| Table                | Reads or writes | What changes                           |
-| -------------------- | --------------- | -------------------------------------- |
-| Staff                | reads, writes   | `failedPinCount`, `pinLockedUntil`     |
-| UserAccount          | reads           | Username and password hash             |
-| Role, RolePermission | reads           | Permissions for the token              |
-| Device               | reads           | The device must be approved (from 1.5) |
-| Attendance           | reads           | Who is on shift now                    |
+| Table                | Reads or writes | What changes                                                             |
+| -------------------- | --------------- | ------------------------------------------------------------------------ |
+| Staff                | reads, writes   | `failedPinCount`, `pinLockedUntil`                                       |
+| UserAccount          | reads           | Username and password hash                                               |
+| Role, RolePermission | reads           | Permissions for the token                                                |
+| Device               | reads, writes   | Approved (from 1.5); `failedPinCount`, `pinTriesSince`, `pinLockedUntil` |
+| Attendance           | reads           | Who is on shift now                                                      |
 
 ## Live events
 
@@ -125,7 +135,17 @@ internet too.
 
 - Built rules (decisions.md, sign in): PIN 4 to 6 digits, 12 hour token, no
   refresh, scrypt hashes, the same 401 for every failure, the shared lock for
-  PIN and password, permissions fixed in the token until the next sign in.
+  PIN and password, permissions read from the database on every request
+  (decision 43), so a role change works on the person's next request.
+- **Device lock:** ten wrong PINs within 15 minutes on one device, whichever names
+  were picked (also names that do not exist or belong to another branch),
+  lock its PIN pad for 15 minutes (`MAX_WRONG_PINS_PER_DEVICE`,
+  `DEVICE_PIN_WINDOW_MINUTES`, `DEVICE_PIN_LOCK_MINUTES` in
+  `packages/shared/src/auth.ts`). It stops someone trying one name after
+  another to get past each name's lock. A right PIN gives back only its own
+  try and never clears the count, so nobody can reset it with their own PIN
+  between guesses. The name's try is taken first, so a burst of guesses on
+  one name stops at that name's lock and never reaches the device's count.
 - **The PIN pad names** are shown only to an approved device (1.5), so nobody
   on the Wi-Fi can list the staff.
 - **Sign out** on a shared counter: the next person signs in over it; the
@@ -136,6 +156,10 @@ internet too.
 ## Done when
 
 - [x] PIN and password sign in, lock and token rules (tests in PR #12).
+- [x] Ten wrong PINs within 15 minutes on one device lock its PIN pad for 15
+      minutes, even for another name's right PIN; other devices still work; a
+      right PIN in between does not clear the count; a burst on one name does
+      not lock the device.
 - [x] The PIN pad list works only for an approved device and holds active
       staff with a PIN (people on shift first comes with attendance).
 - [ ] The screens hide what the token's permissions do not allow.

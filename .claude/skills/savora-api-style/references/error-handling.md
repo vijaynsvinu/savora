@@ -1,89 +1,84 @@
-# Error Handling (API)
+# Error Handling
 
-**Principle: expected failures are thrown as `AppError` by the service, unexpected failures are left alone, and one handler converts both into responses.** This replaces the source repo's pattern of try/catch in the controller, the service _and_ the repo, each returning its own `{ statusCode, ... }`.
+**Expected failures are thrown as `AppError` by the service, unexpected ones are left alone, and `errorHandler` in `src/lib/errorHandler.ts` turns both into the answer.**
 
-## The three kinds of failure
+## The kinds of failure
 
-| Kind                          | Example                                                 | Who creates it                            | Result                                    |
-| ----------------------------- | ------------------------------------------------------- | ----------------------------------------- | ----------------------------------------- |
-| **Bad input**                 | missing `email`, password too short                     | Zod `.parse()` in the controller          | `400`, field messages                     |
-| **Expected business failure** | email already registered, task not found, not the owner | Service: `throw new AppError(409, "...")` | that status + that message                |
-| **Unexpected**                | database down, a bug (`undefined.x`)                    | nobody, it just throws                    | `500`, generic message, full error logged |
+| Kind                      | Example                                     | Who creates it                                                                    | Answer                                            |
+| ------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Bad input                 | PIN `12`, missing field, body not JSON      | Zod `.parse()` in the route, `express.json()`                                     | 400 `validation.failed` with the field messages   |
+| Expected business failure | not found, wrong state, someone saved first | the service: `throw new AppError(409, 'setting.changed_elsewhere', ..., current)` | that status and code, with `details` if given     |
+| Unexpected                | database down, a bug                        | nobody, it just throws                                                            | 500 `server.internal`, logged once with the stack |
 
-Express 5 sends a rejected promise from an async handler to the error handler automatically. No `asyncHandler` wrapper and no `try/catch` is needed.
+## AppError
+
+```ts
+throw new AppError(
+  409,
+  'setting.changed_elsewhere', // a key from ERROR_CODES in packages/shared/src/errors.ts
+  'Someone else saved this setting. Check their change and try again.', // English, for logs and developers
+  current, // details: what the screen needs, like the current value after a 409, or { minutes } for a lock
+);
+```
+
+- The `code` is what the apps translate (`errors.<code>` in `packages/shared/src/i18n/en.ts`). The apps never show the English `message`.
+- Adding a code: add it to `ERROR_CODES` **and** its English text to `en.ts` in the same change. The text may use `{name}` placeholders that the screen fills from `details` (`{minutes}`).
+- A helper that builds a repeated error returns it, and the caller throws: `throw conflict(before);` (see `settings.service.ts`).
 
 ## What each layer does
 
 ```ts
-// Repo: no try/catch. A failed query throws.
-export const findUserByEmail = async (email: string) => {
-  return prisma.user.findUnique({ where: { email } });
-};
+// Service: guards throw, nothing is caught (from devices.service.ts)
+export async function approveDevice(
+  db: TDb,
+  actor: IActor,
+  deviceId: string,
+): Promise<IDevice> {
+  return runInTransaction(db, async (tx) => {
+    const before = await findInBranch(tx, actor.branchId, deviceId); // throws 404
 
-// Service: throws for expected failures
-export const signUpUser = async (body: TSignUpBody) => {
-  const existingUser = await authRepo.findUserByEmail(body.email);
+    if (!deviceLifecycle.canMove(before.status, 'approved')) {
+      throw new AppError(
+        409,
+        'request.conflict',
+        'This device is already approved.',
+      );
+    }
 
-  if (existingUser)
-    throw new AppError(409, 'An account with this email already exists.');
+    // ...conditional update, audit row, event
+  });
+}
 
-  return authRepo.insertUser(body);
-};
+// Route: parse, call, send. A throw goes to errorHandler by itself (Express 5).
+router.post('/devices/:deviceId/approve', ...canManage, async (req, res) => {
+  const deviceId = deviceIdSchema.parse(req.params.deviceId);
 
-// Controller: parse, call, send. A throw goes to errorHandler.
-export const signUp = async (req: Request, res: Response) => {
-  const body = SignUpSchema.parse(req.body);
-
-  const user = await authService.signUpUser(body);
-
-  res.status(201).json({ message: 'Account created.', data: user });
-};
+  res.json(await approveDevice(db, getSignedInStaff(req), deviceId));
+});
 ```
 
 ## When a try/catch IS right
 
-Only when you do something useful with the error, otherwise let it rise:
+Only when you do something useful with the error. Otherwise let it rise.
 
-```ts
-// Turn a known database error into a clear client error
-try {
-    return await prisma.user.create({ data });
-} catch (error: any) {
-    if (error.code === "P2002") throw new AppError(409, "Email already exists.");  // unique constraint
-    throw error;   // everything else is unexpected, rethrow it
-}
+- **Turn a known database error into the right answer:** `runOnce` catches `P2002` (two copies of a request saved at once) and answers with the saved result; anything else is rethrown.
+- **Best-effort work that must not fail the request:** saving "last seen" for a device logs and carries on (`findDeviceBySecret`); an after-commit callback that fails is logged, because the data is already saved (`runInTransaction`).
+- **A stored value that no longer parses:** falls back to the default instead of breaking every screen (`readValue` in settings).
+- **Cleanup that must always run:** `try { ... } finally { ... }`.
 
-// Best-effort work that must not fail the request (e.g. a notification)
-try {
-    await sendWelcomeEmail(user.email);
-} catch (error) {
-    console.error("Error in sendWelcomeEmail", error);   // log and continue
-}
-
-// Cleanup that must always run
-try { ... } finally { await release(); }
-```
-
-A race-safe duplicate check is the Prisma `P2002` catch above. The "find then insert" check alone can still fail if two requests arrive together.
+Always rethrow what you don't handle, and never `catch (e) { throw new Error(e.message) }` (it loses the stack).
 
 ## Logging
 
-- Log unexpected errors in **one** place (`errorHandler`) with the stack. Don't also log in the layers below, or you get the same error five times (the source repo logs `"Error in signupUser"` from five different files).
-- Never log request bodies, passwords, tokens or full user records.
-- Use a request id and a logger (`pino`) once the app has more than one instance. Until then `console.error` is fine.
-
-## Messages
-
-- The `AppError` message is shown to users: plain, specific, no internals. `"Task not found."`, not `"prisma.task.findUnique returned null"`.
-- Don't reveal whether an email exists on sign-in. Use `"Invalid email or password."` for both cases.
-- Sentences end with a full stop.
+- `errorHandler` logs every 500 once, with the method and path. Don't log the same error again in a service.
+- Use `logger` from `src/lib/logger.ts` (quiet in tests), never `console.log`.
+- Never log bodies, PINs, passwords, tokens, device secrets or whole rows.
 
 ## Don'ts
 
-- ❌ `try { ... } catch (e) { console.error(e); return null; }` in a repo. The caller can't tell "not found" from "database down".
-- ❌ `catch (e) { throw e }` or `catch (e) { throw new Error(e.message) }`. Pointless, and the second loses the stack.
-- ❌ `res.status(404)` for bad input. It's `400`.
-- ❌ `throw "text"`. Always `AppError` or `Error`.
-- ❌ Returning `{ statusCode, status, data, statusText }` from services.
-- ❌ Sending `error.message` of an unknown error to the client.
-- ❌ Process-level `uncaughtException` handlers that keep the process alive. Let it crash and restart (Docker/PM2).
+- `try { ... } catch { return null; }` in a service: the caller can't tell "not found" from "database down".
+- `res.status(404)` for bad input. That's 400 (Zod does it).
+- 403 for another branch's record. That's 404, so ids give nothing away.
+- `throw 'text'`. Always `AppError` or `Error`.
+- Sending an unknown error's `message` to the client.
+- Answering from a service with `{ statusCode, data }`. Services return data or throw.

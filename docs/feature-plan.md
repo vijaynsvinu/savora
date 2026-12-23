@@ -277,9 +277,10 @@ The cash book is a report built from payments, expenses and shifts, with no tabl
 | RecurringExpense         | category, amount, dayOfMonth, isActive                                                                                                                                                                                                                           |
 | Setting                  | optional branchId (none = business default), key, JSON value; keys include service style and token options, bill design, payslip design, theme, customer points rules, payroll.dayBasis                                                                          |
 | Printer                  | branchId, name, connection (USB, network), address, paperWidth                                                                                                                                                                                                   |
-| Device                   | branchId, name, platform, tokenHash, status (pending, approved, blocked), lastSeenAt                                                                                                                                                                             |
+| Device                   | branchId, name, platform, kind, tokenHash, status (pending, approved, blocked), lastSeenAt, failedPinCount, pinTriesSince, pinLockedUntil (10 wrong PINs in 15 minutes lock its PIN pad)                                                                         |
 | Notification             | branchId, optional staffId (none = everyone with the right role), kind (kitchen, stock, system, staff), title, body, link, readAt                                                                                                                                |
 | Event                    | seq (always increasing), branchId, type (like kot.created), entity, entityId, payload JSON, deviceId, userId; written in each change’s transaction and pushed to every connected device; a device that reconnects asks for every event after the last seq it saw |
+| ClientRequest            | the id a device made for a change with no row of its own (a send to the kitchen, a cancel), its kind and the saved answer; a resend gets the saved answer (`runOnce` in `lib/clientRequests.ts`)                                                                 |
 | SyncOutbox               | table name, rowId, operation, timestamp; written in each change’s transaction for later branch sync                                                                                                                                                              |
 
 ## Entity relationship diagrams
@@ -817,6 +818,7 @@ erDiagram
     BRANCH ||--o{ DEVICE : approves
     BRANCH ||--o{ EVENT : logs
     DEVICE |o--o{ EVENT : sends
+    BRANCH ||--o{ CLIENT_REQUEST : "keeps resends of"
     BRANCH ||--o{ NOTIFICATION : raises
     STAFF |o--o{ NOTIFICATION : receives
 
@@ -853,6 +855,16 @@ erDiagram
         string tokenHash
         string status "pending, approved, blocked"
         datetime lastSeenAt
+        int failedPinCount "wrong PINs in the window"
+        datetime pinTriesSince "window start"
+        datetime pinLockedUntil
+    }
+    CLIENT_REQUEST {
+        uuid id "made on the device"
+        uuid branchId FK
+        string kind "like kot.send"
+        string requestHash "the body, so a changed resend is refused"
+        json response "the saved answer"
     }
     EVENT {
         int seq "always increasing"

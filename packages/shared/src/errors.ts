@@ -12,6 +12,7 @@ export const ERROR_CODES = [
   'auth.invalid_pin',
   'auth.invalid_credentials',
   'auth.pin_locked',
+  'auth.device_pin_locked',
   'device.not_approved',
   'device.code_invalid',
   'setting.unknown',
@@ -23,6 +24,7 @@ export const ERROR_CODES = [
   'setup.not_ready',
   'request.not_found',
   'request.conflict',
+  'request.id_reused',
   'server.internal',
 ] as const;
 

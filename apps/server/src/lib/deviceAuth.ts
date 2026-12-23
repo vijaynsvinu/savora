@@ -3,7 +3,7 @@ import {
   DEVICE_TOKEN_HEADER,
   type TClientKind,
 } from '@savora/shared';
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 
 import { AppError } from './AppError';
 import type { TDb } from './db';
@@ -108,6 +108,18 @@ export function createRequireDevice(
     req.device = device;
     next();
   };
+}
+
+/**
+ * The device of a request. Use it in a route instead of `req.device!`: when a route forgot
+ * `requireDevice`, this answers 401 instead of crashing with a 500.
+ */
+export function getRequestDevice(req: Request): IRequestDevice {
+  if (!req.device) {
+    throw new AppError(401, 'auth.unauthorized', 'This device is not paired.');
+  }
+
+  return req.device;
 }
 
 /**

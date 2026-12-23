@@ -2,9 +2,9 @@ import { joinDeviceBodySchema, updateDeviceBodySchema } from '@savora/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 
-import { createAuthenticateStaff } from '../../lib/auth';
+import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
 import type { TDb } from '../../lib/db';
-import { createRequireDevice } from '../../lib/deviceAuth';
+import { getRequestDevice } from '../../lib/deviceAuth';
 import { requirePermission } from '../../lib/permissions';
 import {
   approveDevice,
@@ -18,17 +18,15 @@ import {
 
 const deviceIdSchema = z.uuid();
 
-export function createDevicesRouter(db: TDb, jwtSecret: string): Router {
+export function createDevicesRouter(
+  db: TDb,
+  { requireStaff, requireDeviceEvenIfPending }: IRouteAuth,
+): Router {
   const router = Router();
-  const requireStaff = createAuthenticateStaff(db, jwtSecret);
   const canManage = [requireStaff, requirePermission('device.manage')];
-  // A device that is still waiting may ask who it is, so it can see when it is approved
-  const requireDeviceEvenIfPending = createRequireDevice(db, {
-    allowPending: true,
-  });
 
   router.post('/devices/pairing-code', ...canManage, async (req, res) => {
-    const staff = req.staff!;
+    const staff = getSignedInStaff(req);
 
     res.status(201).json(
       await makePairingCode(db, {
@@ -46,33 +44,34 @@ export function createDevicesRouter(db: TDb, jwtSecret: string): Router {
     res.status(201).json(await requestJoin(db, body));
   });
 
+  // A device that is still waiting may ask who it is, so it can see when it is approved
   router.get('/devices/me', requireDeviceEvenIfPending, async (req, res) => {
-    const device = req.device!;
+    const device = getRequestDevice(req);
 
     res.json(await getDevice(db, device.branchId, device.id));
   });
 
   router.get('/devices', ...canManage, async (req, res) => {
-    res.json(await listDevices(db, req.staff!.branchId));
+    res.json(await listDevices(db, getSignedInStaff(req).branchId));
   });
 
   router.post('/devices/:deviceId/approve', ...canManage, async (req, res) => {
     const deviceId = deviceIdSchema.parse(req.params.deviceId);
 
-    res.json(await approveDevice(db, req.staff!, deviceId));
+    res.json(await approveDevice(db, getSignedInStaff(req), deviceId));
   });
 
   router.post('/devices/:deviceId/block', ...canManage, async (req, res) => {
     const deviceId = deviceIdSchema.parse(req.params.deviceId);
 
-    res.json(await blockDevice(db, req.staff!, deviceId));
+    res.json(await blockDevice(db, getSignedInStaff(req), deviceId));
   });
 
   router.put('/devices/:deviceId', ...canManage, async (req, res) => {
     const deviceId = deviceIdSchema.parse(req.params.deviceId);
     const body = updateDeviceBodySchema.parse(req.body);
 
-    res.json(await updateDevice(db, req.staff!, deviceId, body));
+    res.json(await updateDevice(db, getSignedInStaff(req), deviceId, body));
   });
 
   return router;
