@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { logger } from '../../src/lib/logger';
 import { installProcessGuards } from '../../src/lib/processGuards';
 
 function setup() {
@@ -20,9 +21,11 @@ describe('installProcessGuards', () => {
   it('keeps the server running after a promise nobody caught', () => {
     const { target, shutdown } = setup();
 
-    expect(() =>
-      target.emit('unhandledRejection', new Error('stray')),
-    ).not.toThrow();
+    const logged = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    const stray = new Error('stray');
+
+    expect(() => target.emit('unhandledRejection', stray)).not.toThrow();
+    expect(logged).toHaveBeenCalledWith(expect.any(String), stray);
     expect(shutdown).not.toHaveBeenCalled();
   });
 
@@ -38,6 +41,21 @@ describe('installProcessGuards', () => {
 
     target.emit('uncaughtException', new Error('unknown state'));
 
+    expect(shutdown).toHaveBeenCalledExactlyOnceWith(1);
+  });
+});
+
+describe('installProcessGuards when the log fails', () => {
+  it('still stops the server after an uncaught exception', () => {
+    vi.spyOn(logger, 'error').mockImplementation(() => {
+      throw new Error('console closed');
+    });
+
+    const { target, shutdown } = setup();
+
+    expect(() => target.emit('uncaughtException', new Error('x'))).toThrow(
+      'console closed',
+    );
     expect(shutdown).toHaveBeenCalledExactlyOnceWith(1);
   });
 });

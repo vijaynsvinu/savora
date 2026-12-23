@@ -26,7 +26,11 @@ export function installProcessGuards({
   });
 
   target.on('uncaughtException', (error: unknown) => {
-    logger.error('An error nothing caught. Stopping the server.', error);
-    void shutdown(1);
+    // Stopping must not depend on the log working (a closed console can throw)
+    try {
+      logger.error('An error nothing caught. Stopping the server.', error);
+    } finally {
+      void shutdown(1);
+    }
   });
 }
