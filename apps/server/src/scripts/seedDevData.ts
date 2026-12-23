@@ -20,6 +20,13 @@ export const SAMPLE = {
     password: 'owner-password-1',
     pin: '1111',
   },
+  // So a dish can be saved by hand: the menu needs a kitchen station and a GST rate
+  station: { id: '00000000-0000-4000-8000-000000000301', name: 'Main kitchen' },
+  taxRate: {
+    id: '00000000-0000-4000-8000-000000000401',
+    name: 'GST 5%',
+    rateBp: 500,
+  },
   cashier: {
     staffId: '00000000-0000-4000-8000-000000000102',
     roleId: '00000000-0000-4000-8000-000000000202',
@@ -271,6 +278,21 @@ async function writeSampleData(db: TTx): Promise<void> {
       isMain: true,
     },
     update: { name: 'Main branch', deletedAt: null },
+  });
+
+  await db.station.upsert({
+    where: { id: SAMPLE.station.id },
+    create: { ...SAMPLE.station, branchId: SAMPLE.branchId },
+    update: { name: SAMPLE.station.name, deletedAt: null },
+  });
+  await db.taxRate.upsert({
+    where: { id: SAMPLE.taxRate.id },
+    create: SAMPLE.taxRate,
+    update: {
+      name: SAMPLE.taxRate.name,
+      rateBp: SAMPLE.taxRate.rateBp,
+      deletedAt: null,
+    },
   });
 
   await saveRole(db, SAMPLE.owner.roleId, 'Owner', PERMISSIONS);

@@ -30,6 +30,16 @@ export const en = {
   'errors.setup.code_invalid':
     'The setup code is wrong. It is on the screen of the main computer where the server started.',
   'errors.setup.restaurant_first': 'Fill in your restaurant first.',
+  'errors.menu.code_taken':
+    'Another dish already has that short code. Use a different one.',
+  'errors.menu.category_not_empty':
+    'This category still has dishes or sub-categories. Move them first.',
+  'errors.menu.category_cycle':
+    'A category cannot go inside itself, or deeper than {depth} levels.',
+  'errors.menu.unknown_reference':
+    'The category, GST rate or kitchen station you picked does not exist any more. Pick another.',
+  'errors.tax_rate.in_use':
+    'Dishes still use this GST rate. Change their rate first.',
   'errors.setup.not_ready':
     'Setup is not complete yet. Finish the steps that are still open.',
   'errors.request.not_found': 'We could not find that.',

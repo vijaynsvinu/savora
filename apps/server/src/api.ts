@@ -9,6 +9,7 @@ import { createAuthRouter } from './modules/auth/auth.routes';
 import { createBusinessRouter } from './modules/business/business.routes';
 import { createDevicesRouter } from './modules/devices/devices.routes';
 import { createHealthRouter } from './modules/health/health.routes';
+import { createMenuRouter } from './modules/menu/menu.routes';
 import { createSettingsRouter } from './modules/settings/settings.routes';
 import { createSetupRouter } from './modules/setup/setup.routes';
 
@@ -45,6 +46,7 @@ export function createApiRouter({
   router.use(createDevicesRouter(db, auth, limits));
   router.use(createSettingsRouter(db, auth));
   router.use(createBusinessRouter(db, auth));
+  router.use(createMenuRouter(db, auth));
   router.use(createSetupRouter(db, setupCode, limits));
 
   return router;

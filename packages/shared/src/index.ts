@@ -7,6 +7,7 @@ export * from './errors';
 export * from './events';
 export * from './i18n';
 export * from './ids';
+export * from './menu';
 export * from './money/billTotals';
 export * from './money/discount';
 export * from './money/money';

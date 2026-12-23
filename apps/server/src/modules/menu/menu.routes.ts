@@ -1,0 +1,109 @@
+import {
+  catalogueQuerySchema,
+  menuItemListQuerySchema,
+  reorderCategoriesBodySchema,
+  saveCategoryBodySchema,
+  saveMenuItemBodySchema,
+} from '@savora/shared';
+import { Router } from 'express';
+import { z } from 'zod';
+
+import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
+import type { TDb } from '../../lib/db';
+import { requirePermission } from '../../lib/permissions';
+import { getCatalogue } from './catalogue.service';
+import {
+  createCategory,
+  deleteCategory,
+  listCategories,
+  reorderCategories,
+  updateCategory,
+} from './categories.service';
+import {
+  createMenuItem,
+  deleteMenuItem,
+  getMenuItem,
+  listMenuItems,
+  updateMenuItem,
+} from './menuItems.service';
+
+const idSchema = z.uuid();
+
+export function createMenuRouter(
+  db: TDb,
+  { requireStaff }: IRouteAuth,
+): Router {
+  const router = Router();
+  const canView = [requireStaff, requirePermission('menu.view')];
+  const canManage = [requireStaff, requirePermission('menu.manage')];
+
+  router.get('/menu/catalogue', ...canView, async (req, res) => {
+    const query = catalogueQuerySchema.parse(req.query);
+    const staff = getSignedInStaff(req);
+
+    res.json(
+      await getCatalogue(db, staff.branchId, query.orderType, query.lang),
+    );
+  });
+
+  router.get('/categories', ...canView, async (_req, res) => {
+    res.json(await listCategories(db));
+  });
+
+  router.post('/categories', ...canManage, async (req, res) => {
+    const body = saveCategoryBodySchema.parse(req.body);
+
+    res.status(201).json(await createCategory(db, getSignedInStaff(req), body));
+  });
+
+  router.put('/category-order', ...canManage, async (req, res) => {
+    const body = reorderCategoriesBodySchema.parse(req.body);
+
+    res.json(await reorderCategories(db, getSignedInStaff(req), body));
+  });
+
+  router.put('/categories/:categoryId', ...canManage, async (req, res) => {
+    const id = idSchema.parse(req.params.categoryId);
+    const body = saveCategoryBodySchema.parse(req.body);
+
+    // The id in the path is the one that counts
+    res.json(await updateCategory(db, getSignedInStaff(req), { ...body, id }));
+  });
+
+  router.delete('/categories/:categoryId', ...canManage, async (req, res) => {
+    const id = idSchema.parse(req.params.categoryId);
+
+    await deleteCategory(db, getSignedInStaff(req), id);
+    res.status(204).end();
+  });
+
+  router.get('/menu-items', ...canView, async (req, res) => {
+    res.json(await listMenuItems(db, menuItemListQuerySchema.parse(req.query)));
+  });
+
+  router.get('/menu-items/:itemId', ...canView, async (req, res) => {
+    res.json(await getMenuItem(db, idSchema.parse(req.params.itemId)));
+  });
+
+  router.post('/menu-items', ...canManage, async (req, res) => {
+    const body = saveMenuItemBodySchema.parse(req.body);
+
+    res.status(201).json(await createMenuItem(db, getSignedInStaff(req), body));
+  });
+
+  router.put('/menu-items/:itemId', ...canManage, async (req, res) => {
+    const id = idSchema.parse(req.params.itemId);
+    const body = saveMenuItemBodySchema.parse(req.body);
+
+    res.json(await updateMenuItem(db, getSignedInStaff(req), { ...body, id }));
+  });
+
+  router.delete('/menu-items/:itemId', ...canManage, async (req, res) => {
+    const id = idSchema.parse(req.params.itemId);
+
+    await deleteMenuItem(db, getSignedInStaff(req), id);
+    res.status(204).end();
+  });
+
+  return router;
+}

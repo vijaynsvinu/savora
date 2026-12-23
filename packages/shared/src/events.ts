@@ -20,6 +20,7 @@ export const LIVE_EVENT_TYPES = [
   'layout.saved',
   'setting.changed',
   'business.changed',
+  'menu.changed',
   'design.saved',
   'device.changed',
 ] as const;
