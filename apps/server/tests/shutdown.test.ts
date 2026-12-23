@@ -36,6 +36,23 @@ describe('createShutdown', () => {
     expect(exit).toHaveBeenCalledWith(0);
   });
 
+  it('exits with the code it is given, after closing everything', async () => {
+    const { httpServer, io } = await startServers();
+    const disconnect = vi.fn().mockResolvedValue(undefined);
+    const exit = vi.fn();
+    const shutdown = createShutdown({
+      httpServer,
+      io,
+      db: { $disconnect: disconnect } as unknown as TDb,
+      exit,
+    });
+
+    await shutdown(1);
+
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
   it('runs only once when the signal comes twice', async () => {
     const { httpServer, io } = await startServers();
     const disconnect = vi.fn().mockResolvedValue(undefined);

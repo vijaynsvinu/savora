@@ -14,7 +14,7 @@ interface IShutdownOptions {
 }
 
 /**
- * Returns the function to run on SIGTERM or Ctrl+C. It stops taking new requests, lets running ones
+ * Returns the function to run on SIGTERM or Ctrl+C (or, with exit code 1, after an error nothing caught). It stops taking new requests, lets running ones
  * finish, closes the live connections and the database, then exits. A timer forces the exit if
  * something hangs.
  */
@@ -24,10 +24,10 @@ export function createShutdown({
   db,
   timeoutMs = 10_000,
   exit = (code) => process.exit(code),
-}: IShutdownOptions): () => Promise<void> {
+}: IShutdownOptions): (exitCode?: number) => Promise<void> {
   let isShuttingDown = false;
 
-  return async () => {
+  return async (exitCode = 0) => {
     if (isShuttingDown) return;
     isShuttingDown = true;
 
@@ -47,7 +47,7 @@ export function createShutdown({
       await closed;
       await db.$disconnect();
       clearTimeout(forceTimer);
-      exit(0);
+      exit(exitCode);
     } catch (error) {
       logger.error('Shutdown failed.', error);
       exit(1);

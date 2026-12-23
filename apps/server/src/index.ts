@@ -10,6 +10,7 @@ import { createDb } from './lib/db';
 import { createSocketAuthenticator } from './lib/deviceAuth';
 import { setEventEmitter } from './lib/events';
 import { logger } from './lib/logger';
+import { installProcessGuards } from './lib/processGuards';
 import { registerRealtime, setDeviceDisconnecter } from './lib/realtime';
 import { createShutdown } from './lib/shutdown';
 import { isSetupDone } from './modules/setup/setup.service';
@@ -41,8 +42,10 @@ setDeviceDisconnecter(realtime.disconnectDevice);
 
 const shutdown = createShutdown({ httpServer, io, db });
 
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
+// SIGTERM and Ctrl+C are a normal stop, so they must not pass the signal name as an exit code
+process.on('SIGTERM', () => void shutdown());
+process.on('SIGINT', () => void shutdown());
+installProcessGuards({ shutdown });
 
 httpServer.listen(env.PORT, env.HOST, () => {
   logger.info(`Savora server on http://${env.HOST}:${env.PORT}`);
