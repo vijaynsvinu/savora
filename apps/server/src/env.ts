@@ -16,6 +16,19 @@ const envSchema = z.object({
   JWT_SECRET: z
     .string()
     .min(32, 'JWT_SECRET must be at least 32 characters. See .env.example.'),
+  // Addresses of proxies the server trusts to say who the real client is (the Cloudflare Tunnel
+  // connector). Empty: the address of the connection itself is used. See .env.example.
+  TRUST_PROXY: z
+    .string()
+    .optional()
+    .transform((v) =>
+      v
+        ? v
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [],
+    ),
   WEB_DIST_DIR: z
     .string()
     .optional()

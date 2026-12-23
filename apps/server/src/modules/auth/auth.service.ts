@@ -180,8 +180,9 @@ export async function signInWithPin(
 }
 
 /**
- * Password sign-in for the owner and managers. It shares the same wrong-try counter and lock as the
- * PIN, because both open the same person's account.
+ * Password sign-in for the owner and managers. It does not touch the PIN's wrong-try counter, so
+ * guessing passwords from the internet can never lock a person's PIN pad name. Its own limits are
+ * counted in the route (lib/rateLimit.ts).
  */
 export async function signInWithPassword(
   db: TDb,
@@ -193,24 +194,12 @@ export async function signInWithPassword(
     where: { username: body.username, isActive: true, deletedAt: null },
   });
   const staff = account ? await findActiveStaff(db, account.staffId) : null;
-  const staffTries = staff ? staffTryCounter(db, staff.id) : null;
-  const tryNumber =
-    staff && staffTries
-      ? await claimTry(staffTries, staff.pinLockedUntil, now)
-      : 0;
 
   const isCorrect = account
     ? await verifySecret(body.password, account.passwordHash)
     : await spendTimeLikeARealCheck(body.password).then(() => false);
 
   if (!staff || !isCorrect) {
-    const lockedUntil = staffTries
-      ? await recordWrongTry(staffTries, tryNumber, now)
-      : null;
-
-    if (staffTries && lockedUntil)
-      throwLocked(staffTries.rule, lockedUntil, now);
-
     throw new AppError(
       401,
       'auth.invalid_credentials',

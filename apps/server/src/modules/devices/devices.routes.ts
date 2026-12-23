@@ -7,6 +7,11 @@ import type { TDb } from '../../lib/db';
 import { getRequestDevice } from '../../lib/deviceAuth';
 import { requirePermission } from '../../lib/permissions';
 import {
+  getClientAddress,
+  runWithTries,
+  type IRateLimits,
+} from '../../lib/rateLimit';
+import {
   approveDevice,
   blockDevice,
   getDevice,
@@ -21,6 +26,7 @@ const deviceIdSchema = z.uuid();
 export function createDevicesRouter(
   db: TDb,
   { requireStaff, requireDeviceEvenIfPending }: IRouteAuth,
+  limits: IRateLimits,
 ): Router {
   const router = Router();
   const canManage = [requireStaff, requirePermission('device.manage')];
@@ -37,11 +43,19 @@ export function createDevicesRouter(
     );
   });
 
-  // Needs a code instead of a sign-in: the code is the proof that the owner allowed it
+  // Needs a code instead of a sign-in: the code is the proof that the owner allowed it. A wrong code
+  // counts against the sender's address, so codes cannot be guessed by trying again and again.
   router.post('/devices/join', async (req, res) => {
     const body = joinDeviceBodySchema.parse(req.body);
 
-    res.status(201).json(await requestJoin(db, body));
+    res
+      .status(201)
+      .json(
+        await runWithTries(
+          [[limits.joinByAddress, getClientAddress(req)]],
+          () => requestJoin(db, body),
+        ),
+      );
   });
 
   // A device that is still waiting may ask who it is, so it can see when it is approved

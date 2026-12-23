@@ -15,6 +15,8 @@ export const en = {
     'Too many wrong PINs. Try again in {minutes} minutes.',
   'errors.auth.device_pin_locked':
     'Too many wrong PINs on this device. Try again in {minutes} minutes, or sign in on another device.',
+  'errors.rate.too_many_tries':
+    'Too many tries. Try again in {minutes} minutes.',
   'errors.device.not_approved':
     'This device is not approved. Ask the owner to approve it.',
   'errors.device.code_invalid':

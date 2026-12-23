@@ -14,6 +14,8 @@ interface ICreateAppOptions {
   version?: string;
   /** The setup code printed on the main computer, or null when setup is already finished. */
   setupCode?: string | null;
+  /** The clock the wrong-try limits use. Only tests pass one. */
+  now?: () => number;
 }
 
 /** Builds the Express app without listening, so tests can start it on any port. */
@@ -22,13 +24,17 @@ export function createApp({
   env,
   version = '0.0.0',
   setupCode = null,
+  now,
 }: ICreateAppOptions): express.Express {
   const app = express();
+
+  // Only the listed proxies may say who the client is, so nobody can invent an address
+  if (env.TRUST_PROXY.length > 0) app.set('trust proxy', env.TRUST_PROXY);
 
   app.use(requestLogger);
   app.use(express.json({ limit: '1mb' }));
 
-  app.use('/api/v1', createApiRouter({ db, env, version, setupCode }));
+  app.use('/api/v1', createApiRouter({ db, env, version, setupCode, now }));
   // A wrong /api path must answer with the JSON error, not the web page
   app.use('/api', notFoundHandler);
 
