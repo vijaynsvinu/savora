@@ -16,5 +16,6 @@ export * from './permissions';
 export * from './rules';
 export * from './schemas';
 export * from './settings';
+export * from './setup';
 export * from './status';
 export * from './time';

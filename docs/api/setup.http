@@ -1,0 +1,60 @@
+@baseUrl = http://localhost:3000/api/v1
+# Needs the REST Client extension for VS Code. Click "Send Request" above a call.
+# Guide: docs/features/server/modules/setup.md
+# Use an EMPTY database (do not run `pnpm db:seed`), then `pnpm dev`.
+# The server prints the setup code when it starts. Put it here:
+@setupCode = PUT-THE-CODE-FROM-THE-SERVER-CONSOLE-HERE
+
+### 1. Is setup finished? (open to everyone, needs no code)
+GET {{baseUrl}}/setup/status
+
+### 2. REFUSED: a save without the code
+# 403 setup.code_invalid
+PUT {{baseUrl}}/setup/steps/restaurant
+Content-Type: application/json
+
+{ "business": { "name": "Mane Nanna Hotel", "nameOnBills": null, "gstin": null }, "branch": { "name": "Main branch", "address": "12 Temple Road", "city": "Mysuru", "state": "Karnataka", "pinCode": "570001", "phone": "9876543210", "email": null, "fssaiNo": null, "upiId": null }, "branchCode": "MNH" }
+
+### 3. Step 1: the restaurant
+PUT {{baseUrl}}/setup/steps/restaurant
+Content-Type: application/json
+x-setup-code: {{setupCode}}
+
+{ "business": { "name": "Mane Nanna Hotel", "nameOnBills": null, "gstin": null }, "branch": { "name": "Main branch", "address": "12 Temple Road", "city": "Mysuru", "state": "Karnataka", "pinCode": "570001", "phone": "9876543210", "email": null, "fssaiNo": null, "upiId": null }, "branchCode": "MNH" }
+
+### 4. REFUSED: finish before the steps are done
+# 409 setup.not_ready, error.details.missing lists the open steps
+POST {{baseUrl}}/setup/finish
+x-setup-code: {{setupCode}}
+
+### 5. Step 2: tax
+PUT {{baseUrl}}/setup/steps/tax
+Content-Type: application/json
+x-setup-code: {{setupCode}}
+
+{ "tax": { "gstScheme": "regular", "priceMode": "exclusive", "roundOff": "nearest_rupee" } }
+
+### 6. Step 3: the owner and the staff
+PUT {{baseUrl}}/setup/steps/people
+Content-Type: application/json
+x-setup-code: {{setupCode}}
+
+{ "owner": { "name": "Ravi", "phone": null, "username": "ravi", "password": "ravi-password-1", "pin": "1111" }, "staff": [ { "name": "Asha", "roleKey": "cashier", "pin": "1234" }, { "name": "Kumar", "roleKey": "cook", "pin": "5678" } ] }
+
+### 7. Finish (closes setup for good)
+POST {{baseUrl}}/setup/finish
+x-setup-code: {{setupCode}}
+
+### 8. REFUSED: any setup call after finish
+# 409 setup.done, even with the right code
+PUT {{baseUrl}}/setup/steps/tax
+Content-Type: application/json
+x-setup-code: {{setupCode}}
+
+{ "tax": { "gstScheme": "none", "priceMode": "inclusive", "roundOff": "none" } }
+
+### 9. The owner signs in
+POST {{baseUrl}}/auth/password
+Content-Type: application/json
+
+{ "username": "ravi", "password": "ravi-password-1" }

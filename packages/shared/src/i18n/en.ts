@@ -24,6 +24,12 @@ export const en = {
     'Someone else saved this setting. Check their change and try again.',
   'errors.setting.numbering_locked':
     'Bills already have numbers, so the yearly restart cannot change. It would repeat numbers that are already on bills.',
+  'errors.setup.done': 'Setup is finished. Sign in to change settings.',
+  'errors.setup.code_invalid':
+    'The setup code is wrong. It is on the screen of the main computer where the server started.',
+  'errors.setup.restaurant_first': 'Fill in your restaurant first.',
+  'errors.setup.not_ready':
+    'Setup is not complete yet. Finish the steps that are still open.',
   'errors.request.not_found': 'We could not find that.',
   'errors.request.conflict':
     'Someone else changed this. Please check and try again.',

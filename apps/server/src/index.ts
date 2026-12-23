@@ -12,13 +12,19 @@ import { setEventEmitter } from './lib/events';
 import { logger } from './lib/logger';
 import { registerRealtime, setDeviceDisconnecter } from './lib/realtime';
 import { createShutdown } from './lib/shutdown';
+import { isSetupDone } from './modules/setup/setup.service';
+import { newSetupCode } from './modules/setup/setupCode';
 
 const env = loadEnv();
 const db = await createDb(env.DATABASE_URL);
+// A restaurant that is not set up yet gets a setup code, so only the person at this computer can
+// run first-run setup. It changes every time the server starts.
+const setupCode = (await isSetupDone(db)) ? null : newSetupCode();
 const app = createApp({
   db,
   env,
   version: process.env.APP_VERSION ?? '0.0.0',
+  setupCode,
 });
 
 const httpServer = createServer(app);
@@ -40,4 +46,10 @@ process.on('SIGINT', shutdown);
 
 httpServer.listen(env.PORT, env.HOST, () => {
   logger.info(`Savora server on http://${env.HOST}:${env.PORT}`);
+
+  if (setupCode) {
+    logger.info(
+      `First-run setup is open. Setup code: ${setupCode} (type it on the setup screen).`,
+    );
+  }
 });

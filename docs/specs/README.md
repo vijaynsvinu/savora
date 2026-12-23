@@ -66,7 +66,7 @@ merged.
 | 1.6, 8.6      | [Activity log](staff-activity-log.md)                                                                              | Not built                    |
 | 1.7           | [Business details, tax setup and numbering](settings-business-tax-numbering.md) (also how every setting is stored) | Business built (1.7b)        |
 | 1.7           | [Service style](settings-service-style.md)                                                                         | Not built                    |
-| 1.7           | [First-run setup](everyday-first-run-setup.md)                                                                     | Not built                    |
+| 1.7           | [First-run setup](everyday-first-run-setup.md)                                                                     | Built so far (1.7c)          |
 | 1.7, 4.9      | [Start of shift and day close](billing-shift-and-day-close.md)                                                     | Not built                    |
 | 1.7, W1, W8   | [Staff and kitchen rules, module switches, theme](settings-rules-modules-theme.md)                                 | Not built                    |
 | 2.1, 2.2      | [Menu items, categories and the billing catalogue](menu-items-and-categories.md)                                   | Not built                    |

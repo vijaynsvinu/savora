@@ -1,5 +1,7 @@
 import {
   DEVICE_TOKEN_HEADER,
+  SETUP_CODE_HEADER,
+  type ISetupStatus,
   type IBusiness,
   type IDevice,
   type IJoinDeviceResponse,
@@ -13,11 +15,11 @@ import {
 } from '@savora/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createBranch, createStaff } from '../helpers/seed';
 import {
   createTestApp,
   readErrorBody,
   startTestServer,
+  TEST_SETUP_CODE,
   type ITestServer,
 } from '../helpers/testApp';
 import { createTestDb, type ITestDb } from '../helpers/testDb';
@@ -30,7 +32,6 @@ import { createTestDb, type ITestDb } from '../helpers/testDb';
 let testDb: ITestDb;
 let server: ITestServer;
 let branchId: string;
-let staffId: string;
 
 async function call(
   method: string,
@@ -59,28 +60,7 @@ async function json<T>(response: Response): Promise<T> {
 
 beforeAll(async () => {
   testDb = await createTestDb();
-  server = await startTestServer(createTestApp(testDb.db));
-  branchId = await createBranch(testDb.db);
-
-  // The first-run setup screen is a later item, so the owner is made here
-  await createStaff(testDb.db, {
-    branchId,
-    permissions: [
-      'settings.manage',
-      'role.manage',
-      'device.manage',
-      'bill.create',
-    ],
-    account: { username: 'owner', password: 'owner-password-1' },
-  });
-
-  const cashier = await createStaff(testDb.db, {
-    branchId,
-    permissions: ['bill.create'],
-    pin: '4321',
-  });
-
-  staffId = cashier.id;
+  server = await startTestServer(createTestApp(testDb.db, TEST_SETUP_CODE));
 });
 
 afterAll(async () => {
@@ -90,6 +70,56 @@ afterAll(async () => {
 
 describe('the server, start to finish', () => {
   it('sets up the restaurant and brings a new phone in', async () => {
+    // 0. First-run setup, with the code the server printed: restaurant, tax, owner and staff
+    const setup = async (method: string, path: string, body?: unknown) =>
+      json<ISetupStatus>(
+        await fetch(`${server.baseUrl}/api/v1${path}`, {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            [SETUP_CODE_HEADER]: TEST_SETUP_CODE,
+          },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        }),
+      );
+
+    await setup('PUT', '/setup/steps/restaurant', {
+      business: { name: 'Mane Nanna Hotel', nameOnBills: null, gstin: null },
+      branch: {
+        name: 'Main branch',
+        address: '12 Temple Road',
+        city: 'Mysuru',
+        state: 'Karnataka',
+        pinCode: '570001',
+        phone: '9876543210',
+        email: null,
+        fssaiNo: null,
+        upiId: null,
+      },
+      branchCode: 'MNH',
+    });
+    await setup('PUT', '/setup/steps/tax', {
+      tax: {
+        gstScheme: 'regular',
+        priceMode: 'exclusive',
+        roundOff: 'nearest_rupee',
+      },
+    });
+    await setup('PUT', '/setup/steps/people', {
+      owner: {
+        name: 'Ravi',
+        phone: null,
+        username: 'owner',
+        password: 'owner-password-1',
+        pin: '1111',
+      },
+      staff: [{ name: 'Asha', roleKey: 'cashier', pin: '4321' }],
+    });
+
+    const finished = await setup('POST', '/setup/finish');
+
+    expect(finished.done).toBe(true);
+
     // 1. The owner signs in with the password
     const owner = await json<ISignInResponse>(
       await call('POST', '/auth/password', {
@@ -97,6 +127,8 @@ describe('the server, start to finish', () => {
       }),
     );
     const token = owner.token;
+
+    branchId = owner.staff.branchId;
 
     // 2. A setting is saved, and read back with its next version
     const saved = await json<ISetting>(
@@ -203,6 +235,7 @@ describe('the server, start to finish', () => {
     const pad = await json<IPinPadPerson[]>(
       await call('GET', '/auth/pin-pad', { device: joined.secret }),
     );
+    const staffId = pad.find((person) => person.name === 'Asha')!.id;
     const cashier = await json<ISignInResponse>(
       await call('POST', '/auth/pin', {
         device: joined.secret,
