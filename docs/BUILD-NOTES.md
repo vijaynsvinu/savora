@@ -70,6 +70,7 @@ The app must work like a chat app: when anyone does something on one device, eve
 | layout.saved, setting.changed, design.saved      | Settings                                   | Every device, at once                                                       |
 | business.changed                                 | Settings                                   | Business and tax settings, bill preview                                     |
 | device.changed                                   | Settings, Devices                          | The Devices list and who is connected                                       |
+| menu.changed                                     | Menu                                       | Billing tiles, captain phone, menu items and categories                     |
 
 The full list, with every event the specs add, what each one carries and the screens that react, is the [live event catalogue](rules/live-events.md).
 
