@@ -58,6 +58,27 @@ Authorization: Bearer {{owner.response.body.$.token}}
 GET {{baseUrl}}/menu/catalogue?lang=kn
 Authorization: Bearer {{owner.response.body.$.token}}
 
+### 5b. Add a photo to the dish (send a picture file as the body)
+# Change the path to a real JPEG, PNG or WebP on your computer. The answer has the photoUrl,
+# for example /media/menu/<id>-<time>.webp. Open http://localhost:3000 plus that address in a browser.
+POST {{baseUrl}}/menu-items/{{itemId}}/photo
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: image/jpeg
+
+< ./dish.jpg
+
+### 5c. REFUSED: something that is not a picture
+# 400 menu.photo_invalid
+POST {{baseUrl}}/menu-items/{{itemId}}/photo
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: image/jpeg
+
+this is not a picture
+
+### 5d. Take the photo off (204)
+DELETE {{baseUrl}}/menu-items/{{itemId}}/photo
+Authorization: Bearer {{owner.response.body.$.token}}
+
 ### 6. REFUSED: the same short code on another dish
 # 409 menu.code_taken
 POST {{baseUrl}}/menu-items

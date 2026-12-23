@@ -27,6 +27,7 @@ export const ERROR_CODES = [
   'menu.category_not_empty',
   'menu.category_cycle',
   'menu.unknown_reference',
+  'menu.photo_invalid',
   'tax_rate.in_use',
   'request.not_found',
   'request.conflict',

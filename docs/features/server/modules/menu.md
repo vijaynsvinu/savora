@@ -12,7 +12,7 @@ One menu for the whole business (decision 68).
 - **The catalogue** (`GET /menu/catalogue`) is the whole menu in one call for billing and captain phones, with names in the asked language and English where a name is missing. For now it gives base prices and every dish as available; prices by order type, sold out, add-ons and combos come with 2.3 to 2.5.
 - **Everyone with `menu.view` can read; `menu.manage` is needed to change** (the owner and manager by default).
 - A GST rate that a live dish uses can no longer be removed (409 `tax_rate.in_use`).
-- **Not here yet:** the photo upload (2.2b), so `photoUrl` is always empty.
+- **Photos (2.2b):** send the picture as the body of `POST /menu-items/:itemId/photo` (JPEG, PNG or WebP, up to 8 MB). It is turned the right way up, made to fit 800 px, stripped of camera data and saved as WebP in the media folder (`MEDIA_DIR`, in Docker `/data/media`). A new upload replaces the old file. `DELETE` on the same path takes the photo off. The picture is shown at the `photoUrl` the dish and the catalogue give (`/media/...`).
 
 ## Try it by hand
 

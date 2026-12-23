@@ -15,6 +15,7 @@ export const testEnv: Env = {
   DATABASE_URL: 'file:./unused.db',
   JWT_SECRET: 'test-secret-test-secret-test-secret-1234',
   TRUST_PROXY: [],
+  MEDIA_DIR: './unused-media',
   WEB_DIST_DIR: undefined,
   CORS_ORIGINS: [],
 };

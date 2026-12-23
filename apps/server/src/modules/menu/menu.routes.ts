@@ -1,15 +1,17 @@
 import {
   catalogueQuerySchema,
+  MAX_MENU_PHOTO_BYTES,
   menuItemListQuerySchema,
   reorderCategoriesBodySchema,
   saveCategoryBodySchema,
   saveMenuItemBodySchema,
 } from '@savora/shared';
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { z } from 'zod';
 
 import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
 import type { TDb } from '../../lib/db';
+import { AppError } from '../../lib/AppError';
 import { requirePermission } from '../../lib/permissions';
 import { getCatalogue } from './catalogue.service';
 import {
@@ -26,12 +28,18 @@ import {
   listMenuItems,
   updateMenuItem,
 } from './menuItems.service';
+import {
+  PHOTO_CONTENT_TYPES,
+  removeMenuPhoto,
+  saveMenuPhoto,
+} from './menuPhotos.service';
 
 const idSchema = z.uuid();
 
 export function createMenuRouter(
   db: TDb,
   { requireStaff }: IRouteAuth,
+  mediaDir: string,
 ): Router {
   const router = Router();
   const canView = [requireStaff, requirePermission('menu.view')];
@@ -102,6 +110,36 @@ export function createMenuRouter(
     const id = idSchema.parse(req.params.itemId);
 
     await deleteMenuItem(db, getSignedInStaff(req), id);
+    res.status(204).end();
+  });
+
+  // The picture itself is the request body (Content-Type image/jpeg, image/png or image/webp)
+  router.post(
+    '/menu-items/:itemId/photo',
+    ...canManage,
+    express.raw({ type: PHOTO_CONTENT_TYPES, limit: MAX_MENU_PHOTO_BYTES }),
+    async (req, res) => {
+      const id = idSchema.parse(req.params.itemId);
+
+      // Another Content-Type leaves the body unread, so there is nothing here to use
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        throw new AppError(
+          400,
+          'menu.photo_invalid',
+          'Send a JPEG, PNG or WebP photo as the body.',
+        );
+      }
+
+      res.json(
+        await saveMenuPhoto(db, getSignedInStaff(req), mediaDir, id, req.body),
+      );
+    },
+  );
+
+  router.delete('/menu-items/:itemId/photo', ...canManage, async (req, res) => {
+    const id = idSchema.parse(req.params.itemId);
+
+    await removeMenuPhoto(db, getSignedInStaff(req), mediaDir, id);
     res.status(204).end();
   });
 

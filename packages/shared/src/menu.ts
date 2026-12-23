@@ -40,6 +40,17 @@ export type TMenuTranslationField = (typeof MENU_TRANSLATION_FIELDS)[number];
 export const MAX_CATEGORY_DEPTH = 3;
 export const MAX_VARIANTS_PER_ITEM = 20;
 
+/** Picture types the photo upload accepts, sent as the request's own Content-Type. */
+export const MENU_PHOTO_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+] as const;
+/** The biggest picture accepted, in bytes. A phone photo is usually 2 to 6 MB. */
+export const MAX_MENU_PHOTO_BYTES = 8 * 1024 * 1024;
+/** A saved photo is made to fit inside this many pixels on each side. */
+export const MENU_PHOTO_MAX_SIDE = 800;
+
 const nonEnglishLanguageSchema = menuLanguageSchema.exclude(['en']);
 
 /** A name in another language. English is the item's own name, so it is not listed here. */
@@ -238,6 +249,11 @@ export interface IMenuCatalogue {
 }
 
 /** What `menu.changed` carries: which categories or items changed, so a screen asks for them again. */
+/** The answer to a photo upload. */
+export interface IMenuPhotoResult {
+  photoUrl: string;
+}
+
 export interface IMenuChangedPayload {
   kind: 'category' | 'item';
   ids: string[];

@@ -38,6 +38,19 @@ export function createApp({
   // A wrong /api path must answer with the JSON error, not the web page
   app.use('/api', notFoundHandler);
 
+  // Menu pictures. A new upload gets a new file name, so a browser may keep a file for good.
+  // No folder listing, and a missing file answers with the JSON 404 below.
+  app.use(
+    '/media',
+    express.static(resolve(env.MEDIA_DIR), {
+      index: false,
+      dotfiles: 'ignore',
+      immutable: true,
+      maxAge: '30d',
+      setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
+    }),
+  );
+
   if (env.WEB_DIST_DIR) {
     const webDir = resolve(env.WEB_DIST_DIR);
 
