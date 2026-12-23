@@ -4,9 +4,12 @@ import { newId } from '../src/ids';
 import {
   MAX_VARIANTS_PER_ITEM,
   MENU_LANGUAGES,
+  checkAddonPicks,
   catalogueQuerySchema,
   reorderCategoriesBodySchema,
+  saveAddonGroupBodySchema,
   saveCategoryBodySchema,
+  saveItemPricingBodySchema,
   saveMenuItemBodySchema,
 } from '../src/menu';
 
@@ -152,5 +155,120 @@ describe('the other menu bodies', () => {
       lang: 'en',
     });
     expect(catalogueQuerySchema.safeParse({ lang: 'xx' }).success).toBe(false);
+  });
+});
+
+describe('saveAddonGroupBodySchema', () => {
+  const addon = (name: string) => ({ id: newId(), name, pricePaise: 2000 });
+  const group = (overrides: Record<string, unknown> = {}) => ({
+    id: newId(),
+    name: 'Extras',
+    minPick: 0,
+    maxPick: 2,
+    addons: [addon('Raita'), addon('Papad')],
+    ...overrides,
+  });
+
+  it('reads a group, and refuses rules that cannot be met', () => {
+    expect(saveAddonGroupBodySchema.safeParse(group()).success).toBe(true);
+    expect(
+      saveAddonGroupBodySchema.safeParse(group({ minPick: 2, maxPick: 1 }))
+        .success,
+    ).toBe(false);
+    // Needs 3 picks from 2 add-ons
+    expect(
+      saveAddonGroupBodySchema.safeParse(group({ minPick: 3, maxPick: 3 }))
+        .success,
+    ).toBe(false);
+    expect(
+      saveAddonGroupBodySchema.safeParse(group({ addons: [] })).success,
+    ).toBe(false);
+  });
+
+  it('refuses two add-ons with one name or one id', () => {
+    const one = addon('Raita');
+
+    expect(
+      saveAddonGroupBodySchema.safeParse(
+        group({ addons: [one, { ...addon('RAITA ') }] }),
+      ).success,
+    ).toBe(false);
+    expect(
+      saveAddonGroupBodySchema.safeParse(
+        group({ addons: [one, { ...addon('Other'), id: one.id }] }),
+      ).success,
+    ).toBe(false);
+  });
+});
+
+describe('saveItemPricingBodySchema', () => {
+  const price = {
+    variantId: newId(),
+    branchId: null,
+    orderType: 'parcel',
+    pricePaise: 9000,
+  };
+  const body = (overrides: Record<string, unknown> = {}) => ({
+    addonGroupIds: [],
+    overrides: [price],
+    hiddenInBranchIds: [],
+    ...overrides,
+  });
+
+  it('reads a price for a branch, an order type or both', () => {
+    expect(saveItemPricingBodySchema.safeParse(body()).success).toBe(true);
+    expect(
+      saveItemPricingBodySchema.safeParse(
+        body({ overrides: [{ ...price, branchId: newId(), orderType: null }] }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it('refuses a price for neither, a repeated price and a repeated group or branch', () => {
+    const id = newId();
+
+    expect(
+      saveItemPricingBodySchema.safeParse(
+        body({ overrides: [{ ...price, orderType: null }] }),
+      ).success,
+    ).toBe(false);
+    expect(
+      saveItemPricingBodySchema.safeParse(
+        body({ overrides: [price, { ...price, pricePaise: 1 }] }),
+      ).success,
+    ).toBe(false);
+    expect(
+      saveItemPricingBodySchema.safeParse(body({ addonGroupIds: [id, id] }))
+        .success,
+    ).toBe(false);
+    expect(
+      saveItemPricingBodySchema.safeParse(body({ hiddenInBranchIds: [id, id] }))
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('checkAddonPicks', () => {
+  const group = {
+    minPick: 1,
+    maxPick: 2,
+    addons: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+  };
+
+  it('accepts picks within the fewest and the most', () => {
+    expect(checkAddonPicks(group, ['a'])).toBeNull();
+    expect(checkAddonPicks(group, ['a', 'c'])).toBeNull();
+    // The same add-on twice counts twice
+    expect(checkAddonPicks(group, ['b', 'b'])).toBeNull();
+  });
+
+  it('refuses too few, too many, and an add-on from another group', () => {
+    expect(checkAddonPicks(group, [])).toBe('too_few');
+    expect(checkAddonPicks(group, ['a', 'b', 'c'])).toBe('too_many');
+    expect(checkAddonPicks(group, ['a', 'x'])).toBe('unknown_addon');
+  });
+
+  it('lets a group with no minimum be left alone', () => {
+    expect(checkAddonPicks({ ...group, minPick: 0 }, [])).toBeNull();
   });
 });

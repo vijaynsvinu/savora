@@ -1,11 +1,14 @@
-import type {
-  IMenuCatalogue,
-  TFoodType,
-  TMenuLanguage,
-  TOrderType,
+import {
+  resolveVariantPricePaise,
+  type IMenuCatalogue,
+  type TFoodType,
+  type TMenuLanguage,
+  type TOrderType,
+  type TPriceOverride,
 } from '@savora/shared';
 
 import type { TDb } from '../../lib/db';
+import { readAddonGroups } from './addonGroups.service';
 import {
   readTranslations,
   TRANSLATION_ENTITY,
@@ -14,9 +17,9 @@ import {
 
 /**
  * The whole menu in one answer, for billing and captain phones. A name is in the asked language,
- * and English where that language is missing. Prices are the dishes' own for now: the price of
- * another branch or order type (menu-addons-and-prices), sold-out marks (menu-availability),
- * add-ons and combos are added as those features are built.
+ * and English where that language is missing. Prices follow the price rules for this branch and order
+ * type, and a dish hidden in this branch is left out. Sold-out marks (menu-availability) and combos
+ * are added as those features are built.
  */
 export async function getCatalogue(
   db: TDb,
@@ -30,7 +33,7 @@ export async function getCatalogue(
     where: { branchId, type: 'menu.changed' },
     _max: { seq: true },
   });
-  const [categories, items] = await Promise.all([
+  const [categories, allItems, hidden, overrides, links] = await Promise.all([
     db.category.findMany({
       where: { deletedAt: null },
       select: {
@@ -60,7 +63,59 @@ export async function getCatalogue(
       },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
     }),
+    db.branchItem.findMany({
+      where: { branchId, isHidden: true, deletedAt: null },
+      select: { itemId: true },
+    }),
+    // Only the prices that can apply here: this branch or every branch, this order type or every one
+    db.priceOverride.findMany({
+      where: {
+        deletedAt: null,
+        AND: [
+          { OR: [{ branchId: null }, { branchId }] },
+          { OR: [{ orderType: null }, { orderType }] },
+        ],
+        variant: { deletedAt: null, item: { deletedAt: null } },
+      },
+      select: {
+        id: true,
+        variantId: true,
+        branchId: true,
+        orderType: true,
+        pricePaise: true,
+      },
+    }),
+    db.itemAddonGroup.findMany({
+      where: {
+        deletedAt: null,
+        group: { deletedAt: null },
+        item: { deletedAt: null },
+      },
+      select: { itemId: true, groupId: true },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    }),
   ]);
+
+  // A dish hidden in this branch is not in its catalogue at all (not even grey, like sold out)
+  const hiddenIds = new Set(hidden.map((row) => row.itemId));
+  const items = allItems.filter((row) => !hiddenIds.has(row.id));
+  const priceRules: TPriceOverride[] = overrides.map((row) => ({
+    ...row,
+    orderType: row.orderType as TOrderType | null,
+  }));
+  const groupIdsByItem = new Map<string, string[]>();
+
+  for (const link of links) {
+    groupIdsByItem.set(link.itemId, [
+      ...(groupIdsByItem.get(link.itemId) ?? []),
+      link.groupId,
+    ]);
+  }
+
+  const offeredGroupIds = [
+    ...new Set(items.flatMap((row) => groupIdsByItem.get(row.id) ?? [])),
+  ];
+  const addonGroups = await readAddonGroups(db, offeredGroupIds);
 
   const wantsOther = language !== 'en';
   const categoryNames = wantsOther
@@ -109,10 +164,16 @@ export async function getCatalogue(
       isAvailable: true,
       unavailableUntil: null,
       quickKey: null,
-      variants: row.variants,
-      addonGroupIds: [],
+      variants: row.variants.map((variant) => ({
+        ...variant,
+        pricePaise: resolveVariantPricePaise(variant, priceRules, {
+          branchId,
+          orderType,
+        }),
+      })),
+      addonGroupIds: groupIdsByItem.get(row.id) ?? [],
     })),
-    addonGroups: [],
+    addonGroups,
     combos: [],
     version: lastEvent._max.seq ?? 0,
   };

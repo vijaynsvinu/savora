@@ -3,6 +3,7 @@ import type {
   IMenuItemRow,
   IStaffContext,
   TFoodType,
+  TOrderType,
   TSaveMenuItemBody,
 } from '@savora/shared';
 import type { menuItemListQuerySchema } from '@savora/shared';
@@ -73,10 +74,42 @@ export async function readMenuItem(
     id,
   ]);
   const { photoPath, ...rest } = row;
+  const [links, overrides, hidden] = await Promise.all([
+    db.itemAddonGroup.findMany({
+      where: { itemId: id, deletedAt: null, group: { deletedAt: null } },
+      select: { groupId: true },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    }),
+    db.priceOverride.findMany({
+      where: { deletedAt: null, variant: { itemId: id, deletedAt: null } },
+      select: {
+        variantId: true,
+        branchId: true,
+        orderType: true,
+        pricePaise: true,
+      },
+      orderBy: [
+        { variantId: 'asc' },
+        { branchId: 'asc' },
+        { orderType: 'asc' },
+      ],
+    }),
+    db.branchItem.findMany({
+      where: { itemId: id, isHidden: true, deletedAt: null },
+      select: { branchId: true },
+      orderBy: { branchId: 'asc' },
+    }),
+  ]);
 
   return {
     ...rest,
     photoUrl: toPhotoUrl(photoPath),
+    addonGroupIds: links.map((link) => link.groupId),
+    overrides: overrides.map((o) => ({
+      ...o,
+      orderType: o.orderType as TOrderType | null,
+    })),
+    hiddenInBranchIds: hidden.map((row) => row.branchId),
     translations: translations.get(id) ?? [],
   };
 }
@@ -213,14 +246,19 @@ async function syncVariants(
   // A size id that belongs to another dish must never be taken over
   if (known.some((row) => row.itemId !== itemId)) throw conflict();
 
-  await tx.itemVariant.updateMany({
-    where: {
-      itemId,
-      deletedAt: null,
-      id: { notIn: variants.map((v) => v.id) },
-    },
-    data: { deletedAt: new Date() },
+  const removed = {
+    itemId,
+    deletedAt: null,
+    id: { notIn: variants.map((v) => v.id) },
+  };
+  const now = new Date();
+
+  // The prices of a removed size go with it
+  await tx.priceOverride.updateMany({
+    where: { deletedAt: null, variant: removed },
+    data: { deletedAt: now },
   });
+  await tx.itemVariant.updateMany({ where: removed, data: { deletedAt: now } });
 
   for (const [index, variant] of variants.entries()) {
     const data = {
@@ -331,6 +369,18 @@ export async function deleteMenuItem(
 
     await tx.menuItem.update({ where: { id }, data: { deletedAt: now } });
     await tx.itemVariant.updateMany({
+      where: { itemId: id, deletedAt: null },
+      data: { deletedAt: now },
+    });
+    await tx.priceOverride.updateMany({
+      where: { deletedAt: null, variant: { itemId: id } },
+      data: { deletedAt: now },
+    });
+    await tx.itemAddonGroup.updateMany({
+      where: { itemId: id, deletedAt: null },
+      data: { deletedAt: now },
+    });
+    await tx.branchItem.updateMany({
       where: { itemId: id, deletedAt: null },
       data: { deletedAt: now },
     });

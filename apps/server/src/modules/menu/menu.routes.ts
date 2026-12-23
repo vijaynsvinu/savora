@@ -3,7 +3,9 @@ import {
   MAX_MENU_PHOTO_BYTES,
   menuItemListQuerySchema,
   reorderCategoriesBodySchema,
+  saveAddonGroupBodySchema,
   saveCategoryBodySchema,
+  saveItemPricingBodySchema,
   saveMenuItemBodySchema,
 } from '@savora/shared';
 import express, { Router } from 'express';
@@ -13,6 +15,12 @@ import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
 import type { TDb } from '../../lib/db';
 import { AppError } from '../../lib/AppError';
 import { requirePermission } from '../../lib/permissions';
+import {
+  createAddonGroup,
+  deleteAddonGroup,
+  listAddonGroups,
+  updateAddonGroup,
+} from './addonGroups.service';
 import { getCatalogue } from './catalogue.service';
 import {
   createCategory,
@@ -29,6 +37,7 @@ import {
   updateMenuItem,
 } from './menuItems.service';
 import { removeMenuPhoto, saveMenuPhoto } from './menuPhotos.service';
+import { saveItemPricing } from './menuPricing.service';
 
 const idSchema = z.uuid();
 
@@ -107,6 +116,41 @@ export function createMenuRouter(
 
     await deleteMenuItem(db, getSignedInStaff(req), id);
     res.status(204).end();
+  });
+
+  router.get('/addon-groups', ...canView, async (_req, res) => {
+    res.json(await listAddonGroups(db));
+  });
+
+  router.post('/addon-groups', ...canManage, async (req, res) => {
+    const body = saveAddonGroupBodySchema.parse(req.body);
+
+    res
+      .status(201)
+      .json(await createAddonGroup(db, getSignedInStaff(req), body));
+  });
+
+  router.put('/addon-groups/:groupId', ...canManage, async (req, res) => {
+    const id = idSchema.parse(req.params.groupId);
+    const body = saveAddonGroupBodySchema.parse(req.body);
+
+    res.json(
+      await updateAddonGroup(db, getSignedInStaff(req), { ...body, id }),
+    );
+  });
+
+  router.delete('/addon-groups/:groupId', ...canManage, async (req, res) => {
+    const id = idSchema.parse(req.params.groupId);
+
+    await deleteAddonGroup(db, getSignedInStaff(req), id);
+    res.status(204).end();
+  });
+
+  router.put('/menu-items/:itemId/pricing', ...canManage, async (req, res) => {
+    const id = idSchema.parse(req.params.itemId);
+    const body = saveItemPricingBodySchema.parse(req.body);
+
+    res.json(await saveItemPricing(db, getSignedInStaff(req), id, body));
   });
 
   // The picture itself is the request body (a JPEG, PNG or WebP)

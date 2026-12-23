@@ -109,6 +109,8 @@ model Branch {
   notifications   Notification[]
   clientRequests  ClientRequest[]
   staff           Staff[]
+  priceOverrides  PriceOverride[]
+  branchItems     BranchItem[]
 
   @@unique([businessId, code])
 }
@@ -194,14 +196,14 @@ model ClientRequest {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  branchId String
-  branch   Branch @relation(fields: [branchId], references: [id])
+  branchId    String
+  branch      Branch @relation(fields: [branchId], references: [id])
   // What the request was, like kot.send. The same id for a different kind is refused.
   kind        String
   // SHA-256 of the request's parsed body. The same id with a different body is refused, never answered.
   requestHash String
   // The answer that was sent the first time, as JSON text.
-  response String
+  response    String
 
   @@index([branchId, createdAt])
 }
@@ -440,11 +442,11 @@ model MenuItem {
   deletedAt DateTime?
 
   categoryId  String
-  category    Category      @relation(fields: [categoryId], references: [id])
+  category    Category         @relation(fields: [categoryId], references: [id])
   taxRateId   String
-  taxRate     TaxRate       @relation(fields: [taxRateId], references: [id])
+  taxRate     TaxRate          @relation(fields: [taxRateId], references: [id])
   stationId   String
-  station     Station       @relation(fields: [stationId], references: [id])
+  station     Station          @relation(fields: [stationId], references: [id])
   // The short code typed at billing, kept in capital letters. Unique among items that are not
   // removed; the menu service checks that in the save, so a removed item's code can be used again.
   code        String
@@ -453,8 +455,10 @@ model MenuItem {
   // Where the photo is saved under the media folder, like menu/<id>.jpg. The API turns it into a URL.
   photoPath   String?
   foodType    FoodType
-  isCombo     Boolean       @default(false)
+  isCombo     Boolean          @default(false)
   variants    ItemVariant[]
+  addonGroups ItemAddonGroup[]
+  branchItems BranchItem[]
 
   @@index([code])
   @@index([categoryId])
@@ -471,12 +475,13 @@ model ItemVariant {
   deletedAt DateTime?
 
   itemId     String
-  item       MenuItem @relation(fields: [itemId], references: [id])
+  item       MenuItem        @relation(fields: [itemId], references: [id])
   name       String
   pricePaise Int
   // The one shown first on the billing tile
-  isDefault  Boolean  @default(false)
-  sortOrder  Int      @default(0)
+  isDefault  Boolean         @default(false)
+  sortOrder  Int             @default(0)
+  overrides  PriceOverride[]
 
   @@index([itemId])
 }
@@ -500,4 +505,94 @@ model Translation {
 
   @@unique([entity, entityId, field, language])
   @@index([entity, entityId])
+}
+
+// A group of add-ons a dish can offer, like "Extras: pick 0 to 3". The migration has CHECKs that keep
+// minPick at 0 or more, maxPick at 1 or more, and minPick not above maxPick.
+model AddonGroup {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  name    String
+  minPick Int
+  maxPick Int
+  addons  Addon[]
+  items   ItemAddonGroup[]
+}
+
+// One choice in a group, with its own price (Extra raita +20 rupees). Its tax is the dish's rate.
+model Addon {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  groupId    String
+  group      AddonGroup @relation(fields: [groupId], references: [id])
+  name       String
+  pricePaise Int
+  sortOrder  Int        @default(0)
+
+  @@index([groupId])
+}
+
+// Which groups a dish offers. A row that is removed stays as deleted, so offering the group again
+// brings the same row back (the service does that).
+model ItemAddonGroup {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  itemId    String
+  item      MenuItem   @relation(fields: [itemId], references: [id])
+  groupId   String
+  group     AddonGroup @relation(fields: [groupId], references: [id])
+  sortOrder Int        @default(0)
+
+  @@unique([itemId, groupId])
+  @@index([groupId])
+}
+
+// A price for one size of a dish at one branch, for one order type, or both (null means every).
+// A CHECK keeps orderType to the four order types and wants a branch or an order type, because with
+// neither it would be the size's own price. SQLite treats two nulls as different, so the service
+// keeps one row for each size, branch and order type.
+model PriceOverride {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  variantId  String
+  variant    ItemVariant @relation(fields: [variantId], references: [id])
+  branchId   String?
+  branch     Branch?     @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  orderType  String?
+  pricePaise Int
+
+  @@index([variantId])
+}
+
+// What one branch does with one dish: hide it from billing, or mark it sold out for now (sold out
+// comes with its own feature, 2.4). A row exists only once something is set.
+model BranchItem {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  branchId         String
+  branch           Branch    @relation(fields: [branchId], references: [id])
+  itemId           String
+  item             MenuItem  @relation(fields: [itemId], references: [id])
+  isAvailable      Boolean   @default(true)
+  // Sold out until this time. Empty with isAvailable false means until someone puts it back.
+  unavailableUntil DateTime?
+  isHidden         Boolean   @default(false)
+
+  @@unique([branchId, itemId])
+  @@index([itemId])
 }
