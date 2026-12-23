@@ -68,7 +68,7 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [x] 2.2 `feature/menu-items-api`
   - Categories, dishes with sizes, translations, the catalogue and `menu.changed`. The photo upload is split out as 2.2b.
 - [x] 2.2b `feature/menu-photos`
-- [ ] 2.3 `feature/menu-addons-prices`
+- [x] 2.3 `feature/menu-addons-prices`
 - [ ] 2.4 `feature/menu-availability`
 - [ ] 2.5 `feature/menu-combos`
 - [ ] 2.6 `feature/menu-import-export`

@@ -79,6 +79,40 @@ this is not a picture
 DELETE {{baseUrl}}/menu-items/{{itemId}}/photo
 Authorization: Bearer {{owner.response.body.$.token}}
 
+### 5e. Make an add-on group: extras, pick 0 to 2
+@groupId = 018f0000-0000-7000-8000-000000000011
+POST {{baseUrl}}/addon-groups
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "id": "{{groupId}}",
+  "name": "Extras",
+  "minPick": 0,
+  "maxPick": 2,
+  "addons": [
+    { "id": "018f0000-0000-7000-8000-000000000012", "name": "Extra raita", "pricePaise": 2000 },
+    { "id": "018f0000-0000-7000-8000-000000000013", "name": "Papad", "pricePaise": 1000 }
+  ]
+}
+
+### 5f. Offer the group on the dish, and give it a parcel price (a null branch means every branch)
+PUT {{baseUrl}}/menu-items/{{itemId}}/pricing
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "addonGroupIds": ["{{groupId}}"],
+  "overrides": [
+    { "variantId": "018f0000-0000-7000-8000-000000000003", "branchId": null, "orderType": "parcel", "pricePaise": 10000 }
+  ],
+  "hiddenInBranchIds": []
+}
+
+### 5g. The catalogue for parcel orders: the dish costs 100 rupees and carries the group
+GET {{baseUrl}}/menu/catalogue?orderType=parcel
+Authorization: Bearer {{owner.response.body.$.token}}
+
 ### 6. REFUSED: the same short code on another dish
 # 409 menu.code_taken
 POST {{baseUrl}}/menu-items

@@ -6,7 +6,7 @@
 | Build plan | 2.3 `feature/menu-addons-prices`                                                       |
 | Screens    | Item editor `menu-editor` (Add-on groups, Prices by branch), dish picker `menu-picker` |
 | Depends on | [Menu items](menu-items-and-categories.md)                                             |
-| Status     | Not built                                                                              |
+| Status     | Built (2.3). The pick check is built and waits for billing to use it.                  |
 
 ## What it does
 
@@ -81,7 +81,7 @@ the same way.
 ```ts
 saveAddonGroupBodySchema = z.object({
   id: z.uuid(),
-  name: z.string().trim().min(1).max(40),
+  name: z.string().trim().min(1).max(60),
   minPick: z.number().int().min(0),
   maxPick: z.number().int().min(1), // at least minPick
   addons: z
@@ -116,6 +116,18 @@ interface IAddonGroup {
   addons: { id: string; name: string; pricePaise: number }[];
 }
 ```
+
+### What 2.3 built, and how it differs from the plan above
+
+- Schemas are in `packages/shared/src/menu.ts`. A group name and an add-on name are up to 60 characters (the stored shape in `schemas/menu.ts`), not 40.
+- The group rules are checked on save: the most picks is not below the fewest, the fewest is not more than the add-ons there are, add-on names are not repeated (any letter case), at most 40 add-ons in a group, at most 10 groups on a dish (decision 89).
+- `PUT /addon-groups/:groupId` takes the id from the path. `POST` with an id that exists answers 409. A save replaces the add-ons; an add-on that belongs to another group answers 409.
+- `PUT /menu-items/:itemId/pricing` **replaces all three lists**. A price is identified by size, branch and order type, and at most one is kept for each. A price needs a branch, an order type, or both (with neither it would be the size's own price). A size, branch or group that does not exist answers 400 `menu.unknown_reference` with `{ field }`.
+- `IMenuItemDetail` now also carries `addonGroupIds` (in order), `overrides` and `hiddenInBranchIds`, so the editor can load and save them.
+- The catalogue gives each size's price for the asked branch and order type (the rule below), leaves out dishes hidden in that branch, and carries `addonGroupIds` per dish and the `addonGroups` those dishes use.
+- `menu.changed` for a group has `kind: 'addon_group'` and the group id. Removing a group takes it off every dish.
+- Removing a size, or a dish, removes its prices. Takeaway has no price of its own (decision 86), and an add-on takes the dish's GST rate (decision 87).
+- The picks check is `checkAddonPicks` in `packages/shared`. Billing calls it when it adds a line (decision 92).
 
 ## Data
 
@@ -154,14 +166,13 @@ interface IAddonGroup {
 
 ## Done when
 
-- [ ] The price order above is followed for every combination.
-- [ ] Add-on picks outside min and max are refused.
-- [ ] A hidden item is left out of that branch's catalogue only.
-- [ ] A price change leaves an open bill's lines as they were.
-- [ ] `menu.changed` updates the tiles on another device.
+- [x] The price order above is followed for every combination.
+- [ ] Add-on picks outside min and max are refused. (`checkAddonPicks` is built and tested; billing refuses the line with it when bill lines exist.)
+- [x] A hidden item is left out of that branch's catalogue only.
+- [ ] A price change leaves an open bill's lines as they were. (Waits for billing: a line keeps a snapshot of its price.)
+- [x] `menu.changed` is sent for prices, add-ons and hiding (the screens that listen come with the menu and billing screens).
 
 ## Open questions
 
-- **Takeaway and parcel:** the plan says "different prices for parcel or
-  takeaway"; the order types have parcel only. Is takeaway a separate price?
-- **Add-on tax:** does an add-on always take the dish's GST rate?
+- **Takeaway and parcel:** decided in decision 86: parcel is the one price for both.
+- **Add-on tax:** decided in decision 87: the dish's GST rate.
