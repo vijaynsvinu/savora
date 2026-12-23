@@ -1,9 +1,9 @@
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { basename, dirname, join } from 'node:path';
 
 import {
   MENU_PHOTO_MAX_SIDE,
-  MENU_PHOTO_TYPES,
   type IMenuPhotoResult,
   type IStaffContext,
 } from '@savora/shared';
@@ -68,7 +68,10 @@ async function removePhotoFile(mediaDir: string, photoPath: string | null) {
   }
 }
 
-/** Saves a file by writing it beside its place first, so a half-written photo is never served. */
+/**
+ * Saves a file by writing it beside its place first, so a half-written photo is never served. The
+ * temporary name starts with a dot, which /media does not serve, and it is removed if writing fails.
+ */
 async function writePhotoFile(
   mediaDir: string,
   photoPath: string,
@@ -76,9 +79,17 @@ async function writePhotoFile(
 ): Promise<void> {
   const target = join(mediaDir, photoPath);
 
+  const partial = join(dirname(target), `.${basename(target)}.part`);
+
   await mkdir(dirname(target), { recursive: true });
-  await writeFile(`${target}.part`, bytes);
-  await rename(`${target}.part`, target);
+
+  try {
+    await writeFile(partial, bytes);
+    await rename(partial, target);
+  } catch (error) {
+    await rm(partial, { force: true });
+    throw error;
+  }
 }
 
 async function setPhotoPath(
@@ -134,7 +145,8 @@ export async function saveMenuPhoto(
 
   const picture = await makeMenuPhoto(bytes);
   // A new name for every upload, so a screen that kept the old picture shows the new one
-  const photoPath = `menu/${itemId}-${Date.now().toString(36)}.webp`;
+  // (time, then a random part, so two uploads in the same millisecond cannot share a file)
+  const photoPath = `menu/${itemId}-${Date.now().toString(36)}${randomBytes(3).toString('hex')}.webp`;
   let isSaved = false;
 
   await writePhotoFile(mediaDir, photoPath, picture);
@@ -163,6 +175,3 @@ export async function removeMenuPhoto(
 
   await removePhotoFile(mediaDir, oldPath);
 }
-
-/** Which picture types the upload route lets through. */
-export const PHOTO_CONTENT_TYPES: string[] = [...MENU_PHOTO_TYPES];

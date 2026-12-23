@@ -339,6 +339,19 @@ describe('refusing a picture that cannot be used', () => {
     expect(detail.photoUrl).toBeNull();
   });
 
+  it('reads a photo by its content, whatever image type or octet-stream it was sent as', async () => {
+    const item = await addItem();
+    const bytes = await picture(100, 100);
+
+    for (const type of [
+      'image/jpg',
+      'image/jpeg',
+      'application/octet-stream',
+    ]) {
+      expect((await upload(item.id, bytes, { type })).status, type).toBe(200);
+    }
+  });
+
   it('refuses a picture with far too many pixels', async () => {
     const item = await addItem();
     const huge = await sharp({
@@ -416,6 +429,33 @@ describe('taking a photo off', () => {
 });
 
 describe('serving /media', () => {
+  it('still answers 404 for a missing picture when the web app is served too', async () => {
+    const webDir = await mkdtemp(join(tmpdir(), 'savora-web-'));
+    const withWeb = await startTestServer(
+      createTestApp(testDb.db, null, {
+        env: { MEDIA_DIR: mediaDir, WEB_DIST_DIR: webDir },
+      }),
+    );
+
+    try {
+      const response = await fetch(`${withWeb.baseUrl}/media/menu/gone.webp`);
+
+      expect(response.status).toBe(404);
+      expect(response.headers.get('content-type')).toContain('json');
+    } finally {
+      await withWeb.close();
+      await rm(webDir, { recursive: true, force: true });
+    }
+  });
+
+  it('does not serve a photo that is still being written', async () => {
+    const response = await fetch(
+      `${server.baseUrl}/media/menu/.something.webp.part`,
+    );
+
+    expect(response.status).toBe(404);
+  });
+
   it('answers the JSON 404 for a file that is not there, and does not list the folder', async () => {
     for (const path of [
       '/media/menu/nothing.webp',

@@ -49,6 +49,8 @@ export function createApp({
       maxAge: '30d',
       setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
     }),
+    // A missing picture must be a 404, not the web page the catch-all below would send
+    notFoundHandler,
   );
 
   if (env.WEB_DIST_DIR) {

@@ -237,7 +237,7 @@ interface IMenuCatalogue {
 - **Quick keys 1 to 0** are the ten best sellers of the last 7 days in this
   branch (this spec's proposal), worked out when the catalogue loads.
 - **Photos** (2.2b): the picture is the request body, sent with its own
-  Content-Type (`image/jpeg`, `image/png` or `image/webp`), up to 8 MB and 50
+  Content-Type (`image/*`, or `application/octet-stream`), up to 8 MB and 50
   megapixels. The server reads the real content (a cut-off picture, an SVG or a
   GIF is refused with 400 `menu.photo_invalid`), turns it the right way up,
   makes it fit inside 800 x 800 px (never bigger), drops the camera data and

@@ -28,11 +28,7 @@ import {
   listMenuItems,
   updateMenuItem,
 } from './menuItems.service';
-import {
-  PHOTO_CONTENT_TYPES,
-  removeMenuPhoto,
-  saveMenuPhoto,
-} from './menuPhotos.service';
+import { removeMenuPhoto, saveMenuPhoto } from './menuPhotos.service';
 
 const idSchema = z.uuid();
 
@@ -113,11 +109,15 @@ export function createMenuRouter(
     res.status(204).end();
   });
 
-  // The picture itself is the request body (Content-Type image/jpeg, image/png or image/webp)
+  // The picture itself is the request body (a JPEG, PNG or WebP)
   router.post(
     '/menu-items/:itemId/photo',
     ...canManage,
-    express.raw({ type: PHOTO_CONTENT_TYPES, limit: MAX_MENU_PHOTO_BYTES }),
+    express.raw({
+      // Some phones send a photo as octet-stream; what it really is gets decided from its content
+      type: ['image/*', 'application/octet-stream'],
+      limit: MAX_MENU_PHOTO_BYTES,
+    }),
     async (req, res) => {
       const id = idSchema.parse(req.params.itemId);
 
