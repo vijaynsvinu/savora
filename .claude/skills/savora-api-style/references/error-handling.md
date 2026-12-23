@@ -25,6 +25,17 @@ throw new AppError(
 - Adding a code: add it to `ERROR_CODES` **and** its English text to `en.ts` in the same change. The text may use `{name}` placeholders that the screen fills from `details` (`{minutes}`).
 - A helper that builds a repeated error returns it, and the caller throws: `throw conflict(before);` (see `settings.service.ts`).
 
+## Door, middle, top (from the ET365 style)
+
+Check once where the data comes in, trust it inside, and catch once at the top.
+
+- **The door:** the route parses `req.body`, `req.query` and every `req.params` id with the shared Zod schema, and the socket handler checks what a client sends the same way (`safeParse`, then an ack with `validation.failed`). Nothing raw goes past the route.
+- **The middle:** a service gets typed values and does **not** check them again. It checks only what can really be missing (a row that may not exist, an optional field) and throws `AppError`. No `try/catch`, no catch and rethrow.
+- **The top:** one `errorHandler` for Express. Where there is no Express above you, you are the top and must catch yourself: a socket message handler, a timer, a callback that runs after the commit, and anything started with `void` and not waited for. Each one catches, logs with `logger.error`, and (for a socket message) answers the client. `installProcessGuards` (`lib/processGuards.ts`) is the last net under all of them: a stray rejected promise is logged and the server carries on, an uncaught exception stops it cleanly with code 1 so Docker restarts it.
+- **Stored JSON** that this server wrote and reads back (an event payload, a saved answer) may be parsed with `JSON.parse`. JSON that a person or an older version could have left behind (a setting, a device value) is parsed inside a `try` and checked with its schema, and falls back to the default.
+- **An index read or a `find` can be undefined:** `list[0]?.id`, never `list[0].id` (`noUncheckedIndexedAccess` is on, so the compiler says so). Do not add `?.` or `!` to a value that is already typed as present.
+- **Cleanup goes in `finally`**, so a failure never leaves a lock, a timer or a half-done state behind.
+
 ## What each layer does
 
 ```ts
