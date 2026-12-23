@@ -38,6 +38,125 @@ How we build Savora version 1: the server first, then the web app, then the phon
 
 The server phases follow the build order in `CLAUDE.md`: schema, sign-in and setup, billing with menu and kitchen and printing, then inventory, staff, expenses and reports.
 
+## Where we are
+
+Tick a box when the item is merged into `develop`. Claude ticks it in the same pull request that finishes the item, so this list always shows where we are. Items with no tick are not started or not finished.
+
+**Phase 0: ground work**
+
+- [x] 0.1 `chore/add-claude-skills`
+- [x] 0.2 `chore/prettier-print-width-80`
+- [x] 0.3 `chore/test-setup`
+- [x] 0.4 `feature/shared-money-and-tax`
+- [x] 0.5 `feature/shared-base`
+- [x] 0.6 `chore/ci-develop-and-templates`
+
+**Phase 1: foundation**
+
+- [x] 1.1 `feature/db-core-schema`
+- [x] 1.2 `feature/server-base`
+- [x] 1.3 `feature/live-events`
+- [x] 1.4 `feature/auth-schema-and-pin`
+- [x] 1.5 `feature/device-pairing`
+- [x] 1.6 `feature/audit-and-numbering`
+- [x] 1.7 `feature/settings-and-setup`
+  - Settings, business and tax rates, first-run setup are built. The service style and the opening cash of a shift come with their own features.
+
+**Phase 2: menu**
+
+- [ ] 2.1 `feature/menu-schema`
+- [ ] 2.2 `feature/menu-items-api`
+- [ ] 2.3 `feature/menu-addons-prices`
+- [ ] 2.4 `feature/menu-availability`
+- [ ] 2.5 `feature/menu-combos`
+- [ ] 2.6 `feature/menu-import-export`
+
+**Phase 3: tables, stations and printers (configuration)**
+
+- [ ] 3.1 `feature/floor-plan`
+- [ ] 3.2 `feature/stations-and-printers`
+
+**Phase 4: billing (the heart of the app, reviewed slowly)**
+
+- [ ] 4.1 `feature/orders-core`
+- [ ] 4.2 `feature/orders-open-hold`
+- [ ] 4.3 `feature/tables-status`
+- [ ] 4.4 `feature/customers-and-points`
+- [ ] 4.5 `feature/discounts`
+- [ ] 4.6 `feature/bills-and-tax`
+- [ ] 4.7 `feature/payments`
+- [ ] 4.8 `feature/bill-changes`
+- [ ] 4.9 `feature/shifts-and-day-close`
+- [ ] 4.10 `feature/tokens-and-captains`
+
+**Phase 5: kitchen**
+
+- [ ] 5.1 `feature/kot-create`
+- [ ] 5.2 `feature/kot-lanes`
+- [ ] 5.3 `feature/kitchen-alerts`
+
+**Phase 6: printing and WhatsApp**
+
+- [ ] 6.1 `feature/print-escpos`
+- [ ] 6.2 `feature/print-backup-fallback`
+- [ ] 6.3 `feature/bill-whatsapp`
+- [ ] 6.4 `feature/bill-design`
+
+**Phase 7: inventory**
+
+- [ ] 7.1 `feature/inventory-schema`
+- [ ] 7.2 `feature/purchases`
+- [ ] 7.3 `feature/recipes-and-deduction`
+- [ ] 7.4 `feature/wastage-and-count`
+- [ ] 7.5 `feature/low-stock-costing`
+
+**Phase 8: staff**
+
+- [ ] 8.1 `feature/staff-profiles`
+- [ ] 8.2 `feature/shifts-and-roster`
+- [ ] 8.3 `feature/attendance`
+- [ ] 8.4 `feature/leave`
+- [ ] 8.5 `feature/payroll`
+- [ ] 8.6 `feature/activity-log`
+
+**Phase 9: expenses and reports**
+
+- [ ] 9.1 `feature/expenses`
+- [ ] 9.2 `feature/cash-book`
+- [ ] 9.3 `feature/reports-sales-tax`
+- [ ] 9.4 `feature/reports-stock-staff`
+- [ ] 9.5 `feature/reports-profit`
+- [ ] 9.6 `feature/reports-export`
+
+**Phase 10: running it for real**
+
+- [ ] 10.1 `feature/backups`
+- [ ] 10.2 `feature/updates-and-tunnel`
+- [ ] 10.3 `feature/server-hardening`
+- [x] 10.3a `feature/server-rate-limits` (the rate limit part of 10.3, done early; CORS and body size limits stay in 10.3)
+
+**Web phases**
+
+- [ ] W0 App shell
+- [ ] W1 First-run setup, settings basics (business, tax, service sty
+- [ ] W2 Menu screens
+- [ ] W3 Tables floor plan, floor plan editor, and **Billing**
+- [ ] W4 Kitchen screen (three lanes, station filter, make-now total)
+- [ ] W5 Inventory screens
+- [ ] W6 Staff screens
+- [ ] W7 Expenses, cash book, reports, owner dashboard, exports
+- [ ] W8 Bill design and payslip design editors, remaining settings (
+- [ ] W9 Polish
+
+**Mobile phases**
+
+- [ ] M0 Expo shell
+- [ ] M1 Captain
+- [ ] M2 Kitchen on a phone, ready alerts, notifications
+- [ ] M3 Owner's day, sold-out items, add expense, stock (market buy
+- [ ] M4 Staff
+- [ ] M5 Hardening
+
 ## 3. Phase 0: ground work (before any feature)
 
 | #   | Branch                           | What                                                                                                                                                                                                                                | Size |

@@ -5,6 +5,11 @@ import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
 import type { TDb } from '../../lib/db';
 import { getRequestDevice } from '../../lib/deviceAuth';
 import {
+  getClientAddress,
+  runWithTries,
+  type IRateLimits,
+} from '../../lib/rateLimit';
+import {
   listPinPadStaff,
   signInWithPassword,
   signInWithPin,
@@ -14,6 +19,7 @@ export function createAuthRouter(
   db: TDb,
   jwtSecret: string,
   { requireStaff, requireDevice }: IRouteAuth,
+  limits: IRateLimits,
 ): Router {
   const router = Router();
 
@@ -28,11 +34,20 @@ export function createAuthRouter(
     res.json(await signInWithPin(db, jwtSecret, body, getRequestDevice(req)));
   });
 
-  // The owner's password works from anywhere, so it needs no device
+  // The owner's password works from anywhere, so it needs no device. Wrong passwords are counted
+  // per address and per username typed (a real one or not), so guessing is stopped either way.
   router.post('/auth/password', async (req, res) => {
     const body = passwordSignInBodySchema.parse(req.body);
 
-    res.json(await signInWithPassword(db, jwtSecret, body));
+    res.json(
+      await runWithTries(
+        [
+          [limits.passwordByAddress, getClientAddress(req)],
+          [limits.passwordByName, body.username.toLowerCase()],
+        ],
+        () => signInWithPassword(db, jwtSecret, body),
+      ),
+    );
   });
 
   // Who the token says you are. Handy for a screen that has only the token.

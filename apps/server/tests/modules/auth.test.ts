@@ -704,7 +704,7 @@ describe('POST /auth/password', () => {
     }
   });
 
-  it('locks after three wrong passwords, with the same counter as the PIN', async () => {
+  it('does not use the PIN counter: wrong passwords never lock the PIN of the same person', async () => {
     const staff = await createStaff(testDb.db, {
       branchId,
       account: { username: 'locked-owner', password: 'a long password' },
@@ -713,22 +713,21 @@ describe('POST /auth/password', () => {
     const now = new Date('2026-12-22T10:00:00Z');
     const wrong = { username: 'locked-owner', password: 'nope' };
 
-    await signInWithPassword(testDb.db, secret, wrong, now).catch(
-      () => undefined,
-    );
-    await signInWithPin(
-      testDb.db,
-      secret,
-      pinBody(staff.id, '0000'),
-      now,
-    ).catch(() => undefined);
+    for (let i = 0; i < 5; i += 1) {
+      await expect(
+        signInWithPassword(testDb.db, secret, wrong, now),
+      ).rejects.toMatchObject({ statusCode: 401 });
+    }
 
-    await expect(
-      signInWithPassword(testDb.db, secret, wrong, now),
-    ).rejects.toMatchObject({ statusCode: 429, code: 'auth.pin_locked' });
+    const row = await testDb.db.staff.findUniqueOrThrow({
+      where: { id: staff.id },
+      select: { failedPinCount: true, pinLockedUntil: true },
+    });
+
+    expect(row).toEqual({ failedPinCount: 0, pinLockedUntil: null });
     await expect(
       signInWithPin(testDb.db, secret, pinBody(staff.id, '1234'), now),
-    ).rejects.toMatchObject({ statusCode: 429 });
+    ).resolves.toMatchObject({ staff: { id: staff.id } });
   });
 });
 

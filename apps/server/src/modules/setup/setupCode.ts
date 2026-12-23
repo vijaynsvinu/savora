@@ -5,6 +5,11 @@ import type { RequestHandler } from 'express';
 
 import { AppError } from '../../lib/AppError';
 import { newPairingCode, normalizePairingCode } from '../../lib/deviceSecret';
+import {
+  claimTries,
+  getClientAddress,
+  type TryLimit,
+} from '../../lib/rateLimit';
 
 function digest(text: string): Buffer {
   return createHash('sha256').update(normalizePairingCode(text)).digest();
@@ -19,9 +24,16 @@ export function newSetupCode(): string {
  * Lets a setup save through only when it carries the code the server printed on the main
  * computer. A null code means setup was already finished when the server started, so nothing
  * gets through. Compared without timing differences, and without caring about case or spaces.
+ * A wrong code counts as a try against the sender's address (the right one gives its try back), so
+ * the code cannot be guessed by trying again and again.
  */
-export function requireSetupCode(setupCode: string | null): RequestHandler {
+export function requireSetupCode(
+  setupCode: string | null,
+  limit: TryLimit,
+): RequestHandler {
   return (req, _res, next) => {
+    const giveBack = claimTries([[limit, getClientAddress(req)]]);
+
     const sent = req.get(SETUP_CODE_HEADER) ?? '';
     const right =
       setupCode !== null && timingSafeEqual(digest(sent), digest(setupCode));
@@ -34,6 +46,7 @@ export function requireSetupCode(setupCode: string | null): RequestHandler {
       );
     }
 
+    giveBack();
     next();
   };
 }

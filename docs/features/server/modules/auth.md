@@ -76,7 +76,7 @@ Each of these must fail, and the answer always has the same shape: `{ "error": {
 
 Also try: two wrong tries, then the right PIN (signs in, and the count starts again from zero), and wrong tries on Ravi do not lock Asha.
 
-The password sign-in uses the **same** counter. Three wrong passwords for the owner lock the owner's PIN too.
+The password sign-in does **not** use this counter. It has its own limits (5 wrong per username and 10 per address in 15 minutes, answer **429** `rate.too_many_tries`), so wrong passwords from the internet never lock a PIN pad. See [../lib/rate-limits.md](../lib/rate-limits.md).
 
 ### 6. The 15 minute device lock
 

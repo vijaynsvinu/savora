@@ -8,6 +8,7 @@ import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 
 import type { TDb } from '../../lib/db';
+import type { IRateLimits } from '../../lib/rateLimit';
 import {
   finishSetup,
   getSetupStatus,
@@ -24,7 +25,11 @@ const stepSchema = z.enum(SETUP_STEPS);
  * `setupCode` is what the server printed on the main computer, or null when setup was finished
  * before it started. Setup saves need it, and every one answers 409 once setup is finished.
  */
-export function createSetupRouter(db: TDb, setupCode: string | null): Router {
+export function createSetupRouter(
+  db: TDb,
+  setupCode: string | null,
+  limits: IRateLimits,
+): Router {
   const router = Router();
 
   // Checked first, so after setup every setup route says 409 whatever it was sent
@@ -32,7 +37,10 @@ export function createSetupRouter(db: TDb, setupCode: string | null): Router {
     await assertSetupOpen(db);
     next();
   };
-  const guarded = [requireOpen, requireSetupCode(setupCode)];
+  const guarded = [
+    requireOpen,
+    requireSetupCode(setupCode, limits.setupByAddress),
+  ];
 
   // Open to everyone: it only says whether setup is finished and which steps are saved
   router.get('/setup/status', async (_req, res) => {

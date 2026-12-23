@@ -14,6 +14,7 @@ export const testEnv: Env = {
   PORT: 0,
   DATABASE_URL: 'file:./unused.db',
   JWT_SECRET: 'test-secret-test-secret-test-secret-1234',
+  TRUST_PROXY: [],
   WEB_DIST_DIR: undefined,
   CORS_ORIGINS: [],
 };
@@ -51,8 +52,15 @@ export const TEST_SETUP_CODE = 'SETUP234';
 export function createTestApp(
   db: TDb,
   setupCode: string | null = null,
+  options: { now?: () => number; env?: Partial<Env> } = {},
 ): Express {
-  return createApp({ db, env: testEnv, version: 'test', setupCode });
+  return createApp({
+    db,
+    env: { ...testEnv, ...options.env },
+    version: 'test',
+    setupCode,
+    now: options.now,
+  });
 }
 
 /** Reads an error answer as the shared error body. */
