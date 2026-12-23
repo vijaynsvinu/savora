@@ -9,6 +9,7 @@ The shell every feature plugs into:
 - **One error shape:** every problem, from any feature, answers `{ "error": { "code": "...", "message": "..." } }`. Screens turn the `code` into the user's language.
 - **Request log:** the server prints one line for every request. It never prints what was sent (PINs and tokens could be in it).
 - **Safe shutdown:** when the server is stopped, it finishes the requests it is doing and closes the database properly.
+- **A last safety net:** a forgotten promise that fails is written to the log and the server keeps running. An error nothing caught stops the server cleanly (exit code 1) and Docker starts it again.
 
 ## Before you start
 

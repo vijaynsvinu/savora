@@ -178,6 +178,10 @@ Everything in the approved prototype is version 1, including tables, captain ord
 79. **Until 2.3 and 2.4 the catalogue gives base prices and says every dish is available.** `quickKey` is `null` and add-ons and combos are empty. The shape is final, so the screens can be built against it. `version` is the number of the last `menu.changed` event.
 80. **A GST rate that a live dish uses cannot be removed** (409 `tax_rate.in_use`). Without it a dish would point at a rate that no longer exists and billing could not work out its tax.
 
+## Fault tolerance (from the ET365 error rules, checked in a full read of the server)
+
+81. **A stray rejected promise is logged and the server carries on; an uncaught exception stops it cleanly with code 1.** Before this, one forgotten `await` or a failing socket join would have stopped the whole server in the middle of service, because Node's default is to exit. Docker restarts it (`restart: unless-stopped`). Code: `lib/processGuards.ts`. The rest of the server already followed the rules: every route and socket handler checks its input at the door, the middle layers have no try/catch, and every place with no Express above it (socket handlers, after-commit callbacks, the last-seen note, presence) catches and logs for itself.
+
 ## Menu photos (found while building 2.2b)
 
 82. **The photo is sent as the request body, not as a multipart form.** The spec said multipart; the picture is the whole body, sent as any `image/*` type or `application/octet-stream` (some phones send a photo that way); what it really is gets decided from its content. It needs no extra upload package, the screens can send a file with one `fetch`, and the server never has to read a form. `DELETE /menu-items/:itemId/photo` takes it off.
