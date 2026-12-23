@@ -733,6 +733,22 @@ describe('the dish list', () => {
     expect(await ids(`categoryId=${top.id}&q=paneer`)).toEqual([a.id]);
   });
 
+  it('searches for % and _ as plain characters, not as wildcards', async () => {
+    const category = await addCategory('Wildcards');
+
+    await addItem(category.id, 'WLD', { name: 'Plain dish' });
+
+    for (const q of ['%', '_']) {
+      const rows = await json<IMenuItemRow[]>(
+        await call('GET', `/menu-items?q=${encodeURIComponent(q)}`, {
+          token: viewerToken,
+        }),
+      );
+
+      expect(rows).toEqual([]);
+    }
+  });
+
   it('shows the price of the size shown first and how many sizes there are', async () => {
     const category = await addCategory('Rows');
     const created = await addItem(category.id, 'ROW', {

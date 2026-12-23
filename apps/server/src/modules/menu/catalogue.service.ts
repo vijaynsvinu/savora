@@ -24,7 +24,13 @@ export async function getCatalogue(
   orderType: TOrderType,
   language: TMenuLanguage,
 ): Promise<IMenuCatalogue> {
-  const [categories, items, lastEvent] = await Promise.all([
+  // The number is read first: if a change lands while the rest is read, the data is newer than
+  // the number, so a screen that compares numbers fetches once too often, never too seldom
+  const lastEvent = await db.event.aggregate({
+    where: { branchId, type: 'menu.changed' },
+    _max: { seq: true },
+  });
+  const [categories, items] = await Promise.all([
     db.category.findMany({
       where: { deletedAt: null },
       select: {
@@ -53,10 +59,6 @@ export async function getCatalogue(
         },
       },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
-    }),
-    db.event.aggregate({
-      where: { branchId, type: 'menu.changed' },
-      _max: { seq: true },
     }),
   ]);
 

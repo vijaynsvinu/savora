@@ -113,20 +113,22 @@ export async function listMenuItems(
       deletedAt: null,
       ...(categoryIds ? { categoryId: { in: categoryIds } } : undefined),
       ...(query.stationId ? { stationId: query.stationId } : undefined),
-      ...(query.q
-        ? {
-            OR: [
-              { name: { contains: query.q } },
-              { code: { contains: query.q.toUpperCase() } },
-            ],
-          }
-        : undefined),
     },
     select: itemSelect,
     orderBy: [{ name: 'asc' }, { id: 'asc' }],
   });
 
-  return rows.map((row) => {
+  // The search is done here, not with a database LIKE, where % and _ would act as wildcards
+  const search = query.q?.toLowerCase();
+  const matching = search
+    ? rows.filter(
+        (row) =>
+          row.name.toLowerCase().includes(search) ||
+          row.code.toLowerCase().includes(search),
+      )
+    : rows;
+
+  return matching.map((row) => {
     const first = row.variants.find((v) => v.isDefault) ?? row.variants[0];
 
     return {
