@@ -194,14 +194,14 @@ model ClientRequest {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  branchId    String
-  branch      Branch @relation(fields: [branchId], references: [id])
+  branchId String
+  branch   Branch @relation(fields: [branchId], references: [id])
   // What the request was, like kot.send. The same id for a different kind is refused.
   kind        String
   // SHA-256 of the request's parsed body. The same id with a different body is refused, never answered.
   requestHash String
   // The answer that was sent the first time, as JSON text.
-  response    String
+  response String
 
   @@index([branchId, createdAt])
 }
@@ -410,6 +410,8 @@ model UserAccount {
 // Menu (docs/specs/menu-items-and-categories.md)
 // One menu for the whole business, so these tables have no branchId. What differs per branch
 // (prices, sold out) comes later in PriceOverride and BranchItem.
+// The CHECKs on these tables are written by hand in the menu_schema migration. A later migration that
+// rebuilds one of them must copy its CHECKs again; tests/lib/menuSchema.test.ts fails if one is lost.
 // ---------------------------------------------------------------------------
 
 model Category {

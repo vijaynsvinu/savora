@@ -40,7 +40,7 @@ The server phases follow the build order in `CLAUDE.md`: schema, sign-in and set
 
 ## Where we are
 
-Tick a box when the item is merged into `develop`. Claude ticks it in the same pull request that finishes the item, so this list always shows where we are. Items with no tick are not started or not finished.
+Tick a box when the item is merged into `develop`. Claude ticks it in the pull request that finishes the item, so a box shows as ticked once that pull request is merged. Items with no tick are not started or not finished.
 
 **Phase 0: ground work**
 

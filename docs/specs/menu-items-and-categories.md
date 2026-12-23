@@ -233,6 +233,7 @@ interface IMenuCatalogue {
 - [ ] A missing translation falls back to English.
 - [ ] An item on an open bill can be removed and the bill keeps its line.
 - [ ] `menu.changed` makes a second device update its tile.
+- [ ] A translation for an unknown language, field or owner is refused (the table has no link to its owner, so the service checks it).
 
 ## Open questions
 
