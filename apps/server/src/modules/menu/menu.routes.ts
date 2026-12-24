@@ -2,6 +2,7 @@ import {
   catalogueQuerySchema,
   copyComboBodySchema,
   MAX_MENU_PHOTO_BYTES,
+  menuExportQuerySchema,
   menuItemListQuerySchema,
   reorderCategoriesBodySchema,
   saveAddonGroupBodySchema,
@@ -11,12 +12,13 @@ import {
   saveMenuItemBodySchema,
   setAvailabilityBodySchema,
 } from '@savora/shared';
-import express, { Router } from 'express';
+import express, { Router, type Response } from 'express';
 import { z } from 'zod';
 
 import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
 import type { TDb } from '../../lib/db';
 import { AppError } from '../../lib/AppError';
+import { XLSX_CONTENT_TYPE } from '../../lib/excel';
 import { requirePermission } from '../../lib/permissions';
 import {
   createAddonGroup,
@@ -45,6 +47,7 @@ import {
   reorderCategories,
   updateCategory,
 } from './categories.service';
+import { buildImportTemplate, exportMenu } from './menuExport.service';
 import {
   createMenuItem,
   deleteMenuItem,
@@ -56,6 +59,14 @@ import { removeMenuPhoto, saveMenuPhoto } from './menuPhotos.service';
 import { saveItemPricing } from './menuPricing.service';
 
 const idSchema = z.uuid();
+
+function sendWorkbook(res: Response, fileName: string, file: Buffer): void {
+  res
+    .attachment(fileName)
+    .type(XLSX_CONTENT_TYPE)
+    .set('Cache-Control', 'no-store')
+    .send(file);
+}
 
 export function createMenuRouter(
   db: TDb,
@@ -73,6 +84,19 @@ export function createMenuRouter(
     res.json(
       await getCatalogue(db, staff.branchId, query.orderType, query.lang),
     );
+  });
+
+  router.get('/menu/export', ...canView, async (req, res) => {
+    const query = menuExportQuerySchema.parse(req.query);
+    const file = await exportMenu(db, getSignedInStaff(req), query);
+
+    sendWorkbook(res, 'menu.xlsx', file);
+  });
+
+  router.get('/menu/import/template', ...canManage, async (req, res) => {
+    const file = await buildImportTemplate(db, getSignedInStaff(req));
+
+    sendWorkbook(res, 'menu-template.xlsx', file);
   });
 
   router.get('/categories', ...canView, async (_req, res) => {
