@@ -23,7 +23,8 @@ where they name an event, this page uses the same name and the same senders.
   each device can turn them off.
 - Every event leaves through `emitToBranch`, so a module never talks to
   Socket.IO itself. That is what lets more than one server share events later
-  with the Socket.IO Redis adapter and no module change (see
+  with the Socket.IO Redis adapter without changing how modules send events
+  (the other work for that step is listed in
   [decisions](../decisions.md#more-than-one-server-later-dec-24-2026)).
 
 ## Billing
