@@ -165,10 +165,10 @@ phone, payroll or settings never reach these devices.
   latest 5 seconds after the first unsent change, so a device that keeps
   dropping cannot hold it back. It stays the full list, not "joined" and "left"
   changes, because a lost message then fixes itself with the next one. A device
-  that has just connected gets the current list at once; the others see the
-  change about a second late, which is fine. Each device is listed once, so the
-  old connections left by a Wi-Fi drop don't show it twice. Details are in the
-  build plan, 1.3b.
+  that has just connected gets the last list sent to the branch at once, then
+  the complete one; the others see the change about a second late, which is
+  fine. Each device is listed once, so the old connections left by a Wi-Fi drop
+  don't show it twice. Details are in the build plan, 1.3b.
 - **The payload is the new state** the screens need (the whole bill with
   totals), so screens update without asking again.
 - **Arrival order:** the server applies changes in the order they arrive;
