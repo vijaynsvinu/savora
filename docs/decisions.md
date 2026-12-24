@@ -226,3 +226,97 @@ Everything in the approved prototype is version 1, including tables, captain ord
 106. **Serving times are wall-clock times, not UTC moments** (India time, as in decision 97): `HH:MM`, the start included and the end not. An end before the start runs past midnight and belongs to the day it started, so Saturday 19:00 to 01:00 still serves at 00:30 on Sunday. A start equal to the end is refused. "Rest of today" for a sold-out dish still ends at midnight (decision 97), even while a time that runs past midnight is still going. They are one setting for the whole business, changed with `menu.manage`, and `serving` is required in the dish and combo save bodies.
 107. **The catalogue lists everything and says when it is served;** screens hide what is not served now with `isServedAt`, and the server refuses it for a bill (409 `dish.not_served_now`). No job or event is needed. Sold out stays its own switch.
 108. **A combo follows only its own serving times,** not those of the dishes in it, as with hidden dishes (decision 102). (Asked in the pull request.)
+
+## Reports, summaries and old data (Dec 24, 2026)
+
+Talked through with Vijay in the project chat on Dec 24, 2026. The details
+are in the specs [Report totals](specs/reports-summary-totals.md),
+[Heavy jobs in worker threads](specs/everyday-heavy-jobs.md) and
+[Keeping records and old years](specs/settings-records-and-archive.md).
+
+109. **One Node process handles every request, socket and write.** Express and
+     Socket.IO share one HTTP server and one thread. That is enough for a shop,
+     because each request is short and waiting on the network or the disk does
+     not block the thread. What blocks it is long synchronous work: a big loop,
+     a large `JSON.stringify`, a report or PDF built in one go, or a slow SQLite
+     query (Prisma's SQLite driver calls are synchronous). While that runs,
+     billing, the kitchen screen and every phone wait. SQLite allows one writer
+     at a time, and live events leave from the process that holds the sockets,
+     so every write stays in this one process.
+110. **Heavy reads run in a pool of 2 worker threads** (`worker_threads`):
+     long reports, PDF and Excel exports, menu import, backup compression and
+     the rebuild of report totals. Each worker has its own read-only database
+     connection and never writes; it sends its result back and the main
+     process saves anything that has to be saved. Guards: 30 seconds at most
+     per job, exports up to 10,000 rows, one heavy report at a time with a
+     short queue behind it, and a job that fails or runs out of memory ends
+     that job only, never the server. Sized for the target PC (i7, 8 GB, 512
+     GB): about 2 GB in use at the busiest, so 2 workers leave plenty of room.
+111. **Report totals are kept in summary tables, one table per subject,** not
+     one per dashboard: sales totals, item sales, GST by rate, and staff
+     attendance. Every row has `branchId`, `grain` (`day` or `month`) and
+     `periodStart`, then the totals; the unique key is `branchId` + `grain` +
+     `periodStart` (+ `itemId` and `variantId`, the rate, or `staffId`). There
+     are no year rows: a year is the sum of its 12 month rows. Rows count
+     business days, so a shop open past midnight counts those bills on the day
+     it opened (the cut-off hour is an open question). Money in these tables
+     is `BigInt` paise (decision D4), because a busy month can pass ₹2 crore.
+     Why it pays, for a busy shop of 500 bills a day with about 5 lines each:
+     a year is 182,500 bills and about 912,000 lines, against 365 day rows for
+     the totals and about 36,500 item-day rows.
+112. **One server function reads any date range.** Whole months come from
+     month rows, the days at each end from day rows, and today from live bills
+     (today is not closed yet). Dashboards and reports only ask "from date A to
+     date B", so custom date ranges work the same way. Filters finer than a
+     day (an hour, a cashier, a table, one bill) read the raw rows in a worker
+     thread.
+113. **Totals are filled once a day, and always rebuilt, never added to.** At
+     day close a worker rebuilds that day's rows and its month's row. If a day
+     is not closed by the cut-off hour, the server fills it then; when the
+     server starts, it fills any days that were missed while it was off. A
+     rebuild deletes the day's rows and works them out again from the bills,
+     so running it twice gives the same answer. A refund or change on a bill
+     of an earlier day marks that day for a rebuild, which runs a few seconds
+     later with its month. Totals are not updated on every bill, to keep
+     writes off the billing path. When the feature first ships, one backfill
+     fills every past day.
+114. **"Refresh report totals" for the times numbers look off.** The day close
+     screen shows "Report totals up to date" or "2 days need refreshing" with
+     Refresh now; a "Report totals" card in Reports settings shows the last
+     day filled and the days marked for a rebuild, and refreshes one day or a
+     range; dashboards show "Totals as of 24 Dec". A refresh runs in a worker
+     with live progress ("Refreshing 12 of 30 days"), one at a time, and the
+     dashboards update when it ends. A manager refreshes up to one year of
+     their own branch; the owner any range, including a full rebuild. Every
+     refresh is written to the audit log. It only rereads bills, so it can
+     never change a bill.
+115. **Live events are kept for 30 days.** The `Event` table only lets devices
+     catch up, and it grows fastest. A nightly job removes older rows; a
+     device that was away longer reloads its screens fresh, as it already does
+     when `hasMore` is true.
+116. **"Keep records for" is a setting, 7 years by default.** Vijay first said
+     5 years. GST law asks for records to be kept for 72 months from the due
+     date of that year's annual return, which is about 7 years from the
+     oldest bill, so the default is 7 and the owner can change it. Bill lists
+     and other screens that read raw rows do not reach past it. Summary rows
+     are kept forever in the live database, so dashboards and year-on-year
+     reports still cover every year.
+117. **(Later) Older years move to one read-only archive file per year,**
+     such as `savora-archive-2019.db`, with the same tables, and a copy goes
+     with the cloud backup. The owner alone gets "View old records": pick a
+     range (a missing file is fetched from the backup first), and only that
+     owner's device switches to read only, with the banner "Viewing 2019 to
+     2020, read only" and no add, edit or delete; the rest of the shop keeps
+     working on live data. The server enforces it with separate read-only
+     routes and connections, and heavy reads run in a worker. Each archive
+     keeps its schema version and is brought up to date when it is opened.
+     Reports that span live and archived years open both and add the results;
+     bill lists do not. The first year to archive comes about 7 years after a
+     shop starts, so this is built much later but written down now.
+118. **Not now: moving old data to a cloud server.** Splitting hot data on the
+     mini PC from cold data in the cloud would break offline use for old bills
+     (a refund or reprint fails when the internet is down), make reports join
+     two sources, and add a second server to keep in step and pay for. The
+     cloud stays a backup, never the source of truth. Look again if a shop's
+     database passes about 20 GB (by our estimate a busy shop adds about 2 GB a
+     year).

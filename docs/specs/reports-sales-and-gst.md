@@ -1,12 +1,12 @@
 # Sales reports and GST report
 
-| Key        | Value                                                                             |
-| ---------- | --------------------------------------------------------------------------------- |
-| Module     | Expenses and reports (feature plan, Module 6, items 4 and 5)                      |
-| Build plan | 9.3 `feature/reports-sales-tax`, W7 (screens)                                     |
-| Screens    | Sales `rep-sales`, GST `rep-gst`, phone reports `rep-ph-reports`                  |
-| Depends on | [Bill, GST and numbering](billing-bill-and-tax.md), [Payment](billing-payment.md) |
-| Status     | Not built                                                                         |
+| Key        | Value                                                                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Expenses and reports (feature plan, Module 6, items 4 and 5)                                                                                                        |
+| Build plan | 9.3 `feature/reports-sales-tax`, W7 (screens)                                                                                                                       |
+| Screens    | Sales `rep-sales`, GST `rep-gst`, phone reports `rep-ph-reports`                                                                                                    |
+| Depends on | [Bill, GST and numbering](billing-bill-and-tax.md), [Payment](billing-payment.md), [Report totals](reports-summary-totals.md), [Heavy jobs](everyday-heavy-jobs.md) |
+| Status     | Not built                                                                                                                                                           |
 
 ## What it does
 
@@ -52,7 +52,8 @@ sequenceDiagram
   participant DB as SQLite (Prisma)
   UI->>API: from, to, groupBy (or month for GST)
   API->>SVC: salesReport(staff, query) or gstReport(staff, query)
-  SVC->>DB: Paid Bills of the branch in the range, their lines (snapshots), payments, discounts
+  SVC->>DB: By day, item, category, order type, payment mode and GST: readTotals (month and day rows, plus today's live bills)
+  SVC->>DB: By hour or cashier, and the bills behind a row: raw Bills, lines and payments, read in a worker thread
   SVC->>SVC: Group in paise, GST per rate from the saved bill values, not worked out again
   SVC-->>UI: ISalesReport or IGstReport
 ```
@@ -130,9 +131,13 @@ None. Reports load on request; today's numbers live on the
 - **GST comes from the saved bills,** never worked out again, so the report
   matches the printed bills to the paisa.
 - **Item sales** use the line snapshots (name and price at the time).
-- **Big ranges:** sums are done in the database through Prisma `groupBy`
-  where it can, and a year of bills must load in under 2 seconds on the mini
-  PC (this spec's target).
+- **Big ranges:** day, item, category, order type, payment mode and GST read
+  the [report totals](reports-summary-totals.md) through `readTotals`, so any
+  range loads in milliseconds. Hour, cashier and the bills behind a row read
+  raw rows in a [worker thread](everyday-heavy-jobs.md), within "Keep records
+  for"; a year of bills must still load in under 2 seconds on the mini PC.
+- **Totals as of:** if a day in the range is marked for a rebuild, the report
+  says "Totals as of" the last good day (decision 114).
 - **Money sums** may pass ₹2 crore over long ranges; use `BigInt` for sums
   where needed (decision D4).
 

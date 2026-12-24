@@ -121,6 +121,7 @@ Savora is a local-first restaurant management app for a food hotel (no accommoda
 8. **\[V1\] Profit and loss:** sales minus food cost, expenses and salary, for any date range.
 9. **\[V1\] Owner dashboard:** today’s sales, best sellers, low stock, cash in hand and a “Needs you” list of things waiting for the owner, on his phone from anywhere.
 10. **\[V1\] Export:** every report as PDF or Excel.
+11. **\[V1\] Report totals:** daily and monthly totals (sales, items, GST, attendance) filled at day close, so reports and dashboards for any dates load fast without slowing billing, with a "Refresh report totals" option. Heavy reports and exports run in worker threads.
 
 ## Module 7: Settings and branches
 
@@ -139,6 +140,8 @@ Savora is a local-first restaurant management app for a food hotel (no accommoda
 13. **\[V1\] Remote access:** set up the Cloudflare Tunnel from a screen.
 14. **\[V1\] Updates:** check for and install new versions, with a backup taken first.
 15. **\[Later\] Branches:** add branches, pick a main branch, sync menus and prices down, and send sales and stock up for combined reports.
+16. **\[V1\] Keep records for:** the owner sets how many years of records stay on the main computer (7 by default, for GST); live events are kept 30 days.
+17. **\[Later\] View old records:** older years move to one read-only archive file per year, kept with the cloud backup, which only the owner can open, read only, on their own device.
 
 ## Everyday screens
 

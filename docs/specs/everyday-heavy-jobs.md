@@ -1,0 +1,128 @@
+# Heavy jobs in worker threads
+
+| Key        | Value                                                                               |
+| ---------- | ----------------------------------------------------------------------------------- |
+| Module     | Everyday (server), used by reports, exports, menu import, backups and report totals |
+| Build plan | 9.2b `feature/report-workers`                                                       |
+| Screens    | None of its own; report pages show "Waiting for another report" while queued        |
+| Depends on | [Live updates](everyday-live-updates.md)                                            |
+| Status     | Not built                                                                           |
+
+## What it does
+
+Keeps long work off the one thread that runs billing, the kitchen screen and
+every phone. Big reports, PDF and Excel exports, menu import, backup
+compression and the rebuild of report totals run in a small pool of worker
+threads with their own read-only database connection. Decisions 109 and 110.
+
+## User flow
+
+```mermaid
+flowchart TD
+  s1[["Any report page"]] --> a1["Pick dates, or tap Export"]
+  a1 --> d1{"A worker free?"}
+  d1 -->|Yes| a2["App: Runs it in a worker, billing carries on"]
+  d1 -->|No, queue has room| q1["App: Waiting for another report"]
+  d1 -->|No, queue full| x1(["App: The computer is busy with reports, try again in a minute"])
+  q1 --> a2
+  a2 --> d2{"Finished within 30 seconds?"}
+  d2 -->|Yes| e1(["App: Shows the report or downloads the file"])
+  d2 -->|No| x2(["App: Took too long, pick a shorter date range"])
+  a2 --> d3{"Worker failed or ran out of memory?"}
+  d3 -->|Yes| x3(["App: Could not make the report, try again; the server keeps running"])
+```
+
+1. The person asks for a report or an export as today.
+2. If both workers are busy, the request waits in a short queue and the screen
+   says so.
+3. A job that runs too long or fails ends with a plain message; nothing else
+   in the shop notices.
+
+## Data flow
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant UI as Report page
+  participant API as GET /api/v1/reports/...
+  participant SVC as reports.service
+  participant POOL as lib/jobs (pool of 2)
+  participant W as Worker thread (read-only connection)
+  participant DB as SQLite file
+  UI->>API: Query
+  API->>SVC: salesReport(staff, query)
+  SVC->>POOL: run('salesByHour', args, { timeoutMs: 30000 })
+  alt Queue full
+    POOL-->>UI: 503 job.busy
+  end
+  POOL->>W: Message: job name and plain arguments
+  W->>DB: Reads only (WAL lets it read while the main process writes)
+  W-->>POOL: Result (plain data, or a file in a temp folder)
+  alt Over 30 s
+    POOL->>W: Terminate, start a fresh worker
+    POOL-->>UI: 504 job.timeout
+  else Worker crashed or out of memory
+    POOL->>POOL: Start a fresh worker
+    POOL-->>UI: 500 job.failed
+  end
+  POOL-->>SVC: Result
+  SVC-->>UI: 200
+```
+
+## API
+
+None of its own. Report and export routes may answer `503 job.busy`,
+`504 job.timeout` or `500 job.failed` (new error codes in `packages/shared`).
+
+## Data
+
+| Table | Reads or writes | What changes                                                             |
+| ----- | --------------- | ------------------------------------------------------------------------ |
+| Any   | reads (worker)  | Nothing. Workers never write; the main process saves what must be saved. |
+
+## Live events
+
+None.
+
+## Permissions
+
+None of its own; each job keeps its route's permission.
+
+## Rules and edge cases
+
+- **One process writes.** The API, Socket.IO and every write stay in the main
+  process (SQLite has one writer, and events leave from the process with the
+  sockets).
+- **Pool of 2.** One report and one export can run side by side; a third job
+  waits. Queue length 4, then `job.busy`.
+- **Heavy reports one at a time.** A long report (over about 90 days of raw
+  rows) takes one worker; a second long report waits rather than taking the
+  other worker, so an export or a totals rebuild still has room.
+- **Limits.** 30 seconds per job (a totals rebuild: 30 seconds per day it
+  rebuilds), 10,000 rows per export, a memory limit per worker
+  (`resourceLimits`, about 512 MB).
+- **Read-only connection.** Each worker opens the SQLite file in read-only mode
+  through the same Prisma adapter, so a bug in a job cannot write.
+- **Plain data only** crosses between threads (no Prisma objects, no
+  functions); a file result is written to a temp folder and streamed by the
+  main process.
+- **Shutdown.** On stop, queued jobs are refused and running ones are ended
+  before the database closes.
+- **Settings.** Pool size and the time limit are defaults that tests can
+  change, not new `.env` settings.
+
+## Done when
+
+- [ ] A job that loops forever is ended at the time limit and the next billing
+      request answers normally.
+- [ ] A job that throws or runs out of memory gives `job.failed`, and the pool
+      starts a fresh worker.
+- [ ] While two heavy jobs run, adding a dish to a bill still answers within
+      50 ms.
+- [ ] A third and fourth job wait; a fifth gets `job.busy`.
+- [ ] A worker's connection refuses a write.
+
+## Open questions
+
+- **Pool size:** 2 workers for the i7 and 8 GB target PC, as proposed. A
+  smaller PC might want 1; make it follow the CPU count?

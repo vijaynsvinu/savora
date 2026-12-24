@@ -104,12 +104,15 @@ merged.
 | 8.5           | [Salary, advances, payroll and payslips](staff-payroll.md)                                                         | Not built                        |
 | 9.1           | [Expenses and recurring expenses](expenses-add-and-recurring.md)                                                   | Not built                        |
 | 9.2           | [Cash book](reports-cash-book.md)                                                                                  | Not built                        |
+| 9.2b          | [Heavy jobs in worker threads](everyday-heavy-jobs.md)                                                             | Not built                        |
+| 9.2c, 9.2d    | [Report totals (summary tables) and refreshing them](reports-summary-totals.md)                                    | Not built                        |
 | 9.3           | [Sales reports and GST report](reports-sales-and-gst.md)                                                           | Not built                        |
 | 9.4           | [Inventory reports and staff reports](reports-stock-and-staff.md)                                                  | Not built                        |
 | 9.5           | [Profit and loss, and the owner's day](reports-profit-and-dashboard.md)                                            | Not built                        |
 | 9.6           | [Export reports as PDF or Excel](reports-export.md)                                                                | Not built                        |
 | 10.1          | [Backups and restore](settings-backups.md)                                                                         | Not built                        |
 | 10.2          | [Updates and remote access](settings-updates-and-remote-access.md)                                                 | Not built                        |
+| 10.4, 10.5    | [Keeping records, pruning live events and old years](settings-records-and-archive.md)                              | Not built                        |
 | W0, W1        | [Search and commands (Ctrl K) and list search](everyday-search.md)                                                 | Not built                        |
 | W0            | [Empty, loading and error states](everyday-screen-states.md)                                                       | Not built                        |
 
@@ -150,6 +153,7 @@ Every event the specs use. "Built" ones are already in `LIVE_EVENT_TYPES`.
 | `notification.created`, `notification.read`            | New          | [Notifications](everyday-notifications.md)                                                                                          |
 | `printer.alert`                                        | New          | [Printing](everyday-printing.md)                                                                                                    |
 | `system.maintenance`, `system.restored`                | New          | [Backups](settings-backups.md), [Updates](settings-updates-and-remote-access.md)                                                    |
+| `totals.progress`, `totals.updated`                    | New          | [Report totals](reports-summary-totals.md)                                                                                          |
 
 ## Default roles (proposal)
 
@@ -182,7 +186,9 @@ the data model, so they are worth answering first.
 5. **Kitchen late time:** 20 minutes (plan) or 15 (prototype setting)?
    ([Kitchen alerts](kitchen-alerts.md))
 6. **Business day after midnight:** which date do late-night bills and
-   tokens belong to? ([Day close](billing-shift-and-day-close.md))
+   tokens belong to? ([Day close](billing-shift-and-day-close.md)) Report
+   totals (decision 111) count them on the day the shop opened, up to a
+   cut-off hour such as 4 AM; the exact hour is still open.
 7. **One shift per branch or per counter?**
    ([Day close](billing-shift-and-day-close.md))
 8. **Where a discount lives before the bill exists** (`BillDiscount` has only

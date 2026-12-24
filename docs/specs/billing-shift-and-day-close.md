@@ -64,6 +64,8 @@ flowchart TD
    nothing); the rest shows as "take to the bank".
 5. Tap **Close the day**. The summary (sales, UPI and card, bill count) prints
    if asked and goes to the owner.
+6. A line then shows "Report totals up to date", or "2 days need refreshing"
+   with **Refresh now** ([Report totals](reports-summary-totals.md)).
 
 ## Data flow
 
@@ -123,6 +125,7 @@ sequenceDiagram
   end
   SVC->>DB: Transaction: Shift closed (counted, float, reason, closedBy, closedAt), Notification to the owner, AuditLog, Event
   SVC-)PR: After commit: print the summary if asked
+  SVC-)SVC: After commit: fill the business day's report totals in a worker (reportTotals.service)
   SVC-->>UI: 200 IShiftSummary
   SVC-)RT: After commit: shift.closed
   RT-)O: Owner today shows the day closed and the difference
@@ -204,6 +207,9 @@ is an open question: no permission key for it exists yet.
 
 ## Rules and edge cases
 
+- **Report totals:** closing the business day's last shift fills that day's
+  report totals in a worker thread; it never delays the close
+  ([Report totals](reports-summary-totals.md)).
 - **No shift, no bill:** creating an order without an open shift gives 409
   `shift.not_open` (see [New bill](billing-new-bill.md)).
 - **One open shift per branch** in this spec, shared by every counter.

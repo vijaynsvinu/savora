@@ -13,6 +13,8 @@ where they name an event, this page uses the same name and the same senders.
 - Devices receive `ILiveEvent { seq, branchId, type, payload, createdAt }`.
   `seq` always goes up. A device that reconnects sends `events.since` with the
   last `seq` it saw.
+- Events are kept for 30 days (decision 115). A device whose last `seq` is
+  older than that gets `hasMore: true` with no events and reloads its screens.
 - **The payload is the new state** the screens need, so a screen updates in
   place without asking again. Ids are UUIDs, money is paise, times are UTC.
 - A payload never holds a secret (PIN, password, token), another branch's
@@ -123,6 +125,8 @@ The kiosk gets only name, staff code and in or out, on its own narrow stream.
 | `printer.alert`        | New    | A printer fails or falls back to the backup             | `{ printerName, stationName \| null, kotNo \| null, message }` | Counter banner, notifications                       |
 | `system.maintenance`   | New    | A restore or update is about to start                   | `{ reason, startsAt }`                                         | Every device shows "Back in a moment"               |
 | `system.restored`      | New    | The server is back after a restore                      | `{ latestSeq }`                                                | Every device reloads its data                       |
+| `totals.progress`      | New    | A day of a report totals refresh is done                | `{ jobId, done, total }`                                       | Report totals card and day close show the progress  |
+| `totals.updated`       | New    | Report totals are filled or refreshed                   | `{ from, to, failedDays }`                                     | Dashboards, owner today, open reports reload        |
 
 ## Not saved as events
 

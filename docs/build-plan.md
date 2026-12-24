@@ -126,6 +126,10 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 
 - [ ] 9.1 `feature/expenses`
 - [ ] 9.2 `feature/cash-book`
+- [ ] 9.2b `feature/report-workers`
+- [ ] 9.2c `feature/report-summaries`
+- [ ] 9.2d `feature/report-totals-refresh`
+  - Added Dec 24, 2026 (decisions 109 to 114). Build them before the reports that read them (9.3 to 9.6).
 - [ ] 9.3 `feature/reports-sales-tax`
 - [ ] 9.4 `feature/reports-stock-staff`
 - [ ] 9.5 `feature/reports-profit`
@@ -136,6 +140,8 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [ ] 10.1 `feature/backups`
 - [ ] 10.2 `feature/updates-and-tunnel`
 - [ ] 10.3 `feature/server-hardening`
+- [ ] 10.4 `feature/event-pruning`
+- [ ] 10.5 `feature/records-retention`
 - [x] 10.3a `feature/server-rate-limits` (the rate limit part of 10.3, done early; CORS and body size limits stay in 10.3)
 
 **Web phases**
@@ -266,22 +272,29 @@ Folder layout and the pattern for a module are in the `savora-project-rules` ski
 
 ### Phase 9: expenses and reports
 
-| #   | Branch                        | What                                                                                                 | Size |
-| --- | ----------------------------- | ---------------------------------------------------------------------------------------------------- | ---- |
-| 9.1 | `feature/expenses`            | Categories, expenses with bill photo, repeat the usual ones, recurring reminders, `expense.added`.   | M    |
-| 9.2 | `feature/cash-book`           | Cash book built from payments, expenses and shifts, matched against day close.                       | M    |
-| 9.3 | `feature/reports-sales-tax`   | Sales by day, hour, item, category, order type, payment mode, cashier. GST report by rate and month. | L    |
-| 9.4 | `feature/reports-stock-staff` | Inventory reports, staff reports, discounts and cancels by person.                                   | M    |
-| 9.5 | `feature/reports-profit`      | Profit and loss for any range, owner dashboard numbers and the "Needs you" list.                     | M    |
-| 9.6 | `feature/reports-export`      | Every report as PDF or Excel.                                                                        | M    |
+| #    | Branch                          | What                                                                                                                                                                                                                                                                                                                                          | Size |
+| ---- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 9.1  | `feature/expenses`              | Categories, expenses with bill photo, repeat the usual ones, recurring reminders, `expense.added`.                                                                                                                                                                                                                                            | M    |
+| 9.2  | `feature/cash-book`             | Cash book built from payments, expenses and shifts, matched against day close.                                                                                                                                                                                                                                                                | M    |
+| 9.2b | `feature/report-workers`        | A pool of 2 worker threads for heavy jobs, each with its own read-only database connection: 30 s limit per job, short queue, a failed job never stops the server. Reports, exports and the totals rebuild run there; menu import (2.6) and backup compression (10.1) move there when built. Spec: [Heavy jobs](specs/everyday-heavy-jobs.md). | M    |
+| 9.2c | `feature/report-summaries`      | Summary tables (sales, item sales, GST by rate, attendance) by day and month, filled at day close, at the cut-off hour and on start; a late change rebuilds its day; one backfill of past days; `readTotals(from, to)`. Spec: [Report totals](specs/reports-summary-totals.md). Slices: schema and filling, then `readTotals`.                | L    |
+| 9.2d | `feature/report-totals-refresh` | Refresh report totals: status and progress API, `report.refresh` key, audit row, live progress events. Screens in W7.                                                                                                                                                                                                                         | S    |
+| 9.3  | `feature/reports-sales-tax`     | Sales by day, hour, item, category, order type, payment mode, cashier. GST report by rate and month. Reads totals through `readTotals`; hour and cashier read raw rows in a worker.                                                                                                                                                           | L    |
+| 9.4  | `feature/reports-stock-staff`   | Inventory reports, staff reports, discounts and cancels by person.                                                                                                                                                                                                                                                                            | M    |
+| 9.5  | `feature/reports-profit`        | Profit and loss for any range, owner dashboard numbers and the "Needs you" list.                                                                                                                                                                                                                                                              | M    |
+| 9.6  | `feature/reports-export`        | Every report as PDF or Excel.                                                                                                                                                                                                                                                                                                                 | M    |
 
 ### Phase 10: running it for real
 
-| #    | Branch                       | What                                                                                                                          | Size |
-| ---- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 10.1 | `feature/backups`            | Daily local backup, copy to cloud storage, one-click restore, a backup before every update.                                   | M    |
-| 10.2 | `feature/updates-and-tunnel` | Check and install updates, Cloudflare Tunnel setup, Docker image and Compose hardening, USB printer passthrough.              | M    |
-| 10.3 | `feature/server-hardening`   | Rate limits, CORS list, input size limits, a full read of the security checklist, load test of live events with many devices. | M    |
+| #    | Branch                       | What                                                                                                                                                                             | Size |
+| ---- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 10.1 | `feature/backups`            | Daily local backup, copy to cloud storage, one-click restore, a backup before every update.                                                                                      | M    |
+| 10.2 | `feature/updates-and-tunnel` | Check and install updates, Cloudflare Tunnel setup, Docker image and Compose hardening, USB printer passthrough.                                                                 | M    |
+| 10.3 | `feature/server-hardening`   | Rate limits, CORS list, input size limits, a full read of the security checklist, load test of live events with many devices.                                                    | M    |
+| 10.4 | `feature/event-pruning`      | A nightly job removes live events older than 30 days in small batches; a device away longer reloads its screens. Spec: [Keeping records](specs/settings-records-and-archive.md). | S    |
+| 10.5 | `feature/records-retention`  | "Keep records for" setting (default 7 years, owner only, `data.archive` key), and bill lists and raw-row filters stop at that date. Summaries are kept forever.                  | S    |
+
+**Later (not version 1), written down now:** `feature/old-records-archive`. Closed years older than "Keep records for" move to one read-only SQLite file per year, kept with the cloud backup, and the owner's "View old records" opens them read only on their own device (decision 117). The first year to archive comes about 7 years after a shop starts.
 
 **Server finish line:** every V1 module in `feature-plan.md` has its API, tests and `.http` examples, a seeded sample restaurant exists for demos, and a scripted run (open bill, send to kitchen, cook, pay, close day) passes against a fresh database.
 
@@ -339,6 +352,7 @@ Vijay left the choice to Claude, and B was chosen. The pull request list does no
 | D9  | Financial year for GST numbering: April to March.                                                           | 1.6           | Yes.                                                                                              |
 | D10 | ~~Stacked pull requests.~~                                                                                  | now           | **Decided: yes, one deep, with the review loop in section 1.**                                    |
 | D11 | Multi-branch sync stays out of V1, but `SyncOutbox` rows are written from Phase 1 so nothing is lost later. | 1.1           | Yes.                                                                                              |
+| D12 | Business day cut-off hour for bills after midnight (report totals, day close, token numbers).               | 4.9, 9.2c     | 4 AM; a setting per branch is an open question.                                                   |
 
 ## 9. Risks to watch
 

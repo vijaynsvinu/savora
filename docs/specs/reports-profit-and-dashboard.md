@@ -1,12 +1,12 @@
 # Profit and loss, and the owner's day
 
-| Key        | Value                                                                                                                                                                      |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Module     | Expenses and reports (feature plan, Module 6, items 8 and 9)                                                                                                               |
-| Build plan | 9.5 `feature/reports-profit`, W7 and M3 (screens)                                                                                                                          |
-| Screens    | Owner today `f-owner` and `rep-ph-today` (phone), dashboard `rep-dash`, profit and loss `rep-pnl`                                                                          |
-| Depends on | Billing, [Expenses](expenses-add-and-recurring.md), [Payroll](staff-payroll.md), [Recipes](inventory-recipes-and-deduction.md), [Notifications](everyday-notifications.md) |
-| Status     | Not built                                                                                                                                                                  |
+| Key        | Value                                                                                                                                                                                                                  |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Expenses and reports (feature plan, Module 6, items 8 and 9)                                                                                                                                                           |
+| Build plan | 9.5 `feature/reports-profit`, W7 and M3 (screens)                                                                                                                                                                      |
+| Screens    | Owner today `f-owner` and `rep-ph-today` (phone), dashboard `rep-dash`, profit and loss `rep-pnl`                                                                                                                      |
+| Depends on | Billing, [Report totals](reports-summary-totals.md), [Expenses](expenses-add-and-recurring.md), [Payroll](staff-payroll.md), [Recipes](inventory-recipes-and-deduction.md), [Notifications](everyday-notifications.md) |
+| Status     | Not built                                                                                                                                                                                                              |
 
 ## What it does
 
@@ -139,6 +139,10 @@ example `bill.discount` to approve a discount).
 - **Away from the restaurant** the phone uses the tunnel address; if the main
   computer is offline it shows the last numbers with their time.
 - **Same day last week** compares up to the same time of day.
+- **Today is always live** from the bills; the dashboard's other ranges (week,
+  month, year, any dates) and profit and loss read the
+  [report totals](reports-summary-totals.md), with a quiet "Totals as of 24
+  Dec" line under them, and reload on `totals.updated`.
 
 ## Done when
 
