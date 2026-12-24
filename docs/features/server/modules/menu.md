@@ -18,11 +18,13 @@ One menu for the whole business (decision 68).
 - A GST rate that a live dish uses can no longer be removed (409 `tax_rate.in_use`).
 - **Photos (2.2b):** send the picture as the body of `POST /menu-items/:itemId/photo` (JPEG, PNG or WebP, up to 8 MB). It is turned the right way up, made to fit 800 px, stripped of camera data and saved as WebP in the media folder (`MEDIA_DIR`, in Docker `/data/media`). A new upload replaces the old file. `DELETE` on the same path takes the photo off. The picture is shown at the `photoUrl` the dish and the catalogue give (`/media/...`).
 
+- **Sold out (2.4):** a cook, cashier or captain (`dish.availability`) switches a dish off for **one hour**, **the rest of today** (until midnight, India time) or **until turned on**: `PUT /menu-items/:itemId/availability`. It is for their own branch only; the other branches still sell the dish. `GET /menu/availability` lists what is off now, and `POST /menu/availability/turn-all-on` clears every switch of the branch. The catalogue shows an off dish as `isAvailable: false` (grey, not left out; a dish hidden in the branch is left out). A check every minute turns a dish back on when its time ends and sends the same `dish.availability` event as a person's switch, so every screen agrees; a dish whose time has passed already counts as on before that check runs. Billing calls `assertDishAvailable` before it adds a dish to a bill, and a sold-out dish gives 409 `dish.unavailable` even when a phone's screen is out of date. Low stock never turns a dish off (decision 96), and dishes shown only at certain times are not in version 1 (decision 95).
+
 ## Try it by hand
 
 1. `pnpm db:seed` (it adds a "Main kitchen" station and a "GST 5%" rate), then `pnpm dev`.
 2. Open [docs/api/menu.http](../../../api/menu.http) in VS Code (REST Client) and send the calls from top to bottom.
-3. You should see: the category and the dish saved (the code `msd` comes back as `MSD`), the dish in the list, the catalogue in Kannada with the Kannada names, the same code refused with 409, a dish with no size refused with 400, the category refused with 409 while it holds the dish, then both removed with 204.
+3. You should see: the category and the dish saved (the code `msd` comes back as `MSD`), the dish in the list, the catalogue in Kannada with the Kannada names, the same code refused with 409, a dish with no size refused with 400, the dish switched off until midnight and shown grey in the catalogue, then the whole branch turned back on, the category refused with 409 while it holds the dish, then both removed with 204.
 4. Sign in as a cashier (PIN) and try a save: it answers 403.
 
 ## Good to know

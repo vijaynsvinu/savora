@@ -14,6 +14,7 @@ import { ensureOwnerPermissions } from './lib/ownerPermissions';
 import { installProcessGuards } from './lib/processGuards';
 import { registerRealtime, setDeviceDisconnecter } from './lib/realtime';
 import { createShutdown } from './lib/shutdown';
+import { startAvailabilityJob } from './modules/menu/availabilityJob';
 import { isSetupDone } from './modules/setup/setup.service';
 import { newSetupCode } from './modules/setup/setupCode';
 
@@ -43,12 +44,21 @@ const realtime = registerRealtime({
 setEventEmitter(realtime.emitToBranch);
 setDeviceDisconnecter(realtime.disconnectDevice);
 
-const shutdown = createShutdown({ httpServer, io, db });
+// Set below, once the job is started; shutdown stops it first
+let stopAvailabilityJob: () => Promise<void> = async () => {};
+const shutdown = createShutdown({
+  httpServer,
+  io,
+  db,
+  beforeClose: () => stopAvailabilityJob(),
+});
 
 // SIGTERM and Ctrl+C are a normal stop, so they must not pass the signal name as an exit code
 process.on('SIGTERM', () => void shutdown());
 process.on('SIGINT', () => void shutdown());
 installProcessGuards({ shutdown });
+// Dishes that were sold out for an hour or the day come back by themselves
+stopAvailabilityJob = startAvailabilityJob(db);
 
 httpServer.listen(env.PORT, env.HOST, () => {
   logger.info(`Savora server on http://${env.HOST}:${env.PORT}`);

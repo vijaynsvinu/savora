@@ -33,7 +33,7 @@ export async function getCatalogue(
     where: { branchId, type: 'menu.changed' },
     _max: { seq: true },
   });
-  const [categories, allItems, hidden, overrides, links] = await Promise.all([
+  const [categories, allItems, switches, overrides, links] = await Promise.all([
     db.category.findMany({
       where: { deletedAt: null },
       select: {
@@ -63,9 +63,15 @@ export async function getCatalogue(
       },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
     }),
+    // This branch's switches: hidden dishes and the sold out ones
     db.branchItem.findMany({
-      where: { branchId, isHidden: true, deletedAt: null },
-      select: { itemId: true },
+      where: { branchId, deletedAt: null },
+      select: {
+        itemId: true,
+        isHidden: true,
+        isAvailable: true,
+        unavailableUntil: true,
+      },
     }),
     // Only the prices that can apply here: this branch or every branch, this order type or every one
     db.priceOverride.findMany({
@@ -97,7 +103,20 @@ export async function getCatalogue(
   ]);
 
   // A dish hidden in this branch is not in its catalogue at all (not even grey, like sold out)
-  const hiddenIds = new Set(hidden.map((row) => row.itemId));
+  const hiddenIds = new Set(
+    switches.filter((row) => row.isHidden).map((row) => row.itemId),
+  );
+  // A dish counts as sold out until its time has passed, even before the one-minute job turns it on
+  const now = Date.now();
+  const soldOut = new Map(
+    switches
+      .filter(
+        (row) =>
+          !row.isAvailable &&
+          (!row.unavailableUntil || row.unavailableUntil.getTime() > now),
+      )
+      .map((row) => [row.itemId, row.unavailableUntil]),
+  );
   const items = allItems.filter((row) => !hiddenIds.has(row.id));
   const priceRules: TPriceOverride[] = overrides.map((row) => ({
     ...row,
@@ -161,8 +180,8 @@ export async function getCatalogue(
       foodType: row.foodType as TFoodType,
       photoUrl: row.photoPath ? `/media/${row.photoPath}` : null,
       isCombo: row.isCombo,
-      isAvailable: true,
-      unavailableUntil: null,
+      isAvailable: !soldOut.has(row.id),
+      unavailableUntil: soldOut.get(row.id)?.toISOString() ?? null,
       quickKey: null,
       variants: row.variants.map((variant) => ({
         ...variant,

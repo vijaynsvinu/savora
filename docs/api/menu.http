@@ -156,7 +156,28 @@ Content-Type: application/json
 DELETE {{baseUrl}}/categories/{{categoryId}}
 Authorization: Bearer {{owner.response.body.$.token}}
 
-### 9. Remove the dish, then the category (both answer 204)
+### 9. Sold out: switch the dish off for the rest of today (the cook, cashier or captain does this)
+# 200 { isAvailable: false, unavailableUntil: midnight India time in UTC }
+# until is one_hour, end_of_day or until_turned_on (leave it out for the same)
+PUT {{baseUrl}}/menu-items/{{itemId}}/availability
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "isAvailable": false, "until": "end_of_day" }
+
+### 9b. What is off right now in this branch (menu.view)
+GET {{baseUrl}}/menu/availability
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9c. The catalogue now shows the dish grey: isAvailable false and unavailableUntil set
+GET {{baseUrl}}/menu/catalogue?orderType=parcel
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9d. Turn every switch of the branch back on (answers the dishes that came back)
+POST {{baseUrl}}/menu/availability/turn-all-on
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 10. Remove the dish, then the category (both answer 204)
 DELETE {{baseUrl}}/menu-items/{{itemId}}
 Authorization: Bearer {{owner.response.body.$.token}}
 

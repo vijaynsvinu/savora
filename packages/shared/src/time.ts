@@ -34,6 +34,24 @@ export function getBusinessDate(
   return shifted.toISOString().slice(0, 10);
 }
 
+/**
+ * The moment the branch's calendar day ends (its next midnight), as a UTC time. At 23:30 in India
+ * that is 30 minutes away; at 00:10 it is almost 24 hours away.
+ */
+export function getEndOfBusinessDay(
+  date: Date,
+  utcOffsetMinutes: number = INDIA_UTC_OFFSET_MINUTES,
+): Date {
+  const shifted = new Date(date.getTime() + utcOffsetMinutes * 60_000);
+  const nextMidnightShifted = Date.UTC(
+    shifted.getUTCFullYear(),
+    shifted.getUTCMonth(),
+    shifted.getUTCDate() + 1,
+  );
+
+  return new Date(nextMidnightShifted - utcOffsetMinutes * 60_000);
+}
+
 /** The Indian financial year (April to March) of a business date, like `2026-27`. */
 export function getFinancialYear(businessDate: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(businessDate)) {

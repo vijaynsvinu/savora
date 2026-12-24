@@ -72,7 +72,7 @@ merged.
 | 1.7, W1, W8   | [Staff and kitchen rules, module switches, theme](settings-rules-modules-theme.md)                                 | Not built                        |
 | 2.1, 2.2      | [Menu items, categories and the billing catalogue](menu-items-and-categories.md)                                   | Built (2.1, 2.2). Photo: 2.2b    |
 | 2.3           | [Add-ons, prices by order type and branch](menu-addons-and-prices.md)                                              | Not built                        |
-| 2.4           | [Sold out and time-limited dishes](menu-availability.md)                                                           | Not built                        |
+| 2.4           | [Sold out and time-limited dishes](menu-availability.md)                                                           | Built (2.4)                      |
 | 2.5           | [Combos](menu-combos.md)                                                                                           | Not built                        |
 | 2.6           | [Menu import and export](menu-import-export.md)                                                                    | Not built                        |
 | 3.1           | [Floor plan editor](tables-floor-plan-editor.md)                                                                   | Not built                        |

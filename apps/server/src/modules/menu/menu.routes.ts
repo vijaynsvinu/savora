@@ -7,6 +7,7 @@ import {
   saveCategoryBodySchema,
   saveItemPricingBodySchema,
   saveMenuItemBodySchema,
+  setAvailabilityBodySchema,
 } from '@savora/shared';
 import express, { Router } from 'express';
 import { z } from 'zod';
@@ -21,6 +22,11 @@ import {
   listAddonGroups,
   updateAddonGroup,
 } from './addonGroups.service';
+import {
+  listAvailability,
+  setAvailability,
+  turnAllOn,
+} from './availability.service';
 import { getCatalogue } from './catalogue.service';
 import {
   createCategory,
@@ -152,6 +158,34 @@ export function createMenuRouter(
 
     res.json(await saveItemPricing(db, getSignedInStaff(req), id, body));
   });
+
+  const canSwitchDishes = [
+    requireStaff,
+    requirePermission('dish.availability'),
+  ];
+
+  router.get('/menu/availability', ...canView, async (req, res) => {
+    res.json(await listAvailability(db, getSignedInStaff(req)));
+  });
+
+  router.put(
+    '/menu-items/:itemId/availability',
+    ...canSwitchDishes,
+    async (req, res) => {
+      const id = idSchema.parse(req.params.itemId);
+      const body = setAvailabilityBodySchema.parse(req.body);
+
+      res.json(await setAvailability(db, getSignedInStaff(req), id, body));
+    },
+  );
+
+  router.post(
+    '/menu/availability/turn-all-on',
+    ...canSwitchDishes,
+    async (req, res) => {
+      res.json(await turnAllOn(db, getSignedInStaff(req)));
+    },
+  );
 
   // The picture itself is the request body (a JPEG, PNG or WebP)
   router.post(

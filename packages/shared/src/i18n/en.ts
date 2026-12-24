@@ -40,6 +40,8 @@ export const en = {
     'The category, GST rate or kitchen station you picked does not exist any more. Pick another.',
   'errors.menu.photo_invalid':
     'That picture could not be used. Send a JPEG, PNG or WebP photo.',
+  'errors.dish.unavailable':
+    'This dish is sold out right now. Pick another, or ask the kitchen.',
   'errors.tax_rate.in_use':
     'Dishes still use this GST rate. Change their rate first.',
   'errors.setup.not_ready':

@@ -365,11 +365,12 @@ model Staff {
   failedPinCount   Int         @default(0)
   pinLockedUntil   DateTime?
 
-  account       UserAccount?
-  events        Event[]
-  auditLogs     AuditLog[]
-  notifications Notification[]
-  pairingCodes  PairingCode[]
+  account              UserAccount?
+  events               Event[]
+  auditLogs            AuditLog[]
+  notifications        Notification[]
+  pairingCodes         PairingCode[]
+  availabilitySwitches BranchItem[]
 
   @@unique([branchId, staffCode])
   @@index([branchId, status])
@@ -584,15 +585,20 @@ model BranchItem {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  branchId         String
-  branch           Branch    @relation(fields: [branchId], references: [id])
-  itemId           String
-  item             MenuItem  @relation(fields: [itemId], references: [id])
-  isAvailable      Boolean   @default(true)
+  branchId                String
+  branch                  Branch    @relation(fields: [branchId], references: [id])
+  itemId                  String
+  item                    MenuItem  @relation(fields: [itemId], references: [id])
+  isAvailable             Boolean   @default(true)
   // Sold out until this time. Empty with isAvailable false means until someone puts it back.
-  unavailableUntil DateTime?
-  isHidden         Boolean   @default(false)
+  unavailableUntil        DateTime?
+  isHidden                Boolean   @default(false)
+  // Who last switched the dish on or off, and when (nothing for a row that only hides the dish)
+  availabilityChangedAt   DateTime?
+  availabilityChangedById String?
+  availabilityChangedBy   Staff?    @relation(fields: [availabilityChangedById], references: [id], onDelete: Restrict)
 
   @@unique([branchId, itemId])
   @@index([itemId])
+  @@index([unavailableUntil])
 }
