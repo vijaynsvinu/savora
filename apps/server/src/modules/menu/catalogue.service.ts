@@ -57,7 +57,6 @@ export async function getCatalogue(
         photoPath: true,
         foodType: true,
         isCombo: true,
-        isOnSale: true,
         variants: {
           where: { deletedAt: null },
           select: { id: true, name: true, pricePaise: true, isDefault: true },
@@ -120,13 +119,14 @@ export async function getCatalogue(
       )
       .map((row) => [row.itemId, row.unavailableUntil]),
   );
+  const onSale = await readCombos(db, true);
+  const comboIds = new Set(onSale.map((combo) => combo.id));
+  // A combo is listed only with what is in it, so the two always agree
   const items = allItems.filter(
-    (row) => !hiddenIds.has(row.id) && (!row.isCombo || row.isOnSale),
+    (row) => !hiddenIds.has(row.id) && (!row.isCombo || comboIds.has(row.id)),
   );
   const listedIds = new Set(items.map((row) => row.id));
-  const combos = (await readCombos(db, true)).filter((combo) =>
-    listedIds.has(combo.id),
-  );
+  const combos = onSale.filter((combo) => listedIds.has(combo.id));
   // A dish inside a combo may be hidden here, so it is not in the list but still needs its name
   const comboDishIds = combos.flatMap((combo) =>
     [

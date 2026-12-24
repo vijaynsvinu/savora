@@ -341,11 +341,9 @@ async function saveItem(
     body.translations,
   );
 
-  const marksChanged =
-    before?.foodType !== body.foodType || before.stationId !== body.stationId;
-  // The combos with this dish show the strictest veg mark of their dishes
-  const comboIds =
-    before && marksChanged ? await refreshCombosWith(tx, body.id) : [];
+  // A combo shows its dishes' names, sizes and prices and takes their veg mark, so a changed dish
+  // changes its combos too
+  const comboIds = before ? await refreshCombosWith(tx, body.id) : [];
   const after = await readMenuItem(tx, body.id);
 
   await writeAuditLog(tx, {

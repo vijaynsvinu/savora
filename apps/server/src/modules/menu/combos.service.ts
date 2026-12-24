@@ -172,7 +172,8 @@ export async function readCombos(
     orderBy: [{ name: 'asc' }, { id: 'asc' }],
   });
 
-  return rows.map(toContents);
+  // A combo removed while it was being read has no size left: leave it out
+  return rows.filter((row) => row.variants.length > 0).map(toContents);
 }
 
 async function readCombo(db: TDb | TTx, id: string): Promise<ICombo> {

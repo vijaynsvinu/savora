@@ -157,9 +157,9 @@ option its dish, name and whether it is sold out.
 
 ## Live events
 
-| Event          | Sent when                                                                            | Screens that update                            |
-| -------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------- |
-| `menu.changed` | A combo is saved, copied or removed, or a dish in it changes its veg mark or station | Billing tiles and combo dialog, captain phones |
+| Event          | Sent when                                                    | Screens that update                            |
+| -------------- | ------------------------------------------------------------ | ---------------------------------------------- |
+| `menu.changed` | A combo is saved, copied or removed, or a dish in it changes | Billing tiles and combo dialog, captain phones |
 
 ## Permissions
 
@@ -188,7 +188,8 @@ option its dish, name and whether it is sold out.
   option is greyed in the dialog.
 - **On sale off** keeps the combo but hides it from billing.
 - **Refused for a bill:** `assertDishAvailable` gives 409 `dish.unavailable` for
-  a combo that is off sale or has a sold-out fixed or picked dish.
+  a combo that is removed, hidden in the branch, off sale or has a sold-out fixed
+  or picked dish.
 
 ## Done when
 

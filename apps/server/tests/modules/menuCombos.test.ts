@@ -429,6 +429,27 @@ describe('saving a combo', () => {
 });
 
 describe('dishes and combos', () => {
+  it('announces the combos of a dish when the dish changes at all, such as its price', async () => {
+    const { combo, idli } = await addBreakfast();
+
+    await json(
+      await asOwner('PUT', `/menu-items/${idli.id}`, {
+        ...dishBody(1),
+        id: idli.id,
+        code: idli.code,
+        name: idli.name,
+        variants: [{ ...idli.variants[0]!, pricePaise: 4500 }],
+      }),
+    );
+
+    const event = await testDb.db.event.findFirst({
+      where: { type: 'menu.changed' },
+      orderBy: { seq: 'desc' },
+    });
+
+    expect(JSON.parse(event!.payload).ids).toEqual([idli.id, combo.id]);
+  });
+
   it('keeps a combo out of the dish list and refuses dish saves on it', async () => {
     const { combo } = await addBreakfast();
     const rows = await json<IMenuItemRow[]>(
@@ -611,6 +632,25 @@ describe('the catalogue', () => {
 });
 
 describe('adding a combo to a bill', () => {
+  it('is refused for a removed combo and for one hidden in the branch', async () => {
+    const removed = (await addBreakfast()).combo;
+    const hidden = (await addBreakfast()).combo;
+
+    await assertDishAvailable(testDb.db, branchA, removed.id);
+    await asOwner('DELETE', `/combos/${removed.id}`);
+    await asOwner('PUT', `/menu-items/${hidden.id}/pricing`, {
+      addonGroupIds: [],
+      overrides: [],
+      hiddenInBranchIds: [branchA],
+    });
+
+    for (const id of [removed.id, hidden.id, newId()]) {
+      await expect(
+        assertDishAvailable(testDb.db, branchA, id),
+      ).rejects.toMatchObject({ code: 'dish.unavailable' });
+    }
+  });
+
   it('is refused when a part or a picked option is sold out, or it is off sale', async () => {
     const { combo, idli, coffee, body } = await addBreakfast();
     const [coffeeOption, lassiOption] = combo.choiceGroups[0]!.options;
