@@ -145,6 +145,7 @@ option its dish, name and whether it is sold out.
 | `menu.used_in_combo`     | 409    | Removing a dish or size that a combo uses (`{ combos }`)      |
 | `menu.is_combo`          | 409    | A dish save or removal on a combo, or add-on groups on one    |
 | `request.conflict`       | 409    | The id exists, or a group or option id is of another combo    |
+| `dish.not_served_now`    | 409    | A combo is added outside its serving times                    |
 
 ## Data
 
@@ -194,7 +195,8 @@ option its dish, name and whether it is sold out.
 - **On sale off** keeps the combo but hides it from billing.
 - **Refused for a bill:** `assertDishAvailable` gives 409 `dish.unavailable` for
   a combo that is removed, hidden in the branch, off sale or has a sold-out fixed
-  or picked dish.
+  or picked dish, and 409 `dish.not_served_now` outside the combo's own serving
+  times.
 
 ## Done when
 

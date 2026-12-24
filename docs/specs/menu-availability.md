@@ -189,6 +189,9 @@ required, because a save replaces the whole item. `IMenuItemDetail`,
   what is not served now with `isServedAt` from `packages/shared`. No job and no
   event is needed when a time starts or ends.
 - **Sold out is separate:** `isAvailable` is not changed by serving times.
+- **"Rest of today" still ends at midnight** (decision 97), even for a time that
+  runs past it: a dish switched off at 22:00 is back at 00:00 while its late
+  time still runs. Use "until turned on" for the whole night.
 - **In a combo** only the combo's own times count, not those of the dishes in it.
 
 ## Rules and edge cases
@@ -212,12 +215,12 @@ required, because a save replaces the whole item. `IMenuItemDetail`,
 - [x] A sold-out dish can't be added to a bill (409). The check
       (`assertDishAvailable`) and the error are built and tested; billing
       calls it when billing is built.
-- [ ] Times and days are saved for a dish and a combo, and returned by both
+- [x] Times and days are saved for a dish and a combo, and returned by both
       and by the catalogue.
-- [ ] A time with the same start and end, or no day, is refused.
-- [ ] `isServedAt` handles both ends, days, and a time past midnight, in India
+- [x] A time with the same start and end, or no day, is refused.
+- [x] `isServedAt` handles both ends, days, and a time past midnight, in India
       time.
-- [ ] A dish or combo can't be added outside its times (409
+- [x] A dish or combo can't be added outside its times (409
       `dish.not_served_now`).
 - [x] `dish.availability` reaches billing and captain phones (it is saved and
       sent to every device of the branch; the screens come later).
