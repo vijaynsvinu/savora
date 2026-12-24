@@ -1,4 +1,5 @@
 import {
+  ALWAYS_SERVED,
   newId,
   type ICategory,
   type IItemAvailability,
@@ -82,6 +83,7 @@ async function addItem(): Promise<IMenuItemDetail> {
         foodType: 'veg',
         taxRateId,
         stationId,
+        serving: ALWAYS_SERVED,
         variants: [
           { id: newId(), name: 'Regular', pricePaise: 10000, isDefault: true },
         ],

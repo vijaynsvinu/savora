@@ -130,6 +130,7 @@ saveMenuItemBodySchema = z.object({
   foodType: z.enum(['veg', 'non_veg', 'egg']),
   taxRateId: z.uuid(),
   stationId: z.uuid(),
+  serving: servingSchema, // when it can be ordered, see menu-availability.md
   variants: z
     .array(
       z.object({
@@ -167,6 +168,7 @@ interface IMenuCatalogue {
     foodType: 'veg' | 'non_veg' | 'egg';
     photoUrl: string | null;
     isCombo: boolean;
+    serving: TServing;
     isAvailable: boolean;
     unavailableUntil: string | null;
     quickKey: number | null; // 1 to 0, the best sellers

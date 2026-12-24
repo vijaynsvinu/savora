@@ -6,6 +6,7 @@ import {
   nameTranslationSchema,
   type TMenuLanguage,
 } from './menu';
+import { servingSchema, type TServing } from './servingTimes';
 import { amountPaiseSchema, shortCodeSchema } from './schemas/limits';
 import {
   comboChoiceGroupSchema,
@@ -68,6 +69,7 @@ export const saveComboBodySchema = z
     taxRateId: uuidSchema,
     /** Off keeps the combo and leaves it out of billing. */
     isOnSale: z.boolean(),
+    serving: servingSchema,
     fixedParts: z
       .array(
         z.object({
@@ -151,6 +153,7 @@ export interface ICombo extends IComboPrices {
   taxRateId: string;
   pricePaise: number;
   isOnSale: boolean;
+  serving: TServing;
   /** Worked out from the dishes in it: non-veg if any is, else egg if any is, else veg. */
   foodType: TFoodType;
   photoUrl: string | null;
@@ -175,6 +178,7 @@ export interface IComboRow extends IComboPrices {
   categoryId: string;
   pricePaise: number;
   isOnSale: boolean;
+  serving: TServing;
   foodType: TFoodType;
   photoUrl: string | null;
   fixedPartCount: number;

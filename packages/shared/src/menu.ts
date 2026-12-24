@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { ICatalogueCombo } from './combos';
 import { uuidSchema } from './ids';
+import { servingSchema, type TServing } from './servingTimes';
 import { orderTypeSchema, type TOrderType } from './status';
 import {
   categorySchema,
@@ -120,6 +121,7 @@ export const saveMenuItemBodySchema = z
     foodType: foodTypeSchema,
     taxRateId: uuidSchema,
     stationId: uuidSchema,
+    serving: servingSchema,
     variants: z.array(variantBodySchema).min(1).max(MAX_VARIANTS_PER_ITEM),
     translations: z
       .array(itemTranslationSchema)
@@ -283,6 +285,7 @@ export interface IMenuItemRow {
   foodType: TFoodType;
   photoUrl: string | null;
   isCombo: boolean;
+  serving: TServing;
   /** The price of the size shown first. */
   pricePaise: number;
   variantCount: number;
@@ -322,6 +325,7 @@ export interface IMenuItemDetail {
   taxRateId: string;
   stationId: string;
   isCombo: boolean;
+  serving: TServing;
   variants: IMenuItemVariant[];
   /** The add-on groups this dish offers, in order. */
   addonGroupIds: string[];
@@ -361,6 +365,8 @@ export interface IMenuCatalogue {
     /** The item's own switch. For a combo, show the state in `combos`, which counts its dishes too. */
     isAvailable: boolean;
     unavailableUntil: string | null;
+    /** When it can be ordered. Screens hide it outside these with `isServedAt`. */
+    serving: TServing;
     quickKey: number | null;
     variants: IMenuItemVariant[];
     addonGroupIds: string[];

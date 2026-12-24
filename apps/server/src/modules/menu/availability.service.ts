@@ -1,5 +1,6 @@
 import {
   getEndOfBusinessDay,
+  isServedAt,
   type IDishAvailabilityPayload,
   type IItemAvailability,
   type IStaffContext,
@@ -12,6 +13,7 @@ import type { TDb } from '../../lib/db';
 import { saveAndEmitEvent } from '../../lib/events';
 import { logger } from '../../lib/logger';
 import { runInTransaction, type TTx } from '../../lib/transaction';
+import { servingSelect, toServing } from './serving';
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
@@ -340,7 +342,8 @@ async function readNeededItemIds(
  * out of date cannot sell what it should not: 409 `dish.unavailable` for a dish that is removed,
  * hidden in the branch, not on sale or sold out. A combo is also refused when a dish that is always
  * in it or one the guest picked is sold out. A part that is only hidden in the branch can still be
- * sold inside a combo. Whether the picks follow
+ * sold inside a combo. Outside the serving times of the dish or combo itself (not those of the dishes
+ * in a combo) it is 409 `dish.not_served_now`. Whether the picks follow
  * the groups' rules is `checkComboPicks` in packages/shared.
  */
 export async function assertDishAvailable(
@@ -354,7 +357,7 @@ export async function assertDishAvailable(
   const [item, rows] = await Promise.all([
     db.menuItem.findFirst({
       where: { id: itemId, deletedAt: null },
-      select: { isOnSale: true },
+      select: { isOnSale: true, ...servingSelect },
     }),
     db.branchItem.findMany({
       where: { branchId, itemId: { in: itemIds }, deletedAt: null },
@@ -370,6 +373,15 @@ export async function assertDishAvailable(
       'dish.unavailable',
       'This dish is sold out right now.',
       { itemId: off?.itemId ?? itemId },
+    );
+  }
+
+  if (!isServedAt(toServing(item), now)) {
+    throw new AppError(
+      409,
+      'dish.not_served_now',
+      'This dish is not served at this time.',
+      { itemId },
     );
   }
 }

@@ -9,6 +9,7 @@ export * from './i18n';
 export * from './ids';
 export * from './menu';
 export * from './combos';
+export * from './servingTimes';
 export * from './money/billTotals';
 export * from './money/discount';
 export * from './money/money';

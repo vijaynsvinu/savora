@@ -442,29 +442,33 @@ model MenuItem {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  categoryId  String
-  category    Category           @relation(fields: [categoryId], references: [id])
-  taxRateId   String
-  taxRate     TaxRate            @relation(fields: [taxRateId], references: [id])
-  stationId   String
-  station     Station            @relation(fields: [stationId], references: [id])
+  categoryId   String
+  category     Category           @relation(fields: [categoryId], references: [id])
+  taxRateId    String
+  taxRate      TaxRate            @relation(fields: [taxRateId], references: [id])
+  stationId    String
+  station      Station            @relation(fields: [stationId], references: [id])
   // The short code typed at billing, kept in capital letters. Unique among items that are not
   // removed; the menu service checks that in the save, so a removed item's code can be used again.
-  code        String
-  name        String
-  description String?
+  code         String
+  name         String
+  description  String?
   // Where the photo is saved under the media folder, like menu/<id>.jpg. The API turns it into a URL.
-  photoPath   String?
-  foodType    FoodType
-  isCombo     Boolean            @default(false)
+  photoPath    String?
+  foodType     FoodType
+  isCombo      Boolean            @default(false)
   // Off keeps the item but leaves it out of billing. Only the combo editor changes it for now.
-  isOnSale    Boolean            @default(true)
-  variants    ItemVariant[]
-  addonGroups ItemAddonGroup[]
-  branchItems BranchItem[]
+  isOnSale     Boolean            @default(true)
+  // Which days it is served, one bit a day (Monday is 1, Sunday is 64). A CHECK keeps it 1 to 127.
+  servingDays  Int                @default(127)
+  // The times of day it is served. None means all day.
+  servingTimes ItemServingTime[]
+  variants     ItemVariant[]
+  addonGroups  ItemAddonGroup[]
+  branchItems  BranchItem[]
   // Only for a combo: what is always in it, and what the guest picks
-  comboParts  ComboComponent[]
-  comboGroups ComboChoiceGroup[]
+  comboParts   ComboComponent[]
+  comboGroups  ComboChoiceGroup[]
 
   @@index([code])
   @@index([categoryId])
@@ -665,4 +669,22 @@ model ComboChoiceOption {
 
   @@index([groupId])
   @@index([variantId])
+}
+
+// A time of day a dish or combo is served, like Lunch 12:00 to 15:30, in the branch's wall clock.
+// An end before the start runs past midnight. CHECKs keep the two times like 07:30 and different.
+model ItemServingTime {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  itemId    String
+  item      MenuItem @relation(fields: [itemId], references: [id])
+  name      String
+  startTime String
+  endTime   String
+  sortOrder Int      @default(0)
+
+  @@unique([itemId, sortOrder])
 }

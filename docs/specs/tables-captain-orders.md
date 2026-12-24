@@ -41,8 +41,8 @@ flowchart TD
   s1{"Server checks"}
   o1 -->|Yes| s1
   o3 --> s1
-  s2["App: A dish is sold out now, change or drop it, send again"]
-  s1 -->|Sold out| s2
+  s2["App: A dish is sold out or not served now, change or drop it, send again"]
+  s1 -->|Dish refused| s2
   s2 --> n4
   s3["App: The table was paid meanwhile, start a new bill"]
   s1 -->|Bill closed| s3
@@ -98,7 +98,7 @@ sequenceDiagram
   alt sendId already saved (a resend after a drop)
     SVC-->>Q: 200 the saved result, nothing new written
   else A dish became sold out
-    SVC-->>Q: 409 dish.unavailable with the dish, phone asks the captain
+    SVC-->>Q: 409 dish.unavailable or dish.not_served_now with the dish, phone asks the captain
   end
   SVC->>DB: Transaction: OrderLines, Kot and KotLines per station, sentQuantity, table status eating, AuditLog, Events
   SVC-->>Q: 201 IOrder and the KOTs
@@ -216,9 +216,9 @@ turns free).
   seated that table meanwhile, the seat gets 409 `table.occupied` with the
   existing order, and the phone asks the captain whether to add the dishes to
   it.
-- **Sold out while offline:** when the resend meets a sold-out dish, the whole
-  send is refused (nothing half-saved) and the phone asks the captain to
-  change or drop the dish, then sends again.
+- **Sold out while offline:** when the resend meets a sold-out dish, or one
+  outside its serving times, the whole send is refused (nothing half-saved) and
+  the phone asks the captain to change or drop the dish, then sends again.
 - **Prices:** the server's prices at the moment it saves are used, not the
   phone's copy.
 - **Hidden by service style:** counter and token turns captains off; the
@@ -246,6 +246,10 @@ turns free).
 - **Where `sendId` is kept:** settled in the API review PR: the
   `ClientRequest` table (the id, the kind and the saved answer), written by
   `runOnce` in `lib/clientRequests.ts`.
+- **An order taken in time but sent late:** serving times are checked when the
+  send reaches the server, so an offline send made at 15:25 and arriving at
+  15:35 is refused after a 15:30 end. Should it be judged by when the captain
+  took it?
 - **Do captains see prices?** The prototype shows them; confirm they should.
 - **Which captain is "the table's captain"** for ready alerts: the one who
   seated it, or anyone who sent dishes?

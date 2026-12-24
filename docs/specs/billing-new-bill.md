@@ -57,10 +57,10 @@ flowchart TD
   n9 --> o1
   o2["Pick them in the dialog"]
   o1 -->|Yes| o2
-  q1{"Dish sold out or bill closed elsewhere?"}
+  q1{"Dish sold out, not served now, or bill closed elsewhere?"}
   o2 --> q1
   o1 -->|No| q1
-  q2["App: Refuses and says why (sold out, or paid on Counter 2)"]
+  q2["App: Refuses and says why (sold out, not served now, or paid on Counter 2)"]
   q1 -->|Yes| q2
   q3["App: Line added with an amber not sent dot, totals update everywhere"]
   q1 -->|No| q3
@@ -141,6 +141,8 @@ sequenceDiagram
     SVC-->>UI: 409 order.closed, screen shows who closed it
   else Dish is sold out or hidden
     SVC-->>UI: 409 dish.unavailable
+  else Dish is outside its serving times
+    SVC-->>UI: 409 dish.not_served_now
   end
   SVC->>SVC: Snapshot name, unit price for this order type, tax rate
   SVC->>SVC: calculateBillTotals from packages/shared
@@ -308,6 +310,8 @@ Every payload is the whole `IOrder`, so screens replace the bill in place.
 - [ ] The line snapshot keeps the old price after the menu price changes.
 - [ ] Parcel price overrides apply to parcel orders only.
 - [ ] A sold-out dish gives 409 `dish.unavailable`.
+- [ ] A dish or combo outside its serving times gives 409
+      `dish.not_served_now`.
 - [ ] Add-on and combo picks outside the group's min and max are refused.
 - [ ] Totals match `calculateBillTotals` for inclusive and exclusive prices.
 - [ ] Sending the same order id or line id twice saves it once, including a

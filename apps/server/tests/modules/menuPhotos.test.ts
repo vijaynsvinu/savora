@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  ALWAYS_SERVED,
   newId,
   type IMenuItemDetail,
   type IMenuPhotoResult,
@@ -108,6 +109,7 @@ async function addItem(): Promise<IMenuItemDetail> {
         foodType: 'veg',
         taxRateId,
         stationId,
+        serving: ALWAYS_SERVED,
         variants: [
           { id: newId(), name: 'Regular', pricePaise: 5000, isDefault: true },
         ],

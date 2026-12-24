@@ -198,18 +198,19 @@ SQLite with Prisma on each branch PC, written so it can move to Postgres later. 
 
 Every item has at least one variant (“Regular” when it has no sizes), so prices, recipes and bill lines always point to a variant.
 
-| Table                             | Key fields                                                                                                            |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Category                          | parentId, name, sortOrder, colour                                                                                     |
-| MenuItem                          | categoryId, code, name, description, photoPath, foodType (veg, non_veg, egg), taxRateId, stationId, isCombo, isOnSale |
-| ItemVariant                       | itemId, name, pricePaise, isDefault, sortOrder                                                                        |
-| AddonGroup, Addon, ItemAddonGroup | group min and max picks; add-on pricePaise; link to items                                                             |
-| PriceOverride                     | variantId, optional branchId and orderType, pricePaise                                                                |
-| BranchItem                        | branchId, itemId, isAvailable, unavailableUntil (a time, end of day, or none), isHidden                               |
-| ComboComponent                    | comboItemId, variantId, quantity, sortOrder (fixed parts)                                                             |
-| Translation                       | entity, entityId, field, language, value                                                                              |
-| ComboChoiceGroup                  | comboItemId, name (like Choose a drink), minPick, maxPick, sortOrder                                                  |
-| ComboChoiceOption                 | groupId, variantId, extraPricePaise, sortOrder                                                                        |
+| Table                             | Key fields                                                                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Category                          | parentId, name, sortOrder, colour                                                                                                  |
+| MenuItem                          | categoryId, code, name, description, photoPath, foodType (veg, non_veg, egg), taxRateId, stationId, isCombo, isOnSale, servingDays |
+| ItemVariant                       | itemId, name, pricePaise, isDefault, sortOrder                                                                                     |
+| AddonGroup, Addon, ItemAddonGroup | group min and max picks; add-on pricePaise; link to items                                                                          |
+| PriceOverride                     | variantId, optional branchId and orderType, pricePaise                                                                             |
+| BranchItem                        | branchId, itemId, isAvailable, unavailableUntil (a time, end of day, or none), isHidden                                            |
+| ItemServingTime                   | itemId, name, startTime, endTime, sortOrder (when a dish or combo is served)                                                       |
+| ComboComponent                    | comboItemId, variantId, quantity, sortOrder (fixed parts)                                                                          |
+| Translation                       | entity, entityId, field, language, value                                                                                           |
+| ComboChoiceGroup                  | comboItemId, name (like Choose a drink), minPick, maxPick, sortOrder                                                               |
+| ComboChoiceOption                 | groupId, variantId, extraPricePaise, sortOrder                                                                                     |
 
 ### Billing
 
@@ -309,6 +310,7 @@ erDiagram
     ADDON_GROUP ||--|{ ADDON : contains
     MENU_ITEM ||--o{ ITEM_ADDON_GROUP : "offers"
     ADDON_GROUP ||--o{ ITEM_ADDON_GROUP : "offered on"
+    MENU_ITEM ||--o{ ITEM_SERVING_TIME : "served at"
     MENU_ITEM ||--o{ COMBO_COMPONENT : "combo of"
     ITEM_VARIANT ||--o{ COMBO_COMPONENT : "used in"
     MENU_ITEM ||--o{ COMBO_CHOICE_GROUP : "lets guest pick"
@@ -363,6 +365,7 @@ erDiagram
         string foodType "veg, non_veg, egg"
         bool isCombo
         bool isOnSale
+        int servingDays "one bit a day"
     }
     ITEM_VARIANT {
         uuid itemId FK
@@ -409,6 +412,13 @@ erDiagram
         uuid groupId FK
         uuid variantId FK
         int extraPricePaise
+        int sortOrder
+    }
+    ITEM_SERVING_TIME {
+        uuid itemId FK
+        string name
+        string startTime "HH:MM"
+        string endTime "HH:MM"
         int sortOrder
     }
     COMBO_COMPONENT {

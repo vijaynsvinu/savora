@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { newId } from '../src/ids';
+import { ALWAYS_SERVED } from '../src/servingTimes';
 import {
   MAX_VARIANTS_PER_ITEM,
   MENU_LANGUAGES,
@@ -30,6 +31,7 @@ const item = (overrides: Record<string, unknown> = {}) => ({
   foodType: 'veg',
   taxRateId: newId(),
   stationId: newId(),
+  serving: ALWAYS_SERVED,
   variants: [variant('Regular', true)],
   translations: [],
   ...overrides,

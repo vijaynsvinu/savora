@@ -8,6 +8,7 @@ import {
   saveComboBodySchema,
 } from '../src/combos';
 import { newId } from '../src/ids';
+import { ALWAYS_SERVED } from '../src/servingTimes';
 
 const on = { isAvailable: true, unavailableUntil: null };
 const offForNow = { isAvailable: false, unavailableUntil: null };
@@ -176,6 +177,7 @@ describe('saveComboBodySchema', () => {
     pricePaise: 12000,
     taxRateId: newId(),
     isOnSale: true,
+    serving: ALWAYS_SERVED,
     fixedParts: [{ variantId: newId(), quantity: 1 }],
     choiceGroups: [group()],
     translations: [],

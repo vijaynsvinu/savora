@@ -47,6 +47,7 @@ export const en = {
   'errors.menu.combo_in_combo': 'A combo cannot be put inside a combo.',
   'errors.dish.unavailable':
     'This dish is sold out right now. Pick another, or ask the kitchen.',
+  'errors.dish.not_served_now': 'This dish is not served at this time.',
   'errors.tax_rate.in_use':
     'Dishes or combos still use this GST rate. Change their rate first.',
   'errors.setup.not_ready':

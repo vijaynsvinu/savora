@@ -17,6 +17,12 @@ import { runInTransaction, type TTx } from '../../lib/transaction';
 import { announceMenuChanged, getSubtreeIds } from './categories.service';
 import { assertNotInCombo, refreshCombosWith } from './comboLinks';
 import {
+  servingSelect,
+  syncServingTimes,
+  toServing,
+  toServingDays,
+} from './serving';
+import {
   readTranslations,
   removeTranslations,
   replaceTranslations,
@@ -36,6 +42,7 @@ const itemSelect = {
   taxRateId: true,
   stationId: true,
   isCombo: true,
+  ...servingSelect,
   variants: {
     where: { deletedAt: null },
     select: { id: true, name: true, pricePaise: true, isDefault: true },
@@ -74,7 +81,7 @@ export async function readMenuItem(
   const translations = await readTranslations(db, TRANSLATION_ENTITY.item, [
     id,
   ]);
-  const { photoPath, ...rest } = row;
+  const { photoPath, servingDays, servingTimes, ...rest } = row;
   const [links, overrides, hidden] = await Promise.all([
     db.itemAddonGroup.findMany({
       where: { itemId: id, deletedAt: null, group: { deletedAt: null } },
@@ -104,6 +111,7 @@ export async function readMenuItem(
 
   return {
     ...rest,
+    serving: toServing({ servingDays, servingTimes }),
     photoUrl: toPhotoUrl(photoPath),
     addonGroupIds: links.map((link) => link.groupId),
     overrides: overrides.map((o) => ({
@@ -177,6 +185,7 @@ export async function listMenuItems(
       foodType: row.foodType as TFoodType,
       photoUrl: toPhotoUrl(row.photoPath),
       isCombo: row.isCombo,
+      serving: toServing(row),
       pricePaise: first?.pricePaise ?? 0,
       variantCount: row.variants.length,
     };
@@ -325,6 +334,7 @@ async function saveItem(
     name: body.name,
     description: body.description,
     foodType: body.foodType,
+    servingDays: toServingDays(body.serving.days),
   };
 
   if (mode === 'create') {
@@ -334,6 +344,7 @@ async function saveItem(
   }
 
   await syncVariants(tx, body.id, body.variants);
+  await syncServingTimes(tx, body.id, body.serving.times);
   await replaceTranslations(
     tx,
     TRANSLATION_ENTITY.item,
@@ -407,6 +418,7 @@ export async function removeItem(
     where: { itemId: id, deletedAt: null },
     data: { deletedAt: now },
   });
+  await syncServingTimes(tx, id, []);
   await removeTranslations(tx, TRANSLATION_ENTITY.item, id);
   await writeAuditLog(tx, {
     branchId: actor.branchId,
