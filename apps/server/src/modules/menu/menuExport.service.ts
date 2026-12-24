@@ -105,31 +105,54 @@ async function readDishes(tx: TTx, paths: Map<string, string>) {
 
 type TDish = Awaited<ReturnType<typeof readDishes>>[number];
 
+/** A column for each field in each of the other languages, like "Name (Kannada)". */
+function languageColumns(fields: [string, number][]): ISheetColumn[] {
+  return LANGUAGES.flatMap((language) =>
+    fields.map(([heading, width]) => ({
+      heading: `${heading} (${SHEET_LANGUAGES[language]})`,
+      width,
+      kind: 'text' as const,
+    })),
+  );
+}
+
+/** The cells under `languageColumns`, for the same fields in the same order. */
+function languageCells(
+  translations: ITranslationRow[] = [],
+  fields: ITranslationRow['field'][],
+): (string | null)[] {
+  return LANGUAGES.flatMap((language) =>
+    fields.map(
+      (field) =>
+        translations.find((t) => t.language === language && t.field === field)
+          ?.value ?? null,
+    ),
+  );
+}
+
 function dishesSheet(
   dishes: TDish[],
   translations: Map<string, ITranslationRow[]> | null,
 ): ISheet {
   const columns: ISheetColumn[] = [
     { heading: DISH_HEADINGS.code, width: 10, kind: 'text' },
-    { heading: DISH_HEADINGS.name, width: 32 },
-    { heading: DISH_HEADINGS.category, width: 24 },
+    { heading: DISH_HEADINGS.name, width: 32, kind: 'text' },
+    { heading: DISH_HEADINGS.category, width: 24, kind: 'text' },
     { heading: DISH_HEADINGS.foodType, width: 12 },
     { heading: DISH_HEADINGS.gstPercent, width: 8 },
-    { heading: DISH_HEADINGS.station, width: 16 },
-    { heading: DISH_HEADINGS.size, width: 12 },
+    { heading: DISH_HEADINGS.station, width: 16, kind: 'text' },
+    { heading: DISH_HEADINGS.size, width: 12, kind: 'text' },
     { heading: DISH_HEADINGS.price, width: 10, kind: 'money' },
-    { heading: DISH_HEADINGS.description, width: 40 },
+    { heading: DISH_HEADINGS.description, width: 40, kind: 'text' },
   ];
 
   if (translations) {
-    for (const language of LANGUAGES) {
-      const name = SHEET_LANGUAGES[language];
-
-      columns.push(
-        { heading: `${DISH_HEADINGS.name} (${name})`, width: 24 },
-        { heading: `${DISH_HEADINGS.description} (${name})`, width: 30 },
-      );
-    }
+    columns.push(
+      ...languageColumns([
+        [DISH_HEADINGS.name, 24],
+        [DISH_HEADINGS.description, 30],
+      ]),
+    );
   }
 
   const rows = dishes.map((dish) => {
@@ -146,14 +169,9 @@ function dishesSheet(
     ];
 
     if (translations) {
-      const mine = translations.get(dish.id) ?? [];
-      const find = (language: TLanguage, field: string) =>
-        mine.find((t) => t.language === language && t.field === field)?.value ??
-        null;
-
-      for (const language of LANGUAGES) {
-        cells.push(find(language, 'name'), find(language, 'description'));
-      }
+      cells.push(
+        ...languageCells(translations.get(dish.id), ['name', 'description']),
+      );
     }
 
     return cells;
@@ -167,7 +185,7 @@ function sizesSheet(dishes: TDish[]): ISheet {
     name: MENU_SHEET_NAMES.sizes,
     columns: [
       { heading: SIZE_HEADINGS.code, width: 10, kind: 'text' },
-      { heading: SIZE_HEADINGS.size, width: 16 },
+      { heading: SIZE_HEADINGS.size, width: 16, kind: 'text' },
       { heading: SIZE_HEADINGS.price, width: 10, kind: 'money' },
     ],
     rows: dishes.flatMap((dish) =>
@@ -227,18 +245,22 @@ async function readPrices(
   return bySize;
 }
 
-function pricesSheet(dishes: TDish[], prices: Map<string, IPrice[]>): ISheet {
+function pricesSheet(
+  dishes: TDish[],
+  prices: Map<string, IPrice[]>,
+  withOtherSizes: boolean,
+): ISheet {
   return {
     name: MENU_SHEET_NAMES.prices,
     columns: [
       { heading: PRICE_HEADINGS.code, width: 10, kind: 'text' },
-      { heading: PRICE_HEADINGS.size, width: 16 },
-      { heading: PRICE_HEADINGS.branch, width: 24 },
-      { heading: PRICE_HEADINGS.orderType, width: 16 },
+      { heading: PRICE_HEADINGS.size, width: 16, kind: 'text' },
+      { heading: PRICE_HEADINGS.branch, width: 24, kind: 'text' },
+      { heading: PRICE_HEADINGS.orderType, width: 16, kind: 'text' },
       { heading: PRICE_HEADINGS.price, width: 10, kind: 'money' },
     ],
     rows: dishes.flatMap((dish) =>
-      [dish.first, ...dish.others].flatMap((size) =>
+      [dish.first, ...(withOtherSizes ? dish.others : [])].flatMap((size) =>
         (prices.get(size.id) ?? []).map((p) => [
           dish.code,
           size.name,
@@ -287,8 +309,16 @@ async function combosSheet(
   tx: TTx,
   paths: Map<string, string>,
   prices: Map<string, IPrice[]> | null,
+  withTranslations: boolean,
 ): Promise<ISheet> {
   const combos = await readCombos(tx);
+  const translations = withTranslations
+    ? await readTranslations(
+        tx,
+        TRANSLATION_ENTITY.item,
+        combos.map((combo) => combo.id),
+      )
+    : null;
   const rates = new Map(
     (await tx.taxRate.findMany({ select: { id: true, rateBp: true } })).map(
       (rate) => [rate.id, rate.rateBp],
@@ -297,11 +327,28 @@ async function combosSheet(
   const sizeName = (dish: { itemName: string; variantName: string | null }) =>
     dish.variantName ? `${dish.itemName} (${dish.variantName})` : dish.itemName;
 
+  // Like "Side (pick 0 to 2): Idli / Vada +30.00"
+  const choice = (group: (typeof combos)[number]['choiceGroups'][number]) => {
+    const picks =
+      group.minPick === group.maxPick
+        ? `${group.minPick}`
+        : `${group.minPick} to ${group.maxPick}`;
+    const options = group.options.map((option) => {
+      const extra = option.extraPricePaise
+        ? ` +${toRupees(option.extraPricePaise).toFixed(2)}`
+        : '';
+
+      return sizeName(option) + extra;
+    });
+
+    return `${group.name} (pick ${picks}): ${options.join(' / ')}`;
+  };
+
   return {
     name: MENU_SHEET_NAMES.combos,
     columns: [
       { heading: COMBO_HEADINGS.code, width: 10, kind: 'text' },
-      { heading: COMBO_HEADINGS.name, width: 32 },
+      { heading: COMBO_HEADINGS.name, width: 32, kind: 'text' },
       { heading: COMBO_HEADINGS.category, width: 24 },
       { heading: COMBO_HEADINGS.gstPercent, width: 8 },
       { heading: COMBO_HEADINGS.price, width: 10, kind: 'money' },
@@ -309,6 +356,8 @@ async function combosSheet(
       { heading: COMBO_HEADINGS.parts, width: 40 },
       { heading: COMBO_HEADINGS.choices, width: 50 },
       ...(prices ? [{ heading: COMBO_HEADINGS.branchPrices, width: 40 }] : []),
+      // A combo has no description of its own, so only its name is translated
+      ...(translations ? languageColumns([[COMBO_HEADINGS.name, 24]]) : []),
     ],
     rows: combos.map((combo) => [
       combo.code,
@@ -320,18 +369,16 @@ async function combosSheet(
       combo.fixedParts
         .map((part) => `${part.quantity} x ${sizeName(part)}`)
         .join(', '),
-      combo.choiceGroups
-        .map(
-          (group) =>
-            `${group.name}: ${group.options.map(sizeName).join(' / ')}`,
-        )
-        .join('; '),
+      combo.choiceGroups.map(choice).join('; '),
       ...(prices
         ? [
             (prices.get(combo.variantId) ?? [])
               .map((p) => `${p.branch}, ${p.orderType}: ${p.price.toFixed(2)}`)
               .join('; ') || null,
           ]
+        : []),
+      ...(translations
+        ? languageCells(translations.get(combo.id), ['name'])
         : []),
     ]),
   };
@@ -418,10 +465,12 @@ export async function exportMenu(
     const result = [dishesSheet(dishes, translations)];
 
     if (options.variants) result.push(sizesSheet(dishes));
-    if (prices) result.push(pricesSheet(dishes, prices));
+    if (prices) {
+      result.push(pricesSheet(dishes, prices, options.variants));
+    }
     if (options.variants) result.push(await addonsSheet(tx, dishes));
 
-    result.push(await combosSheet(tx, paths, prices));
+    result.push(await combosSheet(tx, paths, prices, options.translations));
 
     return result;
   });
@@ -444,7 +493,7 @@ export async function buildImportTemplate(
     return [
       dishesSheet(dishes, null),
       sizesSheet(dishes),
-      pricesSheet(dishes, prices),
+      pricesSheet(dishes, prices, true),
       await helpSheet(tx, actor, paths, branches),
     ];
   });

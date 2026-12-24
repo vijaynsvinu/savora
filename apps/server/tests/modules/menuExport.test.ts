@@ -262,10 +262,15 @@ beforeAll(async () => {
               variantId: odd.variants[0]!.id,
               extraPricePaise: 0,
             },
+            {
+              id: newId(),
+              variantId: half.id,
+              extraPricePaise: 3000,
+            },
           ],
         },
       ],
-      translations: [],
+      translations: [{ language: 'kn', value: 'ದೋಸೆ ಊಟ' }],
     }),
   );
 });
@@ -382,7 +387,7 @@ describe('GET /menu/export', () => {
         100,
         'Yes',
         '1 x Masala dosa (Regular)',
-        'Side: =1+1\u0001 Idli'.replace('\u0001', ''),
+        'Side (pick 1): =1+1 Idli / Masala dosa (Half) +30.00',
         null,
       ],
     ]);
@@ -397,6 +402,10 @@ describe('GET /menu/export', () => {
     expect(cell('Name (Kannada)')).toBe('ಮಸಾಲೆ ದೋಸೆ');
     expect(cell('Description (Hindi)')).toBe('आलू के साथ');
     expect(cell('Name (Hindi)')).toBeNull();
+
+    const [comboHeadings, combo] = sheets.get('Combos')!;
+
+    expect(combo![comboHeadings!.indexOf('Name (Kannada)')]).toBe('ದೋಸೆ ಊಟ');
   });
 
   it('leaves out what is not ticked', async () => {
@@ -408,6 +417,33 @@ describe('GET /menu/export', () => {
     expect(sheets.get('Combos')![0]).not.toContain(
       'Branch and order type prices',
     );
+  });
+
+  it('lists no price for a size that no sheet shows', async () => {
+    const { sheets } = await download('/menu/export?variants=false');
+
+    expect(sheets.get('Prices')!.slice(1)).toEqual([
+      ['MDS', 'Regular', 'All branches', 'Parcel', 75],
+    ]);
+  });
+
+  it('keeps what is typed into a name or size column as text', async () => {
+    const response = await call('GET', '/menu/import/template');
+    const book = new ExcelJS.Workbook();
+
+    await book.xlsx.load(await response.arrayBuffer());
+
+    for (const [sheet, heading] of [
+      ['Dishes', 'Name'],
+      ['Dishes', 'Size'],
+      ['Sizes', 'Size'],
+      ['Prices', 'Size'],
+    ] as const) {
+      const page = book.getWorksheet(sheet)!;
+      const headings = page.getRow(1).values as string[];
+
+      expect(page.getColumn(headings.indexOf(heading)).numFmt).toBe('@');
+    }
   });
 
   it('refuses a tick that is neither true nor false', async () => {

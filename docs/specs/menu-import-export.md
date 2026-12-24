@@ -33,7 +33,8 @@ flowchart TD
   d3 -->|Yes| e1["App: Check again"]
   e1 --> a3
   d3 -->|No| a5(["App: Imported, every catalogue reloads"])
-  x1["Export"] --> x2(["App: Excel with items, variants, add-ons and prices"])
+  x1["Export"] --> x3["Tick: sizes and add-ons, branch prices, other languages"]
+  x3 --> x2(["App: Downloads menu.xlsx with those parts and the combos"])
 ```
 
 1. Menu, **Import from Excel**.
@@ -123,19 +124,36 @@ order type prices" ticked.
   Token, Parcel, Delivery or `All order types`.
 - Dishes are in the menu's category order, then by name.
 - The other languages add a Name and a Description column each
-  (`Name (Kannada)`), only when ticked. The template has none.
+  (`Name (Kannada)`) to the dishes and a Name column to the combos, only when
+  ticked. Category and add-on names are not translated in the file. The
+  template has no language columns.
+- A choice reads like `Side (pick 0 to 2): Idli / Vada +30.00`.
+- Without "Variants and add-ons", the Prices sheet holds the prices of the size
+  shown first only.
+- The columns people type words into are text, so a size like `1/2` does not
+  become a date.
 - Removed dishes, serving times, photos, hidden and sold-out marks are not in
   the file.
 
+## Reading a sheet back (2.6b)
+
+Two categories can have the same path (a name may hold `>`), two GST rates the
+same percent, and a dish shared by the branches can name another branch's
+station. So a cell that still says what the export would write for that dish
+**leaves the field alone**. Only a changed cell is looked up: by path for a
+category, by percent for a GST rate, and among the stations of the person's own
+branch. A changed cell that fits two things, or none, is a problem row (an
+unknown category is the open question below).
+
 ## API
 
-| Method | Path                           | Permission    | Body                                                       | Answer          |
-| ------ | ------------------------------ | ------------- | ---------------------------------------------------------- | --------------- |
-| GET    | `/menu/export`                 | `menu.view`   | query: `variants`, `prices` (on), `translations` (off)     | Excel file      |
-| GET    | `/menu/import/template`        | `menu.manage` | none                                                       | Excel file      |
-| POST   | `/menu/import/check`           | `menu.manage` | Excel file (multipart, up to 5 MB)                         | `IImportCheck`  |
-| POST   | `/menu/import/:importId/apply` | `menu.manage` | `{ skipProblems: boolean }`                                | `IImportResult` |
-| POST   | `/menu/sample`                 | `menu.manage` | `{ template: 'south_indian' \| 'north_indian' \| 'cafe' }` | `IImportResult` |
+| Method | Path                           | Permission    | Body                                                   | Answer          |
+| ------ | ------------------------------ | ------------- | ------------------------------------------------------ | --------------- |
+| GET    | `/menu/export`                 | `menu.view`   | query: `variants`, `prices` (on), `translations` (off) | Excel file      |
+| GET    | `/menu/import/template`        | `menu.manage` | none                                                   | Excel file      |
+| POST   | `/menu/import/check`           | `menu.manage` | Excel file (multipart, up to 5 MB)                     | `IImportCheck`  |
+| POST   | `/menu/import/:importId/apply` | `menu.manage` | `{ skipProblems: boolean }`                            | `IImportResult` |
+| POST   | `/menu/sample`                 | `menu.manage` | `{ template: 'south_indian' }` (others later)          | `IImportResult` |
 
 ```ts
 interface IImportCheck {
