@@ -186,11 +186,11 @@ phone, payroll or settings never reach these devices.
 - [x] Events saved in the transaction and sent after commit (tests in PR #11).
 - [x] Catch-up and presence (tests in PR #11).
 - [ ] Many joins and leaves in one branch inside a second give one `presence`
-      send to the branch (fake timers), and far fewer lists than joins with
-      real sockets, the last one complete. A device that connects gets the
-      last branch list at once, then the complete one. A steady trickle still sends at least every 5
-      seconds, and nothing is sent after `stop()`, even when every socket then
-      disconnects (1.3b).
+      send to the branch (fake timers), and far fewer lists than joins with real
+      sockets, the last one complete. A device that connects gets the last
+      branch list at once (after the first one), then the complete one. A steady
+      trickle still sends at least every 5 seconds, and nothing is sent after
+      `stop()`, even when every socket then disconnects (1.3b).
 - [ ] Each device shows once in the list, even with an old connection still
       in the room, and a device of another branch never shows (1.3b).
 - [ ] The shared client hook applies events in seq order and reloads on
