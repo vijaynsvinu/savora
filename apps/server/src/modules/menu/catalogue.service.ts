@@ -1,4 +1,5 @@
 import {
+  resolveComboAvailability,
   resolveVariantPricePaise,
   type IMenuCatalogue,
   type TFoodType,
@@ -9,6 +10,7 @@ import {
 
 import type { TDb } from '../../lib/db';
 import { readAddonGroups } from './addonGroups.service';
+import { readCombos } from './combos.service';
 import {
   readTranslations,
   TRANSLATION_ENTITY,
@@ -18,8 +20,8 @@ import {
 /**
  * The whole menu in one answer, for billing and captain phones. A name is in the asked language,
  * and English where that language is missing. Prices follow the price rules for this branch and order
- * type, and a dish hidden in this branch is left out. Sold-out marks (menu-availability) and combos
- * are added as those features are built.
+ * type, and a dish hidden in this branch is left out, as is a combo that is not on sale. Sold-out
+ * marks are this branch's.
  */
 export async function getCatalogue(
   db: TDb,
@@ -117,7 +119,21 @@ export async function getCatalogue(
       )
       .map((row) => [row.itemId, row.unavailableUntil]),
   );
-  const items = allItems.filter((row) => !hiddenIds.has(row.id));
+  const onSale = await readCombos(db, true);
+  const comboIds = new Set(onSale.map((combo) => combo.id));
+  // A combo is listed only with what is in it, so the two always agree
+  const items = allItems.filter(
+    (row) => !hiddenIds.has(row.id) && (!row.isCombo || comboIds.has(row.id)),
+  );
+  const listedIds = new Set(items.map((row) => row.id));
+  const combos = onSale.filter((combo) => listedIds.has(combo.id));
+  // A dish inside a combo may be hidden here, so it is not in the list but still needs its name
+  const comboDishIds = combos.flatMap((combo) =>
+    [
+      ...combo.fixedParts,
+      ...combo.choiceGroups.flatMap((group) => group.options),
+    ].map((dish) => dish.itemId),
+  );
   const priceRules: TPriceOverride[] = overrides.map((row) => ({
     ...row,
     orderType: row.orderType as TOrderType | null,
@@ -145,11 +161,9 @@ export async function getCatalogue(
       )
     : new Map<string, ITranslationRow[]>();
   const itemNames = wantsOther
-    ? await readTranslations(
-        db,
-        TRANSLATION_ENTITY.item,
-        items.map((row) => row.id),
-      )
+    ? await readTranslations(db, TRANSLATION_ENTITY.item, [
+        ...new Set([...listedIds, ...comboDishIds]),
+      ])
     : new Map<string, ITranslationRow[]>();
 
   const nameIn = (
@@ -161,6 +175,18 @@ export async function getCatalogue(
       .get(id)
       ?.find((row) => row.language === language && row.field === 'name')
       ?.value ?? english;
+
+  const stateOf = (itemId: string) => ({
+    isAvailable: !soldOut.has(itemId),
+    unavailableUntil: soldOut.get(itemId)?.toISOString() ?? null,
+  });
+  const comboDish = <TDish extends { itemId: string; itemName: string }>(
+    dish: TDish,
+  ) => ({
+    ...dish,
+    itemName: nameIn(itemNames, dish.itemId, dish.itemName),
+    ...stateOf(dish.itemId),
+  });
 
   return {
     orderType,
@@ -180,8 +206,7 @@ export async function getCatalogue(
       foodType: row.foodType as TFoodType,
       photoUrl: row.photoPath ? `/media/${row.photoPath}` : null,
       isCombo: row.isCombo,
-      isAvailable: !soldOut.has(row.id),
-      unavailableUntil: soldOut.get(row.id)?.toISOString() ?? null,
+      ...stateOf(row.id),
       quickKey: null,
       variants: row.variants.map((variant) => ({
         ...variant,
@@ -193,7 +218,28 @@ export async function getCatalogue(
       addonGroupIds: groupIdsByItem.get(row.id) ?? [],
     })),
     addonGroups,
-    combos: [],
+    combos: combos.map((combo) => {
+      // The price of each dish on its own is not sent: billing needs only the extra charges
+      const fixedParts = combo.fixedParts.map(({ pricePaise: _, ...part }) =>
+        comboDish(part),
+      );
+      const choiceGroups = combo.choiceGroups.map((group) => ({
+        ...group,
+        options: group.options.map(({ pricePaise: _, ...option }) =>
+          comboDish(option),
+        ),
+      }));
+
+      return {
+        itemId: combo.id,
+        ...resolveComboAvailability(stateOf(combo.id), {
+          fixedParts,
+          choiceGroups,
+        }),
+        fixedParts,
+        choiceGroups,
+      };
+    }),
     version: lastEvent._max.seq ?? 0,
   };
 }

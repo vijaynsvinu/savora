@@ -1,10 +1,12 @@
 import {
   catalogueQuerySchema,
+  copyComboBodySchema,
   MAX_MENU_PHOTO_BYTES,
   menuItemListQuerySchema,
   reorderCategoriesBodySchema,
   saveAddonGroupBodySchema,
   saveCategoryBodySchema,
+  saveComboBodySchema,
   saveItemPricingBodySchema,
   saveMenuItemBodySchema,
   setAvailabilityBodySchema,
@@ -28,6 +30,14 @@ import {
   turnAllOn,
 } from './availability.service';
 import { getCatalogue } from './catalogue.service';
+import {
+  copyCombo,
+  createCombo,
+  deleteCombo,
+  getCombo,
+  listCombos,
+  updateCombo,
+} from './combos.service';
 import {
   createCategory,
   deleteCategory,
@@ -121,6 +131,41 @@ export function createMenuRouter(
     const id = idSchema.parse(req.params.itemId);
 
     await deleteMenuItem(db, getSignedInStaff(req), id);
+    res.status(204).end();
+  });
+
+  router.get('/combos', ...canView, async (_req, res) => {
+    res.json(await listCombos(db));
+  });
+
+  router.get('/combos/:comboId', ...canView, async (req, res) => {
+    res.json(await getCombo(db, idSchema.parse(req.params.comboId)));
+  });
+
+  router.post('/combos', ...canManage, async (req, res) => {
+    const body = saveComboBodySchema.parse(req.body);
+
+    res.status(201).json(await createCombo(db, getSignedInStaff(req), body));
+  });
+
+  router.put('/combos/:comboId', ...canManage, async (req, res) => {
+    const id = idSchema.parse(req.params.comboId);
+    const body = saveComboBodySchema.parse(req.body);
+
+    res.json(await updateCombo(db, getSignedInStaff(req), { ...body, id }));
+  });
+
+  router.post('/combos/:comboId/copy', ...canManage, async (req, res) => {
+    const id = idSchema.parse(req.params.comboId);
+    const { newId } = copyComboBodySchema.parse(req.body);
+
+    res.status(201).json(await copyCombo(db, getSignedInStaff(req), id, newId));
+  });
+
+  router.delete('/combos/:comboId', ...canManage, async (req, res) => {
+    const id = idSchema.parse(req.params.comboId);
+
+    await deleteCombo(db, getSignedInStaff(req), id);
     res.status(204).end();
   });
 

@@ -311,27 +311,65 @@ async function turnBackOn(
   });
 }
 
+/** The dishes that must be on for this line: the dish, and for a combo its parts and the picks. */
+async function readNeededItemIds(
+  db: TDb | TTx,
+  itemId: string,
+  pickedOptionIds: readonly string[],
+): Promise<string[]> {
+  const [parts, options] = await Promise.all([
+    db.comboComponent.findMany({
+      where: { comboItemId: itemId, deletedAt: null },
+      select: { variant: { select: { itemId: true } } },
+    }),
+    db.comboChoiceOption.findMany({
+      where: {
+        id: { in: [...pickedOptionIds] },
+        deletedAt: null,
+        group: { comboItemId: itemId },
+      },
+      select: { variant: { select: { itemId: true } } },
+    }),
+  ]);
+
+  return [itemId, ...[...parts, ...options].map((row) => row.variant.itemId)];
+}
+
 /**
- * Billing and captain orders call this before they add a dish to a bill: a dish that is off in the
- * branch gives 409 `dish.unavailable`, even when the phone's screen was out of date.
+ * Billing and captain orders call this before they add a dish to a bill, so a phone whose screen is
+ * out of date cannot sell what it should not: 409 `dish.unavailable` for a dish that is removed,
+ * hidden in the branch, not on sale or sold out. A combo is also refused when a dish that is always
+ * in it or one the guest picked is sold out. A part that is only hidden in the branch can still be
+ * sold inside a combo. Whether the picks follow
+ * the groups' rules is `checkComboPicks` in packages/shared.
  */
 export async function assertDishAvailable(
   db: TDb | TTx,
   branchId: string,
   itemId: string,
   now: Date = new Date(),
+  pickedOptionIds: readonly string[] = [],
 ): Promise<void> {
-  const row = await db.branchItem.findUnique({
-    where: { branchId_itemId: { branchId, itemId } },
-    select: { ...availabilitySelect, deletedAt: true },
-  });
+  const itemIds = await readNeededItemIds(db, itemId, pickedOptionIds);
+  const [item, rows] = await Promise.all([
+    db.menuItem.findFirst({
+      where: { id: itemId, deletedAt: null },
+      select: { isOnSale: true },
+    }),
+    db.branchItem.findMany({
+      where: { branchId, itemId: { in: itemIds }, deletedAt: null },
+      select: { ...availabilitySelect, isHidden: true },
+    }),
+  ]);
+  const off = rows.find((row) => isOffAt(row, now));
+  const isHidden = rows.some((row) => row.itemId === itemId && row.isHidden);
 
-  if (row && !row.deletedAt && isOffAt(row, now)) {
+  if (!item?.isOnSale || isHidden || off) {
     throw new AppError(
       409,
       'dish.unavailable',
       'This dish is sold out right now.',
-      { itemId },
+      { itemId: off?.itemId ?? itemId },
     );
   }
 }

@@ -15,6 +15,7 @@ import { writeAuditLog } from '../../lib/audit';
 import type { TDb } from '../../lib/db';
 import { runInTransaction, type TTx } from '../../lib/transaction';
 import { announceMenuChanged, getSubtreeIds } from './categories.service';
+import { assertNotInCombo, refreshCombosWith } from './comboLinks';
 import {
   readTranslations,
   removeTranslations,
@@ -144,6 +145,8 @@ export async function listMenuItems(
   const rows = await db.menuItem.findMany({
     where: {
       deletedAt: null,
+      // Combos have their own list
+      isCombo: false,
       ...(categoryIds ? { categoryId: { in: categoryIds } } : undefined),
       ...(query.stationId ? { stationId: query.stationId } : undefined),
     },
@@ -215,8 +218,22 @@ async function checkReferences(
   if (!station) throw unknownReference('stationId');
 }
 
+/** A combo is changed on its own page: a dish save would replace its size and lose its parts. */
+function assertIsDish(item: IMenuItemDetail): void {
+  if (item.isCombo) {
+    throw new AppError(
+      409,
+      'menu.is_combo',
+      'This is a combo. Change it on the Combos page.',
+    );
+  }
+}
+
 /** The short code is one dish's alone. The check and the save run in the same transaction. */
-async function checkCodeFree(tx: TTx, body: TSaveMenuItemBody): Promise<void> {
+export async function checkCodeFree(
+  tx: TTx,
+  body: { id: string; code: string },
+): Promise<void> {
   const other = await tx.menuItem.findFirst({
     where: { code: body.code, deletedAt: null, id: { not: body.id } },
     select: { id: true },
@@ -253,6 +270,7 @@ async function syncVariants(
   };
   const now = new Date();
 
+  await assertNotInCombo(tx, removed);
   // The prices of a removed size go with it
   await tx.priceOverride.updateMany({
     where: { deletedAt: null, variant: removed },
@@ -284,6 +302,8 @@ async function saveItem(
   mode: 'create' | 'update',
 ): Promise<IMenuItemDetail> {
   const before = mode === 'update' ? await readMenuItem(tx, body.id) : null;
+
+  if (before) assertIsDish(before);
 
   if (mode === 'create') {
     const taken = await tx.menuItem.findUnique({
@@ -321,6 +341,9 @@ async function saveItem(
     body.translations,
   );
 
+  // A combo shows its dishes' names, sizes and prices and takes their veg mark, so a changed dish
+  // changes its combos too
+  const comboIds = before ? await refreshCombosWith(tx, body.id) : [];
   const after = await readMenuItem(tx, body.id);
 
   await writeAuditLog(tx, {
@@ -334,7 +357,7 @@ async function saveItem(
   });
   await announceMenuChanged(tx, actor, body.id, {
     kind: 'item',
-    ids: [body.id],
+    ids: [body.id, ...comboIds],
   });
 
   return after;
@@ -357,7 +380,49 @@ export async function updateMenuItem(
   return runInTransaction(db, (tx) => saveItem(tx, actor, body, 'update'));
 }
 
-/** Removes an item (kept in the database as deleted). A bill that has it keeps its own line. */
+/** Marks a dish or combo, and everything that is only about it, as removed. */
+export async function removeItem(
+  tx: TTx,
+  actor: IStaffContext,
+  id: string,
+  action: 'menu_item.delete' | 'combo.delete',
+  before: object,
+): Promise<void> {
+  const now = new Date();
+
+  await tx.menuItem.update({ where: { id }, data: { deletedAt: now } });
+  await tx.itemVariant.updateMany({
+    where: { itemId: id, deletedAt: null },
+    data: { deletedAt: now },
+  });
+  await tx.priceOverride.updateMany({
+    where: { deletedAt: null, variant: { itemId: id } },
+    data: { deletedAt: now },
+  });
+  await tx.itemAddonGroup.updateMany({
+    where: { itemId: id, deletedAt: null },
+    data: { deletedAt: now },
+  });
+  await tx.branchItem.updateMany({
+    where: { itemId: id, deletedAt: null },
+    data: { deletedAt: now },
+  });
+  await removeTranslations(tx, TRANSLATION_ENTITY.item, id);
+  await writeAuditLog(tx, {
+    branchId: actor.branchId,
+    entity: 'menu_item',
+    entityId: id,
+    action,
+    userId: actor.staffId,
+    before,
+  });
+  await announceMenuChanged(tx, actor, id, { kind: 'item', ids: [id] });
+}
+
+/**
+ * Removes a dish (kept in the database as deleted). A bill that has it keeps its own line. A dish
+ * that is in a combo cannot be removed (409 menu.used_in_combo).
+ */
 export async function deleteMenuItem(
   db: TDb,
   actor: IStaffContext,
@@ -365,34 +430,9 @@ export async function deleteMenuItem(
 ): Promise<void> {
   await runInTransaction(db, async (tx) => {
     const before = await readMenuItem(tx, id);
-    const now = new Date();
 
-    await tx.menuItem.update({ where: { id }, data: { deletedAt: now } });
-    await tx.itemVariant.updateMany({
-      where: { itemId: id, deletedAt: null },
-      data: { deletedAt: now },
-    });
-    await tx.priceOverride.updateMany({
-      where: { deletedAt: null, variant: { itemId: id } },
-      data: { deletedAt: now },
-    });
-    await tx.itemAddonGroup.updateMany({
-      where: { itemId: id, deletedAt: null },
-      data: { deletedAt: now },
-    });
-    await tx.branchItem.updateMany({
-      where: { itemId: id, deletedAt: null },
-      data: { deletedAt: now },
-    });
-    await removeTranslations(tx, TRANSLATION_ENTITY.item, id);
-    await writeAuditLog(tx, {
-      branchId: actor.branchId,
-      entity: 'menu_item',
-      entityId: id,
-      action: 'menu_item.delete',
-      userId: actor.staffId,
-      before,
-    });
-    await announceMenuChanged(tx, actor, id, { kind: 'item', ids: [id] });
+    assertIsDish(before);
+    await assertNotInCombo(tx, { itemId: id });
+    await removeItem(tx, actor, id, 'menu_item.delete', before);
   });
 }

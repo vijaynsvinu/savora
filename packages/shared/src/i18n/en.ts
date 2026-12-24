@@ -33,17 +33,22 @@ export const en = {
   'errors.menu.code_taken':
     'Another dish already has that short code. Use a different one.',
   'errors.menu.category_not_empty':
-    'This category still has dishes or sub-categories. Move them first.',
+    'This category still has dishes, combos or sub-categories. Move them first.',
   'errors.menu.category_cycle':
     'A category cannot go inside itself, or deeper than {depth} levels.',
   'errors.menu.unknown_reference':
-    'The category, GST rate or kitchen station you picked does not exist any more. Pick another.',
+    'Something you picked does not exist any more. Pick it again.',
   'errors.menu.photo_invalid':
     'That picture could not be used. Send a JPEG, PNG or WebP photo.',
+  'errors.menu.used_in_combo':
+    'These combos still use it: {combos}. Take it out of them first.',
+  'errors.menu.is_combo':
+    'This is a combo. Change it on the Combos page. A combo has no add-on groups.',
+  'errors.menu.combo_in_combo': 'A combo cannot be put inside a combo.',
   'errors.dish.unavailable':
     'This dish is sold out right now. Pick another, or ask the kitchen.',
   'errors.tax_rate.in_use':
-    'Dishes still use this GST rate. Change their rate first.',
+    'Dishes or combos still use this GST rate. Change their rate first.',
   'errors.setup.not_ready':
     'Setup is not complete yet. Finish the steps that are still open.',
   'errors.request.not_found': 'We could not find that.',

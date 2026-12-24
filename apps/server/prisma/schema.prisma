@@ -443,11 +443,11 @@ model MenuItem {
   deletedAt DateTime?
 
   categoryId  String
-  category    Category         @relation(fields: [categoryId], references: [id])
+  category    Category           @relation(fields: [categoryId], references: [id])
   taxRateId   String
-  taxRate     TaxRate          @relation(fields: [taxRateId], references: [id])
+  taxRate     TaxRate            @relation(fields: [taxRateId], references: [id])
   stationId   String
-  station     Station          @relation(fields: [stationId], references: [id])
+  station     Station            @relation(fields: [stationId], references: [id])
   // The short code typed at billing, kept in capital letters. Unique among items that are not
   // removed; the menu service checks that in the save, so a removed item's code can be used again.
   code        String
@@ -456,10 +456,15 @@ model MenuItem {
   // Where the photo is saved under the media folder, like menu/<id>.jpg. The API turns it into a URL.
   photoPath   String?
   foodType    FoodType
-  isCombo     Boolean          @default(false)
+  isCombo     Boolean            @default(false)
+  // Off keeps the item but leaves it out of billing. Only the combo editor changes it for now.
+  isOnSale    Boolean            @default(true)
   variants    ItemVariant[]
   addonGroups ItemAddonGroup[]
   branchItems BranchItem[]
+  // Only for a combo: what is always in it, and what the guest picks
+  comboParts  ComboComponent[]
+  comboGroups ComboChoiceGroup[]
 
   @@index([code])
   @@index([categoryId])
@@ -476,13 +481,15 @@ model ItemVariant {
   deletedAt DateTime?
 
   itemId     String
-  item       MenuItem        @relation(fields: [itemId], references: [id])
+  item       MenuItem            @relation(fields: [itemId], references: [id])
   name       String
   pricePaise Int
   // The one shown first on the billing tile
-  isDefault  Boolean         @default(false)
-  sortOrder  Int             @default(0)
+  isDefault  Boolean             @default(false)
+  sortOrder  Int                 @default(0)
   overrides  PriceOverride[]
+  inCombos   ComboComponent[]
+  asOptions  ComboChoiceOption[]
 
   @@index([itemId])
 }
@@ -601,4 +608,61 @@ model BranchItem {
   @@unique([branchId, itemId])
   @@index([itemId])
   @@index([unavailableUntil])
+}
+
+// A dish that is always in a combo, in one size (2 Butter Naan in the Thali). A CHECK keeps quantity
+// at 1 or more. The service refuses a part that is itself a combo. A removed part stays as deleted,
+// so adding it again brings the same row back.
+model ComboComponent {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  comboItemId String
+  comboItem   MenuItem    @relation(fields: [comboItemId], references: [id])
+  variantId   String
+  variant     ItemVariant @relation(fields: [variantId], references: [id])
+  quantity    Int
+  sortOrder   Int         @default(0)
+
+  @@unique([comboItemId, variantId])
+  @@index([variantId])
+}
+
+// Something the guest picks in a combo, like "Choose a drink: 1 to 1". The same CHECKs as AddonGroup
+// keep the picks sensible.
+model ComboChoiceGroup {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  comboItemId String
+  comboItem   MenuItem            @relation(fields: [comboItemId], references: [id])
+  name        String
+  minPick     Int
+  maxPick     Int
+  sortOrder   Int                 @default(0)
+  options     ComboChoiceOption[]
+
+  @@index([comboItemId])
+}
+
+// One dish and size a guest can pick in a group, with what it adds to the combo price.
+model ComboChoiceOption {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  groupId         String
+  group           ComboChoiceGroup @relation(fields: [groupId], references: [id])
+  variantId       String
+  variant         ItemVariant      @relation(fields: [variantId], references: [id])
+  extraPricePaise Int              @default(0)
+  sortOrder       Int              @default(0)
+
+  @@index([groupId])
+  @@index([variantId])
 }

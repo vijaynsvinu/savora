@@ -90,7 +90,7 @@ the plan never lags behind the bill.
 | Event               | Status | Sent when                                           | Payload                                                                                 | Screens that react                               |
 | ------------------- | ------ | --------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `dish.availability` | Built  | Sold out, back on, or a sold-out time ends          | `{ itemId, isAvailable, unavailableUntil \| null }`                                     | Billing tiles, captain phones, menu items        |
-| `menu.changed`      | New    | Items, prices, categories, add-ons or combos change | `{ kind: 'category' \| 'item' \| 'addon_group', ids: string[] }` (screens reload those) | Billing catalogue, captain phones, menu screens  |
+| `menu.changed`      | Built  | Items, prices, categories, add-ons or combos change | `{ kind: 'category' \| 'item' \| 'addon_group', ids: string[] }` (screens reload those) | Billing catalogue, captain phones, menu screens  |
 | `stock.changed`     | New    | A purchase, sale, wastage, count or adjustment      | `{ materialIds: string[], lowStock: string[] }`                                         | Stock list, low stock, owner today "Needs you"   |
 | `purchase.saved`    | New    | A purchase or market buy is saved                   | `{ purchaseId, supplierName, totalPaise, paidPaise }`                                   | Purchases, suppliers owed, cash book (cash buys) |
 

@@ -179,7 +179,7 @@ interface IMenuCatalogue {
     addonGroupIds: string[];
   }[];
   addonGroups: IAddonGroup[]; // see the add-ons spec
-  combos: ICombo[]; // see the combos spec
+  combos: ICatalogueCombo[]; // see the combos spec
   version: number; // the last menu event seq it includes
 }
 ```
@@ -201,6 +201,10 @@ interface IMenuCatalogue {
 | `menu.category_cycle`     | 400    | The move puts a category inside itself, or deeper than 3 levels           |
 | `menu.unknown_reference`  | 400    | The category, parent, GST rate or station does not exist (`{ field }`)    |
 | `tax_rate.in_use`         | 409    | A GST rate that live dishes use was removed (`{ items }`)                 |
+
+Since 2.5 the dish list leaves combos out, and the dish calls refuse to change
+or remove a combo, or to remove a dish or size a combo uses (see the
+[combos spec](menu-combos.md)).
 
 ## Data
 

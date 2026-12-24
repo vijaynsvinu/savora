@@ -198,18 +198,18 @@ SQLite with Prisma on each branch PC, written so it can move to Postgres later. 
 
 Every item has at least one variant (“Regular” when it has no sizes), so prices, recipes and bill lines always point to a variant.
 
-| Table                             | Key fields                                                                                                  |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Category                          | parentId, name, sortOrder, colour                                                                           |
-| MenuItem                          | categoryId, code, name, description, photoPath, foodType (veg, non_veg, egg), taxRateId, stationId, isCombo |
-| ItemVariant                       | itemId, name, pricePaise, isDefault, sortOrder                                                              |
-| AddonGroup, Addon, ItemAddonGroup | group min and max picks; add-on pricePaise; link to items                                                   |
-| PriceOverride                     | variantId, optional branchId and orderType, pricePaise                                                      |
-| BranchItem                        | branchId, itemId, isAvailable, unavailableUntil (a time, end of day, or none), isHidden                     |
-| ComboComponent                    | comboItemId, variantId, quantity (fixed parts)                                                              |
-| Translation                       | entity, entityId, field, language, value                                                                    |
-| ComboChoiceGroup                  | comboItemId, name (like Choose a drink), minPick, maxPick, sortOrder                                        |
-| ComboChoiceOption                 | groupId, variantId, extraPricePaise                                                                         |
+| Table                             | Key fields                                                                                                            |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Category                          | parentId, name, sortOrder, colour                                                                                     |
+| MenuItem                          | categoryId, code, name, description, photoPath, foodType (veg, non_veg, egg), taxRateId, stationId, isCombo, isOnSale |
+| ItemVariant                       | itemId, name, pricePaise, isDefault, sortOrder                                                                        |
+| AddonGroup, Addon, ItemAddonGroup | group min and max picks; add-on pricePaise; link to items                                                             |
+| PriceOverride                     | variantId, optional branchId and orderType, pricePaise                                                                |
+| BranchItem                        | branchId, itemId, isAvailable, unavailableUntil (a time, end of day, or none), isHidden                               |
+| ComboComponent                    | comboItemId, variantId, quantity, sortOrder (fixed parts)                                                             |
+| Translation                       | entity, entityId, field, language, value                                                                              |
+| ComboChoiceGroup                  | comboItemId, name (like Choose a drink), minPick, maxPick, sortOrder                                                  |
+| ComboChoiceOption                 | groupId, variantId, extraPricePaise, sortOrder                                                                        |
 
 ### Billing
 
@@ -362,6 +362,7 @@ erDiagram
         string photoPath "nullable"
         string foodType "veg, non_veg, egg"
         bool isCombo
+        bool isOnSale
     }
     ITEM_VARIANT {
         uuid itemId FK
@@ -408,11 +409,13 @@ erDiagram
         uuid groupId FK
         uuid variantId FK
         int extraPricePaise
+        int sortOrder
     }
     COMBO_COMPONENT {
         uuid comboItemId FK
         uuid variantId FK
         int quantity
+        int sortOrder
     }
 ```
 

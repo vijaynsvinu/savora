@@ -145,5 +145,5 @@ whole action.
 
 ## Answers to the open questions
 
-- **Items shown only at certain times:** not in version 1 (decision 95). They come with combos (2.5).
+- **Items shown only at certain times:** they come in 2.5b (decision 98), after combos.
 - **Low stock and sold out:** a dish never turns sold out by itself (decision 96).
