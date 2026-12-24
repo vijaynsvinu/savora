@@ -71,10 +71,10 @@ merged.
 | 1.7, 4.9      | [Start of shift and day close](billing-shift-and-day-close.md)                                                     | Not built                        |
 | 1.7, W1, W8   | [Staff and kitchen rules, module switches, theme](settings-rules-modules-theme.md)                                 | Not built                        |
 | 2.1, 2.2      | [Menu items, categories and the billing catalogue](menu-items-and-categories.md)                                   | Built (2.1, 2.2). Photo: 2.2b    |
-| 2.3           | [Add-ons, prices by order type and branch](menu-addons-and-prices.md)                                              | Not built                        |
+| 2.3           | [Add-ons, prices by order type and branch](menu-addons-and-prices.md)                                              | Built (2.3)                      |
 | 2.4           | [Sold out and time-limited dishes](menu-availability.md)                                                           | Built (2.4, 2.5b)                |
 | 2.5           | [Combos](menu-combos.md)                                                                                           | Server built (2.5)               |
-| 2.6           | [Menu import and export](menu-import-export.md)                                                                    | Not built                        |
+| 2.6           | [Menu import and export](menu-import-export.md)                                                                    | Export built (2.6)               |
 | 3.1           | [Floor plan editor](tables-floor-plan-editor.md)                                                                   | Not built                        |
 | 3.2, 6.1, 6.2 | [Printers, stations and printing](everyday-printing.md)                                                            | Not built                        |
 | 4.1           | [New bill and adding dishes](billing-new-bill.md)                                                                  | Not built                        |

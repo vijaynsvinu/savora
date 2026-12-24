@@ -3,10 +3,10 @@
 | Key        | Value                                                                                                                      |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Module     | Menu (feature plan, Module 2, item 11); first-run setup's menu step                                                        |
-| Build plan | 2.6 `feature/menu-import-export`                                                                                           |
+| Build plan | 2.6 `feature/menu-export`, 2.6b `feature/menu-import`, 2.6c `feature/menu-sample`                                          |
 | Screens    | Import and export cards in `menu-combo-editor`, Import from Excel and Export on `menu-items`, setup step in `common-setup` |
 | Depends on | [Menu items](menu-items-and-categories.md), [Add-ons and prices](menu-addons-and-prices.md)                                |
-| Status     | Not built                                                                                                                  |
+| Status     | Export and template built (2.6). Import (2.6b) and sample menus (2.6c) are not built                                       |
 
 ## What it does
 
@@ -79,11 +79,59 @@ sequenceDiagram
   RT-)O: The whole catalogue reloads
 ```
 
+Export and template (built in 2.6). They only read, so nothing is saved and no
+event is sent:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor P as Owner or manager
+  participant UI as Menu items or combo editor
+  participant API as /api/v1/menu
+  participant SVC as menuExport.service
+  participant DB as SQLite (Prisma)
+  participant XL as lib/excel (exceljs)
+  P->>UI: Ticks what to include, taps Download
+  UI->>API: GET /menu/export?variants&prices&translations (or /menu/import/template)
+  API->>SVC: exportMenu(staff, ticks) or buildImportTemplate(staff)
+  SVC->>DB: One transaction: categories, dishes, sizes, prices, add-ons, combos
+  SVC->>XL: writeWorkbook(sheets)
+  API-->>UI: menu.xlsx or menu-template.xlsx
+```
+
+## The sheets
+
+The headings and the words in the cells are part of the file format (import
+finds a column by its heading), so they are in English in every language. Money
+is in rupees. The code column is text, so `007` stays `007`.
+
+| Sheet   | In       | One row for            | Columns                                                                                                 |
+| ------- | -------- | ---------------------- | ------------------------------------------------------------------------------------------------------- |
+| Dishes  | both     | each dish              | Code, Name, Category, Food type, GST %, Station, Size, Price, Description (and other languages)         |
+| Sizes   | both (1) | each other size        | Code, Size, Price                                                                                       |
+| Prices  | both (2) | each special price     | Code, Size, Branch, Order type, Price                                                                   |
+| Add-ons | export   | each add-on            | Group, Pick at least, Pick at most, Add-on, Price, Offered by (dish codes)                              |
+| Combos  | export   | each combo             | Code, Name, Category, GST %, Price, On sale, Always included, Choices, Branch and order type prices (2) |
+| Help    | template | the words to type with | Food type, GST %, Station, Category, Branch, Order type                                                 |
+
+(1) In the export, with "Variants and add-ons" ticked. (2) With "Branch and
+order type prices" ticked.
+
+- **Size** and **Price** on the Dishes sheet are those of the size shown first.
+- A category under another is written with its path: `Tiffin > Dosa`.
+- **Branch** is a branch's name or `All branches`; **Order type** is Table,
+  Token, Parcel, Delivery or `All order types`.
+- Dishes are in the menu's category order, then by name.
+- The other languages add a Name and a Description column each
+  (`Name (Kannada)`), only when ticked. The template has none.
+- Removed dishes, serving times, photos, hidden and sold-out marks are not in
+  the file.
+
 ## API
 
 | Method | Path                           | Permission    | Body                                                       | Answer          |
 | ------ | ------------------------------ | ------------- | ---------------------------------------------------------- | --------------- |
-| GET    | `/menu/export?format=xlsx`     | `menu.view`   | none                                                       | Excel file      |
+| GET    | `/menu/export`                 | `menu.view`   | query: `variants`, `prices` (on), `translations` (off)     | Excel file      |
 | GET    | `/menu/import/template`        | `menu.manage` | none                                                       | Excel file      |
 | POST   | `/menu/import/check`           | `menu.manage` | Excel file (multipart, up to 5 MB)                         | `IImportCheck`  |
 | POST   | `/menu/import/:importId/apply` | `menu.manage` | `{ skipProblems: boolean }`                                | `IImportResult` |
@@ -120,7 +168,8 @@ interface IImportResult {
 
 ## Permissions
 
-`menu.manage` to import, `menu.view` to export.
+`menu.manage` to import and for the template, `menu.view` to export. The export
+holds every branch's prices, which `menu.view` can already read on a dish.
 
 ## Rules and edge cases
 
@@ -136,16 +185,21 @@ interface IImportResult {
 
 ## Done when
 
-- [ ] Template download holds the current menu.
+- [x] Template download holds the current menu.
+- [x] The template needs `menu.manage` and the export `menu.view`.
+- [x] The export's ticks leave out or add their sheets and columns.
+- [x] A code like 007 stays text, and a name starting with `=` is not a formula.
 - [ ] Check finds empty prices, unknown stations, unknown categories (offered
       as new), repeated codes, and bad GST rates, each with its row.
 - [ ] Apply creates and updates the right counts in one transaction.
 - [ ] A menu changed between check and apply gives 409 `import.stale`.
-- [ ] Export opens in Excel with items, variants, add-ons and prices.
+- [x] Export opens in Excel with items, variants, add-ons and prices (checked
+      by hand in Excel; the tests read the file back with the library).
 
 ## Open questions
 
-- **The Excel library** is decision D8, chosen at the start of 2.6.
-- **Sample menus:** which templates ship with V1 (south Indian, north Indian,
-  café are this spec's guesses)?
-- **Unknown category in the sheet:** create it (this spec) or a problem row?
+- **The Excel library:** settled, exceljs (decision 109).
+- **Sample menus (2.6c):** the prototype's setup screen offers one, a South
+  Indian menu of 48 items, so only `south_indian` is planned for V1.
+- **Unknown category in the sheet (2.6b):** create it (this spec) or a problem
+  row?
