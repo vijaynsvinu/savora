@@ -32,6 +32,7 @@ export const ERROR_CODES = [
   'menu.is_combo',
   'menu.combo_in_combo',
   'dish.unavailable',
+  'dish.not_served_now',
   'tax_rate.in_use',
   'request.not_found',
   'request.conflict',

@@ -308,6 +308,8 @@ Every payload is the whole `IOrder`, so screens replace the bill in place.
 - [ ] The line snapshot keeps the old price after the menu price changes.
 - [ ] Parcel price overrides apply to parcel orders only.
 - [ ] A sold-out dish gives 409 `dish.unavailable`.
+- [ ] A dish or combo outside its serving times gives 409
+      `dish.not_served_now`.
 - [ ] Add-on and combo picks outside the group's min and max are refused.
 - [ ] Totals match `calculateBillTotals` for inclusive and exclusive prices.
 - [ ] Sending the same order id or line id twice saves it once, including a

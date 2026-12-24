@@ -1,4 +1,5 @@
 import {
+  ALWAYS_SERVED,
   newId,
   type ICategory,
   type IMenuCatalogue,
@@ -130,6 +131,7 @@ function itemBody(
     foodType: 'veg',
     taxRateId,
     stationId,
+    serving: ALWAYS_SERVED,
     variants: [
       { id: newId(), name: 'Regular', pricePaise: 6000, isDefault: true },
     ],
@@ -425,6 +427,7 @@ describe('saving a dish', () => {
       isCombo: false,
       taxRateId,
       stationId,
+      serving: ALWAYS_SERVED,
     });
     expect(detail.variants.map((v) => [v.name, v.pricePaise])).toEqual([
       ['Regular', 9000],
@@ -714,6 +717,7 @@ describe('the dish list', () => {
     const b = await addItem(sub.id, 'LSB', {
       name: 'Veg kebab',
       stationId: otherStation.id,
+      serving: ALWAYS_SERVED,
     });
     const c = await addItem(elsewhere.id, 'LSC', { name: 'Paneer roll' });
     const ids = async (query: string) =>

@@ -11,6 +11,7 @@ import {
 import type { TDb } from '../../lib/db';
 import { readAddonGroups } from './addonGroups.service';
 import { readCombos } from './combos.service';
+import { servingSelect, toServing } from './serving';
 import {
   readTranslations,
   TRANSLATION_ENTITY,
@@ -57,6 +58,7 @@ export async function getCatalogue(
         photoPath: true,
         foodType: true,
         isCombo: true,
+        ...servingSelect,
         variants: {
           where: { deletedAt: null },
           select: { id: true, name: true, pricePaise: true, isDefault: true },
@@ -207,6 +209,7 @@ export async function getCatalogue(
       photoUrl: row.photoPath ? `/media/${row.photoPath}` : null,
       isCombo: row.isCombo,
       ...stateOf(row.id),
+      serving: toServing(row),
       quickKey: null,
       variants: row.variants.map((variant) => ({
         ...variant,

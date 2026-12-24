@@ -1,4 +1,5 @@
 import {
+  ALWAYS_SERVED,
   newId,
   type IAddonGroup,
   type ICategory,
@@ -108,6 +109,7 @@ async function addItem(
         foodType: 'veg',
         taxRateId,
         stationId,
+        serving: ALWAYS_SERVED,
         variants: [
           { id: newId(), name: 'Regular', pricePaise: 10000, isDefault: true },
         ],
@@ -644,6 +646,7 @@ describe("saving a dish's pricing", () => {
           foodType: 'veg',
           taxRateId,
           stationId,
+          serving: ALWAYS_SERVED,
           variants: [{ ...keep, isDefault: true }],
           translations: [],
         },

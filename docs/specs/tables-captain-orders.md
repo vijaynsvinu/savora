@@ -98,7 +98,7 @@ sequenceDiagram
   alt sendId already saved (a resend after a drop)
     SVC-->>Q: 200 the saved result, nothing new written
   else A dish became sold out
-    SVC-->>Q: 409 dish.unavailable with the dish, phone asks the captain
+    SVC-->>Q: 409 dish.unavailable or dish.not_served_now with the dish, phone asks the captain
   end
   SVC->>DB: Transaction: OrderLines, Kot and KotLines per station, sentQuantity, table status eating, AuditLog, Events
   SVC-->>Q: 201 IOrder and the KOTs

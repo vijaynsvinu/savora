@@ -20,6 +20,7 @@ second column.
 | Cash book               |                                     | A report of each day's opening cash, cash sales, cash expenses and closing cash. Built from payments, expenses and shifts, with no table of its own |
 | CGST, SGST              | `cgstPaise`, `sgstPaise`            | The central and state halves of GST on a bill within one state. Always equal                                                                        |
 | Combo                   | `MenuItem.isCombo`                  | A dish made of fixed parts plus choice groups, like a Thali, sold at one price plus the extras picked                                               |
+| Serving time            | `ItemServingTime`, `serving`        | A named time of day a dish or combo can be ordered, like Lunch 12:00 to 15:30, on its serving days                                                  |
 | Choice group            | `ComboChoiceGroup`                  | A pick inside a combo, like "Choose a drink", with a least and most number of options                                                               |
 | Counter                 | client kind `counter`               | The billing screen at the cash desk (computer or tablet)                                                                                            |
 | Day close               |                                     | Closing the shift: counting the cash against what is expected, with totals by payment method                                                        |

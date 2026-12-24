@@ -29,7 +29,8 @@ Content-Type: application/json
   "translations": [{ "language": "kn", "value": "ತಿಂಡಿ" }]
 }
 
-### 3. Add a dish with two sizes (the short code is kept in capitals)
+### 3. Add a dish with two sizes (the short code is kept in capitals), served at breakfast and in the evening
+# serving.times may be empty (all day). The catalogue still lists the dish at other times; screens hide it.
 POST {{baseUrl}}/menu-items
 Authorization: Bearer {{owner.response.body.$.token}}
 Content-Type: application/json
@@ -43,6 +44,13 @@ Content-Type: application/json
   "foodType": "veg",
   "taxRateId": "{{taxRateId}}",
   "stationId": "{{stationId}}",
+  "serving": {
+    "times": [
+      { "name": "Breakfast", "from": "07:00", "to": "11:00" },
+      { "name": "Evening", "from": "16:00", "to": "19:00" }
+    ],
+    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+  },
   "variants": [
     { "id": "018f0000-0000-7000-8000-000000000003", "name": "Regular", "pricePaise": 9000, "isDefault": true },
     { "id": "018f0000-0000-7000-8000-000000000004", "name": "Large", "pricePaise": 12000, "isDefault": false }
@@ -128,6 +136,7 @@ Content-Type: application/json
   "foodType": "veg",
   "taxRateId": "{{taxRateId}}",
   "stationId": "{{stationId}}",
+  "serving": { "times": [], "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
   "variants": [{ "id": "018f0000-0000-7000-8000-000000000006", "name": "Regular", "pricePaise": 5000, "isDefault": true }],
   "translations": []
 }
@@ -147,6 +156,7 @@ Content-Type: application/json
   "foodType": "veg",
   "taxRateId": "{{taxRateId}}",
   "stationId": "{{stationId}}",
+  "serving": { "times": [], "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
   "variants": [],
   "translations": []
 }
@@ -192,6 +202,7 @@ Content-Type: application/json
   "pricePaise": 11000,
   "taxRateId": "{{taxRateId}}",
   "isOnSale": true,
+  "serving": { "times": [], "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
   "fixedParts": [{ "variantId": "018f0000-0000-7000-8000-000000000004", "quantity": 1 }],
   "choiceGroups": [
     {

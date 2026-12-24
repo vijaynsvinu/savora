@@ -1,4 +1,5 @@
 import {
+  ALWAYS_SERVED,
   newId,
   type ICategory,
   type ICombo,
@@ -89,6 +90,7 @@ function dishBody(
     foodType: over.foodType ?? 'veg',
     taxRateId,
     stationId: over.stationId ?? stationId,
+    serving: ALWAYS_SERVED,
     variants: (over.sizes ?? ['Regular']).map((name, index) => ({
       id: newId(),
       name,
@@ -133,6 +135,7 @@ async function breakfast(over: Record<string, unknown> = {}) {
     pricePaise: 12000,
     taxRateId,
     isOnSale: true,
+    serving: ALWAYS_SERVED,
     fixedParts: [
       { variantId: variantOf(idli), quantity: 2 },
       { variantId: variantOf(vada), quantity: 1 },
@@ -274,6 +277,7 @@ describe('saving a combo', () => {
       code: made.body.code,
       pricePaise: 12000,
       isOnSale: true,
+      serving: ALWAYS_SERVED,
       foodType: 'veg',
       hiddenInBranchIds: [],
     });

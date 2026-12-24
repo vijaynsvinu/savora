@@ -6,7 +6,7 @@
 | Build plan | 2.5 `feature/menu-combos`                                                             |
 | Screens    | Combos `menu-combos`, combo editor `menu-combo-editor`, combo dialog in `menu-picker` |
 | Depends on | [Menu items](menu-items-and-categories.md), [New bill](billing-new-bill.md)           |
-| Status     | Server built (2.5). Screens come with the web work; "When" and "Days" are 2.5b        |
+| Status     | Server built (2.5). Screens come with the web work; serving times built (2.5b)        |
 
 ## What it does
 
@@ -40,7 +40,7 @@ flowchart TD
    much the guest saves, and branches.
 2. **New combo** or **Edit** opens the editor: name, short code, category,
    combo price, GST rate, on sale. Hiding it in a branch is the dish pricing
-   call; "When" and "Days" come in 2.5b.
+   call; "When" and "Days" are its serving times.
 3. **Always included:** add items (same for every guest).
 4. **Choice groups:** name (Choose a drink), guest picks from N to M, options
    with an extra charge (+₹20).
@@ -98,6 +98,7 @@ saveComboBodySchema = z.object({
   pricePaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
   taxRateId: z.uuid(),
   isOnSale: z.boolean(),
+  serving: servingSchema, // when it can be ordered, see menu-availability.md
   fixedParts: z.array(
     z.object({
       variantId: z.uuid(),
@@ -208,5 +209,6 @@ option its dish, name and whether it is sold out.
 
 ## Answers to the open questions
 
-- **"When" and "Days":** built in 2.5b, for dishes and combos (decision 98).
+- **"When" and "Days":** built in 2.5b, for dishes and combos (decisions 105
+  to 108). Only the combo's own times count.
 - **Combo GST:** one rate for the whole combo (decision 100).

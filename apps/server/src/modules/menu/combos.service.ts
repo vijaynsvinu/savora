@@ -20,6 +20,12 @@ import { announceMenuChanged } from './categories.service';
 import { deriveComboBasics } from './comboLinks';
 import { checkCodeFree, removeItem, toPhotoUrl } from './menuItems.service';
 import {
+  servingSelect,
+  syncServingTimes,
+  toServing,
+  toServingDays,
+} from './serving';
+import {
   readTranslations,
   replaceTranslations,
   TRANSLATION_ENTITY,
@@ -52,6 +58,7 @@ const comboSelect = {
   foodType: true,
   photoPath: true,
   isOnSale: true,
+  ...servingSelect,
   variants: {
     where: { deletedAt: null },
     select: { id: true, pricePaise: true },
@@ -138,6 +145,7 @@ function toContents(row: TComboRow): TComboContents {
     taxRateId: row.taxRateId,
     pricePaise: variant.pricePaise,
     isOnSale: row.isOnSale,
+    serving: toServing(row),
     foodType: row.foodType as TFoodType,
     photoUrl: toPhotoUrl(row.photoPath),
     fixedParts: row.comboParts.map((part) => ({
@@ -209,6 +217,7 @@ export async function listCombos(db: TDb): Promise<IComboRow[]> {
     categoryId: combo.categoryId,
     pricePaise: combo.pricePaise,
     isOnSale: combo.isOnSale,
+    serving: combo.serving,
     foodType: combo.foodType,
     photoUrl: combo.photoUrl,
     fixedPartCount: combo.fixedParts.length,
@@ -394,6 +403,7 @@ async function saveCombo(
     code: body.code,
     name: body.name,
     isOnSale: body.isOnSale,
+    servingDays: toServingDays(body.serving.days),
     ...deriveComboBasics(dishes),
   };
 
@@ -419,6 +429,7 @@ async function saveCombo(
     });
   }
 
+  await syncServingTimes(tx, body.id, body.serving.times);
   await syncParts(tx, body.id, body.fixedParts);
   await syncGroups(tx, body.id, body.choiceGroups);
   await replaceTranslations(
@@ -506,6 +517,7 @@ export async function copyCombo(
         pricePaise: source.pricePaise,
         taxRateId: source.taxRateId,
         isOnSale: false,
+        serving: source.serving,
         fixedParts: source.fixedParts.map(({ variantId, quantity }) => ({
           variantId,
           quantity,
