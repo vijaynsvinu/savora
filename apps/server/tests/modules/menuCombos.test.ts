@@ -466,6 +466,17 @@ describe('dishes and combos', () => {
     expect((await errorOf(remove, 409)).code).toBe('menu.is_combo');
   });
 
+  it('refuses add-on groups on a combo, which has its own choice groups', async () => {
+    const { combo } = await addBreakfast();
+    const groups = await asOwner('PUT', `/menu-items/${combo.id}/pricing`, {
+      addonGroupIds: [newId()],
+      overrides: [],
+      hiddenInBranchIds: [],
+    });
+
+    expect((await errorOf(groups, 409)).code).toBe('menu.is_combo');
+  });
+
   it('answers 404 for a dish asked for as a combo', async () => {
     const dish = await addDish(1000);
 

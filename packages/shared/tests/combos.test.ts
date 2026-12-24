@@ -192,6 +192,10 @@ describe('saveComboBodySchema', () => {
 
   it('refuses an empty combo, and a group a guest could never finish', () => {
     expect(accepts(body({ fixedParts: [], choiceGroups: [] }))).toBe(false);
+    // Nothing has to be picked, so the price would buy nothing
+    expect(
+      accepts(body({ fixedParts: [], choiceGroups: [group({ minPick: 0 })] })),
+    ).toBe(false);
     expect(
       accepts(body({ choiceGroups: [group({ minPick: 2, maxPick: 2 })] })),
     ).toBe(false);

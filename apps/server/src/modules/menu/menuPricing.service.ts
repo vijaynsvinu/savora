@@ -59,6 +59,15 @@ async function checkReferences(
   const variantIds = new Set(item.variants.map((v) => v.id));
   const scope = branchScopeOf(actor);
 
+  // A combo has its own choice groups; no screen could show add-ons on one
+  if (item.isCombo && body.addonGroupIds.length > 0) {
+    throw new AppError(
+      409,
+      'menu.is_combo',
+      'A combo cannot offer add-on groups. Use its choice groups.',
+    );
+  }
+
   if (body.overrides.some((o) => !variantIds.has(o.variantId))) {
     throw unknownReference('variantId');
   }

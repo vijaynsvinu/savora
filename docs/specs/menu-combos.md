@@ -38,8 +38,9 @@ flowchart TD
 
 1. Menu, **Combos**: a list with name, price, "bought separately" price, how
    much the guest saves, and branches.
-2. **New combo** or **Edit** opens the editor: name, category, combo price,
-   branches, when and days, on sale.
+2. **New combo** or **Edit** opens the editor: name, short code, category,
+   combo price, GST rate, on sale. Hiding it in a branch is the dish pricing
+   call; "When" and "Days" come in 2.5b.
 3. **Always included:** add items (same for every guest).
 4. **Choice groups:** name (Choose a drink), guest picks from N to M, options
    with an extra charge (+₹20).
@@ -102,7 +103,7 @@ saveComboBodySchema = z.object({
       variantId: z.uuid(),
       quantity: z.number().int().min(1).max(99),
     }),
-  ), // up to 30, a size once; at least one part or one group
+  ), // up to 30, a size once; needs a part, or a group with minPick 1 or more
   choiceGroups: z.array(
     z.object({
       id: z.uuid(),
@@ -141,7 +142,7 @@ option its dish, name and whether it is sold out.
 | `menu.unknown_reference` | 400    | The category, GST rate or a size does not exist (`{ field }`) |
 | `menu.code_taken`        | 409    | Another dish or combo has the code                            |
 | `menu.used_in_combo`     | 409    | Removing a dish or size that a combo uses (`{ combos }`)      |
-| `menu.is_combo`          | 409    | A dish save or removal on a combo                             |
+| `menu.is_combo`          | 409    | A dish save or removal on a combo, or add-on groups on one    |
 | `request.conflict`       | 409    | The id exists, or a group or option id is of another combo    |
 
 ## Data
@@ -170,6 +171,9 @@ option its dish, name and whether it is sold out.
 - **Price on a bill:** combo price plus the extra charges of the picked
   options, times the quantity. GST at the combo's rate.
 - **Parts can't be combos** (no combo inside a combo).
+- **Something is always served:** a fixed part, or a group the guest must pick
+  from.
+- **No add-on groups on a combo** (409 `menu.is_combo`); choice groups do that.
 - **An option is picked once;** `checkComboPicks` in `packages/shared` is the
   rule billing and the dialog use.
 - **Food mark:** the strictest of its dishes (non-veg, egg, veg).

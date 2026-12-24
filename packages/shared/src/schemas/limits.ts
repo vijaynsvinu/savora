@@ -26,10 +26,17 @@ export const dishQuantitySchema = z
   .min(1)
   .max(MAX_DISH_QUANTITY);
 
+export const MAX_SHORT_CODE_LENGTH = 8;
+/** The longest name of a dish or a combo. */
+export const MAX_ITEM_NAME_LENGTH = 80;
+
 /** A short code typed at billing: letters and digits, up to 8. */
 export const shortCodeSchema = z
   .string()
-  .regex(/^[A-Z0-9]{1,8}$/, 'Use 1 to 8 capital letters or digits.');
+  .regex(
+    new RegExp(`^[A-Z0-9]{1,${MAX_SHORT_CODE_LENGTH}}$`),
+    'Use 1 to 8 capital letters or digits.',
+  );
 
 /** An Indian mobile number, 10 digits, stored without +91. */
 export const phoneSchema = z

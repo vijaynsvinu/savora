@@ -1,5 +1,7 @@
 import {
   calculateComboPrices,
+  MAX_ITEM_NAME_LENGTH,
+  MAX_SHORT_CODE_LENGTH,
   newId,
   type ICombo,
   type IComboDish,
@@ -22,9 +24,6 @@ import {
   replaceTranslations,
   TRANSLATION_ENTITY,
 } from './translations';
-
-const MAX_CODE_LENGTH = 8;
-const MAX_NAME_LENGTH = 80;
 
 const inOrder = [
   { sortOrder: 'asc' },
@@ -182,7 +181,8 @@ async function readCombo(db: TDb | TTx, id: string): Promise<ICombo> {
     select: comboSelect,
   });
 
-  if (!row) throw notFound();
+  // No size left means it was removed while it was being read
+  if (!row || row.variants.length === 0) throw notFound();
 
   const contents = toContents(row);
   const translations = await readTranslations(db, TRANSLATION_ENTITY.item, [
@@ -474,7 +474,7 @@ async function findFreeCode(tx: TTx, code: string): Promise<string> {
 
   for (let number = 2; ; number += 1) {
     const suffix = String(number);
-    const free = code.slice(0, MAX_CODE_LENGTH - suffix.length) + suffix;
+    const free = code.slice(0, MAX_SHORT_CODE_LENGTH - suffix.length) + suffix;
 
     if (!taken.has(free)) return free;
   }
@@ -500,7 +500,7 @@ export async function copyCombo(
       actor,
       {
         id: copyId,
-        name: `${source.name.slice(0, MAX_NAME_LENGTH - suffix.length).trimEnd()}${suffix}`,
+        name: `${source.name.slice(0, MAX_ITEM_NAME_LENGTH - suffix.length).trimEnd()}${suffix}`,
         code: await findFreeCode(tx, source.code),
         categoryId: source.categoryId,
         pricePaise: source.pricePaise,

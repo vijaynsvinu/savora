@@ -79,10 +79,17 @@ export const saveComboBodySchema = z
     choiceGroups: z.array(comboGroupBodySchema).max(MAX_COMBO_GROUPS),
     translations: z.array(nameTranslationSchema).max(MENU_LANGUAGES.length),
   })
-  .refine((body) => body.fixedParts.length + body.choiceGroups.length > 0, {
-    message: 'A combo needs an item that is always in it, or a choice group.',
-    path: ['fixedParts'],
-  })
+  // With only optional groups a guest could pay the price and get nothing
+  .refine(
+    (body) =>
+      body.fixedParts.length > 0 ||
+      body.choiceGroups.some((group) => group.minPick > 0),
+    {
+      message:
+        'A combo needs an item that is always in it, or a group the guest must pick from.',
+      path: ['fixedParts'],
+    },
+  )
   .refine((body) => hasNoRepeats(body.fixedParts.map((p) => p.variantId)), {
     message: 'A dish and size can be listed once. Raise its quantity instead.',
     path: ['fixedParts'],

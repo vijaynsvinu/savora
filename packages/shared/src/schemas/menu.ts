@@ -5,6 +5,7 @@ import { orderTypeSchema } from '../status';
 import {
   amountPaiseSchema,
   dishQuantitySchema,
+  MAX_ITEM_NAME_LENGTH,
   percentBpSchema,
   shortCodeSchema,
 } from './limits';
@@ -44,7 +45,7 @@ export const menuItemSchema = z.object({
   id: uuidSchema,
   categoryId: uuidSchema,
   code: shortCodeSchema,
-  name: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(1).max(MAX_ITEM_NAME_LENGTH),
   foodType: foodTypeSchema,
   taxRateId: uuidSchema,
   stationId: uuidSchema,
