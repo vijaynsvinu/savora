@@ -187,6 +187,10 @@ describe('saving serving times', () => {
     expect((await save(two)).serving).toEqual(two);
     expect((await save(ALWAYS_SERVED)).serving).toEqual(ALWAYS_SERVED);
     expect((await save(lunch)).serving).toEqual(lunch);
+    // Fewer times and then more again brings the second row back
+    expect((await save(two)).serving).toEqual(two);
+    expect((await save(lunch)).serving).toEqual(lunch);
+    expect((await save(two)).serving).toEqual(two);
     expect(
       await testDb.db.itemServingTime.count({ where: { itemId: dish.id } }),
     ).toBe(2);
@@ -219,6 +223,11 @@ describe('saving serving times', () => {
     expect(combo.serving).toEqual(lunch);
     expect(copy.serving).toEqual(lunch);
     expect(row?.serving).toEqual(lunch);
+    expect(
+      (
+        await json<IMenuCatalogue>(await call('GET', '/menu/catalogue'))
+      ).items.find((i) => i.id === combo.id),
+    ).toMatchObject({ serving: lunch });
     expect((await call('DELETE', `/combos/${combo.id}`)).status).toBe(204);
     expect(
       await testDb.db.itemServingTime.count({
