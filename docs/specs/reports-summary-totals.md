@@ -186,8 +186,10 @@ Both new. Sent to the branch, to devices whose person has `report.view`.
   Running it twice gives the same answer, so a crash halfway or a repeat cannot
   double a number.
 - **Business day.** Rows count business days: a bill made after midnight but
-  before the cut-off hour belongs to the day the shop opened (same rule as day
-  close, open question 6 in the specs index).
+  before the branch's cut-off hour belongs to the day the shop opened. The
+  cut-off is a branch setting, `business.dayCutoff`, 04:00 by default, and day
+  close and token numbers use the same day.
+- **A day is the smallest step.** No report or filter works by the hour.
 - **When it fills.** At the close of the business day's last shift. At the
   cut-off hour, any day still open is filled anyway (and marked as filled
   without a day close). When the server starts, missed days are filled oldest
@@ -202,8 +204,8 @@ Both new. Sent to the branch, to devices whose person has `report.view`.
   to 17 August that is 4 month rows and about 44 day rows instead of 168. A
   range never mixes in a day that is marked for a rebuild without saying so:
   the answer carries `staleDays`, and the screen shows "Totals as of".
-- **Finer than a day** (hour, cashier, table, one bill): read raw rows in a
-  worker, within the "Keep records for" limit.
+- **Groupings the totals do not hold** (cashier, table, one bill): read raw
+  rows in a worker, within the 7-year window.
 - **First release.** A one-time backfill fills every past day, in the worker,
   with progress like a refresh.
 - **A refresh never changes a bill.** It only rereads them. At worst it uses
@@ -222,19 +224,15 @@ Both new. Sent to the branch, to devices whose person has `report.view`.
       server was off are filled on start.
 - [ ] `readTotals` for any range equals the raw-bill sum for that range,
       including today and ranges that start or end mid-month.
-- [ ] A bill after midnight and before the cut-off counts on the day before.
+- [ ] A bill after midnight and before the branch's cut-off counts on the day
+      before; changing the cut-off setting applies from the next day.
 - [ ] A manager cannot refresh more than 366 days or another branch; the owner
       can rebuild all history; each refresh writes an audit row.
 - [ ] Billing answers stay under 50 ms while a full rebuild runs.
 
 ## Open questions
 
-- **Cut-off hour:** 4 AM for every shop, or a setting per branch? It also
-  settles open question 6 (business day after midnight).
-- **Refresh limits:** one year for a manager and any range for the owner, as
-  proposed? And should `report.refresh` be its own key, or part of
-  `report.view`?
-- **Which totals the dashboards need beyond these four**, such as sales by hour
-  of the day for "busiest hours" over a month (a fifth table with an hour
-  column), or category totals (today worked out from item rows and each item's
-  current category).
+None. Vijay answered them on Dec 24, 2026: the cut-off hour is a branch
+setting (4 AM by default), the refresh limits stand and `report.refresh` is its
+own key, and the dashboards need no totals beyond these four (a day is the
+smallest step).

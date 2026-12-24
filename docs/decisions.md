@@ -259,17 +259,20 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      `periodStart` (+ `itemId` and `variantId`, the rate, or `staffId`). There
      are no year rows: a year is the sum of its 12 month rows. Rows count
      business days, so a shop open past midnight counts those bills on the day
-     it opened (the cut-off hour is an open question). Money in these tables
+     it opened, up to a cut-off hour that each branch sets (4 AM by default).
+     Money in these tables
      is `BigInt` paise (decision D4), because a busy month can pass ₹2 crore.
      Why it pays, for a busy shop of 500 bills a day with about 5 lines each:
      a year is 182,500 bills and about 912,000 lines, against 365 day rows for
      the totals and about 36,500 item-day rows.
-112. **One server function reads any date range.** Whole months come from
-     month rows, the days at each end from day rows, and today from live bills
-     (today is not closed yet). Dashboards and reports only ask "from date A to
-     date B", so custom date ranges work the same way. Filters finer than a
-     day (an hour, a cashier, a table, one bill) read the raw rows in a worker
-     thread.
+112. **One server function reads any date range, and a day is the smallest
+     time step.** Whole months come from month rows, the days at each end from
+     day rows, and today from live bills (today is not closed yet). Dashboards
+     and reports only ask "from date A to date B", so custom date ranges work
+     the same way. No report or filter works by the hour (Vijay, Dec 24), so
+     sales by hour is gone from the sales report. Groupings the totals do not
+     hold, such as by cashier, and the bills behind a row, read raw rows in a
+     worker thread.
 113. **Totals are filled once a day, and always rebuilt, never added to.** At
      day close a worker rebuilds that day's rows and its month's row. If a day
      is not closed by the cut-off hour, the server fills it then; when the
@@ -294,25 +297,34 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      catch up, and it grows fastest. A nightly job removes older rows; a
      device that was away longer reloads its screens fresh, as it already does
      when `hasMore` is true.
-116. **"Keep records for" is a setting, 7 years by default.** Vijay first said
-     5 years. GST law asks for records to be kept for 72 months from the due
-     date of that year's annual return, which is about 7 years from the
-     oldest bill, so the default is 7 and the owner can change it. Bill lists
-     and other screens that read raw rows do not reach past it. Summary rows
-     are kept forever in the live database, so dashboards and year-on-year
-     reports still cover every year.
-117. **(Later) Older years move to one read-only archive file per year,**
-     such as `savora-archive-2019.db`, with the same tables, and a copy goes
-     with the cloud backup. The owner alone gets "View old records": pick a
-     range (a missing file is fetched from the backup first), and only that
-     owner's device switches to read only, with the banner "Viewing 2019 to
-     2020, read only" and no add, edit or delete; the rest of the shop keeps
-     working on live data. The server enforces it with separate read-only
-     routes and connections, and heavy reads run in a worker. Each archive
-     keeps its schema version and is brought up to date when it is opened.
-     Reports that span live and archived years open both and add the results;
-     bill lists do not. The first year to archive comes about 7 years after a
-     shop starts, so this is built much later but written down now.
+116. **The live database keeps the current financial year and the 7 before
+     it, as a sliding window.** Vijay first said 5 years. GST law asks for
+     records to be kept for 72 months from the due date of that year's annual
+     return, about 7 years from the oldest bill, so 7 it is, with no shorter
+     option and no setting. Years run April to March, like bill numbers (D9).
+     Bill lists and other screens that read raw rows do not reach past the
+     window. Summary rows are kept forever in the live database, so dashboards
+     and year-on-year reports still cover every year.
+117. **(Later) A year that leaves the window becomes one read-only archive
+     file,** such as `savora-archive-2018-19.db`, with the same tables. Nothing
+     is lost on the way: once a year, at night, a worker copies that year's
+     rows into the new file; the server checks the row count of every table
+     and a checksum against the live rows; the file goes up with the cloud
+     backup and the server checks the copy is there; only then are those rows
+     deleted from the live database, in small batches so billing never waits,
+     and the freed disk space is taken back with SQLite's incremental vacuum.
+     If any check fails, nothing is deleted and the owner is told. Summary rows
+     are never moved. Every run is written to the audit log. The owner alone
+     gets "View old records": pick a range (a missing file is fetched from the
+     backup first), and only that owner's device switches to read only, with
+     the banner "Viewing 2018-19 to 2019-20, read only" and no add, edit or
+     delete; the rest of the shop keeps working on live data. The server
+     enforces it with separate read-only routes and connections, and heavy
+     reads run in a worker. Each archive keeps its schema version and is
+     brought up to date when it is opened. Reports that span live and archived
+     years open both and add the results; bill lists do not. The first year to
+     archive comes about 8 years after a shop starts, so this is built much
+     later but written down now.
 118. **Not now: moving old data to a cloud server.** Splitting hot data on the
      mini PC from cold data in the cloud would break offline use for old bills
      (a refund or reprint fails when the internet is down), make reports join

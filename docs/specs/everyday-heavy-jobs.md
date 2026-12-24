@@ -51,7 +51,7 @@ sequenceDiagram
   participant DB as SQLite file
   UI->>API: Query
   API->>SVC: salesReport(staff, query)
-  SVC->>POOL: run('salesByHour', args, { timeoutMs: 30000 })
+  SVC->>POOL: run('salesByCashier', args, { timeoutMs: 30000 })
   alt Queue full
     POOL-->>UI: 503 job.busy
   end

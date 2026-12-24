@@ -1,46 +1,44 @@
 # Keeping records, pruning live events and old years
 
-| Key        | Value                                                                                                                       |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Module     | Settings and branches (feature plan, Module 7, items 16 and 17)                                                             |
-| Build plan | 10.4 `feature/event-pruning`, 10.5 `feature/records-retention`, Later `feature/old-records-archive`                         |
-| Screens    | Settings, Backups `set-backups` (a "Keep records for" card, not in the prototype); "View old records" (Later, not designed) |
-| Depends on | [Live updates](everyday-live-updates.md), [Backups](settings-backups.md), [Report totals](reports-summary-totals.md)        |
-| Status     | Not built                                                                                                                   |
+| Key        | Value                                                                                                                |
+| ---------- | -------------------------------------------------------------------------------------------------------------------- |
+| Module     | Settings and branches (feature plan, Module 7, items 16 and 17)                                                      |
+| Build plan | 10.4 `feature/event-pruning`, 10.5 `feature/records-window`, Later `feature/old-records-archive`                     |
+| Screens    | Date pickers on bill lists (they stop at the window); "View old records" (Later, not designed)                       |
+| Depends on | [Live updates](everyday-live-updates.md), [Backups](settings-backups.md), [Report totals](reports-summary-totals.md) |
+| Status     | Not built                                                                                                            |
 
 ## What it does
 
 Keeps the shop's database small without losing anything the law or the owner
-needs. Live events older than 30 days are removed. The owner sets how long
-records stay on the mini PC (7 years by default); screens that read raw rows
-stop at that date, while report totals cover every year. Later, years older than
-that move to one read-only archive file per year, which only the owner can open.
-Decisions 115 to 118.
+needs. Live events older than 30 days are removed. The live database keeps the
+current financial year and the 7 before it, as a sliding window; screens that
+read raw rows stop at the window, while report totals cover every year. Later, a
+year that leaves the window becomes one read-only archive file, which only the
+owner can open. Decisions 115 to 118.
 
 ## User flow
 
 ```mermaid
 flowchart TD
-  s1[["Settings, Backups, Keep records for"]] --> a1["Owner picks the years (default 7)"]
-  a1 --> d1{"Less than 7 years?"}
-  d1 -->|Yes| w1["App: Warns that GST asks for about 7 years of records"]
-  d1 -->|No| a2["App: Saves; date pickers stop at the new limit"]
-  w1 --> a2
+  s1[["Any bill list or raw-row report"]] --> a1["Pick dates"]
+  a1 --> d1{"Before the 7-year window?"}
+  d1 -->|Yes| w1["App: Older years are in the archive, and the owner can open them (Later)"]
+  d1 -->|No| a2["App: Shows the rows"]
   s2[["View old records (Later, owner only)"]] --> b1["Pick a range of archived years"]
   b1 --> d2{"Archive file on the PC?"}
   d2 -->|No| b2["App: Fetches it from the cloud backup"]
   b2 --> d3{"Fetched?"}
-  d3 -->|No| x1(["App: Could not fetch 2019, check the internet and try again"])
+  d3 -->|No| x1(["App: Could not fetch 2018-19, check the internet and try again"])
   d3 -->|Yes| b3
-  d2 -->|Yes| b3["App: Banner Viewing 2019 to 2020, read only; add, edit and delete hidden on this device"]
+  d2 -->|Yes| b3["App: Banner Viewing 2018-19 to 2019-20, read only; add, edit and delete hidden on this device"]
   b3 --> b4["Look at bills, payslips, reports"]
   b4 --> e1(["Back to live data"])
 ```
 
-1. **Keep records for** (owner): years to keep on the mini PC, 7 by default.
-2. Bill lists and other raw-row screens cannot pick dates before the limit.
-   Reports that read totals can.
-3. **(Later) View old records**: the owner picks archived years; only that
+1. Bill lists and other raw-row screens cannot pick dates before the window.
+   Reports that read totals can, for every year.
+2. **(Later) View old records**: the owner picks archived years; only that
    device switches to read only, everyone else keeps billing.
 
 ## Data flow
@@ -61,6 +59,34 @@ sequenceDiagram
   D->>D: Reloads its screens fresh (as for hasMore today)
 ```
 
+### Moving a year to its archive file (Later, once a year)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant JOB as Yearly job (night, after 1 April)
+  participant W as Worker thread
+  participant F as savora-archive-2018-19.db (new)
+  participant DB as Live SQLite (main process)
+  participant B as Cloud backup
+  participant O as Owner
+  JOB->>W: Copy financial year 2018-19
+  W->>DB: Read that year's raw rows, table by table
+  W->>F: Write the same tables, plus the schema version
+  W-->>JOB: Row counts and a checksum per table
+  JOB->>DB: Count and checksum the same rows in the live database
+  alt Any count or checksum differs
+    JOB->>O: Notification: archive check failed, nothing deleted
+  end
+  JOB->>B: Upload the file with the backup
+  JOB->>B: Check the uploaded copy (size and checksum)
+  alt Upload missing or different
+    JOB->>O: Notification: archive upload failed, nothing deleted
+  end
+  JOB->>DB: Delete that year's raw rows, 5,000 at a time, AuditLog row
+  JOB->>DB: Incremental vacuum to take back the disk space
+```
+
 ### View old records (Later)
 
 ```mermaid
@@ -71,8 +97,8 @@ sequenceDiagram
   participant API as GET /api/v1/archive/:year/...
   participant SVC as archive.service
   participant W as Worker thread
-  participant F as savora-archive-2019.db (read-only)
-  P->>UI: Picks 2019 to 2020
+  participant F as savora-archive-2018-19.db (read-only)
+  P->>UI: Picks 2018-19 to 2019-20
   UI->>API: Archive routes only (no write routes exist)
   API->>SVC: Check data.archive permission
   SVC->>F: Open read-only, migrate a copy first if its schema is older
@@ -82,29 +108,31 @@ sequenceDiagram
 
 ## API
 
-| Method | Path                         | Permission     | Body            | Answer                      |
-| ------ | ---------------------------- | -------------- | --------------- | --------------------------- |
-| PUT    | `/settings/records`          | `data.archive` | `{ keepYears }` | `IRecordsSetting`           |
-| GET    | `/archive/years` (Later)     | `data.archive` | none            | `IArchiveYear[]`            |
-| GET    | `/archive/:year/...` (Later) | `data.archive` | none            | Read-only lists and reports |
+| Method | Path                         | Permission     | Body | Answer                      |
+| ------ | ---------------------------- | -------------- | ---- | --------------------------- |
+| GET    | `/archive/years` (Later)     | `data.archive` | none | `IArchiveYear[]`            |
+| GET    | `/archive/:year/...` (Later) | `data.archive` | none | Read-only lists and reports |
+
+Routes that list raw rows answer 400 `range.outside_window` for dates before
+the window.
 
 ## Data
 
-| Table or file                      | Reads or writes             | What changes                                                               |
-| ---------------------------------- | --------------------------- | -------------------------------------------------------------------------- |
-| Event                              | writes                      | Rows older than 30 days removed                                            |
-| Setting `records.keepYears`        | writes                      | The limit, 7 by default                                                    |
-| `savora-archive-<year>.db` (Later) | writes once, then read only | Closed years older than the limit, same tables, schema version kept inside |
-| The four total tables              | none                        | Kept forever, never archived                                               |
+| Table or file                      | Reads or writes         | What changes                                                                |
+| ---------------------------------- | ----------------------- | --------------------------------------------------------------------------- |
+| Event                              | writes                  | Rows older than 30 days removed                                             |
+| Raw rows (bills, lines, payments)  | writes (Later)          | A year that leaves the window is deleted, only after the checks pass        |
+| `savora-archive-<year>.db` (Later) | written once, then read | That financial year's rows, same tables, schema version kept inside         |
+| The four total tables              | none                    | Kept forever, never archived                                                |
+| AuditLog, Notification             | writes (Later)          | One audit row per archive run; a notification to the owner if a check fails |
 
 ## Live events
 
-`setting.changed` (built) when the limit changes. The archive sends none.
+None of its own.
 
 ## Permissions
 
-`data.archive` (new key, Owner only by default): change "Keep records for" and
-open old records.
+`data.archive` (new key, Owner only by default): open old records (Later).
 
 ## Rules and edge cases
 
@@ -112,14 +140,18 @@ open old records.
   pruned this way. Deleting runs in small batches so billing never waits.
 - **A device away longer than 30 days** gets `hasMore: true` with no events and
   reloads, which the client hook already does.
-- **"Keep records for"** is between 5 and 20 years. Below 7 the app warns
-  (GST: 72 months from the due date of that year's annual return). In version
-  1 nothing is moved: a shop reaches the limit only 7 years after it starts.
+- **The window** is the current financial year (April to March) and the 7
+  before it. There is no setting and no shorter option (GST asks for 72 months
+  from the due date of the annual return).
 - **Summary rows are kept forever**, so dashboards and year-on-year reports
   cover every year without the archive.
-- **(Later) Archiving** runs once a year, for closed years older than the
-  limit: copy the rows to the year's file, check the copy, add it to the cloud
-  backup, then delete the rows from the live database.
+- **(Later) Nothing is deleted until three checks pass:** row counts and a
+  checksum match between the live rows and the archive file, and the uploaded
+  copy is in the cloud backup. If any check fails, the live rows stay, the
+  owner gets a notification and the job tries again the next night.
+- **(Later) Deleting** runs in batches of 5,000 rows at night, and then SQLite's
+  incremental vacuum gives the disk space back in small steps, so the shop
+  never stops.
 - **(Later) Read only on one device.** The switch is the owner's device only.
   The server enforces it: archive routes open the file in read-only mode on a
   separate connection, and there are no write routes for it.
@@ -134,14 +166,15 @@ open old records.
 
 - [ ] Events older than 30 days are gone after the nightly job; newer ones stay.
 - [ ] A device whose last seq is older than the oldest kept event reloads.
-- [ ] Only `data.archive` can change "Keep records for"; below 7 years the
-      warning shows.
-- [ ] Bill lists refuse dates before the limit; reports from totals do not.
+- [ ] Bill lists refuse dates before the window; reports from totals do not.
+- [ ] (Later) A changed row count, a changed checksum or a missing upload leaves
+      every live row in place and notifies the owner.
+- [ ] (Later) After a good run, the year is gone from the live database, the
+      file opens read only and its totals match the summary rows.
 - [ ] (Later) An archived year opens read only on the owner's device while
       billing goes on elsewhere, and no route writes to it.
 
 ## Open questions
 
-- **Lowest limit:** allow 5 years (with the warning), or never below 7?
-- **Where "Keep records for" lives:** the Backups settings page, as proposed,
-  or its own card?
+- **Years by financial year (April to March)**, as proposed, so an archive file
+  matches one year of GST returns? Or calendar years?

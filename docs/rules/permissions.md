@@ -61,7 +61,7 @@ confirmed yet.
 | `branch.all`        | ✓     |         |         |         |      |        |
 | `data.archive`      | ✓     |         |         |         |      |        |
 
-`report.refresh` and `data.archive` are new keys (decisions 114 and 116), added
+`report.refresh` and `data.archive` are new keys (decisions 114 and 117), added
 to `PERMISSIONS` by the pull requests that build them.
 
 The helper has no permissions: checking in and out at the kiosk needs only
@@ -105,7 +105,7 @@ on the spot works for someone without the key.
 | Check in and out at the kiosk                    | your own PIN                                                         | Three wrong PINs lock the name for 5 minutes |
 | Reports and the owner's day                      | `report.view`                                                        |                                              |
 | Refresh report totals                            | `report.refresh`                                                     | Without `branch.all`: own branch, a year     |
-| Keep records for, view old records (Later)       | `data.archive`                                                       | Owner only                                   |
+| View old records (Later)                         | `data.archive`                                                       | Owner only                                   |
 | Settings, printers, service style, designs       | `settings.manage`                                                    |                                              |
 | Approve or block a device                        | `device.manage`                                                      |                                              |
 | Change what a role may do                        | `role.manage`                                                        | Owner only                                   |

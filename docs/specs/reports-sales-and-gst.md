@@ -10,7 +10,7 @@
 
 ## What it does
 
-Sales by day, hour, item, category, order type, payment mode and cashier, for
+Sales by day, item, category, order type, payment mode and cashier, for
 any date range. The GST report gives tax collected by rate for each month,
 for the accountant: taxable value, CGST and SGST per rate, and the first and
 last bill numbers with the count of cancelled bills.
@@ -19,7 +19,7 @@ last bill numbers with the count of cancelled bills.
 
 ```mermaid
 flowchart TD
-  s1[["Reports, Sales (rep-sales)"]] --> a1["Pick dates and a view: day, hour, item, category, order type, payment mode, cashier"]
+  s1[["Reports, Sales (rep-sales)"]] --> a1["Pick dates and a view: day, item, category, order type, payment mode, cashier"]
   a1 --> d1{"Any bills in the range?"}
   d1 -->|No| e0["App: Empty state: No sales in these dates, pick other dates"]
   d1 -->|Yes| a2["App: Totals on top, chart, table"]
@@ -53,7 +53,7 @@ sequenceDiagram
   UI->>API: from, to, groupBy (or month for GST)
   API->>SVC: salesReport(staff, query) or gstReport(staff, query)
   SVC->>DB: By day, item, category, order type, payment mode and GST: readTotals (month and day rows, plus today's live bills)
-  SVC->>DB: By hour or cashier, and the bills behind a row: raw Bills, lines and payments, read in a worker thread
+  SVC->>DB: By cashier, and the bills behind a row: raw Bills, lines and payments, read in a worker thread
   SVC->>SVC: Group in paise, GST per rate from the saved bill values, not worked out again
   SVC-->>UI: ISalesReport or IGstReport
 ```
@@ -68,13 +68,7 @@ sequenceDiagram
 
 ```ts
 type TSalesGroupBy =
-  | 'day'
-  | 'hour'
-  | 'item'
-  | 'category'
-  | 'order_type'
-  | 'payment_mode'
-  | 'cashier';
+  'day' | 'item' | 'category' | 'order_type' | 'payment_mode' | 'cashier';
 
 interface ISalesReport {
   totals: {
@@ -127,13 +121,15 @@ None. Reports load on request; today's numbers live on the
 ## Rules and edge cases
 
 - **Paid bills only;** cancelled bills are counted apart.
-- **Hours and days** are the branch's local time, from UTC.
+- **Days are business days** in the branch's local time, from UTC, up to the
+  branch's cut-off hour. A day is the smallest step: there is no report by
+  hour (decision 112).
 - **GST comes from the saved bills,** never worked out again, so the report
   matches the printed bills to the paisa.
 - **Item sales** use the line snapshots (name and price at the time).
 - **Big ranges:** day, item, category, order type, payment mode and GST read
   the [report totals](reports-summary-totals.md) through `readTotals`, so any
-  range loads in milliseconds. Hour, cashier and the bills behind a row read
+  range loads in milliseconds. Cashier and the bills behind a row read
   raw rows in a [worker thread](everyday-heavy-jobs.md), within "Keep records
   for"; a year of bills must still load in under 2 seconds on the mini PC.
 - **Totals as of:** if a day in the range is marked for a rebuild, the report
@@ -146,7 +142,8 @@ None. Reports load on request; today's numbers live on the
 - [ ] Each grouping matches a hand-checked set of sample bills.
 - [ ] Cancelled bills are out of sales and in the cancelled count.
 - [ ] The GST report equals the sum of the saved bill values per rate.
-- [ ] Hours follow India time.
+- [ ] A bill after midnight and before the branch's cut-off hour counts on
+      the day before.
 
 ## Open questions
 

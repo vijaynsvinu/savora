@@ -186,9 +186,9 @@ the data model, so they are worth answering first.
 5. **Kitchen late time:** 20 minutes (plan) or 15 (prototype setting)?
    ([Kitchen alerts](kitchen-alerts.md))
 6. **Business day after midnight:** which date do late-night bills and
-   tokens belong to? ([Day close](billing-shift-and-day-close.md)) Report
-   totals (decision 111) count them on the day the shop opened, up to a
-   cut-off hour such as 4 AM; the exact hour is still open.
+   tokens belong to? ([Day close](billing-shift-and-day-close.md)) **Decided
+   (D12, decision 111):** the day the shop opened, up to a cut-off hour each
+   branch sets, 4 AM by default.
 7. **One shift per branch or per counter?**
    ([Day close](billing-shift-and-day-close.md))
 8. **Where a discount lives before the bill exists** (`BillDiscount` has only

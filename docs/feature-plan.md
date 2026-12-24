@@ -114,7 +114,7 @@ Savora is a local-first restaurant management app for a food hotel (no accommoda
 1. **\[V1\] Expenses:** category, amount, payment mode, bill photo and branch, with one-tap repeats of the usual ones from the last 30 days.
 2. **\[V1\] Recurring expenses:** monthly ones like rent filled in as reminders.
 3. **\[V1\] Cash book:** opening cash, sales, expenses and closing cash each day, matched against the day close.
-4. **\[V1\] Sales reports:** by day, hour, item, category, order type, payment mode and cashier.
+4. **\[V1\] Sales reports:** by day, item, category, order type, payment mode and cashier.
 5. **\[V1\] Tax report:** GST collected by rate each month, for the accountant.
 6. **\[V1\] Inventory reports:** stock and its value, consumption, wastage, purchases and amounts owed.
 7. **\[V1\] Staff reports:** attendance, salary sheet, advances, and discounts and cancels by person.
@@ -140,8 +140,8 @@ Savora is a local-first restaurant management app for a food hotel (no accommoda
 13. **\[V1\] Remote access:** set up the Cloudflare Tunnel from a screen.
 14. **\[V1\] Updates:** check for and install new versions, with a backup taken first.
 15. **\[Later\] Branches:** add branches, pick a main branch, sync menus and prices down, and send sales and stock up for combined reports.
-16. **\[V1\] Keep records for:** the owner sets how many years of records stay on the main computer (7 by default, for GST); live events are kept 30 days.
-17. **\[Later\] View old records:** older years move to one read-only archive file per year, kept with the cloud backup, which only the owner can open, read only, on their own device.
+16. **\[V1\] Records window:** the main computer keeps the current financial year and the 7 before it (for GST); a day is the smallest step for any report or filter; live events are kept 30 days. Each branch sets the hour its business day ends (4 AM by default).
+17. **\[Later\] View old records:** each year that leaves the window becomes one read-only archive file, kept with the cloud backup and deleted from the main computer only after it is checked, which only the owner can open, read only, on their own device.
 
 ## Everyday screens
 
