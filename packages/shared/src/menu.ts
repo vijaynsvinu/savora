@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { ICatalogueCombo } from './combos';
 import { uuidSchema } from './ids';
 import { orderTypeSchema, type TOrderType } from './status';
 import {
@@ -335,8 +336,8 @@ export interface IMenuItemDetail {
 
 /**
  * The menu as billing and captain phones read it, for one branch and one order type: prices follow
- * the price rules, and a dish hidden in this branch is left out. Sold-out marks and combos are filled
- * in as their features are built (docs/specs/menu-*.md): until then every dish is available.
+ * the price rules, a dish hidden in this branch is left out, and so is a combo that is not on sale. A
+ * combo is in `items` like a dish; `combos` says what is in it.
  */
 export interface IMenuCatalogue {
   orderType: TOrderType;
@@ -357,6 +358,7 @@ export interface IMenuCatalogue {
     foodType: TFoodType;
     photoUrl: string | null;
     isCombo: boolean;
+    /** The item's own switch. For a combo, show the state in `combos`, which counts its dishes too. */
     isAvailable: boolean;
     unavailableUntil: string | null;
     quickKey: number | null;
@@ -365,7 +367,8 @@ export interface IMenuCatalogue {
   }[];
   /** Only the groups that a listed dish offers. */
   addonGroups: IAddonGroup[];
-  combos: never[];
+  /** Only the combos in `items`, with what is in them and what the guest picks. */
+  combos: ICatalogueCombo[];
   /** The number of the last menu event this catalogue includes (0 when there is none). */
   version: number;
 }

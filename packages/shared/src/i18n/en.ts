@@ -40,6 +40,10 @@ export const en = {
     'The category, GST rate or kitchen station you picked does not exist any more. Pick another.',
   'errors.menu.photo_invalid':
     'That picture could not be used. Send a JPEG, PNG or WebP photo.',
+  'errors.menu.used_in_combo':
+    'These combos still use it: {combos}. Take it out of them first.',
+  'errors.menu.is_combo': 'This is a combo. Change it on the Combos page.',
+  'errors.menu.combo_in_combo': 'A combo cannot be put inside a combo.',
   'errors.dish.unavailable':
     'This dish is sold out right now. Pick another, or ask the kitchen.',
   'errors.tax_rate.in_use':

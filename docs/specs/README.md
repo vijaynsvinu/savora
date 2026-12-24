@@ -73,7 +73,7 @@ merged.
 | 2.1, 2.2      | [Menu items, categories and the billing catalogue](menu-items-and-categories.md)                                   | Built (2.1, 2.2). Photo: 2.2b    |
 | 2.3           | [Add-ons, prices by order type and branch](menu-addons-and-prices.md)                                              | Not built                        |
 | 2.4           | [Sold out and time-limited dishes](menu-availability.md)                                                           | Built (2.4)                      |
-| 2.5           | [Combos](menu-combos.md)                                                                                           | Not built                        |
+| 2.5           | [Combos](menu-combos.md)                                                                                           | Server built (2.5)               |
 | 2.6           | [Menu import and export](menu-import-export.md)                                                                    | Not built                        |
 | 3.1           | [Floor plan editor](tables-floor-plan-editor.md)                                                                   | Not built                        |
 | 3.2, 6.1, 6.2 | [Printers, stations and printing](everyday-printing.md)                                                            | Not built                        |
@@ -132,7 +132,7 @@ Every event the specs use. "Built" ones are already in `LIVE_EVENT_TYPES`.
 | `token.called`                                         | New          | [Tokens](tokens-counter-and-token-screen.md)                                                                                        |
 | `table.status`, `table.seated`, `table.moved`          | Built        | [Tables](tables-floor-plan-and-status.md)                                                                                           |
 | `layout.saved`                                         | Built        | [Floor plan editor](tables-floor-plan-editor.md)                                                                                    |
-| `menu.changed`                                         | New          | The menu specs                                                                                                                      |
+| `menu.changed`                                         | Built        | The menu specs                                                                                                                      |
 | `dish.availability`                                    | Built        | [Sold out](menu-availability.md)                                                                                                    |
 | `stock.changed`                                        | New          | The inventory specs                                                                                                                 |
 | `purchase.saved`                                       | New          | [Purchases](inventory-purchases-and-suppliers.md)                                                                                   |

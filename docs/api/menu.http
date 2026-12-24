@@ -177,6 +177,72 @@ Authorization: Bearer {{owner.response.body.$.token}}
 POST {{baseUrl}}/menu/availability/turn-all-on
 Authorization: Bearer {{owner.response.body.$.token}}
 
+### 9e. A combo: the Large dosa is always in it, and the guest picks a drink or nothing
+# 201 ICombo with separatePricePaise and savingPaise. A combo needs an item or a choice group.
+@comboId = 018f0000-0000-7000-8000-000000000021
+POST {{baseUrl}}/combos
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "id": "{{comboId}}",
+  "name": "Dosa meal",
+  "code": "DML",
+  "categoryId": "{{categoryId}}",
+  "pricePaise": 11000,
+  "taxRateId": "{{taxRateId}}",
+  "isOnSale": true,
+  "fixedParts": [{ "variantId": "018f0000-0000-7000-8000-000000000004", "quantity": 1 }],
+  "choiceGroups": [
+    {
+      "id": "018f0000-0000-7000-8000-000000000022",
+      "name": "Add a size",
+      "minPick": 0,
+      "maxPick": 1,
+      "options": [
+        {
+          "id": "018f0000-0000-7000-8000-000000000023",
+          "variantId": "018f0000-0000-7000-8000-000000000003",
+          "extraPricePaise": 5000
+        }
+      ]
+    }
+  ],
+  "translations": []
+}
+
+### 9f. The combos list, then one combo
+GET {{baseUrl}}/combos
+Authorization: Bearer {{owner.response.body.$.token}}
+
+###
+GET {{baseUrl}}/combos/{{comboId}}
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9g. Copy it: new ids, a new code (DML2), off sale
+POST {{baseUrl}}/combos/{{comboId}}/copy
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "newId": "018f0000-0000-7000-8000-000000000024" }
+
+### 9h. The catalogue lists the combo (not the copy, which is off sale) under combos
+GET {{baseUrl}}/menu/catalogue
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9i. REFUSED: removing the dish while a combo uses it
+# 409 menu.used_in_combo
+DELETE {{baseUrl}}/menu-items/{{itemId}}
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9j. Remove both combos (204)
+DELETE {{baseUrl}}/combos/{{comboId}}
+Authorization: Bearer {{owner.response.body.$.token}}
+
+###
+DELETE {{baseUrl}}/combos/018f0000-0000-7000-8000-000000000024
+Authorization: Bearer {{owner.response.body.$.token}}
+
 ### 10. Remove the dish, then the category (both answer 204)
 DELETE {{baseUrl}}/menu-items/{{itemId}}
 Authorization: Bearer {{owner.response.body.$.token}}

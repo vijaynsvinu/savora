@@ -70,7 +70,8 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [x] 2.2b `feature/menu-photos`
 - [x] 2.3 `feature/menu-addons-prices`
 - [x] 2.4 `feature/menu-availability`
-- [ ] 2.5 `feature/menu-combos`
+- [x] 2.5 `feature/menu-combos`
+- [ ] 2.5b `feature/menu-serving-times`
 - [ ] 2.6 `feature/menu-import-export`
 
 **Phase 3: tables, stations and printers (configuration)**
@@ -200,6 +201,7 @@ Folder layout and the pattern for a module are in the `savora-project-rules` ski
 | 2.3  | `feature/menu-addons-prices` | Add-on groups, add-ons, price overrides by branch and order type, branch overrides.                | M    |
 | 2.4  | `feature/menu-availability`  | Sold out until a time, end of day or turned back on, time-limited items, live `dish.availability`. | S    |
 | 2.5  | `feature/menu-combos`        | Combo parts and choice groups with extra charges.                                                  | M    |
+| 2.5b | `feature/menu-serving-times` | Dishes and combos shown only at certain times and days.                                            | S    |
 | 2.6  | `feature/menu-import-export` | Excel import and export, a sample menu and templates for first-run setup.                          | M    |
 
 ### Phase 3: tables, stations and printers (configuration)
