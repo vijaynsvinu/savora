@@ -370,6 +370,52 @@ export interface IMenuCatalogue {
   version: number;
 }
 
+/** How long a dish stays off: an hour, until the branch's day ends, or until someone turns it on. */
+export const AVAILABILITY_UNTIL = [
+  'one_hour',
+  'end_of_day',
+  'until_turned_on',
+] as const;
+export type TAvailabilityUntil = (typeof AVAILABILITY_UNTIL)[number];
+
+/**
+ * Turns a dish off or on for the signed-in person's branch. `until` says how long it stays off;
+ * leaving it out means until someone turns it on. Turning a dish on takes no `until`.
+ */
+export const setAvailabilityBodySchema = z
+  .object({
+    isAvailable: z.boolean(),
+    until: z.enum(AVAILABILITY_UNTIL).optional(),
+  })
+  .superRefine((body, ctx) => {
+    if (body.isAvailable && body.until !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['until'],
+        message: 'A dish that is turned on has no end time.',
+      });
+    }
+  });
+export type TSetAvailabilityBody = z.infer<typeof setAvailabilityBodySchema>;
+
+/** One dish's switch in the signed-in person's branch. */
+export interface IItemAvailability {
+  itemId: string;
+  isAvailable: boolean;
+  /** UTC. Empty with isAvailable false means until someone turns it on. */
+  unavailableUntil: string | null;
+  /** The person who last flipped the switch; empty when the clock turned it back on. */
+  changedBy: string | null;
+  changedAt: string;
+}
+
+/** What `dish.availability` carries: the new state, so a tile changes without asking again. */
+export interface IDishAvailabilityPayload {
+  itemId: string;
+  isAvailable: boolean;
+  unavailableUntil: string | null;
+}
+
 /** The answer to a photo upload. */
 export interface IMenuPhotoResult {
   photoUrl: string;

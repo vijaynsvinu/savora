@@ -6,7 +6,7 @@
 | Build plan | 2.4 `feature/menu-availability`, M3 (phone screen)                                                       |
 | Screens    | Sold out items `f-soldout` (phone), Available switch in `menu-items`, Availability card in `menu-editor` |
 | Depends on | [Menu items](menu-items-and-categories.md)                                                               |
-| Status     | Not built                                                                                                |
+| Status     | Built (2.4). Dishes shown only at certain times are not in version 1 (decision 95)                       |
 
 ## What it does
 
@@ -89,24 +89,24 @@ sequenceDiagram
 ```ts
 setAvailabilityBodySchema = z.object({
   isAvailable: z.boolean(),
-  until: z.enum(['one_hour', 'end_of_day', 'until_turned_on']).optional(), // when off
+  until: z.enum(['one_hour', 'end_of_day', 'until_turned_on']).optional(), // when off; refused when isAvailable is true
 });
 
 interface IItemAvailability {
   itemId: string;
   isAvailable: boolean;
   unavailableUntil: string | null; // UTC; null with isAvailable false = until turned on
-  changedBy: string;
+  changedBy: string | null; // null when the clock turned it back on
   changedAt: string;
 }
 ```
 
 ## Data
 
-| Table                       | Reads or writes | What changes                                           |
-| --------------------------- | --------------- | ------------------------------------------------------ |
-| BranchItem                  | writes          | `isAvailable`, `unavailableUntil` (created if missing) |
-| AuditLog, Event, SyncOutbox | writes          | One each                                               |
+| Table                       | Reads or writes | What changes                                                                                               |
+| --------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------- |
+| BranchItem                  | writes          | `isAvailable`, `unavailableUntil`, `availabilityChangedAt`, `availabilityChangedById` (created if missing) |
+| AuditLog, Event, SyncOutbox | writes          | One each                                                                                                   |
 
 ## Live events
 
@@ -122,30 +122,28 @@ whole action.
 ## Rules and edge cases
 
 - **Per branch:** a dish sold out in one branch is still on in another.
-- **End of day** is the end of the branch's business day, saved in UTC.
+- **End of day** is the next midnight in India time, saved in UTC (decision 97).
 - **Adding a sold-out dish** to a bill is refused by the server (409
   `dish.unavailable`), even if a phone's screen was out of date.
 - **Back on by itself:** a server job checks every minute and sends the event,
   so every screen agrees.
-- **Combos:** a combo is greyed out when one of its fixed parts is sold out; a
+- **Combos (2.5):** a combo is greyed out when one of its fixed parts is sold out; a
   sold-out option inside a choice group is greyed out in the combo dialog.
 - **Two people at once:** the last change wins, and every screen shows it.
 
 ## Done when
 
-- [ ] Off for one hour, rest of today and until turned on set the right
+- [x] Off for one hour, rest of today and until turned on set the right
       `unavailableUntil`.
-- [ ] The job turns dishes back on after their time and sends the event.
-- [ ] Turn all back on clears every switch in the branch.
-- [ ] A sold-out dish can't be added to a bill (409).
-- [ ] `dish.availability` reaches billing and captain phones.
+- [x] The job turns dishes back on after their time and sends the event.
+- [x] Turn all back on clears every switch in the branch.
+- [x] A sold-out dish can't be added to a bill (409). The check
+      (`assertDishAvailable`) and the error are built and tested; billing
+      calls it when billing is built.
+- [x] `dish.availability` reaches billing and captain phones (it is saved and
+      sent to every device of the branch; the screens come later).
 
-## Open questions
+## Answers to the open questions
 
-- **Items shown only at certain times** (plan item 4, and the combo editor's
-  "When: lunch and dinner" and "Days"): the data model has no field for a time
-  window or days. Add `availableFrom`, `availableTo` and `days` to MenuItem
-  (or BranchItem)?
-- **Low stock and sold out:** the prototype shows "Out of stock" beside the
-  switch on menu items. Should a dish turn sold out by itself when its raw
-  material runs out? The plan says stock never blocks billing.
+- **Items shown only at certain times:** not in version 1 (decision 95). They come with combos (2.5).
+- **Low stock and sold out:** a dish never turns sold out by itself (decision 96).

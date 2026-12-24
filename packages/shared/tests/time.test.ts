@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { getBusinessDate, getFinancialYear, parseUtcIso } from '../src/time';
+import {
+  getBusinessDate,
+  getEndOfBusinessDay,
+  getFinancialYear,
+  parseUtcIso,
+} from '../src/time';
 
 describe('parseUtcIso', () => {
   it('reads UTC times', () => {
@@ -48,5 +53,38 @@ describe('getFinancialYear with a bad date', () => {
     for (const text of ['', '22-12-2026', '2026-12-22T10:00:00Z', 'abc']) {
       expect(() => getFinancialYear(text)).toThrow();
     }
+  });
+});
+
+describe('getEndOfBusinessDay', () => {
+  it('is the next midnight in India, as a UTC time', () => {
+    // 10:00 India on Dec 22 -> midnight India Dec 23 = 18:30 UTC Dec 22
+    expect(
+      getEndOfBusinessDay(new Date('2026-12-22T04:30:00Z')).toISOString(),
+    ).toBe('2026-12-22T18:30:00.000Z');
+  });
+
+  it('is 30 minutes away at 23:30 and almost a day away at 00:10', () => {
+    expect(
+      getEndOfBusinessDay(new Date('2026-12-22T18:00:00Z')).toISOString(),
+    ).toBe('2026-12-22T18:30:00.000Z');
+    expect(
+      getEndOfBusinessDay(new Date('2026-12-22T18:40:00Z')).toISOString(),
+    ).toBe('2026-12-23T18:30:00.000Z');
+  });
+
+  it('moves to the next day exactly at midnight, and works across a month end', () => {
+    expect(
+      getEndOfBusinessDay(new Date('2026-12-22T18:30:00Z')).toISOString(),
+    ).toBe('2026-12-23T18:30:00.000Z');
+    expect(
+      getEndOfBusinessDay(new Date('2026-12-31T05:00:00Z')).toISOString(),
+    ).toBe('2026-12-31T18:30:00.000Z');
+  });
+
+  it('takes the branch offset when it is not India', () => {
+    expect(
+      getEndOfBusinessDay(new Date('2026-12-22T10:00:00Z'), 0).toISOString(),
+    ).toBe('2026-12-23T00:00:00.000Z');
   });
 });

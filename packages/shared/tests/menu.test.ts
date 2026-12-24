@@ -11,6 +11,7 @@ import {
   saveCategoryBodySchema,
   saveItemPricingBodySchema,
   saveMenuItemBodySchema,
+  setAvailabilityBodySchema,
 } from '../src/menu';
 
 const variant = (name: string, isDefault: boolean) => ({
@@ -270,5 +271,38 @@ describe('checkAddonPicks', () => {
 
   it('lets a group with no minimum be left alone', () => {
     expect(checkAddonPicks({ ...group, minPick: 0 }, [])).toBeNull();
+  });
+});
+
+describe('setAvailabilityBodySchema', () => {
+  it('takes off with a time choice, off with none, and on with none', () => {
+    expect(
+      setAvailabilityBodySchema.safeParse({
+        isAvailable: false,
+        until: 'one_hour',
+      }).success,
+    ).toBe(true);
+    expect(
+      setAvailabilityBodySchema.safeParse({ isAvailable: false }).success,
+    ).toBe(true);
+    expect(
+      setAvailabilityBodySchema.safeParse({ isAvailable: true }).success,
+    ).toBe(true);
+  });
+
+  it('refuses an unknown time choice and a time choice for turning on', () => {
+    expect(
+      setAvailabilityBodySchema.safeParse({
+        isAvailable: false,
+        until: 'tomorrow',
+      }).success,
+    ).toBe(false);
+    expect(
+      setAvailabilityBodySchema.safeParse({
+        isAvailable: true,
+        until: 'end_of_day',
+      }).success,
+    ).toBe(false);
+    expect(setAvailabilityBodySchema.safeParse({}).success).toBe(false);
   });
 });

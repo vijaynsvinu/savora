@@ -14,6 +14,7 @@ import { ensureOwnerPermissions } from './lib/ownerPermissions';
 import { installProcessGuards } from './lib/processGuards';
 import { registerRealtime, setDeviceDisconnecter } from './lib/realtime';
 import { createShutdown } from './lib/shutdown';
+import { startAvailabilityJob } from './modules/menu/availabilityJob';
 import { isSetupDone } from './modules/setup/setup.service';
 import { newSetupCode } from './modules/setup/setupCode';
 
@@ -49,6 +50,8 @@ const shutdown = createShutdown({ httpServer, io, db });
 process.on('SIGTERM', () => void shutdown());
 process.on('SIGINT', () => void shutdown());
 installProcessGuards({ shutdown });
+// Dishes that were sold out for an hour or the day come back by themselves
+startAvailabilityJob(db);
 
 httpServer.listen(env.PORT, env.HOST, () => {
   logger.info(`Savora server on http://${env.HOST}:${env.PORT}`);

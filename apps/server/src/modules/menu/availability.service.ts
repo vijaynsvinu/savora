@@ -1,0 +1,293 @@
+import {
+  getEndOfBusinessDay,
+  type IDishAvailabilityPayload,
+  type IItemAvailability,
+  type IStaffContext,
+  type TSetAvailabilityBody,
+} from '@savora/shared';
+
+import { AppError } from '../../lib/AppError';
+import { writeAuditLog } from '../../lib/audit';
+import type { TDb } from '../../lib/db';
+import { saveAndEmitEvent } from '../../lib/events';
+import { runInTransaction, type TTx } from '../../lib/transaction';
+
+const ONE_HOUR_MS = 60 * 60 * 1000;
+
+const availabilitySelect = {
+  itemId: true,
+  isAvailable: true,
+  unavailableUntil: true,
+  availabilityChangedAt: true,
+  availabilityChangedById: true,
+  updatedAt: true,
+} as const;
+
+interface IAvailabilityRow {
+  itemId: string;
+  isAvailable: boolean;
+  unavailableUntil: Date | null;
+  availabilityChangedAt: Date | null;
+  availabilityChangedById: string | null;
+  updatedAt: Date;
+}
+
+function toAvailability(row: IAvailabilityRow): IItemAvailability {
+  return {
+    itemId: row.itemId,
+    isAvailable: row.isAvailable,
+    unavailableUntil: row.unavailableUntil?.toISOString() ?? null,
+    changedBy: row.availabilityChangedById,
+    changedAt: (row.availabilityChangedAt ?? row.updatedAt).toISOString(),
+  };
+}
+
+function toPayload(row: IAvailabilityRow): IDishAvailabilityPayload {
+  return {
+    itemId: row.itemId,
+    isAvailable: row.isAvailable,
+    unavailableUntil: row.unavailableUntil?.toISOString() ?? null,
+  };
+}
+
+/** A dish whose off-time has passed counts as on, even before the one-minute job has noticed. */
+function isOffAt(row: IAvailabilityRow, now: Date): boolean {
+  if (row.isAvailable) return false;
+
+  return (
+    !row.unavailableUntil || row.unavailableUntil.getTime() > now.getTime()
+  );
+}
+
+/** When a dish switched off at `now` comes back, or null for "until someone turns it on". */
+function resolveOffUntil(
+  until: TSetAvailabilityBody['until'],
+  now: Date,
+): Date | null {
+  if (until === 'one_hour') return new Date(now.getTime() + ONE_HOUR_MS);
+  if (until === 'end_of_day') return getEndOfBusinessDay(now);
+
+  return null;
+}
+
+async function saveSwitch(
+  tx: TTx,
+  branchId: string,
+  itemId: string,
+  data: {
+    isAvailable: boolean;
+    unavailableUntil: Date | null;
+    changedAt: Date;
+    changedById: string | null;
+  },
+  action: string,
+): Promise<IAvailabilityRow> {
+  const before = await tx.branchItem.findUnique({
+    where: { branchId_itemId: { branchId, itemId } },
+    select: availabilitySelect,
+  });
+  const values = {
+    isAvailable: data.isAvailable,
+    unavailableUntil: data.unavailableUntil,
+    availabilityChangedAt: data.changedAt,
+    availabilityChangedById: data.changedById,
+    deletedAt: null,
+  };
+  const row = await tx.branchItem.upsert({
+    where: { branchId_itemId: { branchId, itemId } },
+    create: { branchId, itemId, ...values },
+    update: values,
+    select: availabilitySelect,
+  });
+
+  await writeAuditLog(tx, {
+    branchId,
+    entity: 'branch_item',
+    entityId: itemId,
+    action,
+    userId: data.changedById,
+    before: before ? toAvailability(before) : { isAvailable: true },
+    after: toAvailability(row),
+  });
+  await saveAndEmitEvent(tx, {
+    branchId,
+    type: 'dish.availability',
+    entity: 'menu_item',
+    entityId: itemId,
+    payload: toPayload(row),
+    userId: data.changedById ?? undefined,
+  });
+
+  return row;
+}
+
+/** The dishes that are off right now in the signed-in person's branch. */
+export async function listAvailability(
+  db: TDb,
+  actor: IStaffContext,
+  now: Date = new Date(),
+): Promise<IItemAvailability[]> {
+  const rows = await db.branchItem.findMany({
+    where: {
+      branchId: actor.branchId,
+      isAvailable: false,
+      deletedAt: null,
+      item: { deletedAt: null },
+    },
+    select: availabilitySelect,
+    orderBy: [{ availabilityChangedAt: 'desc' }, { itemId: 'asc' }],
+  });
+
+  return rows.filter((row) => isOffAt(row, now)).map(toAvailability);
+}
+
+/** Turns one dish off (for an hour, the rest of the day, or until turned on) or back on. */
+export async function setAvailability(
+  db: TDb,
+  actor: IStaffContext,
+  itemId: string,
+  body: TSetAvailabilityBody,
+  now: Date = new Date(),
+): Promise<IItemAvailability> {
+  return runInTransaction(db, async (tx) => {
+    const item = await tx.menuItem.findFirst({
+      where: { id: itemId, deletedAt: null },
+      select: { id: true },
+    });
+
+    if (!item) {
+      throw new AppError(404, 'request.not_found', 'That dish was not found.');
+    }
+
+    const row = await saveSwitch(
+      tx,
+      actor.branchId,
+      itemId,
+      {
+        isAvailable: body.isAvailable,
+        unavailableUntil: body.isAvailable
+          ? null
+          : resolveOffUntil(body.until, now),
+        changedAt: now,
+        changedById: actor.staffId,
+      },
+      body.isAvailable ? 'dish.turn_on' : 'dish.turn_off',
+    );
+
+    return toAvailability(row);
+  });
+}
+
+/** Clears every switch of the branch, so every dish that was off is on again. */
+export async function turnAllOn(
+  db: TDb,
+  actor: IStaffContext,
+  now: Date = new Date(),
+): Promise<IItemAvailability[]> {
+  return runInTransaction(db, async (tx) => {
+    const off = await tx.branchItem.findMany({
+      where: { branchId: actor.branchId, isAvailable: false, deletedAt: null },
+      select: { itemId: true },
+      orderBy: { itemId: 'asc' },
+    });
+    const turnedOn: IItemAvailability[] = [];
+
+    for (const { itemId } of off) {
+      const row = await saveSwitch(
+        tx,
+        actor.branchId,
+        itemId,
+        {
+          isAvailable: true,
+          unavailableUntil: null,
+          changedAt: now,
+          changedById: actor.staffId,
+        },
+        'dish.turn_on',
+      );
+
+      turnedOn.push(toAvailability(row));
+    }
+
+    return turnedOn;
+  });
+}
+
+/**
+ * Turns back on every dish whose off-time has passed, and tells the branch. The one-minute job
+ * calls this. Returns how many dishes came back.
+ */
+export async function turnBackOnDueDishes(
+  db: TDb,
+  now: Date = new Date(),
+): Promise<number> {
+  const due = await db.branchItem.findMany({
+    where: {
+      isAvailable: false,
+      deletedAt: null,
+      unavailableUntil: { lte: now },
+    },
+    select: { branchId: true, itemId: true },
+    orderBy: [{ branchId: 'asc' }, { itemId: 'asc' }],
+  });
+
+  for (const { branchId, itemId } of due) {
+    await runInTransaction(db, async (tx) => {
+      // Someone may have changed the switch since the list was read: only a dish that is still due
+      // comes back, and a newer "off" stays off
+      const current = await tx.branchItem.findUnique({
+        where: { branchId_itemId: { branchId, itemId } },
+        select: availabilitySelect,
+      });
+
+      if (
+        !current ||
+        current.isAvailable ||
+        !current.unavailableUntil ||
+        current.unavailableUntil.getTime() > now.getTime()
+      ) {
+        return;
+      }
+
+      await saveSwitch(
+        tx,
+        branchId,
+        itemId,
+        {
+          isAvailable: true,
+          unavailableUntil: null,
+          changedAt: now,
+          changedById: null,
+        },
+        'dish.turn_on_by_clock',
+      );
+    });
+  }
+
+  return due.length;
+}
+
+/**
+ * Billing and captain orders call this before they add a dish to a bill: a dish that is off in the
+ * branch gives 409 `dish.unavailable`, even when the phone's screen was out of date.
+ */
+export async function assertDishAvailable(
+  db: TDb | TTx,
+  branchId: string,
+  itemId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  const row = await db.branchItem.findUnique({
+    where: { branchId_itemId: { branchId, itemId } },
+    select: { ...availabilitySelect, deletedAt: true },
+  });
+
+  if (row && !row.deletedAt && isOffAt(row, now)) {
+    throw new AppError(
+      409,
+      'dish.unavailable',
+      'This dish is sold out right now.',
+      { itemId },
+    );
+  }
+}
