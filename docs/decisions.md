@@ -301,7 +301,9 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      it, as a sliding window.** Vijay first said 5 years. GST law asks for
      records to be kept for 72 months from the due date of that year's annual
      return, about 7 years from the oldest bill, so 7 it is, with no shorter
-     option and no setting. Years run April to March, like bill numbers (D9).
+     option. Years follow the owner's "Financial year starts in" setting
+     (April by default, Vijay, Dec 24), which locks once the first archive file
+     exists. GST bill numbers keep April to March whatever it says (D9).
      Bill lists and other screens that read raw rows do not reach past the
      window. Summary rows are kept forever in the live database, so dashboards
      and year-on-year reports still cover every year.
