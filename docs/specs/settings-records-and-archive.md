@@ -1,12 +1,12 @@
 # Keeping records, pruning live events and old years
 
-| Key        | Value                                                                                                                |
-| ---------- | -------------------------------------------------------------------------------------------------------------------- |
-| Module     | Settings and branches (feature plan, Module 7, items 16 and 17)                                                      |
-| Build plan | 10.4 `feature/event-pruning`, 10.5 `feature/records-window`, Later `feature/old-records-archive`                     |
-| Screens    | Date pickers on bill lists (they stop at the window); "View old records" (Later, not designed)                       |
-| Depends on | [Live updates](everyday-live-updates.md), [Backups](settings-backups.md), [Report totals](reports-summary-totals.md) |
-| Status     | Not built                                                                                                            |
+| Key        | Value                                                                                                                         |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Settings and branches (feature plan, Module 7, items 16 and 17)                                                               |
+| Build plan | 10.4 `feature/event-pruning`, 10.5 `feature/records-window`, Later `feature/old-records-archive`                              |
+| Screens    | Settings, Business: "Financial year starts in" (not in the prototype); date pickers on bill lists; "View old records" (Later) |
+| Depends on | [Live updates](everyday-live-updates.md), [Backups](settings-backups.md), [Report totals](reports-summary-totals.md)          |
+| Status     | Not built                                                                                                                     |
 
 ## What it does
 
@@ -21,6 +21,9 @@ owner can open. Decisions 115 to 118.
 
 ```mermaid
 flowchart TD
+  s0[["Settings, Business, Financial year starts in"]] --> f1{"Any archive file made yet?"}
+  f1 -->|Yes| f2(["App: Locked, shows the month in use and why"])
+  f1 -->|No| f3(["Owner picks a month (April by default), the window follows it"])
   s1[["Any bill list or raw-row report"]] --> a1["Pick dates"]
   a1 --> d1{"Before the 7-year window?"}
   d1 -->|Yes| w1["App: Older years are in the archive, and the owner can open them (Later)"]
@@ -36,9 +39,11 @@ flowchart TD
   b4 --> e1(["Back to live data"])
 ```
 
-1. Bill lists and other raw-row screens cannot pick dates before the window.
+1. **Financial year starts in** (owner): the month the window and the archive
+   files count years from, April by default.
+2. Bill lists and other raw-row screens cannot pick dates before the window.
    Reports that read totals can, for every year.
-2. **(Later) View old records**: the owner picks archived years; only that
+3. **(Later) View old records**: the owner picks archived years; only that
    device switches to read only, everyone else keeps billing.
 
 ## Data flow
@@ -108,10 +113,11 @@ sequenceDiagram
 
 ## API
 
-| Method | Path                         | Permission     | Body | Answer                      |
-| ------ | ---------------------------- | -------------- | ---- | --------------------------- |
-| GET    | `/archive/years` (Later)     | `data.archive` | none | `IArchiveYear[]`            |
-| GET    | `/archive/:year/...` (Later) | `data.archive` | none | Read-only lists and reports |
+| Method | Path                         | Permission     | Body             | Answer                                                               |
+| ------ | ---------------------------- | -------------- | ---------------- | -------------------------------------------------------------------- |
+| PUT    | `/settings/financial-year`   | `data.archive` | `{ startMonth }` | `IFinancialYearSetting`; 409 `setting.locked` once an archive exists |
+| GET    | `/archive/years` (Later)     | `data.archive` | none             | `IArchiveYear[]`                                                     |
+| GET    | `/archive/:year/...` (Later) | `data.archive` | none             | Read-only lists and reports                                          |
 
 Routes that list raw rows answer 400 `range.outside_window` for dates before
 the window.
@@ -121,6 +127,7 @@ the window.
 | Table or file                      | Reads or writes         | What changes                                                                |
 | ---------------------------------- | ----------------------- | --------------------------------------------------------------------------- |
 | Event                              | writes                  | Rows older than 30 days removed                                             |
+| Setting `records.yearStartMonth`   | writes                  | 1 to 12, 4 (April) by default; locked once an archive file exists           |
 | Raw rows (bills, lines, payments)  | writes (Later)          | A year that leaves the window is deleted, only after the checks pass        |
 | `savora-archive-<year>.db` (Later) | written once, then read | That financial year's rows, same tables, schema version kept inside         |
 | The four total tables              | none                    | Kept forever, never archived                                                |
@@ -128,11 +135,12 @@ the window.
 
 ## Live events
 
-None of its own.
+`setting.changed` (built) when the financial year month changes.
 
 ## Permissions
 
-`data.archive` (new key, Owner only by default): open old records (Later).
+`data.archive` (new key, Owner only by default): change "Financial year starts
+in", and open old records (Later).
 
 ## Rules and edge cases
 
@@ -140,9 +148,13 @@ None of its own.
   pruned this way. Deleting runs in small batches so billing never waits.
 - **A device away longer than 30 days** gets `hasMore: true` with no events and
   reloads, which the client hook already does.
-- **The window** is the current financial year (April to March) and the 7
-  before it. There is no setting and no shorter option (GST asks for 72 months
-  from the due date of the annual return).
+- **The window** is the current financial year and the 7 before it, with no
+  shorter option (GST asks for 72 months from the due date of the annual
+  return).
+- **Financial year starts in** is an owner setting, April by default. It
+  locks once the first archive file exists, because changing it then would
+  split years that are already archived. It does not change GST bill numbers,
+  which always restart in April (D9).
 - **Summary rows are kept forever**, so dashboards and year-on-year reports
   cover every year without the archive.
 - **(Later) Nothing is deleted until three checks pass:** row counts and a
@@ -167,6 +179,8 @@ None of its own.
 - [ ] Events older than 30 days are gone after the nightly job; newer ones stay.
 - [ ] A device whose last seq is older than the oldest kept event reloads.
 - [ ] Bill lists refuse dates before the window; reports from totals do not.
+- [ ] With the year starting in January, the window and archive years follow
+      it; once an archive exists the setting answers 409 `setting.locked`.
 - [ ] (Later) A changed row count, a changed checksum or a missing upload leaves
       every live row in place and notifies the owner.
 - [ ] (Later) After a good run, the year is gone from the live database, the
@@ -176,5 +190,4 @@ None of its own.
 
 ## Open questions
 
-- **Years by financial year (April to March)**, as proposed, so an archive file
-  matches one year of GST returns? Or calendar years?
+None. Vijay chose a setting for the financial year (Dec 24, 2026).

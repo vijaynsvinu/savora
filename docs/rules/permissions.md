@@ -105,7 +105,7 @@ on the spot works for someone without the key.
 | Check in and out at the kiosk                    | your own PIN                                                         | Three wrong PINs lock the name for 5 minutes |
 | Reports and the owner's day                      | `report.view`                                                        |                                              |
 | Refresh report totals                            | `report.refresh`                                                     | Without `branch.all`: own branch, a year     |
-| View old records (Later)                         | `data.archive`                                                       | Owner only                                   |
+| Financial year month, view old records (Later)   | `data.archive`                                                       | Owner only                                   |
 | Settings, printers, service style, designs       | `settings.manage`                                                    |                                              |
 | Approve or block a device                        | `device.manage`                                                      |                                              |
 | Change what a role may do                        | `role.manage`                                                        | Owner only                                   |

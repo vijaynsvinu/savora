@@ -140,7 +140,7 @@ Savora is a local-first restaurant management app for a food hotel (no accommoda
 13. **\[V1\] Remote access:** set up the Cloudflare Tunnel from a screen.
 14. **\[V1\] Updates:** check for and install new versions, with a backup taken first.
 15. **\[Later\] Branches:** add branches, pick a main branch, sync menus and prices down, and send sales and stock up for combined reports.
-16. **\[V1\] Records window:** the main computer keeps the current financial year and the 7 before it (for GST); a day is the smallest step for any report or filter; live events are kept 30 days. Each branch sets the hour its business day ends (4 AM by default).
+16. **\[V1\] Records window:** the main computer keeps the current financial year and the 7 before it (for GST), with the year's first month an owner setting (April by default); a day is the smallest step for any report or filter; live events are kept 30 days. Each branch sets the hour its business day ends (4 AM by default).
 17. **\[Later\] View old records:** each year that leaves the window becomes one read-only archive file, kept with the cloud backup and deleted from the main computer only after it is checked, which only the owner can open, read only, on their own device.
 
 ## Everyday screens
