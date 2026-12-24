@@ -164,10 +164,11 @@ phone, payroll or settings never reach these devices.
   out the server sends one full list to the branch. The list goes out at the
   latest 5 seconds after the first unsent change, so a device that keeps
   dropping cannot hold it back. It stays the full list, not "joined" and "left"
-  changes, because a lost message then fixes itself with the next one. The dots
-  in the header update about a second late, which is fine. Each device is listed
-  once, so the old connections left by a Wi-Fi drop don't show it twice. Details
-  are in the build plan, 1.3b.
+  changes, because a lost message then fixes itself with the next one. A device
+  that has just connected gets the current list at once; the others see the
+  change about a second late, which is fine. Each device is listed once, so the
+  old connections left by a Wi-Fi drop don't show it twice. Details are in the
+  build plan, 1.3b.
 - **The payload is the new state** the screens need (the whole bill with
   totals), so screens update without asking again.
 - **Arrival order:** the server applies changes in the order they arrive;
@@ -185,9 +186,10 @@ phone, payroll or settings never reach these devices.
 - [x] Events saved in the transaction and sent after commit (tests in PR #11).
 - [x] Catch-up and presence (tests in PR #11).
 - [ ] Many joins and leaves in one branch inside a second give one `presence`
-      list to each device, a steady trickle still sends at least every 5
-      seconds, and nothing is sent after shutdown (1.3b, fake timers and a
-      short-window socket test).
+      send to the branch (fake timers), and far fewer lists than joins with
+      real sockets, the last one complete. A device that connects gets the
+      current list at once. A steady trickle still sends at least every 5
+      seconds, and nothing is sent after `stop()` (1.3b).
 - [ ] The shared client hook applies events in seq order and reloads on
       `hasMore` or a restored server.
 - [ ] The outbox keeps offline changes in order, survives an app restart on
