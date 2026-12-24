@@ -188,7 +188,7 @@ phone, payroll or settings never reach these devices.
 - [ ] Many joins and leaves in one branch inside a second give one `presence`
       send to the branch (fake timers), and far fewer lists than joins with
       real sockets, the last one complete. A device that connects gets the
-      current list at once. A steady trickle still sends at least every 5
+      last branch list at once, then the complete one. A steady trickle still sends at least every 5
       seconds, and nothing is sent after `stop()`, even when every socket then
       disconnects (1.3b).
 - [ ] Each device shows once in the list, even with an old connection still
