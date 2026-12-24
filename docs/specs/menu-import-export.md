@@ -23,26 +23,28 @@ flowchart TD
   a1 --> a2["Fill it in Excel, upload it"]
   a2 --> d0{"File too big or not Excel?"}
   d0 -->|Yes| e0["App: Says why in plain words"]
-  d0 -->|No| a3["App: Checks every row: 55 new, 7 will update, 2 need fixing"]
-  a3 --> d1{"Problems?"}
-  d1 -->|Yes| d2{"Skip them or fix the sheet?"}
-  d2 -->|Fix| a2
-  d2 -->|Skip| a4
-  d1 -->|No| a4["Import"]
-  a4 --> d3{"Menu changed since the check?"}
-  d3 -->|Yes| e1["App: Check again"]
-  e1 --> a3
-  d3 -->|No| a5(["App: Imported, every catalogue reloads"])
+  d0 -->|No| dr{"More than 100 rows?"}
+  dr -->|Yes| er["App: At most 100 rows in one upload, split the sheet"]
+  dr -->|No| a3["App: Checks every row with the shared rules"]
+  a3 --> d1{"Any row wrong?"}
+  d1 -->|Yes| e1["App: Nothing saved; each problem by row, fix the sheet and upload again"]
+  e1 --> a2
+  d1 -->|No| a4["App: Saves every row in one transaction"]
+  a4 --> d3{"Did the save fail?"}
+  d3 -->|Yes| e2["App: Nothing saved, says why, upload again"]
+  d3 -->|No| a5(["App: Imported 62 items, every catalogue reloads"])
   x1["Export"] --> x2(["App: Excel with items, variants, add-ons and prices"])
 ```
 
 1. Menu, **Import from Excel**.
 2. **Download** the template (it holds the current menu, so it also works for
    bulk price changes).
-3. Upload the filled sheet. The app checks it and shows counts and each
-   problem by row: "Row 14, Paneer 65: the price is empty."
-4. **Skip the 2 rows** or fix the sheet and upload again.
-5. **Import 62 items.** Billing updates on every device.
+3. Upload the filled sheet, at most 100 rows. The app checks every row first.
+4. If any row is wrong, **nothing is saved**, and the app lists each problem by
+   row: "Row 14, Paneer 65: the price is empty." Fix the sheet and upload
+   again.
+5. If every row is right, all of them are saved together: "Imported 62 items."
+   Billing updates on every device.
 6. **Export** gives the menu as an Excel file, with sheets for items,
    variants and add-ons, and prices by branch.
 
@@ -60,20 +62,18 @@ sequenceDiagram
   participant RT as Socket.IO
   participant O as Counters and captain phones
   P->>UI: Uploads menu-december.xlsx
-  UI->>API: POST /menu/import/check (file)
-  API->>SVC: checkImport(staff, file)
+  UI->>API: POST /menu/import (file)
+  API->>SVC: importMenu(staff, file)
   SVC->>XL: Read rows
-  SVC->>DB: Read categories, stations, tax rates, codes
-  SVC->>SVC: Match each row by code: new, update or problem
-  SVC->>DB: Save the checked plan for 30 minutes (importId)
-  SVC-->>UI: IImportCheck (counts, problems by row, importId)
-  P->>UI: Skip the 2 rows, Import 62 items
-  UI->>API: POST /menu/import/:importId/apply (skipProblems true)
-  API->>SVC: applyImport(staff, importId)
-  alt Menu changed since the check
-    SVC-->>UI: 409 import.stale, check again
+  alt More than 100 rows
+    SVC-->>UI: 400 import.too_many_rows
   end
-  SVC->>DB: Transaction: categories, items, variants, prices, AuditLog (one row with counts), Event
+  SVC->>DB: Read categories, stations, tax rates, codes
+  SVC->>SVC: Check every row with the shared Zod rules, match each by code: new or update
+  alt Any row wrong
+    SVC-->>UI: 400 import.rows_invalid with every problem by row, nothing saved
+  end
+  SVC->>DB: One transaction: categories, items, variants, prices, one AuditLog row with counts, one Event
   SVC-->>UI: 200 IImportResult
   SVC-)RT: After commit: menu.changed (reload the catalogue)
   RT-)O: The whole catalogue reloads
@@ -81,25 +81,23 @@ sequenceDiagram
 
 ## API
 
-| Method | Path                           | Permission    | Body                                                       | Answer          |
-| ------ | ------------------------------ | ------------- | ---------------------------------------------------------- | --------------- |
-| GET    | `/menu/export?format=xlsx`     | `menu.view`   | none                                                       | Excel file      |
-| GET    | `/menu/import/template`        | `menu.manage` | none                                                       | Excel file      |
-| POST   | `/menu/import/check`           | `menu.manage` | Excel file (multipart, up to 5 MB)                         | `IImportCheck`  |
-| POST   | `/menu/import/:importId/apply` | `menu.manage` | `{ skipProblems: boolean }`                                | `IImportResult` |
-| POST   | `/menu/sample`                 | `menu.manage` | `{ template: 'south_indian' \| 'north_indian' \| 'cafe' }` | `IImportResult` |
+| Method | Path                       | Permission    | Body                                                       | Answer          |
+| ------ | -------------------------- | ------------- | ---------------------------------------------------------- | --------------- |
+| GET    | `/menu/export?format=xlsx` | `menu.view`   | none                                                       | Excel file      |
+| GET    | `/menu/import/template`    | `menu.manage` | none                                                       | Excel file      |
+| POST   | `/menu/import`             | `menu.manage` | Excel file (multipart, up to 5 MB, at most 100 rows)       | `IImportResult` |
+| POST   | `/menu/sample`             | `menu.manage` | `{ template: 'south_indian' \| 'north_indian' \| 'cafe' }` | `IImportResult` |
 
 ```ts
-interface IImportCheck {
-  importId: string;
-  newCount: number;
-  updateCount: number;
-  problems: { row: number; item: string; message: string }[]; // plain words
+// 400 import.rows_invalid carries details.problems: IImportProblem[]
+interface IImportProblem {
+  row: number;
+  item: string;
+  message: string; // plain words
 }
 interface IImportResult {
   created: number;
   updated: number;
-  skipped: number;
 }
 ```
 
@@ -129,18 +127,26 @@ interface IImportResult {
 - **Prices in the sheet are rupees** (like 220 or 220.50) and are turned into
   paise with `parseRupeesToPaise`; anything else is a problem row.
 - **GST rate** is written as a percent (5) and matched to a tax rate.
-- **All or nothing:** the apply step is one transaction.
-- **Big files** over 5 MB or 2000 rows are refused with a plain message.
+- **At most 100 rows** in one upload (decision 119), so the check and the save
+  are quick and run in the main process, with no worker, batches or undo. A
+  bigger menu goes in as several uploads. Files over 5 MB are refused too.
+- **Check first, then all or nothing:** every row is checked with the shared
+  Zod rules before anything is written. If any row is wrong, nothing is saved
+  and every problem comes back by row. A good upload is saved in one
+  transaction, with one `menu.changed` event and one audit row at the end; if
+  the save fails, nothing is saved.
 - **Combos** are not imported in V1 (made in the combo editor), but are
   exported.
 
 ## Done when
 
 - [ ] Template download holds the current menu.
-- [ ] Check finds empty prices, unknown stations, unknown categories (offered
-      as new), repeated codes, and bad GST rates, each with its row.
-- [ ] Apply creates and updates the right counts in one transaction.
-- [ ] A menu changed between check and apply gives 409 `import.stale`.
+- [ ] The check finds empty prices, unknown stations, unknown categories,
+      repeated codes and bad GST rates, each with its row, and saves nothing.
+- [ ] 101 rows are refused with `import.too_many_rows`.
+- [ ] A good upload creates and updates the right counts in one transaction,
+      with one event and one audit row; a failure halfway leaves the menu as it
+      was.
 - [ ] Export opens in Excel with items, variants, add-ons and prices.
 
 ## Open questions

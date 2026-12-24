@@ -244,7 +244,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      at a time, and live events leave from the process that holds the sockets,
      so every write stays in this one process.
 110. **Heavy reads run in a pool of 2 worker threads** (`worker_threads`):
-     long reports, PDF and Excel exports, menu import, backup compression and
+     long reports, PDF and Excel exports, backup compression and
      the rebuild of report totals. Each worker has its own read-only database
      connection and never writes; it sends its result back and the main
      process saves anything that has to be saved. Guards: 30 seconds at most
@@ -334,3 +334,11 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      cloud stays a backup, never the source of truth. Look again if a shop's
      database passes about 20 GB (by our estimate a busy shop adds about 2 GB a
      year).
+119. **Menu import takes at most 100 rows in one upload.** Every row is checked
+     first with the shared Zod rules. If any row is wrong, nothing is saved and
+     the person sees each problem by row, to fix the sheet and upload again. A
+     good upload is saved in one transaction (all or nothing), with one
+     `menu.changed` event and one audit row at the end. At this size the import
+     is quick, so it runs in the main process, with no worker, batches, saved
+     check or undo (Vijay, Dec 24). This replaces the check-then-apply steps
+     and the skip of problem rows in the import spec.

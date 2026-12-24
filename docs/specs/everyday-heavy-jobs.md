@@ -1,17 +1,17 @@
 # Heavy jobs in worker threads
 
-| Key        | Value                                                                               |
-| ---------- | ----------------------------------------------------------------------------------- |
-| Module     | Everyday (server), used by reports, exports, menu import, backups and report totals |
-| Build plan | 9.2b `feature/report-workers`                                                       |
-| Screens    | None of its own; report pages show "Waiting for another report" while queued        |
-| Depends on | [Live updates](everyday-live-updates.md)                                            |
-| Status     | Not built                                                                           |
+| Key        | Value                                                                        |
+| ---------- | ---------------------------------------------------------------------------- |
+| Module     | Everyday (server), used by reports, exports, backups and report totals       |
+| Build plan | 9.2b `feature/report-workers`                                                |
+| Screens    | None of its own; report pages show "Waiting for another report" while queued |
+| Depends on | [Live updates](everyday-live-updates.md)                                     |
+| Status     | Not built                                                                    |
 
 ## What it does
 
 Keeps long work off the one thread that runs billing, the kitchen screen and
-every phone. Big reports, PDF and Excel exports, menu import, backup
+every phone. Big reports, PDF and Excel exports, backup
 compression and the rebuild of report totals run in a small pool of worker
 threads with their own read-only database connection. Decisions 109 and 110.
 
