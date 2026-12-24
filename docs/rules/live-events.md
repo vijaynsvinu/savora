@@ -21,6 +21,10 @@ where they name an event, this page uses the same name and the same senders.
   that builds the feature adds it there, to the BUILD-NOTES table and here.
 - Pop-ups like "Imran K sent KOT 118 for table T6" come from the event, and
   each device can turn them off.
+- Every event leaves through `emitToBranch`, so a module never talks to
+  Socket.IO itself. That is what lets more than one server share events later
+  with the Socket.IO Redis adapter and no module change (see
+  [decisions](../decisions.md#more-than-one-server-later-dec-24-2026)).
 
 ## Billing
 
