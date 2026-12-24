@@ -57,6 +57,7 @@ confirmed yet.
 | `settings.manage`   | ✓     | ✓       |         |         |      |        |
 | `device.manage`     | ✓     | ✓       |         |         |      |        |
 | `role.manage`       | ✓     |         |         |         |      |        |
+| `branch.all`        | ✓     |         |         |         |      |        |
 
 The helper has no permissions: checking in and out at the kiosk needs only
 their own PIN.

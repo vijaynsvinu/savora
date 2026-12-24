@@ -43,8 +43,8 @@ export const DEFAULT_ROLES: readonly IDefaultRole[] = [
     name: 'Manager',
     locked: false,
     signIn: 'pin_and_password',
-    // Only the owner changes what a role may do
-    permissions: everythingExcept('role.manage'),
+    // Only the owner changes what a role may do and works across every branch
+    permissions: everythingExcept('role.manage', 'branch.all'),
   },
   {
     key: 'cashier',

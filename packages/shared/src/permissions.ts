@@ -31,6 +31,8 @@ export const PERMISSIONS = [
   'settings.manage',
   'device.manage',
   'role.manage',
+  // Work on every branch, not only the one the person belongs to. The owner has it.
+  'branch.all',
 ] as const;
 
 export type TPermission = (typeof PERMISSIONS)[number];
