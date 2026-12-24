@@ -6,7 +6,7 @@ import {
   type IMenuItemDetail,
   type ISignInResponse,
 } from '@savora/shared';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   assertDishAvailable,
@@ -472,6 +472,57 @@ describe('back on by itself', () => {
 
     expect(calls).toBeGreaterThan(1);
     expect(row.isAvailable).toBe(true);
+  });
+});
+
+describe('edge cases of the switch and the job', () => {
+  it('turning on a dish that is already on writes nothing and sends nothing', async () => {
+    const item = await addItem();
+    const events = (await eventsOf(branchA)).length;
+    const answer = await json<IItemAvailability>(
+      await call('PUT', `/menu-items/${item.id}/availability`, {
+        token: cookToken,
+        body: { isAvailable: true },
+      }),
+    );
+
+    expect(answer).toMatchObject({ isAvailable: true, unavailableUntil: null });
+    expect((await eventsOf(branchA)).length).toBe(events);
+    expect(
+      await testDb.db.branchItem.count({
+        where: { branchId: branchA, itemId: item.id },
+      }),
+    ).toBe(0);
+  });
+
+  it('the job goes on to the next dish when one fails, and counts only the dishes that came back', async () => {
+    const first = await addItem();
+    const second = await addItem();
+
+    await switchOff(first.id, 'one_hour');
+    await switchOff(second.id, 'one_hour');
+
+    // The first transaction fails (as a locked or full disk would make it)
+    const spy = vi
+      .spyOn(testDb.db, '$transaction')
+      .mockImplementationOnce(() => Promise.reject(new Error('disk full')));
+    const count = await turnBackOnDueDishes(
+      testDb.db,
+      new Date(Date.now() + 2 * 3_600_000),
+    );
+    const tried = spy.mock.calls.length;
+
+    spy.mockRestore();
+
+    // Dish ids sort by creation, so the failure hit the earliest due dish and the last one is after it
+    const last = await testDb.db.branchItem.findUniqueOrThrow({
+      where: { branchId_itemId: { branchId: branchA, itemId: second.id } },
+    });
+
+    // The failed dish is not counted, and the dishes after it still came back
+    expect(tried).toBeGreaterThanOrEqual(2);
+    expect(count).toBe(tried - 1);
+    expect(last.isAvailable).toBe(true);
   });
 });
 

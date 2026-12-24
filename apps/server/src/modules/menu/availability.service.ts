@@ -10,6 +10,7 @@ import { AppError } from '../../lib/AppError';
 import { writeAuditLog } from '../../lib/audit';
 import type { TDb } from '../../lib/db';
 import { saveAndEmitEvent } from '../../lib/events';
+import { logger } from '../../lib/logger';
 import { runInTransaction, type TTx } from '../../lib/transaction';
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
@@ -159,6 +160,28 @@ export async function setAvailability(
       throw new AppError(404, 'request.not_found', 'That dish was not found.');
     }
 
+    const current = await tx.branchItem.findUnique({
+      where: { branchId_itemId: { branchId: actor.branchId, itemId } },
+      select: availabilitySelect,
+    });
+
+    // Turning on a dish that is already on changes nothing, so nothing is written or sent
+    if (body.isAvailable && (!current || !isOffAt(current, now))) {
+      return current
+        ? toAvailability({
+            ...current,
+            isAvailable: true,
+            unavailableUntil: null,
+          })
+        : {
+            itemId,
+            isAvailable: true,
+            unavailableUntil: null,
+            changedBy: null,
+            changedAt: now.toISOString(),
+          };
+    }
+
     const row = await saveSwitch(
       tx,
       actor.branchId,
@@ -215,7 +238,8 @@ export async function turnAllOn(
 
 /**
  * Turns back on every dish whose off-time has passed, and tells the branch. The one-minute job
- * calls this. Returns how many dishes came back.
+ * calls this. Returns how many dishes came back (a dish someone changed in the meantime does not
+ * count, and one that fails is logged and left for the next check).
  */
 export async function turnBackOnDueDishes(
   db: TDb,
@@ -231,40 +255,60 @@ export async function turnBackOnDueDishes(
     orderBy: [{ branchId: 'asc' }, { itemId: 'asc' }],
   });
 
+  let turnedOn = 0;
+
   for (const { branchId, itemId } of due) {
-    await runInTransaction(db, async (tx) => {
-      // Someone may have changed the switch since the list was read: only a dish that is still due
-      // comes back, and a newer "off" stays off
-      const current = await tx.branchItem.findUnique({
-        where: { branchId_itemId: { branchId, itemId } },
-        select: availabilitySelect,
-      });
+    // One dish that fails must not keep the ones after it off: log it and go on to the next
+    try {
+      const changed = await turnBackOn(db, branchId, itemId, now);
 
-      if (
-        !current ||
-        current.isAvailable ||
-        !current.unavailableUntil ||
-        current.unavailableUntil.getTime() > now.getTime()
-      ) {
-        return;
-      }
-
-      await saveSwitch(
-        tx,
-        branchId,
-        itemId,
-        {
-          isAvailable: true,
-          unavailableUntil: null,
-          changedAt: now,
-          changedById: null,
-        },
-        'dish.turn_on_by_clock',
-      );
-    });
+      if (changed) turnedOn += 1;
+    } catch (error) {
+      logger.error(`Dish ${itemId} could not be turned back on.`, error);
+    }
   }
 
-  return due.length;
+  return turnedOn;
+}
+
+async function turnBackOn(
+  db: TDb,
+  branchId: string,
+  itemId: string,
+  now: Date,
+): Promise<boolean> {
+  return runInTransaction(db, async (tx) => {
+    // Someone may have changed the switch since the list was read: only a dish that is still due
+    // comes back, and a newer "off" stays off
+    const current = await tx.branchItem.findUnique({
+      where: { branchId_itemId: { branchId, itemId } },
+      select: availabilitySelect,
+    });
+
+    if (
+      !current ||
+      current.isAvailable ||
+      !current.unavailableUntil ||
+      current.unavailableUntil.getTime() > now.getTime()
+    ) {
+      return false;
+    }
+
+    await saveSwitch(
+      tx,
+      branchId,
+      itemId,
+      {
+        isAvailable: true,
+        unavailableUntil: null,
+        changedAt: now,
+        changedById: null,
+      },
+      'dish.turn_on_by_clock',
+    );
+
+    return true;
+  });
 }
 
 /**

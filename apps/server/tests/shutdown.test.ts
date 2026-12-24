@@ -36,6 +36,27 @@ describe('createShutdown', () => {
     expect(exit).toHaveBeenCalledWith(0);
   });
 
+  it('stops what must stop first (the jobs), then closes the database', async () => {
+    const { httpServer, io } = await startServers();
+    const order: string[] = [];
+    const disconnect = vi.fn().mockImplementation(async () => {
+      order.push('database');
+    });
+    const shutdown = createShutdown({
+      httpServer,
+      io,
+      db: { $disconnect: disconnect } as unknown as TDb,
+      beforeClose: async () => {
+        order.push('jobs');
+      },
+      exit: vi.fn(),
+    });
+
+    await shutdown();
+
+    expect(order).toEqual(['jobs', 'database']);
+  });
+
   it('exits with the code it is given, after closing everything', async () => {
     const { httpServer, io } = await startServers();
     const disconnect = vi.fn().mockResolvedValue(undefined);
