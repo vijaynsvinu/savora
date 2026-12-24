@@ -34,7 +34,8 @@ function getFilePath(databaseUrl: string): string {
 
 /**
  * Opens the database and sets it up for one writer with many readers.
- * These PRAGMA lines are the only SQLite-specific code in the app. Everything else goes through Prisma.
+ * These PRAGMA lines and `SqliteAdapter` above are the only SQLite-specific code in the app.
+ * Everything else goes through Prisma.
  */
 export async function createDb(databaseUrl: string): Promise<TDb> {
   mkdirSync(dirname(getFilePath(databaseUrl)), { recursive: true });
