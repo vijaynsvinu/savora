@@ -159,7 +159,7 @@ phone, payroll or settings never reach these devices.
 - **Who is connected is sent once things settle (1.3b, planned).** Today the
   full list goes to every device on each join and each leave, so when the shop
   Wi-Fi comes back and about 60 devices reconnect, that is between about 1,800
-  and 3,600 messages in a few seconds. Instead, a join or leave starts a
+  and 5,400 messages in a few seconds. Instead, a join or leave starts a
   one-second timer for the branch, each new change restarts it, and when it runs
   out the server sends one full list to the branch. The list goes out at the
   latest 5 seconds after the first unsent change, so a device that keeps
