@@ -334,7 +334,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      cloud stays a backup, never the source of truth. Look again if a shop's
      database passes about 20 GB (by our estimate a busy shop adds about 2 GB a
      year).
-119. **Menu import takes at most 100 rows in one upload.** Every row is checked
+119. **Menu import takes at most 500 rows in one upload.** Every row is checked
      first with the shared Zod rules. If any row is wrong, nothing is saved and
      the person sees each problem by row, to fix the sheet and upload again. A
      good upload is saved in one transaction (all or nothing), with one

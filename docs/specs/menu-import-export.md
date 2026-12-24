@@ -23,8 +23,8 @@ flowchart TD
   a1 --> a2["Fill it in Excel, upload it"]
   a2 --> d0{"File too big or not Excel?"}
   d0 -->|Yes| e0["App: Says why in plain words"]
-  d0 -->|No| dr{"More than 100 rows?"}
-  dr -->|Yes| er["App: At most 100 rows in one upload, split the sheet"]
+  d0 -->|No| dr{"More than 500 rows?"}
+  dr -->|Yes| er["App: At most 500 rows in one upload, split the sheet"]
   dr -->|No| a3["App: Checks every row with the shared rules"]
   a3 --> d1{"Any row wrong?"}
   d1 -->|Yes| e1["App: Nothing saved; each problem by row, fix the sheet and upload again"]
@@ -39,7 +39,7 @@ flowchart TD
 1. Menu, **Import from Excel**.
 2. **Download** the template (it holds the current menu, so it also works for
    bulk price changes).
-3. Upload the filled sheet, at most 100 rows. The app checks every row first.
+3. Upload the filled sheet, at most 500 rows. The app checks every row first.
 4. If any row is wrong, **nothing is saved**, and the app lists each problem by
    row: "Row 14, Paneer 65: the price is empty." Fix the sheet and upload
    again.
@@ -65,7 +65,7 @@ sequenceDiagram
   UI->>API: POST /menu/import (file)
   API->>SVC: importMenu(staff, file)
   SVC->>XL: Read rows
-  alt More than 100 rows
+  alt More than 500 rows
     SVC-->>UI: 400 import.too_many_rows
   end
   SVC->>DB: Read categories, stations, tax rates, codes
@@ -85,7 +85,7 @@ sequenceDiagram
 | ------ | -------------------------- | ------------- | ---------------------------------------------------------- | --------------- |
 | GET    | `/menu/export?format=xlsx` | `menu.view`   | none                                                       | Excel file      |
 | GET    | `/menu/import/template`    | `menu.manage` | none                                                       | Excel file      |
-| POST   | `/menu/import`             | `menu.manage` | Excel file (multipart, up to 5 MB, at most 100 rows)       | `IImportResult` |
+| POST   | `/menu/import`             | `menu.manage` | Excel file (multipart, up to 5 MB, at most 500 rows)       | `IImportResult` |
 | POST   | `/menu/sample`             | `menu.manage` | `{ template: 'south_indian' \| 'north_indian' \| 'cafe' }` | `IImportResult` |
 
 ```ts
@@ -127,7 +127,7 @@ interface IImportResult {
 - **Prices in the sheet are rupees** (like 220 or 220.50) and are turned into
   paise with `parseRupeesToPaise`; anything else is a problem row.
 - **GST rate** is written as a percent (5) and matched to a tax rate.
-- **At most 100 rows** in one upload (decision 119), so the check and the save
+- **At most 500 rows** in one upload (decision 119), so the check and the save
   are quick and run in the main process, with no worker, batches or undo. A
   bigger menu goes in as several uploads. Files over 5 MB are refused too.
 - **Check first, then all or nothing:** every row is checked with the shared
@@ -143,7 +143,7 @@ interface IImportResult {
 - [ ] Template download holds the current menu.
 - [ ] The check finds empty prices, unknown stations, unknown categories,
       repeated codes and bad GST rates, each with its row, and saves nothing.
-- [ ] 101 rows are refused with `import.too_many_rows`.
+- [ ] 501 rows are refused with `import.too_many_rows`.
 - [ ] A good upload creates and updates the right counts in one transaction,
       with one event and one audit row; a failure halfway leaves the menu as it
       was.
