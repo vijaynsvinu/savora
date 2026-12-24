@@ -3,10 +3,10 @@
 | Key        | Value                                                                                                                                                 |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Module     | Everyday screens (feature plan, item 8); Real time (decisions.md rule 12)                                                                             |
-| Build plan | 1.3 `feature/live-events` (built), W0 and M0 (the client hook and offline outbox)                                                                     |
+| Build plan | 1.3 `feature/live-events` (built), 1.3b `feature/presence-debounce` (planned, before billing), W0 and M0 (the client hook and offline outbox)         |
 | Screens    | Every screen; Live button and presence in the header; offline banner `common-ph-offline` and the "Main computer not reachable" bar in `common-states` |
 | Depends on | [Device pairing](everyday-device-pairing.md) (socket sign in)                                                                                         |
-| Status     | Server built in PR #11 (events, rooms, catch-up, presence); client hook and offline outbox not built                                                  |
+| Status     | Server built in PR #11 (events, rooms, catch-up, presence); presence debounce (1.3b), client hook and offline outbox not built                        |
 
 ## What it does
 
@@ -116,11 +116,11 @@ sequenceDiagram
 
 Socket.IO messages (built, in `packages/shared/src/events.ts`):
 
-| Message        | Direction        | Body                                                   |
-| -------------- | ---------------- | ------------------------------------------------------ |
-| `event`        | server to device | `ILiveEvent` (seq, branchId, type, payload, createdAt) |
-| `events.since` | device to server | last seq; answer `IEventsSinceReply`                   |
-| `presence`     | server to device | `IPresenceClient[]` (who is connected)                 |
+| Message        | Direction        | Body                                                                    |
+| -------------- | ---------------- | ----------------------------------------------------------------------- |
+| `event`        | server to device | `ILiveEvent` (seq, branchId, type, payload, createdAt)                  |
+| `events.since` | device to server | last seq; answer `IEventsSinceReply`                                    |
+| `presence`     | server to device | `IPresenceClient[]` (who is connected), sent once changes settle (1.3b) |
 
 ## Data
 
@@ -156,6 +156,16 @@ phone, payroll or settings never reach these devices.
 - Built rules (decisions.md, live events): after-commit sending, a rolled-back
   change sends nothing, seq counts across branches, catch-up answer shape,
   presence not saved, fixed client kinds.
+- **Who is connected is sent once things settle (1.3b, planned).** Today the
+  full list goes to every device on each join and each leave, so when the shop
+  Wi-Fi comes back and about 60 devices reconnect, that is about 3,600
+  messages in a few seconds. Instead, a join or leave starts a one-second
+  timer for the branch, each new change restarts it, and when it runs out the
+  server sends one full list to the branch. The list goes out at the latest
+  5 seconds after the first unsent change, so a device that keeps dropping
+  cannot hold it back. It stays the full list, not "joined" and "left"
+  changes, because a lost message then fixes itself with the next one. The
+  dots in the header update about a second late, which is fine.
 - **The payload is the new state** the screens need (the whole bill with
   totals), so screens update without asking again.
 - **Arrival order:** the server applies changes in the order they arrive;
@@ -172,6 +182,10 @@ phone, payroll or settings never reach these devices.
 
 - [x] Events saved in the transaction and sent after commit (tests in PR #11).
 - [x] Catch-up and presence (tests in PR #11).
+- [ ] Many joins and leaves in one branch inside a second give one `presence`
+      list to each device, a steady trickle still sends at least every 5
+      seconds, and nothing is sent after shutdown (1.3b, fake timers and a
+      short-window socket test).
 - [ ] The shared client hook applies events in seq order and reloads on
       `hasMore` or a restored server.
 - [ ] The outbox keeps offline changes in order, survives an app restart on

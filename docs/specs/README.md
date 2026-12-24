@@ -58,7 +58,7 @@ merged.
 
 | Build plan    | Spec                                                                                                               | Status                           |
 | ------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
-| 1.3           | [Live updates and offline devices](everyday-live-updates.md)                                                       | Server built                     |
+| 1.3, 1.3b     | [Live updates and offline devices](everyday-live-updates.md)                                                       | Server built; 1.3b planned       |
 | 1.4           | [Sign in](everyday-sign-in.md)                                                                                     | Partly built                     |
 | 1.4, 8.1      | [Staff profiles, roles and permissions](staff-profiles-and-roles.md)                                               | Tables built                     |
 | 1.5           | [Device pairing and approval](everyday-device-pairing.md)                                                          | Server built                     |

@@ -56,6 +56,8 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [x] 1.1 `feature/db-core-schema`
 - [x] 1.2 `feature/server-base`
 - [x] 1.3 `feature/live-events`
+- [ ] 1.3b `feature/presence-debounce`
+  - Added after 1.3 was merged. Build it before billing (Phase 4), when many devices start to connect.
 - [x] 1.4 `feature/auth-schema-and-pin`
 - [x] 1.5 `feature/device-pairing`
 - [x] 1.6 `feature/audit-and-numbering`
@@ -179,17 +181,31 @@ Folder layout and the pattern for a module are in the `savora-project-rules` ski
 
 ### Phase 1: foundation
 
-| #   | Branch                        | What                                                                                                                                                                     | Size |
-| --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
-| 1.1 | `feature/db-core-schema`      | Prisma schema for Business, Branch, TaxRate, Station, Setting, Event, SyncOutbox, AuditLog, NumberSequence, Device, Notification. First migration, `lib/db.ts` with WAL. | M    |
-| 1.2 | `feature/server-base`         | `AppError`, `errorHandler`, request logging, the shared error body, `/api/v1` mounting, graceful shutdown.                                                               | S    |
-| 1.3 | `feature/live-events`         | `saveAndEmitEvent`, Socket.IO rooms per branch, `events.since` catch-up, presence (who is connected).                                                                    | M    |
-| 1.4 | `feature/auth-schema-and-pin` | Staff, UserAccount, Role, RolePermission tables. PIN and password sign-in, short-lived JWT with permissions, three-wrong-PINs lock for 5 minutes.                        | M    |
-| 1.5 | `feature/device-pairing`      | Device approval flow, device tokens, pairing QR payload (local and tunnel addresses), block a lost device. `requirePermission` middleware.                               | M    |
-| 1.6 | `feature/audit-and-numbering` | `writeAuditLog`, bill, KOT and token numbering (financial year and daily series), tested for gaps and races.                                                             | S    |
-| 1.7 | `feature/settings-and-setup`  | Settings API (business, branch, tax rates, service style, token options), first-run setup endpoints, the owner account, start-of-shift opening cash.                     | M    |
+| #    | Branch                        | What                                                                                                                                                                     | Size |
+| ---- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| 1.1  | `feature/db-core-schema`      | Prisma schema for Business, Branch, TaxRate, Station, Setting, Event, SyncOutbox, AuditLog, NumberSequence, Device, Notification. First migration, `lib/db.ts` with WAL. | M    |
+| 1.2  | `feature/server-base`         | `AppError`, `errorHandler`, request logging, the shared error body, `/api/v1` mounting, graceful shutdown.                                                               | S    |
+| 1.3  | `feature/live-events`         | `saveAndEmitEvent`, Socket.IO rooms per branch, `events.since` catch-up, presence (who is connected).                                                                    | M    |
+| 1.3b | `feature/presence-debounce`   | Who is connected is sent once per branch after joins and leaves settle (about one second), not on every join and leave. Details below the table. Before Phase 4.         | S    |
+| 1.4  | `feature/auth-schema-and-pin` | Staff, UserAccount, Role, RolePermission tables. PIN and password sign-in, short-lived JWT with permissions, three-wrong-PINs lock for 5 minutes.                        | M    |
+| 1.5  | `feature/device-pairing`      | Device approval flow, device tokens, pairing QR payload (local and tunnel addresses), block a lost device. `requirePermission` middleware.                               | M    |
+| 1.6  | `feature/audit-and-numbering` | `writeAuditLog`, bill, KOT and token numbering (financial year and daily series), tested for gaps and races.                                                             | S    |
+| 1.7  | `feature/settings-and-setup`  | Settings API (business, branch, tax rates, service style, token options), first-run setup endpoints, the owner account, start-of-shift opening cash.                     | M    |
 
 **Spike inside 1.1:** check how Prisma 7 on SQLite handles enum-like columns and CHECK constraints, and write down the result in `docs/decisions.md`.
+
+**1.3b in detail (presence debounce).** Today `sendPresence` in `apps/server/src/lib/realtime.ts` runs on every connect and every disconnect: it fetches the branch room and sends the full list to every device in it. When the shop Wi-Fi drops and comes back, about 60 devices reconnect within a few seconds, so that is about 60 lists sent to 60 devices, about 3,600 messages (around 18 MB) at once, and only the last list matters.
+
+- **What it does.** A join or leave starts a timer for that branch instead of sending. Each new join or leave in the same branch restarts the timer. When about one second passes with no change, the server fetches the room once and sends one list to the branch. So a reconnect storm of 60 devices sends about 60 messages, not 3,600, and the dots in the header update about a second later.
+- **A cap.** A steady trickle of joins (a device that keeps dropping) could restart the timer forever, so the list is sent at the latest about 5 seconds after the first change that has not been sent yet.
+- **Full list, not joined and left changes (decided here).** The full list stays: it is small (about 5 KB for 60 devices), every message is the whole truth so a lost message fixes itself with the next one, and it keeps working through the Redis adapter in the multi-server plan (PR #38). Sending only "joined" and "left" would need a first full list per device, ordering, and a resync after every reconnect, to save what the debounce already saves. Look again only if a branch ever has hundreds of devices.
+- **What stays the same.** The `presence` message name and its `IPresenceClient[]` body, so `packages/shared` and the apps do not change. Who is connected is still never saved.
+- **Where.** A small helper in `lib/realtime.ts` keeps one timer per branch in a `Map`. The one second and the 5 seconds are defaults that `registerRealtime` takes as options, so tests can use short ones. They are not new settings in `loadEnv()`. Pending timers are cleared when the server shuts down, so nothing is sent after close and shutdown does not wait on them.
+- **Docs in the same pull request.** `docs/decisions.md` Live events point 4 and the "Not saved as events" line in `docs/rules/live-events.md` say the list is sent once changes settle, not on every join and leave. The spec `docs/specs/everyday-live-updates.md` is ticked.
+- **How to test.**
+  - The timer on its own, with Vitest fake timers: many changes inside the window give exactly one send; a single change sends once after the window and not before; a change every half second for 10 seconds still sends at the 5 second cap; two branches each get their own send; nothing is sent after shutdown.
+  - With real sockets and a short window (for example 50 ms): 20 devices that connect at once make each device receive one `presence` list with all 20 in it, a device that leaves is gone from the next list, and a device of another branch never appears. The presence tests that already exist use the short window too.
+  - By hand: start the server, run `pnpm live:listen` in one terminal, then start it in three more terminals at about the same time. The first terminal prints one "Connected now (4)" line about a second later, not one line per connection.
 
 ### Phase 2: menu
 
