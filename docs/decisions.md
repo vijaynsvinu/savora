@@ -731,3 +731,46 @@ decisions answer the installation questions left open in decision 141, in
      uninstaller takes a last backup, removes the program, services and firewall
      rule, and leaves the data folder unless the owner ticks "Also delete all
      Savora data", which warns twice.
+
+## More than one server, later (Dec 24, 2026)
+
+168. **Version 1 stays one server.** The restaurant runs one server and one
+     SQLite database on its mini PC. The database can hold more than one branch
+     of the business, and Socket.IO keeps a room per branch (`branch:<id>`) in
+     that server's memory, which is how a menu change reaches each branch's
+     devices. Branches that each run their own PC and database, as the feature
+     plan's multi-branch design describes, need the separate "Multi-branch
+     sync" item (`SyncOutbox`), not a shared server.
+169. **We will not set up Redis, now or later** (Vijay, Dec 25). It would be
+     one more service to install, watch and update on every computer. If more
+     than one server ever has to share one database (a very big restaurant, or
+     many branches on one central server), the database moves to Postgres
+     first, and how live events cross the servers is chosen then, without
+     Redis. Socket.IO's Postgres adapter (`@socket.io/postgres-adapter`) is
+     the first thing to look at; this is a pointer, not a choice.
+170. **Modules keep sending through one place,** so that later choice changes
+     one file and no module: `saveAndEmitEvent` calls `emitToBranch`, and a
+     blocked device is cut off only through `disconnectDevice`
+     (`lib/events.ts`, `lib/realtime.ts`).
+171. **Things to check at that step:**
+     - **A lost link between servers.** A device's own connection stays up, so
+       it does not know it missed anything. When a server's link to the others
+       comes back, every device is told to reload (decision 128).
+     - **Live pushes can arrive out of order** from two servers, and an older
+       one must not overwrite a newer record. A device needs a way to tell
+       which is newer, for example the record's `updatedAt`.
+     - **Ids that only count up.** Postgres takes an `autoincrement` number at
+       insert, so two transactions can commit out of order. `SyncOutbox` is
+       read as "everything after the last id" and would skip a row, and the
+       reload of decision 128 orders held events by `seq`. A counter per
+       branch, taken under a lock, is one way out.
+     - **Anything kept in one server's memory** stops being shared: the
+       wrong-try limits, the first-run setup code and the cached menu
+       catalogue (decision 131), which every server has to drop on a change.
+     - **Who is connected after a server dies.** Its devices leave no "gone"
+       message, so the list needs a refresh now and then.
+     - **Load balancer.** Use WebSocket only, or sticky sessions.
+     - **Same secrets on every server:** `JWT_SECRET`, `server.id` and the
+       certificate, or a phone moved to another server is refused.
+     - **SQLite-only parts** (the adapter and WAL in `lib/db.ts`, online
+       backup, vacuum, the workers' read-only connections) are replaced.

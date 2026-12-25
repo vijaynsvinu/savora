@@ -54,6 +54,7 @@ The app must work like a chat app: when anyone does something on one device, eve
 - Screens update in place: a new kitchen ticket slides in with a sound, a table changes colour, a bill shows the new items, numbers on the owner phone tick up. Show a small pop-up such as "Imran K sent KOT 118 for table T6", which people can turn off.
 - If two people change the same bill, the main computer applies the changes in the order they arrive and every screen shows the result. A paid or closed bill locks on every device at once, and anyone still on it sees "This bill was paid on Counter 2".
 - Show who is connected (counters, kitchen screen, captain phones, owner phone) under the Live button in the header.
+- Version 1 is one server, and Redis is not part of any version. What to check if more than one server ever shares one database is in [decisions](decisions.md#more-than-one-server-later-dec-24-2026).
 
 **Events and the screens they update**
 
