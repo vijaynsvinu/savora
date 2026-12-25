@@ -128,8 +128,9 @@ A phone can lose the answer to a request the server saved, and send it again. De
 - `findUnique` for `@id`/`@unique`, `findFirst` when you also filter `deletedAt` or `branchId`.
 - **ORM only.** No raw SQL in app code; the PRAGMA lines in `db.ts` and the health check's `SELECT 1` are the only exceptions. No SQLite JSON functions: JSON is stored as text (`JSON.stringify`) and read back with the shared Zod schema.
 - Money, quantities and rates are `Int` (paise, thousandths, basis points). Times are `DateTime` in UTC.
-- Soft delete: set `deletedAt`, never `delete`. `Event` and `SyncOutbox` are append-only logs.
-- Add `@@index` for every column a list filters or sorts by.
+- Soft delete: set `deletedAt`, never `delete`. `Event` and `SyncOutbox` are append-only logs (only the nightly pruning job deletes events older than 7 days, decision 115).
+- **As few indexes as possible** (decision 125): unique keys, a `businessDay` column for date filters, and only the lookups listed in `docs/rules/indexes.md`. A new `@@index` needs a reason in the PR (which filter in which spec). Small tables (menu, staff, tables, settings) get none beyond their keys.
+- **No long synchronous work on the main thread** (decisions 109, 110, 121, 122): Prisma's SQLite calls block it. Lists page; date ranges read the report totals; heavy reads, exports and PDFs go through the worker pool in `docs/specs/everyday-heavy-jobs.md`. A query over 50 ms is logged as a warning.
 
 ## 8. Security checklist (every new route)
 

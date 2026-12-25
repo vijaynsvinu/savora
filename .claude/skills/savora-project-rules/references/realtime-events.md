@@ -26,11 +26,11 @@ await saveAndEmitEvent(tx, {
 - The payload is the **new state the screens need** (the updated bill with totals), not just an id, so clients update in place without refetching.
 - Event types and payload types are defined once in `packages/shared`, used by the server and the clients.
 
-## Catch-up after a disconnect
+## Reconnect: reload, never replay (decision 120)
 
-Implemented in `lib/events.ts` (`getEventsSince`) and `lib/realtime.ts`. The device sends its last number with the `events.since` message and gets `{ events, hasMore, latestSeq }` (type `IEventsSinceReply` in `packages/shared`).
+A device that reconnects (or gets `system.restored`) sends its waiting outbox changes in order, waits a random 0 to 2 seconds, then reloads its screen's data from the normal routes. It never replays missed events. `events.since` (`getEventsSince` in `lib/events.ts`) still exists until build item 1.8 `feature/reconnect-refresh` removes it; don't build new screens on it.
 
-If `hasMore` is true, or the device's number is higher than `latestSeq`, the client reloads the screen's data instead.
+Events are kept 7 days, only to look into problems (decision 115); a nightly job deletes older ones.
 
 Send events from a service with `runInTransaction(db, (tx) => { ...; await saveAndEmitEvent(tx, {...}) })`. Never emit on the socket directly.
 
@@ -42,9 +42,9 @@ One shared hook, built on the shared event types:
 function useLiveEvents(onEvent: (event: ILiveEvent) => void): { isOffline: boolean } { ... }
 ```
 
-- Keeps `lastSeq` (in memory, and storage on mobile). On reconnect it asks `events.since`, applies the missed events in order, then continues.
+- Applies pushed events as they arrive. On reconnect it sends the outbox, waits a random 0 to 2 seconds, then reloads the screen's data (decision 120).
 - Screens subscribe by event type and update their state in place (a new KOT slides into the New lane, a table changes colour). **No polling, no refresh button.**
-- Show **Offline** in the header when disconnected. The user's own changes stay in a local queue and are sent on reconnect, then the catch-up runs.
+- Show **Offline** in the header when disconnected. The user's own changes stay in a local queue and are sent on reconnect, then the screen reloads.
 - Show "who is connected" under the Live button from the presence events.
 - A paid/closed bill locks on every device: handle `payment.taken` by showing "This bill was paid on Counter 2" to anyone still on it.
 

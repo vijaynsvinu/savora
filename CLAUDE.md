@@ -42,6 +42,7 @@ pnpm workspaces with Turborepo. Node and pnpm versions are pinned (`.nvmrc`, `pa
 ## Business rules and helpers
 
 - [docs/rules/](docs/rules/README.md): the rules that cross features, with real numbers: worked bill examples (GST, discounts, combos, round-off, split payment), status lifecycles, who can do what, clash and failure rules, the live event catalogue, full-day walkthroughs and Indian billing rules (GSTIN, FSSAI, bill numbers). Each rule has an id; use it in the test's name.
+- **Keep the one server thread free:** decisions 109 to 125 in `docs/decisions.md` (worker threads for heavy jobs, report totals for date ranges, reload on reconnect instead of event replay, as few indexes as possible per [docs/rules/indexes.md](docs/rules/indexes.md)).
 - [docs/glossary.md](docs/glossary.md): what each word means (KOT, token, parcel, captain, service style) and its name in code.
 - `packages/shared`: `src/rules/` (lifecycles, default roles, rule settings with defaults) and `src/schemas/` (stored record shapes and money limits). Use them; never write a second copy.
 - `@savora/shared/fixtures`: the sample restaurant (menu, tables, staff, three days of bills) for the seed and for tests.
