@@ -96,11 +96,13 @@ for a cook without `staff.view`).
   works, but there is no box or icon in the header.
 - **List search** matches what that list shows, case and accents ignored;
   "No one matches" with a way to clear.
-- **Phone numbers** match on their last digits but show only the last 4.
+- **Phone numbers:** 4 digits match the last 4 (`phoneLast4`), 10 digits match
+  the whole phone; both are exact matches. Results show only the last 4.
 - **Speed:** results in under 300 ms on the mini PC across the 7-year window.
 - **Only indexed matches** (decision 124): a bill is found by an exact match
   on its full number (typed digits are made into the full number in the
-  branch's format first) through the bill number index; a customer by the last
+  branch's format for this financial year, then for each earlier year in the
+  window, each an exact match, and every hit is listed with its date) through the bill number index; a customer by the last
   4 digits of the phone (`phoneLast4`); names in the small tables (dishes,
   staff, tables, materials) as they are. No starts-with or middle match on bill
   or phone numbers, since SQLite would read every row for it.

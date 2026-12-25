@@ -75,7 +75,8 @@ sequenceDiagram
   W->>DB: Read that year's raw rows, table by table
   W->>F: Write the same tables, plus the schema version
   W-->>JOB: Row counts and a checksum per table
-  JOB->>DB: Count and checksum the same rows in the live database
+  JOB->>W: Count and checksum the same rows in the live database (read-only, in the worker)
+  W-->>JOB: Live counts and checksums; the main process only compares
   alt Any count or checksum differs
     JOB->>O: Notification: archive check failed, nothing deleted
   end

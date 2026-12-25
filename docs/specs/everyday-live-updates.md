@@ -84,8 +84,8 @@ sequenceDiagram
   RT-)B: event (seq, type, payload, createdAt)
   B->>B: Apply in place
   Note over B,RT: B drops off and comes back
+  B->>B: Wait a random 0 to 2 seconds (60 devices don't all send at once)
   B->>API: Send its waiting outbox changes first, in order
-  B->>B: Wait a random 0 to 2 seconds (60 devices don't reload at once)
   B->>B: Rejoin the branch room first, and hold any pushed events from now on
   B->>API: Reload the screen's data (decision 120), no event replay
   B->>B: Apply the held events in seq order on top of the reload, then apply pushes as they come
@@ -179,8 +179,8 @@ phone, payroll or settings never reach these devices.
 - [x] Events saved in the transaction and sent after commit (tests in PR #11).
 - [x] Catch-up and presence (tests in PR #11).
 - [ ] The shared client hook applies events as they arrive, and on every
-      reconnect (and on `system.restored`) sends its outbox, then reloads its
-      screen's data after a random 0 to 2 second wait, with no event replay.
+      reconnect (and on `system.restored`) waits a random 0 to 2 seconds, sends
+      its outbox, then reloads its screen's data, with no event replay.
 - [ ] The outbox keeps offline changes in order, survives an app restart on
       phones, and stops on a 409 to ask the person.
 - [ ] A `token_screen` or `kiosk` device never receives `bill.*`,

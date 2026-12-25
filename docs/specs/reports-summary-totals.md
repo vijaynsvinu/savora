@@ -126,10 +126,10 @@ sequenceDiagram
 
 ## API
 
-| Method | Path                      | Permission       | Body                              | Answer                    |
-| ------ | ------------------------- | ---------------- | --------------------------------- | ------------------------- |
-| GET    | `/reports/totals/status`  | `report.view`    | none                              | `IReportTotalsStatus`     |
-| POST   | `/reports/totals/refresh` | `report.refresh` | `{ from, to }` or `{ all: true }` | 202 `{ jobId, dayCount }` |
+| Method | Path                      | Permission       | Body                                                    | Answer                    |
+| ------ | ------------------------- | ---------------- | ------------------------------------------------------- | ------------------------- |
+| GET    | `/reports/totals/status`  | `report.view`    | none                                                    | `IReportTotalsStatus`     |
+| POST   | `/reports/totals/refresh` | `report.refresh` | `{ branchId?, from, to }` or `{ branchId?, all: true }` | 202 `{ jobId, dayCount }` |
 
 ```ts
 interface IReportTotalsStatus {
@@ -181,7 +181,8 @@ Both new. Sent to the branch, to devices whose person has `report.view`.
 
 - `report.view` to see the status.
 - `report.refresh` (new key; Owner and Manager by default) to refresh.
-- Without `branch.all`, a refresh covers the person's own branch and at most
+- `branchId` defaults to the person's own branch. Without `branch.all`, a
+  refresh covers that branch only and at most
   366 days. With `branch.all` (the Owner), any branch, any range, and
   **Rebuild all history**.
 
@@ -196,11 +197,16 @@ Both new. Sent to the branch, to devices whose person has `report.view`.
   cut-off is a branch setting, `business.dayCutoff`, 04:00 by default, and day
   close and token numbers use the same day.
 - **A day is the smallest step.** No report or filter works by the hour.
+- **A bill belongs to its shift's business day.** The cut-off hour decides
+  the business day a shift opens on, and every bill of that shift keeps it,
+  even one made after the cut-off. So day close and the totals always count
+  the same bills.
 - **When it fills.** At the close of the business day's last shift. At the
-  cut-off hour, any day still open is filled anyway (and marked as filled
-  without a day close). When the server starts, missed days are filled oldest
-  first.
-- **Late changes.** A refund, cancel or edit on a bill of an earlier day marks
+  cut-off hour, an earlier day whose shifts are all closed but which has no
+  rows yet is filled; a day whose shift is still open waits for that close.
+  When the server starts, missed days are filled oldest first.
+- **Late changes.** A refund, cancel or edit on a bill of an earlier day, or an
+  attendance row added or fixed for an earlier day, marks
   that day in `ReportTotalsDirty`; the rebuild runs a few seconds later, after
   the change has committed.
 - **Not on every bill.** Today always comes from live bills, so the billing

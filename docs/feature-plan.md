@@ -224,7 +224,7 @@ An order is the working cart; a bill is the final numbered invoice. A paid bill 
 | DiningArea      | branchId, name (like Main hall), sortOrder                                                                                                                                                                                           |
 | DiningTable     | areaId, label, seats, shape, x, y, width, height (in plan units, not pixels), status (free, ordering, eating, food ready, wants bill, late), currentOrderId                                                                          |
 | Customer        | phone (unique), phoneLast4 (for search), name, visitCount, pointsBalance, lastVisitAt                                                                                                                                                |
-| CustomerPoints  | customerId, billId, points (plus when earned, minus when used), reason                                                                                                                                                               |
+| CustomerPoints  | customerId, billId (a plain id, no foreign key, so a bill can be archived later), points (plus when earned, minus when used), reason                                                                                                 |
 | Order           | branchId, orderType (table, token, parcel, delivery), status (open, held, billed, cancelled), tableId, guests, tokenNo, tokenKind (eat here, parcel), customerId, customerName, customerPhone, deliveryAddress, shiftId, createdById |
 | OrderLine       | orderId, variantId, quantity, sentQuantity, note, status, cancelReason; snapshot of item name, categoryId, unit price and tax rate                                                                                                   |
 | OrderLineAddon  | lineId, addonId, quantity; snapshot of name and price                                                                                                                                                                                |
@@ -241,18 +241,18 @@ An order is the working cart; a bill is the final numbered invoice. A paid bill 
 
 Stock is a ledger: every change is a StockMovement row, and StockBalance is a cached total that can be rebuilt. Stock is deducted when a bill is made and reversed if it is cancelled; cooked food from a cancelled item goes to wastage. Stock may go negative and is flagged, so billing is never blocked.
 
-| Table                      | Key fields                                                                                                                                      |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| RawMaterial                | name, category, baseUnit (g, ml, piece), minStock, orderUpTo, isMarketItem                                                                      |
-| MaterialUnit               | materialId, name (like a 25 kg bag), baseUnits                                                                                                  |
-| Supplier                   | name, phone, GSTIN, isMarket                                                                                                                    |
-| Purchase                   | branchId, supplierId, invoiceNo, date, total, paid, billPhoto                                                                                   |
-| PurchaseLine               | purchaseId, materialId, unitId, quantity, rate, GST, baseQuantity                                                                               |
-| SupplierPayment            | supplierId, optional purchaseId, amount, method                                                                                                 |
-| RecipeLine                 | variant or add-on (later a prepared item), materialId, baseQuantity                                                                             |
-| StockMovement              | branchId, materialId, businessDay, type (purchase, sale, wastage, adjustment, transfer), signed quantity, unitCost, source link, reason, userId |
-| StockBalance               | branchId, materialId, quantity, averageCost                                                                                                     |
-| StockCount, StockCountLine | counted against system quantity; differences become adjustments                                                                                 |
+| Table                      | Key fields                                                                                                                                                                   |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RawMaterial                | name, category, baseUnit (g, ml, piece), minStock, orderUpTo, isMarketItem                                                                                                   |
+| MaterialUnit               | materialId, name (like a 25 kg bag), baseUnits                                                                                                                               |
+| Supplier                   | name, phone, GSTIN, isMarket                                                                                                                                                 |
+| Purchase                   | branchId, supplierId, invoiceNo, date, total, paid, billPhoto                                                                                                                |
+| PurchaseLine               | purchaseId, materialId, unitId, quantity, rate, GST, baseQuantity                                                                                                            |
+| SupplierPayment            | supplierId, optional purchaseId, amount, method                                                                                                                              |
+| RecipeLine                 | variant or add-on (later a prepared item), materialId, baseQuantity                                                                                                          |
+| StockMovement              | branchId, materialId, businessDay, type (purchase, sale, wastage, adjustment, transfer), signed quantity, unitCost, source link (a plain id, no foreign key), reason, userId |
+| StockBalance               | branchId, materialId, quantity, averageCost                                                                                                                                  |
+| StockCount, StockCountLine | counted against system quantity; differences become adjustments                                                                                                              |
 
 ### Staff
 

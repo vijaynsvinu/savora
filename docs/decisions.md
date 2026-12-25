@@ -280,7 +280,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      server starts, it fills any days that were missed while it was off. A
      rebuild deletes the day's rows and works them out again from the bills,
      so running it twice gives the same answer. A refund or change on a bill
-     of an earlier day marks that day for a rebuild, which runs a few seconds
+     of an earlier day, or a fixed attendance row, marks that day for a rebuild, which runs a few seconds
      later with its month. Totals are not updated on every bill, to keep
      writes off the billing path. When the feature first ships, one backfill
      fills every past day.
@@ -353,9 +353,9 @@ Vijay's answers on the other spots that could block the one server thread.
 120. **A device that reconnects reloads; it never replays missed events.**
      Replaying hundreds of events to each of 60 devices after a Wi-Fi drop
      could freeze the server for seconds. So on every reconnect (and on
-     `system.restored`) a device first sends its waiting outbox changes in
-     order, waits a random 0 to 2 seconds so the devices don't all ask at
-     once, and then reloads its screen's data from the normal routes. That
+     `system.restored`) a device waits a random 0 to 2 seconds so the devices
+     don't all write and ask at once, sends its waiting outbox changes in
+     order, and then reloads its screen's data from the normal routes. That
      reload stays light: the cached menu (decision 123), open and held bills,
      tables, today's numbers. The device rejoins the room before it reloads
      and holds the events pushed during the reload, then applies them in seq
@@ -376,7 +376,8 @@ Vijay's answers on the other spots that could block the one server thread.
      not 60.
 124. **Ctrl K search uses indexes.** A bill is found by an exact match on
      `branchId` + bill number: typed digits are made into the full bill number
-     in the branch's format first, and a typed full number is matched as it is.
+     in the branch's format for this financial year and then each earlier
+     year in the window (bill numbers restart every April), and a typed full number is matched as it is.
      There is no starts-with match, because Prisma turns that into `LIKE`,
      which SQLite does not serve from an ordinary index. A customer is found
      by the last 4 digits of their phone through a `phoneLast4` column. Search
