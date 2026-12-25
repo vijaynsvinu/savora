@@ -56,8 +56,8 @@ Everything in the approved prototype is version 1, including tables, captain ord
 ## Live events (found while building 1.3)
 
 1. **After-commit sending.** Prisma has no "after commit" hook, so `runInTransaction` (in `lib/transaction.ts`) collects callbacks and runs them once the transaction commits. `saveAndEmitEvent` uses it. A change that rolls back saves no event and sends nothing. A callback that fails is logged and does not fail the request, because the data is already saved.
-2. **Event numbers.** `Event.seq` counts up across all branches, so one branch sees gaps in its own numbers. That is fine: a device only asks for "everything after the last number I saw".
-3. **Catch-up answer.** `events.since` answers `{ events, hasMore, latestSeq }`. A device reloads its screen data when `hasMore` is true, or when its last number is higher than `latestSeq` (the server was restored from an older backup).
+2. **Event numbers.** `Event.seq` counts up across all branches, so one branch sees gaps in its own numbers. That is fine: a device only asks for "everything after the last number I saw". (Since decision 128 a device reloads on reconnect and asks for no numbers.)
+3. **(Replaced by decision 128: a device reloads on every reconnect.) Catch-up answer.** `events.since` answers `{ events, hasMore, latestSeq }`. A device reloads its screen data when `hasMore` is true, or when its last number is higher than `latestSeq` (the server was restored from an older backup).
 4. **Who is connected is not saved.** The list is sent as a `presence` message to the branch whenever a device joins or leaves.
 5. **(Replaced in 1.5, see Devices below.) Temporary socket sign-in.** Device and staff sign-in come in 1.4 and 1.5. Until then `lib/devSocketAuth.ts` trusts the branch id a device sends, and it **refuses every connection when `NODE_ENV` is `production`**. No module sends events yet, so nothing is exposed. 1.5 replaces it and deletes the file.
 6. **Kinds of connected screen** are a fixed list in `packages/shared` (`CLIENT_KINDS`: counter, kitchen, captain, owner, token_screen, kiosk), so a typo cannot hide a device from the "who is connected" list. A new kind of screen adds a value there.
@@ -193,21 +193,584 @@ Everything in the approved prototype is version 1, including tables, captain ord
 
 86. **Takeaway has no price of its own: the parcel price is the one for both.** The plan said "parcel or takeaway", but the order types have only parcel, and a restaurant that wants a separate takeaway price can add the order type later (a price already takes any of the order types).
 87. **An add-on takes the dish's GST rate,** as the spec's rules say. The tax of a line is worked out on the unit price plus its add-ons.
-88. **Anyone with `menu.manage` can set prices and hide a dish for any branch of the business.** The menu is one for the business, so a branch manager can also change another branch's price. Only branches of the business are accepted (400 otherwise). A permission per branch can come with multi-branch (phase 4) if wanted.
+88. **(Replaced by decision 94.) Anyone with `menu.manage` could set prices and hide a dish for any branch of the business.** The menu is one for the business, so a branch manager can also change another branch's price. Only branches of the business are accepted (400 otherwise). A permission per branch can come with multi-branch (phase 4) if wanted.
 89. **Group limits:** a group name and an add-on name up to 60 characters (the stored shape; the spec said 40), at most 40 add-ons in a group, at most 10 groups on a dish, at most 200 prices on a dish. The fewest picks cannot be more than the add-ons the group has (nobody could ever finish a line), and add-on names are not repeated within a group.
 90. **A save of the pricing replaces all three lists.** A price is the size, branch and order type together, and the service keeps one for each (SQLite sees two nulls as different, so a table rule cannot). A hidden branch keeps its `BranchItem` row when the dish is shown again, because sold out (2.4) lives in the same row. Removing a size or a dish removes its prices; removing a group takes it off the dishes.
 91. **Add-on names are in English only for now,** because the spec's body has no translations for them. The `Translation` table can hold them later (owner `addon`) without a migration.
 92. **The check of what a guest picked is `checkAddonPicks` in `packages/shared`,** used by billing when it adds a line. The same add-on picked twice counts twice (two extra raitas), and an add-on from another group is refused.
 93. **Every menu change is announced to every branch of the business, and a screen that shows the menu reloads on any `menu.changed`.** The `kind` and ids say what changed, so a screen may reload less. Removing an add-on group sends the group, and also the dishes that offered it. A save of a dish's pricing is last save wins, like the other menu saves (no version in the body).
 
+## A branch manager works on their own branch (Vijay's answer to decision 88)
+
+94. **A new permission, `branch.all`, means working on every branch; only the Owner has it by default.** A manager with `menu.manage` but not `branch.all` may set prices for, and hide a dish in, **their own branch only**. A price for another branch or for "every branch", or hiding in another branch, is refused with 403 `auth.forbidden` and nothing is saved. Their save never touches what the owner set for other branches or for every branch. Shared menu content (categories, dishes and sizes, add-on groups, which groups a dish offers, translations) is still changed by anyone with `menu.manage`, because it is one menu for the business. Other features that work by branch use the same permission when they are built. A screen may send back the whole list: entries for other branches that are unchanged are accepted and ignored, and only a real change to them is refused. When the server starts it gives the locked Owner role any permission it is missing (`lib/ownerPermissions.ts`), so a restaurant that was set up before `branch.all` existed keeps full access for its owner; it never removes a permission. Vijay also confirmed: takeaway is the same as parcel (decision 86), and an add-on takes the dish's GST rate (decision 87).
+
+## Sold out and time-limited dishes (found while building 2.4)
+
+95. **(Replaced by decision 98.) Dishes shown only at certain times (breakfast items, the combo editor's "When" and "Days") are not in version 1.** The data model has no field for them and the prototype's menu items screen has no control for them; the sold out switch covers a dish that is not served right now. They come with combos (2.5), where the combo editor needs them, as `availableFrom`, `availableTo` and `days` on the dish or combo, with a migration then. (Vijay left this to me; asked again in the pull request.)
+96. **A dish never turns sold out by itself when its raw material runs out.** The plan says stock never blocks billing, so the menu items screen may show "Out of stock" beside the switch as information, and a person decides whether to switch the dish off.
+97. **"Rest of today" ends at the next midnight in India time** (a fixed +05:30 offset, as for bill dates), saved in UTC; there is no day-close time setting yet, so a restaurant open past midnight switches a dish off "until turned on" or for one hour. `BranchItem` gets who and when the switch was last changed (`availabilityChangedById`, `availabilityChangedAt`), and an index on `unavailableUntil` for the one-minute check; a dish switched back on by the clock has no person. The list `GET /menu/availability` shows only the dishes that are off right now. A dish whose time has passed counts as available at once (in the list, the catalogue and the bill check), even before the one-minute job has run. Switching is for the signed-in person's own branch, with no `branch.all` exception, because the people who do it work at the counter or in the kitchen of that branch. `dish.availability` is sent to that branch only (not every branch, unlike `menu.changed`), and billing's `assertDishAvailable` is ready for the billing module to call.
+
+## Combos (found while building 2.5)
+
+98. **Serving times are in version 1 and get their own item, 2.5b** ("When" and "Days", for dishes and combos). Decision 95 left them out, but the feature plan marks them V1 (menu, item 4). They are a separate pull request to keep each one small. The catalogue will send the times and the screens and the bill check will decide with one shared helper, because no event is sent when a time window opens.
+99. **A combo is a `MenuItem` with `isCombo` and one size** whose id never changes, so branch prices, hiding, sold out, photos and bill lines work as for any dish. It takes two things from its dishes: the veg mark is the strictest one (non-veg, then egg, then veg), worked out again when a dish changes, and the station is the first dish's (only a stand-in: each dish goes to its own station's ticket). Parts and options keep the order given (`sortOrder`), and `isOnSale` is a new column. A combo needs a fixed part or a group the guest must pick from, and cannot offer add-on groups.
+100.  **One GST rate for the whole combo,** as worked example BE-09 does, not a rate for each dish in it. (Asked again in the pull request.)
+101.  **An option can be picked once,** unlike an add-on, so a group cannot ask for more picks than it has options. The separate price is the parts plus the first option of each group at their own prices (base prices); the saving takes off the combo price and those options' extra charges, and can be below zero.
+102.  **Sold out and hidden inside a combo:** a combo is greyed out when a dish always in it is sold out, or a group has fewer options left than its fewest picks. A sold-out option greys only that option. A dish hidden in a branch can still be sold inside a combo there; to stop that, hide the combo.
+103.  **A dish or size that is in a combo cannot be removed** (409 `menu.used_in_combo`, naming the combos). The dish calls refuse to change or remove a combo (409 `menu.is_combo`), and the dish list leaves combos out.
+104.  **A copy of a combo starts off sale,** with a new code made from the old one (`THL2`) and " copy" after the name. The photo, names in other languages, branch prices and hiding are not copied.
+
+## Serving times (found while building 2.5b)
+
+105. **A dish or combo has several named times and one set of days,** as the item editor's Availability card shows ("Lunch 12:00 to 3:30, Dinner 7:00 to 11:00", Monday to Sunday). Decision 95 said the prototype had no control for this; it does. Up to 6 times; none means all day. They are stored as `MenuItem.servingDays` (one bit a day, Monday is 1) and one `ItemServingTime` row per time. The combo editor's "Breakfast" and "Lunch and dinner" are for the screen to fill in times with; the server stores only times.
+106. **Serving times are wall-clock times, not UTC moments** (India time, as in decision 97): `HH:MM`, the start included and the end not. An end before the start runs past midnight and belongs to the day it started, so Saturday 19:00 to 01:00 still serves at 00:30 on Sunday. A start equal to the end is refused. "Rest of today" for a sold-out dish still ends at midnight (decision 97), even while a time that runs past midnight is still going. They are one setting for the whole business, changed with `menu.manage`, and `serving` is required in the dish and combo save bodies.
+107. **The catalogue lists everything and says when it is served;** screens hide what is not served now with `isServedAt`, and the server refuses it for a bill (409 `dish.not_served_now`). No job or event is needed. Sold out stays its own switch.
+108. **A combo follows only its own serving times,** not those of the dishes in it, as with hidden dishes (decision 102). (Asked in the pull request.)
+109. **Excel files are made with exceljs** (build plan D8), which Vijay chose over the smaller read-excel-file and write-excel-file. Only `lib/excel.ts` uses it, and never its streaming reader or writer: the reader unpacks files with a package (`unzipper`) that has a known path flaw. The `uuid` it brings has a flaw in a call exceljs does not make.
+110. **The menu sheet has one row a dish,** with the size shown first; other sizes are on a Sizes sheet and branch or order type prices on a Prices sheet, so no price is written twice and a repeated code on the Dishes sheet is a mistake. Headings and the words in cells are English in every language, as import reads them. Money is in rupees.
+111. **The export's ticks** follow the prototype: sizes and add-ons (on), branch and order type prices (on), the other languages (off). Combos are always listed, for reading only. The template is the dishes, sizes and prices with a Help sheet of the words to type.
+112. **An unchanged cell leaves the field alone on import.** A cell that still says what the export would write for that dish keeps the dish's category, GST rate or station, even where the words fit two of them or another branch's station. A changed cell that fits two things, or none, is a problem row.
+113. **Import makes a category that does not exist,** up to three levels, and the check lists it before anything is saved.
+114. **Import never guesses a new dish's food type;** the row is a problem. GST rate and station may be left empty only when there is one to pick. An empty code is made from the name.
+115. **Import only adds and changes.** A dish, size, price or translation that the sheet leaves out stays, an empty cell keeps the current value, and an empty price is a problem.
+116. **A checked sheet waits in the server's memory** for 30 minutes, one for each person, and is worked out again inside the apply transaction. If the menu changed meanwhile, it must be checked again. The file is sent as the request body, like a dish photo. (The check, the waiting sheet and the separate apply step are replaced by decision 127, built in item 2.6d.)
+
+## Reports, summaries and old data (Dec 24, 2026)
+
+Talked through with Vijay in the project chat on Dec 24, 2026. The details
+are in the specs [Report totals](specs/reports-summary-totals.md),
+[Heavy jobs in worker threads](specs/everyday-heavy-jobs.md) and
+[Keeping records and old years](specs/settings-records-and-archive.md).
+
+117. **One Node process handles every request, socket and write.** Express and
+     Socket.IO share one HTTP server and one thread. That is enough for a shop,
+     because each request is short and waiting on the network or the disk does
+     not block the thread. What blocks it is long synchronous work: a big loop,
+     a large `JSON.stringify`, a report or PDF built in one go, or a slow SQLite
+     query (Prisma's SQLite driver calls are synchronous). While that runs,
+     billing, the kitchen screen and every phone wait. SQLite allows one writer
+     at a time, and live events leave from the process that holds the sockets,
+     so every write stays in this one process.
+118. **Heavy reads run in a pool of 2 worker threads** (`worker_threads`):
+     long reports, PDF and Excel exports and
+     the rebuild of report totals. Each worker has its own read-only database
+     connection and never writes the live database (only temp files or a new
+     archive file); it sends its result back and the main
+     process saves anything that has to be saved. Guards: 30 seconds at most
+     per job (exports: 30 seconds per 10,000 rows, streamed to the temp file
+     in pages, up to 200,000 rows in Excel and 10,000 in a PDF), one heavy
+     job (a long report or an export over 10,000 rows) at a time with a
+     short queue behind it (report totals jobs wait in their own line and are
+     never refused), and a job that fails or runs out of memory ends
+     that job only, never the server. Sized for the target PC (i7, 8 GB, 512
+     GB): at worst about 3 GB in use (the main process plus the 2 pool workers,
+     one bill PDF worker and one file job, 512 MB each), so the 8 GB leaves
+     plenty of room.
+119. **Report totals are kept in summary tables, one table per subject,** not
+     one per dashboard: sales totals, item sales, GST by rate, and staff
+     attendance. Every row has `branchId`, `grain` (`day` or `month`) and
+     `periodStart`, then the totals; the unique key is `branchId` + `grain` +
+     `periodStart` (+ `itemId`, `variantId` and the line's `categoryId`, the rate, or
+     `staffId`). There
+     are no year rows: a year is the sum of its 12 month rows. Rows count
+     business days, so a shop open past midnight counts those bills on the day
+     it opened, up to a cut-off hour that each branch sets (4 AM by default).
+     Money in these tables
+     is `BigInt` paise (decision D4), because a busy month can pass ₹2 crore.
+     Why it pays, for a busy shop of 500 bills a day with about 5 lines each:
+     a year is 182,500 bills and about 912,000 lines, against 365 day rows for
+     the totals and about 36,500 item-day rows.
+120. **One server function reads any date range, and a day is the smallest
+     time step.** Whole months come from month rows, the days at each end from
+     day rows, and today from live bills (today is not closed yet). Dashboards
+     and reports only ask "from date A to date B", so custom date ranges work
+     the same way. No report or filter works by the hour (Vijay, Dec 24), so
+     sales by hour is gone from the sales report. Two reads of today stay, as
+     they are not filters: the owner's today chart of sales by hour (from the
+     prototype) and "same day last week up to now", both from one day's bills. Groupings the totals do not
+     hold, such as by cashier, and the bills behind a row, read raw rows in a
+     worker thread.
+121. **Totals are filled once a day, and always rebuilt, never added to.** A
+     bill's business day comes from the clock (before the branch's cut-off it
+     is the day before) and is saved on the bill. Day close of the last open
+     shift gives the day a first fill, and at the cut-off hour, when the day is
+     over, the server rebuilds it again whether or not it was closed, which
+     also picks up a late shift or a bill made after day close. Until then the
+     current business day is read live. When the server starts it fills any
+     days missed while it was off. Every filled day gets a row, even with no
+     sales, so a missing row always means "not filled yet" (the `SalesTotal` day row is the marker, since the
+     keyed tables can have no rows on a filled day). A rebuild deletes
+     the day's rows and works them out again from the bills, so running it
+     twice gives the same answer. A refund or change on a bill of an earlier
+     day, or a fixed attendance row, marks that day for a rebuild, which runs a
+     few seconds later with its month. GST rows are the exception to the
+     business day: they follow the bill's invoice date, because GST months do; so do bill numbers, whose period, printed year and
+     `financialYear` come from the invoice date, never the business day.
+     Totals are not updated on every bill, to keep writes off the billing path.
+     When the feature first ships, one backfill fills every past day.
+122. **"Refresh report totals" for the times numbers look off.** The day close
+     screen shows "Report totals up to date" or "2 days need refreshing" with
+     Refresh now; a "Report totals" card in Reports settings shows the last
+     day filled and the days marked for a rebuild, and refreshes one day or a
+     range; dashboards show "Totals as of 24 Dec". A refresh runs in a worker
+     with live progress ("Refreshing 12 of 30 days"), one at a time, and the
+     dashboards update when it ends. A manager refreshes up to one year of
+     their own branch; the owner any range, including a full rebuild. Every
+     refresh is written to the audit log. It only rereads bills, so it can
+     never change a bill, and it only covers days not yet archived, so
+     archived years keep their totals.
+123. **Live events are kept for 7 days** (first planned as 30; Vijay agreed
+     to 7 on Dec 25 once devices stopped replaying events). Since no device replays events
+     (decision 128), the `Event` table is only needed to number each push as
+     it goes out and to look into a problem afterwards. A nightly job removes
+     older rows in small batches.
+124. **The live database keeps the current financial year and the 7 before
+     it, as a sliding window.** Vijay first said 5 years. GST law asks for
+     records to be kept for 72 months from the due date of that year's annual
+     return (31 December after the GST year ends), up to about 7.75 years from
+     the oldest bill, so 7 it is, with no shorter option. Whatever the start
+     month, a year is archived only once every bill in it is past that GST
+     limit; with an April start that is the January after the year leaves the
+     window (bills made after midnight on 1 April, before the cut-off, belong
+     to the new GST year), with another start month it can wait a few months
+     longer. Years follow the owner's "Financial year starts in" setting
+     (April by default, Vijay, Dec 24), which locks once the first archive file
+     exists. GST bill numbers keep April to March whatever it says (D9).
+     Bill lists and other screens that read raw rows do not reach past the
+     window, except a year that has left it but waits for the GST limit before
+     it is archived: its rows stay listable until its archive file exists. Summary rows are kept forever in the live database, so dashboards
+     and year-on-year reports still cover every year.
+125. **(Later) A year that leaves the window becomes one read-only archive
+     file,** such as `savora-archive-2018-19.db`, with the same tables. Nothing
+     is lost on the way: on the first night of the month after a year becomes eligible, a worker copies that year's
+     rows into the new file; the server checks the row count of every table
+     and a checksum against the live rows; the file goes up with the cloud
+     backup and the server checks the copy is there; only then are those rows
+     deleted from the live database, in small batches so billing never waits,
+     and the freed disk space is taken back with SQLite's incremental vacuum.
+     That needs `PRAGMA auto_vacuum = INCREMENTAL`, which only takes effect
+     on a file with no tables yet or after one full VACUUM. Migrations create
+     the tables before the server starts, so item 10.5 sets it and, once, runs a
+     full VACUUM on any database whose `auto_vacuum` is not already incremental,
+     during the update that brings 10.5: under `system.maintenance`, right
+     after the update's backup, after checking there is free disk space for a
+     second copy, and before the server listens. And
+     `incremental_vacuum` joins the PRAGMA lines as an allowed exception to
+     "ORM only", kept in one helper in `db.ts` that the archive job calls.
+     Before stock movements are deleted, an opening balance movement is
+     written for each material and branch at the start of the window, so
+     stock balances and stock on a past date stay right. If any check fails,
+     nothing is deleted and the owner is told. Summary rows
+     are never moved. Every run is written to the audit log. The owner alone
+     gets "View old records": pick a range (a missing file is fetched from the
+     backup first), and only that owner's device switches to read only, with
+     the banner "Viewing 2018-19 to 2019-20, read only" and no add, edit or
+     delete; the rest of the shop keeps working on live data. The server
+     enforces it with separate read-only routes and connections, and heavy
+     reads run in a worker. Each archive keeps its schema version and is
+     brought up to date when it is opened. Reports that span live and archived
+     years open both and add the results; bill lists do not. The first year to
+     archive comes about 8 years after a shop starts, so this is built much
+     later but written down now.
+126. **Not now: moving old data to a cloud server.** Splitting hot data on the
+     mini PC from cold data in the cloud would break offline use for old bills
+     (a refund or reprint fails when the internet is down), make reports join
+     two sources, and add a second server to keep in step and pay for. The
+     cloud stays a backup, never the source of truth. Look again if a shop's
+     database passes about 20 GB (by our estimate a busy shop adds about 2 GB a
+     year).
+127. **Menu import takes at most 500 rows in one upload, in one step**
+     (Vijay, Dec 24, and again on Dec 25 when the built import was put to
+     him). Every row is checked first with the shared Zod rules. If any row is
+     wrong, nothing is saved and the person sees each problem by row, to fix
+     the sheet and upload again. A good upload is saved in one transaction
+     (all or nothing), with one `menu.changed` event and one audit row. At
+     this size the import is quick, so it runs in the main process, with no
+     worker, batches, waiting sheet or undo. This replaces the check-then-apply
+     steps, the skip of problem rows and the 2000-row limit of item 2.6b
+     (decision 116). Decisions 112 to 115 still hold. Item 2.6d builds it;
+     until then the import works as item 2.6b left it.
+
+## Keeping the server from freezing (Dec 25, 2026)
+
+Vijay's answers on the other spots that could block the one server thread.
+
+128. **A device that reconnects reloads; it never replays missed events.**
+     Replaying hundreds of events to each of 60 devices after a Wi-Fi drop
+     could freeze the server for seconds. So on every reconnect (and on
+     `system.restored`) a device waits a random 0 to 2 seconds so the devices
+     don't all write and ask at once, sends its waiting outbox changes in
+     order (an item refused with 409 waits for the person), and then,
+     whatever the outbox result, reloads its screen's data from the normal
+     routes. That
+     reload stays light: the cached menu (decision 131), open and held bills,
+     tables, today's numbers. The device rejoins the room before it reloads
+     and holds the events pushed during the reload, then applies them in seq
+     order on top of it, so a change made meanwhile is never lost. While
+     connected, a device applies pushed events as they arrive. `events.since` goes away (build item 1.8). This replaces
+     the catch-up answer (Live events point 3) and shortens how long events are
+     kept (decision 123).
+129. **Long file jobs run in their own worker.** Checking that a backup copy
+     opens, compressing a backup and copying a year to its archive file read
+     files of several GB, so each spawns its own worker, with no 30-second
+     limit (it is ended only if it stops making progress for a minute), and
+     ends it when done. The copy itself uses
+     SQLite's online backup, which works in small steps; the yearly archive
+     copy instead reads that year's rows and writes them into the new file in
+     batches, because online backup copies the whole database.
+130. **Payslip and bill PDFs are worker jobs,** like report exports (decision
+     118), so a whole payroll run of payslips never blocks billing.
+131. **The menu catalogue is built once and kept in memory,** one copy per
+     branch, order type and language, and cleared on any change that alters
+     it (`menu.changed`, `dish.availability` for that branch, a tax rate
+     change, a `setting.changed` for a setting it shows). Then 60 devices reloading after a menu change cost one build,
+     not 60.
+132. **Ctrl K search uses indexes.** A bill keeps its counting number
+     (`billSeq`) and its GST financial year (always April to March, whatever
+     the owner's year setting) beside the printed bill number, because
+     a format can have no year part or a date part and can change over time.
+     Typed digits alone are looked up by `branchId` + `billSeq`, an exact
+     match; a typed full bill number is looked up as it is through the unique
+     `branchId` + `financialYear` + bill number key, once for each GST year
+     still live. Every hit is listed with its date and full number. The no-repeat rule is the unique
+     key `branchId` + `financialYear` + bill number. There is no starts-with
+     match, because Prisma turns that into `LIKE`, which SQLite does not serve
+     from an ordinary index. A customer is found by the last 4 digits of their
+     phone through a `phoneLast4` column, or by the whole phone. Search never
+     reads every bill.
+133. **As few indexes as possible.** Each index makes writes slower and the
+     file bigger, so a table gets only the indexes its real filters need:
+     unique keys, day columns (`businessDay`, since a day is the smallest
+     filter) and the few lookups the specs list. Small tables (menu, staff,
+     tables, settings) get none beyond their keys. The list per table is in
+     [rules/indexes.md](rules/indexes.md). A query slower than 50 ms is logged
+     as a warning (timed in the server, nothing stored), so a missing index
+     shows up in the logs.
+
+## How phones reach the server (Dec 25, 2026)
+
+Vijay asked how the phone app moves between the shop's own server and the
+Cloudflare address without anyone noticing a delay. He chose the parallel check
+while the logo shows, anyone in the branch connecting remotely, and local
+HTTPS. How the mini PC's address is fixed at installation is left for the
+installation talk.
+
+134. **Pairing saves both addresses and who the server is.** The pairing QR
+     holds the local address (`https://` with the mini PC's Wi-Fi address),
+     the Cloudflare address, the server id (a UUID made at first start and
+     kept in the `server.id` setting) and the fingerprint of the server's own
+     certificate (decision 139). The phone keeps all four in secure storage.
+     The server id lets the phone tell its own shop's server from any other
+     machine at the same address, such as a router on someone's home Wi-Fi.
+135. **The address is chosen once, while the app logo shows.** Expo's splash
+     screen stays up until the choice is made, for 1.5 seconds at most. With
+     no Wi-Fi (or wired network) the phone goes straight to the Cloudflare
+     address and makes no local check. On Wi-Fi it checks the local and the
+     Cloudflare address at the same time: if the local one answers within
+     500 ms with the right server id, it is used; if not, whichever answered
+     is used; if neither answers by 1.5 seconds the app opens offline and keeps
+     its changes waiting (decision 128). Checking both together means a local
+     check that hangs on the wrong Wi-Fi costs nothing. The chosen address is
+     set once in one connection manager, and the API client and the socket
+     both take it from there, so no screen knows or cares which one is in use.
+136. **The phone's check is a light route of its own,** `GET /api/v1/hello`:
+     no sign-in, no database call, it answers the server id and version in a
+     few milliseconds. `/health` stays as it is for Docker and the updater,
+     because it has to prove the database answers (Vijay left the choice of
+     route to Claude).
+137. **After the logo, switching happens in the background.** When the
+     phone joins or leaves a network (Expo's NetInfo), or its socket drops,
+     it runs the same check again. While it uses the Cloudflare address on
+     Wi-Fi, it tries the local address again every 45 seconds, so walking into
+     the shop moves it back. A switch closes the socket, opens it on the new
+     address, then does what any reconnect does (decision 128: outbox, then
+     reload). The screen changes only once the new address has answered, so
+     nobody waits on a check.
+138. **The header shows which way the phone is connected:** a small "In shop"
+     or "Remote" marker, so staff know why things feel slower away from the
+     shop.
+139. **Anyone who belongs to the branch may connect remotely** (Vijay). There
+     is no per-role limit on the Cloudflare address: an approved device and a
+     staff PIN are still needed, and permissions decide what each person can
+     do, wherever they are.
+140. **Local connections use HTTPS with the server's own certificate.** The
+     server makes a certificate at first start and keeps it in the data
+     volume; the QR carries the fingerprint of its public key, and the phone
+     accepts that one key on the local address and nothing else. Plain http on
+     the shop Wi-Fi could be read by anyone else on it, and Android blocks it by
+     default, so `usesCleartextTraffic` is no longer needed. The Cloudflare
+     address keeps its normal certificate.
+141. **A changed local address repairs itself.** The router can give the mini
+     PC a new address after a restart. Then the local check fails, but the
+     Cloudflare one answers; the phone asks `GET /devices/me` over Cloudflare,
+     which carries the server's current local address, saves it and moves back
+     to local on the next check, with no new pairing. The server also
+     announces itself as `savora.local` on the Wi-Fi, so a phone can find it
+     by name when the internet is down. Reserving the address in the router at
+     installation is not decided: Vijay will discuss installation separately.
+     (Answered Dec 25 by decision 151: no reservation is needed.)
+
+## Focus mode (Dec 25, 2026)
+
+142. **Focus mode gives a few screens the whole display, and leaves without a
+     reload** (Vijay agreed, Dec 25). It hides the side menu, the header and
+     the browser's own bars; the screen itself, its data and the live
+     connection stay mounted, so entering and leaving is instant and nothing
+     on a bill is lost. On the web it uses the browser's full-screen feature;
+     on Android it hides the status and navigation bars. Five screens have
+     it: billing at the counter, the table map and owner today (exit free,
+     owner today is optional, for a TV or office tablet), and the kitchen
+     screen and the token screen (exit needs a manager's PIN, so cooks and
+     customers cannot wander into other screens). Settings, reports, staff and
+     stock keep the normal layout, because they are form screens that need the
+     menu. The exit is a small corner button that fades after a few seconds
+     and comes back on a tap or a mouse move, plus Esc on a keyboard; on the
+     two locked screens a 2-second press on it asks for the PIN, and Esc only
+     leaves the browser's full screen, never focus mode. A device can
+     be set to start in focus mode, so a kitchen screen opens straight into it.
+     Spec: [Focus mode](specs/everyday-focus-mode.md).
+
+## Installation and updates (Dec 25, 2026)
+
+Vijay asked that nobody has to set anything up by hand at the shop, that the
+first install comes by email, and that later versions arrive on their own. He
+chose a native Windows install plus Docker on Linux ("Native + docker"). These
+decisions answer the installation questions left open in decision 141, in
+[Connecting](specs/everyday-connection.md) and in
+[Focus mode](specs/everyday-focus-mode.md). Specs:
+[Installation](specs/everyday-installation.md),
+[Savora cloud](specs/everyday-savora-cloud.md),
+[Updater](specs/everyday-updater.md),
+[Counter app](specs/everyday-counter-app.md),
+[Phone and counter app updates](specs/everyday-app-updates.md).
+
+143. **No setup by hand at the shop** (Vijay). Every step that used to need a
+     visit is done by the installer, the box image or the Savora cloud: no
+     router settings, no terminal commands, no `.env` file to fill, no
+     Cloudflare sign-in, no browser certificate warning and no kiosk setting.
+     The owner opens an email, runs one installer (or plugs in a box we supply),
+     says yes to Windows' own admin prompt, and finishes the first-run setup on
+     the phone or at the counter.
+144. **The first install comes as an email with a download link and a one-time
+     install code, not a zip attachment** (Vijay agreed). Mail services limit
+     attachments to about 25 MB, the server package is a few hundred MB, and
+     mail scanners often block zip files that hold an installer. The email holds
+     the link to a small installer, the install code, the link to the phone app
+     on the Play Store and a support contact. The **install code** ties the
+     install to the shop's account in the Savora cloud, which is how the tunnel
+     and the backups get set up with nobody typing anything else. It is
+     different from the **setup code** of decision 56, which the main computer
+     makes at each start for the first-run setup.
+145. **One code, two packagings** (Vijay: "Native + docker"). The same server
+     build, with the same version number and from the same release, ships as a
+     native Windows install for a shop's own Windows PC, and as a Docker image
+     for Linux boxes. Docker on Windows is not used: it needs Docker Desktop,
+     WSL2 and virtualisation switched on in the BIOS, starts only after someone
+     signs in, often fails with nobody on site, and cannot easily see the shop's
+     Wi-Fi address that the phones need (feature plan, Deployment).
+146. **On Windows the server runs as a Windows service with Node and SQLite
+     bundled inside.** A small signed installer downloads the full package,
+     checks its signature and checksum, and installs the server as a service
+     that starts at boot with nobody signed in. It also adds the firewall rule
+     for the shop's network, keeps the PC from sleeping, announces
+     `savora.local`, installs cloudflared and the updater as two more
+     services, installs the counter app (decision 153) and opens the first-run
+     setup.
+     Details are in [Installation](specs/everyday-installation.md).
+147. **On Linux the containers use host networking.** The app container runs
+     with `network_mode: host`, so the server sees the box's real Wi-Fi address
+     (for `/devices/me` and the pairing QR) and can announce `savora.local`. On
+     both platforms the server listens on three ports: HTTPS on port 3443 for
+     the shop's network (decision 140); plain HTTP on `127.0.0.1:3000`, only for
+     cloudflared on the same machine (the public address); and plain HTTP on
+     `127.0.0.1:3002`, the internal port for the health check, the updater and
+     the setup code for the counter app on the same PC, which the tunnel never
+     forwards to. Keeping the internal routes on their own port matters because
+     a request through the tunnel also arrives from `127.0.0.1`, so the address
+     alone can't tell them apart. The wrong-try limits trust only the loopback
+     address as the proxy (`TRUST_PROXY=loopback`), and the Compose file's fixed
+     `172.28.0.0/24` network goes away.
+148. **Boxes we supply ship ready.** A mini PC we send carries one disk image:
+     Linux, Docker, the Savora server, the updater and cloudflared. Before it ships, an install code for the shop (valid 90 days) is put on that
+     box's own disk, so on its first start with internet it claims itself and
+     gets its tunnel. Every secret is made on that first
+     start (machine id, sign-in token key, server id, certificate), never baked
+     into the image, so two boxes from the same image never share a key. With a
+     screen attached the box shows the setup QR; with no screen, the owner opens
+     the setup link from the email on the phone.
+149. **The Savora cloud is a new part of the system, run by us.** It keeps the
+     shops' accounts and install codes, sends the install email, makes each
+     shop's Cloudflare tunnel, publishes releases and decides which shop gets
+     which version, takes the health report each main computer sends, and stores
+     the encrypted backups. It never holds bills, customers or staff data in
+     readable form: backups are encrypted on the main computer before they
+     leave. The restaurant keeps working with the cloud down; only remote access
+     setup, updates and cloud backups wait. Spec:
+     [Savora cloud](specs/everyday-savora-cloud.md).
+150. **The tunnel is made by the Savora cloud through Cloudflare's API, under
+     our Cloudflare account and our domain.** At activation the cloud creates a
+     named tunnel for the shop, points a hostname at it and sends the main
+     computer only that tunnel's token. The hostname is one level under our
+     domain with a random short name (like `k7m2qx.<our domain>`), never the
+     shop's name, so addresses can't be guessed, and one level keeps it under
+     Cloudflare's free certificate for the domain. The owner never sees
+     Cloudflare. This replaces the "sign in to Cloudflare, pick the domain"
+     steps on the remote access card; a shop's own domain is Later.
+151. **No IP reservation in the router** (answers decision 141). The main
+     computer announces itself as `savora.local` on the Wi-Fi, reports its
+     current address in the cloud health check, and gives it to approved phones
+     in `GET /devices/me` (decision 141), so a new address after a router
+     restart repairs itself.
+152. **The certificate is pinned by its key, not by a name or an address, and
+     travels with the backups.** The local certificate's key is what the phone
+     (decision 140) and the counter app check, so a changed IP or the
+     `savora.local` name never breaks it. The certificate, its key and
+     `server.id` are part of every backup (encrypted with the rest), so a
+     restore on a new computer keeps every phone and counter paired.
+153. **Counter PCs use a small Savora desktop app (Tauri), not a browser.** It
+     loads the web app from the main computer through a small connection inside
+     the app that accepts only the pinned key, picks the local or Cloudflare
+     address with the same rules as the phone (decision 135), starts when
+     Windows starts, and opens straight into focus mode for screens that use it
+     (decision 142). This settles the browser certificate warning and the kiosk
+     auto-start in one go. A PC that drives a kitchen TV or a token screen uses
+     the same app, paired as that kind of device. The owner can still open the
+     Cloudflare address in any browser. Spec:
+     [Counter app](specs/everyday-counter-app.md).
+154. **Considered and not chosen: a public certificate for each shop under our
+     domain** (the way Plex does it). It would need no special handling in the
+     apps, but the phone has to look the name up on the internet first, so with
+     the internet down the shop's own Wi-Fi would stop working unless every app
+     kept a fallback. The pinned certificate (decision 140) works with no
+     internet, so it stays.
+155. **Windows downloads are code-signed.** Windows warns about an installer
+     from an unknown publisher and SmartScreen may block it, which a shop owner
+     would read as a virus. So the installer, the server package, the updater
+     and the counter app are signed with a code-signing certificate bought
+     before shops install it themselves (a yearly cost; the key has to live on a
+     hardware token or a cloud signing service). The release file has its own
+     signature (decision 165), and the counter app's own updater has its own key
+     (decision 163).
+156. **One release pipeline makes every package.** A version tag on `main` makes
+     CI build, from the same commit, the Docker image, the signed Windows
+     package and the counter app, upload them, and publish a signed release file
+     (version, file addresses, checksums, the oldest phone app it accepts,
+     notes) to the Savora cloud on the trial channel. Moving a release to every
+     shop is a separate step (decision 164).
+157. **A small updater runs beside the server, not inside it.** It is our own
+     (not Watchtower), because it must ask the server whether it is safe, take
+     the backup, run the migrations and roll back. On Windows it is a second
+     Windows service; on Linux it is a small container with access to Docker. It
+     checks the release file once a night and when the owner taps "Check now".
+     This answers the "updater container or Watchtower" question in
+     [Updates](specs/settings-updates-and-remote-access.md). Spec:
+     [Updater](specs/everyday-updater.md).
+158. **An update runs only when it is safe, never in the middle of service.**
+     All of these must hold: the business day is closed (or past its cut-off,
+     decision D12), no bill is open or held, no KOT is waiting, no restore,
+     backup or heavy job is running, and the time is inside the branch's update
+     window (11:30 PM to 6 AM by default, a branch setting). The owner can also
+     tap **Update now**; with open bills it warns that billing pauses for about
+     3 minutes. If it is never safe, the update waits and the owner is reminded;
+     nothing is forced.
+159. **Every update follows the same steps, and undoes itself on any failure.**
+     (1) Download in the background and check the checksum and the signature.
+     (2) Stop taking changes and tell every device to pause
+     (`system.maintenance`). (3) Take a database snapshot on the computer; its cloud copy uploads in the
+     background. (4) Swap: on Windows the new
+     version goes into its own folder and the service points at it; on Linux the
+     new image tag is pulled and the container recreated. (5) Run the
+     migrations, then the health check and a short self-test. (6) Tell devices
+     to reload (`system.updated`). If any step from (4) fails, the updater
+     switches back to the previous folder or image, restores the snapshot,
+     starts the old version and tells the owner. The server refuses changes from step (2) until the update or the rollback is
+     done, so nothing saved can be lost. A version that failed, or that the owner
+     went back from, is not installed again by itself.
+160. **Migrations add first and remove a version later, so going back never
+     needs old data back.** A release may add tables and columns, but a column
+     or table that the previous version reads is removed only in a later
+     release. So the previous version runs on the new database, and a later "Go
+     back to the previous version" swaps only the program and keeps every bill
+     written since. The snapshot is restored only when the update itself fails,
+     before anyone has written to the new version.
+161. **An update survives a power cut.** The updater writes each step to a small
+     state file before it starts it. On the next start it reads the file and
+     either finishes the update or rolls it back, and never leaves two versions
+     half in place. The UPS (feature plan, Power) makes this rare.
+162. **Phones update on their own, and the server accepts one app version
+     back.** Small JavaScript changes reach phones through Expo's over-the-air
+     updates; changes to native code go through the Play Store.
+     `GET /api/v1/hello` also returns the oldest app version the server accepts;
+     an older phone shows "Update the Savora app" with the Play Store button.
+     The server keeps the previous app version working for one release, and a
+     phone that is newer than the server hides what the server can't do yet, so
+     the night the main computer updates nobody is locked out.
+163. **The counter app is a thin shell and updates itself rarely.** Because it
+     loads the web app from the main computer, the screens always match the
+     server's version and update with it. Only the shell (window, pinned
+     connection, start-up) updates, through Tauri's built-in updater with its
+     own signing key, at start or after day close, never with a bill open on it.
+164. **Releases roll out in stages.** Each release goes first to the trial
+     channel (a few shops Vijay picks), then to every shop, in steps by
+     percentage if he wants. From the cloud he can pause a release, mark a
+     version bad (shops on it are offered the fix or the version before), and
+     mark a release as a stepping stone that older shops must pass through
+     first.
+165. **The release file is signed and can't be replayed.** The updater accepts a release file only with a valid signature from CI's
+     release key, with a version higher than the one installed (unless the owner
+     chose to go back), and with a statement under 7 days old that the cloud
+     signs with its own key. The cloud can say a release is still current, but
+     cannot sign code. A stale or tampered file is refused and the owner is told
+     when it last checked.
+166. **Reinstalling or moving to a new computer keeps the shop's data and
+     pairings.** The installer finds an existing data folder and keeps it. On a
+     new computer, a new install code for the same shop offers to restore the
+     latest cloud backup (with the certificate and `server.id`, decision 152);
+     the cloud then moves the tunnel to the new computer and stops the old one.
+167. **Uninstalling keeps the data unless the owner asks otherwise.** The
+     uninstaller takes a last backup, removes the program, services and firewall
+     rule, and leaves the data folder unless the owner ticks "Also delete all
+     Savora data", which warns twice.
+
 ## More than one server, later (Dec 24, 2026)
 
-168. **Version 1 stays one server, with no Redis.** The restaurant runs one server and one SQLite database on its mini PC. The database can hold more than one branch of the business, and Socket.IO keeps a room per branch (`branch:<id>`) in that server's memory, which is how a menu change reaches each branch's devices. There is no other server to share events with, so Redis would only be one more service to keep running and more memory used on a small PC.
-
-    This plan is for several servers that share **one database** (a big restaurant, or many branches on one central server). Branches that each run their own PC and database, as the feature plan's multi-branch design describes, need the separate "Multi-branch sync" item (`SyncOutbox`), which Redis does not solve.
-
-169. **When the business needs more than one server, move to Postgres first, then turn on Socket.IO's Redis adapter.** Several servers cannot share one SQLite file, so Postgres comes first. Then add the official adapter `@socket.io/redis-adapter` (Redis pub/sub; every server receives every branch's events and sends each one only to the matching room on its own devices, so Redis and server load grow with all branches together; the same package's sharded adapter, `createShardedAdapter` with `subscriptionMode: 'dynamic'` on Redis 7, subscribes per room and is the one to look at when there are many branches) in `apps/server/src/index.ts`, a few lines where `io` is made. Every event already leaves through one place: `saveAndEmitEvent` calls `emitToBranch` (`lib/events.ts`, set by `setEventEmitter`), which is `io.to(room).emit` (`lib/realtime.ts`). With the adapter, that same call reaches the devices on every server, so no module changes. Use the adapter, not pub/sub code of our own, because it also makes the other room calls work across servers: who is connected (`fetchSockets` in `sendPresence`) and cutting off a blocked device (`disconnectSockets` on the device room). Every branch keeps its own room, so a server only sends a branch's events to that branch's devices, as today.
-170. **Pub/sub, not Redis streams.** `@socket.io/redis-streams-adapter` keeps packets through a short Redis drop, which the pub/sub adapter loses. We do not need that, because the `Event` table is the source of truth: a device that misses a push catches up by number with `events.since`. So the push only has to be fast, not perfect. One gap to close at that step: a device only asks `events.since` when it reconnects, and a short Redis drop does not drop the device's own connection, so it would miss the events sent during the drop and never ask. The events lost on a drop can be missing on any server, not only the one whose link dropped. So when a server's Redis subscriber connection comes back after an error (the adapter uses two clients; the publisher normally queues while offline, so hook it too only if that queue is turned off), it tells every device on every server to catch up (`io.emit` of a catch-up message through the adapter, which needs a new socket message in `packages/shared`). A slow check of `latestSeq` from each device now and then also catches anything that slips through. Pick the streams adapter instead only if Redis drops turn out to be common. (`@socket.io/postgres-adapter` could do the same with no Redis at all, which is worth a look at that step.)
-171. **Things to check at that step:** - **Event numbers with Postgres.** Catch-up asks for `seq > lastSeq`, which only works if a number that a device has seen is never followed by a smaller one committing later. SQLite writes one at a time, so this holds today. In Postgres an `autoincrement` number is taken at insert, so two transactions can commit out of order (11 shows before 10), and a device that saw 11 would never get 10. Two ways to fix it then, and both need more than a few lines:
-     - **A counter per branch,** taken under a lock in the event's transaction (for example a counter row on `Branch`). `Event.seq` is the table's one global id today, so this needs a new id for `Event`, `seq` per branch with `@@unique([branchId, seq])`, and the note on `Event` in `CLAUDE.md` Database point 4, Ids point 14 and Live events point 2 above, and the "seq always goes up" line in `docs/rules/live-events.md`, updated. Each branch's counter starts above today's highest `seq`, so a device that kept an old number misses nothing. It also makes a missing number a real gap that a device can spot.
-     - **Catch-up with a small look-back** (ask from a little before `lastSeq`). Devices then have to remember which recent numbers they already applied, because today they send only one `lastSeq`. - **`SyncOutbox` has the same problem.** Its counting id can also commit out of order on Postgres, and the later branch sync reads "everything after the last id", so it needs the same fix. - **Catch-up must read from one snapshot.** `getEventsSince` reads the rows and `latestSeq` in one `$transaction([...])`, which is one snapshot on SQLite. On Postgres each statement gets its own snapshot by default, so an event that commits in between could give `latestSeq` 12 with rows only up to 11. Use a REPEATABLE READ transaction there, or work `latestSeq` out from the rows. - **Live pushes can arrive out of order.** Events saved on two servers reach a device through Redis separately, so 11 can come before 10 even when they committed in order. A device can only wait for a missing number once numbers count per branch (the first way above); with one global number, a gap may just be another branch's event. So that fix comes first, and then a device applies live events in `seq` order and asks `events.since` if a gap stays open for a few seconds. - **Who is connected after a server dies.** `sendPresence` runs only when a device on that server joins or leaves. If a server crashes, its devices vanish with no leave on the other servers, and they keep showing as connected. `fetchSockets` across servers can also time out. Refresh the list now and then (and after a Redis reconnect), and treat a timeout as "try again", not as an empty list. - **Load balancer.** Socket.IO needs sticky sessions (each device always reaches the same server) when HTTP long-polling is on, or the devices must connect with WebSocket only (`transports: ['websocket']`). Otherwise devices get HTTP 400s. - **Redis stays on a private network**, with a password, because the adapter does not sign or encrypt what it sends. - **Anything kept in one server's memory** stops being shared, for example the wrong-try limits in `lib/rateLimit.ts`, and the first-run setup code, which `index.ts` makes when each server starts. With two servers each has its own code, so a setup save that lands on the other server is refused and counted as a wrong try. Move both to the database or Redis at that step (or finish setup before the second server starts). - **Same settings on every server**, above all `JWT_SECRET`, or a phone moved to another server by the load balancer gets refused as if signed out. - **SQLite-only setup** in `lib/db.ts` (the SQLite adapter and WAL) is replaced by the Postgres one.
+168. **Version 1 stays one server.** The restaurant runs one server and one
+     SQLite database on its mini PC. The database can hold more than one branch
+     of the business, and Socket.IO keeps a room per branch (`branch:<id>`) in
+     that server's memory, which is how a menu change reaches each branch's
+     devices. Branches that each run their own PC and database, as the feature
+     plan's multi-branch design describes, need the separate "Multi-branch
+     sync" item (`SyncOutbox`), not a shared server.
+169. **We will not set up Redis, now or later** (Vijay, Dec 25). It would be
+     one more service to install, watch and update on every computer. If more
+     than one server ever has to share one database (a very big restaurant, or
+     many branches on one central server), the database moves to Postgres
+     first, and how live events cross the servers is chosen then, without
+     Redis. Socket.IO's Postgres adapter (`@socket.io/postgres-adapter`) is
+     the first thing to look at; this is a pointer, not a choice.
+170. **Modules keep sending through one place,** so that later choice changes
+     one file and no module: `saveAndEmitEvent` calls `emitToBranch`, and a
+     blocked device is cut off only through `disconnectDevice`
+     (`lib/events.ts`, `lib/realtime.ts`).
+171. **Things to check at that step:**
+     - **A lost link between servers.** A device's own connection stays up, so
+       it does not know it missed anything. When a server's link to the others
+       comes back, every device is told to reload (decision 128).
+     - **Live pushes can arrive out of order** from two servers, and an older
+       one must not overwrite a newer record. A device needs a way to tell
+       which is newer, for example the record's `updatedAt`.
+     - **Ids that only count up.** Postgres takes an `autoincrement` number at
+       insert, so two transactions can commit out of order. `SyncOutbox` is
+       read as "everything after the last id" and would skip a row, and the
+       reload of decision 128 orders held events by `seq`. A counter per
+       branch, taken under a lock, is one way out.
+     - **Anything kept in one server's memory** stops being shared: the
+       wrong-try limits, the first-run setup code and the cached menu
+       catalogue (decision 131), which every server has to drop on a change.
+     - **Who is connected after a server dies.** Its devices leave no "gone"
+       message, so the list needs a refresh now and then.
+     - **Load balancer.** Use WebSocket only, or sticky sessions.
+     - **Same secrets on every server:** `JWT_SECRET`, `server.id` and the
+       certificate, or a phone moved to another server is refused.
+     - **SQLite-only parts** (the adapter and WAL in `lib/db.ts`, online
+       backup, vacuum, the workers' read-only connections) are replaced.

@@ -11,8 +11,11 @@ where they name an event, this page uses the same name and the same senders.
   change, then sent to the branch's Socket.IO room after the commit
   (`saveAndEmitEvent`, built). A change that rolls back sends nothing.
 - Devices receive `ILiveEvent { seq, branchId, type, payload, createdAt }`.
-  `seq` always goes up. A device that reconnects sends `events.since` with the
-  last `seq` it saw.
+  `seq` always goes up. A device that reconnects sends its waiting outbox
+  changes, then reloads its screen's data; it never replays missed events
+  (decision 128).
+- Events are kept for 7 days (decision 123), only to look into problems; no
+  device reads them back.
 - **The payload is the new state** the screens need, so a screen updates in
   place without asking again. Ids are UUIDs, money is paise, times are UTC.
 - A payload never holds a secret (PIN, password, token), another branch's
@@ -23,9 +26,8 @@ where they name an event, this page uses the same name and the same senders.
   each device can turn them off.
 - A module never uses Socket.IO's `io` itself: events leave only through
   `emitToBranch`, and a blocked device is cut off only through
-  `disconnectDevice`. That is what lets more than one server share events later
-  with the Socket.IO Redis adapter without changing how modules send events
-  (the other work for that step is listed in
+  `disconnectDevice`. That keeps
+  any later way of sharing events between servers in one place (no Redis; see
   [decisions](../decisions.md#more-than-one-server-later-dec-24-2026)).
 
 ## Billing
@@ -93,12 +95,12 @@ the plan never lags behind the bill.
 
 ## Menu and stock
 
-| Event               | Status | Sent when                                           | Payload                                                                                 | Screens that react                               |
-| ------------------- | ------ | --------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `dish.availability` | Built  | Sold out, back on, or a sold-out time ends          | `{ itemId, isAvailable, unavailableUntil \| null }`                                     | Billing tiles, captain phones, menu items        |
-| `menu.changed`      | New    | Items, prices, categories, add-ons or combos change | `{ kind: 'category' \| 'item' \| 'addon_group', ids: string[] }` (screens reload those) | Billing catalogue, captain phones, menu screens  |
-| `stock.changed`     | New    | A purchase, sale, wastage, count or adjustment      | `{ materialIds: string[], lowStock: string[] }`                                         | Stock list, low stock, owner today "Needs you"   |
-| `purchase.saved`    | New    | A purchase or market buy is saved                   | `{ purchaseId, supplierName, totalPaise, paidPaise }`                                   | Purchases, suppliers owed, cash book (cash buys) |
+| Event               | Status | Sent when                                           | Payload                                                                                                                                              | Screens that react                               |
+| ------------------- | ------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `dish.availability` | Built  | Sold out, back on, or a sold-out time ends          | `{ itemId, isAvailable, unavailableUntil \| null }`                                                                                                  | Billing tiles, captain phones, menu items        |
+| `menu.changed`      | Built  | Items, prices, categories, add-ons or combos change | `{ kind: 'category' \| 'item' \| 'addon_group' \| 'catalogue', ids: string[] }` (screens reload those; `catalogue`, from an import, means all of it) | Billing catalogue, captain phones, menu screens  |
+| `stock.changed`     | New    | A purchase, sale, wastage, count or adjustment      | `{ materialIds: string[], lowStock: string[] }`                                                                                                      | Stock list, low stock, owner today "Needs you"   |
+| `purchase.saved`    | New    | A purchase or market buy is saved                   | `{ purchaseId, supplierName, totalPaise, paidPaise }`                                                                                                | Purchases, suppliers owed, cash book (cash buys) |
 
 ## Staff
 
@@ -116,22 +118,26 @@ The kiosk gets only name, staff code and in or out, on its own narrow stream.
 
 ## Expenses, settings, devices and the system
 
-| Event                  | Status | Sent when                                               | Payload                                                        | Screens that react                                  |
-| ---------------------- | ------ | ------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------- |
-| `expense.added`        | Built  | An expense is added (also salary and supplier payments) | `{ expenseId, categoryName, amountPaise, method }`             | Expenses, cash book, owner today, day close (cash)  |
-| `expense.changed`      | New    | An expense is edited or deleted                         | `{ expenseId }`                                                | The same                                            |
-| `setting.changed`      | Built  | Any setting is saved                                    | `{ key, value, version }`                                      | Every device, at once (menus, service style, theme) |
-| `business.changed`     | Built  | Business, branch or GST rates are saved                 | `{ kind: 'business' \| 'branch' \| 'tax_rates' }`              | Business and tax settings, bill preview             |
-| `design.saved`         | Built  | Bill or payslip design is saved                         | `{ kind: 'bill' \| 'payslip' }`                                | Design editors, print previews                      |
-| `device.changed`       | Built  | A device is approved or blocked                         | `{ deviceId, status }`                                         | Devices list; a blocked device is disconnected      |
-| `notification.created` | New    | A notification is raised                                | `INotification` (for that person or everyone)                  | Notification bell and list                          |
-| `notification.read`    | New    | A notification is read                                  | `{ notificationId, staffId }`                                  | The same person's other devices                     |
-| `printer.alert`        | New    | A printer fails or falls back to the backup             | `{ printerName, stationName \| null, kotNo \| null, message }` | Counter banner, notifications                       |
-| `system.maintenance`   | New    | A restore or update is about to start                   | `{ reason, startsAt }`                                         | Every device shows "Back in a moment"               |
-| `system.restored`      | New    | The server is back after a restore                      | `{ latestSeq }`                                                | Every device reloads its data                       |
+| Event                  | Status | Sent when                                               | Payload                                                        | Screens that react                                    |
+| ---------------------- | ------ | ------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------- |
+| `expense.added`        | Built  | An expense is added (also salary and supplier payments) | `{ expenseId, categoryName, amountPaise, method }`             | Expenses, cash book, owner today, day close (cash)    |
+| `expense.changed`      | New    | An expense is edited or deleted                         | `{ expenseId }`                                                | The same                                              |
+| `setting.changed`      | Built  | Any setting is saved                                    | `{ key, value, version }`                                      | Every device, at once (menus, service style, theme)   |
+| `business.changed`     | Built  | Business, branch or GST rates are saved                 | `{ kind: 'business' \| 'branch' \| 'tax_rates' }`              | Business and tax settings, bill preview               |
+| `design.saved`         | Built  | Bill or payslip design is saved                         | `{ kind: 'bill' \| 'payslip' }`                                | Design editors, print previews                        |
+| `device.changed`       | Built  | A device is approved or blocked                         | `{ deviceId, status }`                                         | Devices list; a blocked device is disconnected        |
+| `notification.created` | New    | A notification is raised                                | `INotification` (for that person or everyone)                  | Notification bell and list                            |
+| `notification.read`    | New    | A notification is read                                  | `{ notificationId, staffId }`                                  | The same person's other devices                       |
+| `printer.alert`        | New    | A printer fails or falls back to the backup             | `{ printerName, stationName \| null, kotNo \| null, message }` | Counter banner, notifications                         |
+| `system.maintenance`   | New    | A restore or update is about to start                   | `{ reason, startsAt }`                                         | Every device shows "Back in a moment"                 |
+| `system.restored`      | New    | The server is back after a restore                      | `{ restoredAt }`                                               | Every device reloads its data                         |
+| `system.updated`       | New    | An update ended: passed, cancelled or rolled back       | `{ version }`                                                  | Every device reconnects, sends its outbox and reloads |
+| `totals.updated`       | New    | Report totals are filled or refreshed                   | `{ from, to, failedDays }`                                     | Dashboards, owner today, open reports reload          |
 
 ## Not saved as events
 
 - **Who is connected** (`presence`) is sent whenever a device joins or leaves,
   but never saved, because it is only true right now.
+- **Report totals progress** (`totals.progress`) goes only to the socket of the
+  person who started the refresh, and is never saved.
 - **Pop-up settings** stay on each device.

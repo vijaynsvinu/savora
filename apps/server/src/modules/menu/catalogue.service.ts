@@ -1,4 +1,5 @@
 import {
+  resolveComboAvailability,
   resolveVariantPricePaise,
   type IMenuCatalogue,
   type TFoodType,
@@ -9,6 +10,8 @@ import {
 
 import type { TDb } from '../../lib/db';
 import { readAddonGroups } from './addonGroups.service';
+import { readCombos } from './combos.service';
+import { servingSelect, toServing } from './serving';
 import {
   readTranslations,
   TRANSLATION_ENTITY,
@@ -18,8 +21,8 @@ import {
 /**
  * The whole menu in one answer, for billing and captain phones. A name is in the asked language,
  * and English where that language is missing. Prices follow the price rules for this branch and order
- * type, and a dish hidden in this branch is left out. Sold-out marks (menu-availability) and combos
- * are added as those features are built.
+ * type, and a dish hidden in this branch is left out, as is a combo that is not on sale. Sold-out
+ * marks are this branch's.
  */
 export async function getCatalogue(
   db: TDb,
@@ -33,7 +36,7 @@ export async function getCatalogue(
     where: { branchId, type: 'menu.changed' },
     _max: { seq: true },
   });
-  const [categories, allItems, hidden, overrides, links] = await Promise.all([
+  const [categories, allItems, switches, overrides, links] = await Promise.all([
     db.category.findMany({
       where: { deletedAt: null },
       select: {
@@ -55,6 +58,7 @@ export async function getCatalogue(
         photoPath: true,
         foodType: true,
         isCombo: true,
+        ...servingSelect,
         variants: {
           where: { deletedAt: null },
           select: { id: true, name: true, pricePaise: true, isDefault: true },
@@ -63,9 +67,15 @@ export async function getCatalogue(
       },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
     }),
+    // This branch's switches: hidden dishes and the sold out ones
     db.branchItem.findMany({
-      where: { branchId, isHidden: true, deletedAt: null },
-      select: { itemId: true },
+      where: { branchId, deletedAt: null },
+      select: {
+        itemId: true,
+        isHidden: true,
+        isAvailable: true,
+        unavailableUntil: true,
+      },
     }),
     // Only the prices that can apply here: this branch or every branch, this order type or every one
     db.priceOverride.findMany({
@@ -97,8 +107,35 @@ export async function getCatalogue(
   ]);
 
   // A dish hidden in this branch is not in its catalogue at all (not even grey, like sold out)
-  const hiddenIds = new Set(hidden.map((row) => row.itemId));
-  const items = allItems.filter((row) => !hiddenIds.has(row.id));
+  const hiddenIds = new Set(
+    switches.filter((row) => row.isHidden).map((row) => row.itemId),
+  );
+  // A dish counts as sold out until its time has passed, even before the one-minute job turns it on
+  const now = Date.now();
+  const soldOut = new Map(
+    switches
+      .filter(
+        (row) =>
+          !row.isAvailable &&
+          (!row.unavailableUntil || row.unavailableUntil.getTime() > now),
+      )
+      .map((row) => [row.itemId, row.unavailableUntil]),
+  );
+  const onSale = await readCombos(db, true);
+  const comboIds = new Set(onSale.map((combo) => combo.id));
+  // A combo is listed only with what is in it, so the two always agree
+  const items = allItems.filter(
+    (row) => !hiddenIds.has(row.id) && (!row.isCombo || comboIds.has(row.id)),
+  );
+  const listedIds = new Set(items.map((row) => row.id));
+  const combos = onSale.filter((combo) => listedIds.has(combo.id));
+  // A dish inside a combo may be hidden here, so it is not in the list but still needs its name
+  const comboDishIds = combos.flatMap((combo) =>
+    [
+      ...combo.fixedParts,
+      ...combo.choiceGroups.flatMap((group) => group.options),
+    ].map((dish) => dish.itemId),
+  );
   const priceRules: TPriceOverride[] = overrides.map((row) => ({
     ...row,
     orderType: row.orderType as TOrderType | null,
@@ -126,11 +163,9 @@ export async function getCatalogue(
       )
     : new Map<string, ITranslationRow[]>();
   const itemNames = wantsOther
-    ? await readTranslations(
-        db,
-        TRANSLATION_ENTITY.item,
-        items.map((row) => row.id),
-      )
+    ? await readTranslations(db, TRANSLATION_ENTITY.item, [
+        ...new Set([...listedIds, ...comboDishIds]),
+      ])
     : new Map<string, ITranslationRow[]>();
 
   const nameIn = (
@@ -142,6 +177,18 @@ export async function getCatalogue(
       .get(id)
       ?.find((row) => row.language === language && row.field === 'name')
       ?.value ?? english;
+
+  const stateOf = (itemId: string) => ({
+    isAvailable: !soldOut.has(itemId),
+    unavailableUntil: soldOut.get(itemId)?.toISOString() ?? null,
+  });
+  const comboDish = <TDish extends { itemId: string; itemName: string }>(
+    dish: TDish,
+  ) => ({
+    ...dish,
+    itemName: nameIn(itemNames, dish.itemId, dish.itemName),
+    ...stateOf(dish.itemId),
+  });
 
   return {
     orderType,
@@ -161,8 +208,8 @@ export async function getCatalogue(
       foodType: row.foodType as TFoodType,
       photoUrl: row.photoPath ? `/media/${row.photoPath}` : null,
       isCombo: row.isCombo,
-      isAvailable: true,
-      unavailableUntil: null,
+      ...stateOf(row.id),
+      serving: toServing(row),
       quickKey: null,
       variants: row.variants.map((variant) => ({
         ...variant,
@@ -174,7 +221,28 @@ export async function getCatalogue(
       addonGroupIds: groupIdsByItem.get(row.id) ?? [],
     })),
     addonGroups,
-    combos: [],
+    combos: combos.map((combo) => {
+      // The price of each dish on its own is not sent: billing needs only the extra charges
+      const fixedParts = combo.fixedParts.map(({ pricePaise: _, ...part }) =>
+        comboDish(part),
+      );
+      const choiceGroups = combo.choiceGroups.map((group) => ({
+        ...group,
+        options: group.options.map(({ pricePaise: _, ...option }) =>
+          comboDish(option),
+        ),
+      }));
+
+      return {
+        itemId: combo.id,
+        ...resolveComboAvailability(stateOf(combo.id), {
+          fixedParts,
+          choiceGroups,
+        }),
+        fixedParts,
+        choiceGroups,
+      };
+    }),
     version: lastEvent._max.seq ?? 0,
   };
 }

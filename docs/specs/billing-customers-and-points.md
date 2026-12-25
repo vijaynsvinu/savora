@@ -107,14 +107,14 @@ type IOrderCustomer = ICustomerCard;
 
 ## Data
 
-| Table                       | Reads or writes | What changes                                                          |
-| --------------------------- | --------------- | --------------------------------------------------------------------- |
-| Customer                    | reads, writes   | New customer; on payment `visitCount`, `lastVisitAt`, `pointsBalance` |
-| CustomerPoints              | writes          | One row per earning (plus) or use (minus), with the bill id           |
-| Order                       | writes          | `customerId`, `customerName`, `customerPhone`                         |
-| Bill, OrderLine             | reads           | The usual dish                                                        |
-| Setting                     | reads           | `customer.points` rules                                               |
-| AuditLog, Event, SyncOutbox | writes          | One each                                                              |
+| Table                       | Reads or writes | What changes                                                                                         |
+| --------------------------- | --------------- | ---------------------------------------------------------------------------------------------------- |
+| Customer                    | reads, writes   | New customer (with `phoneLast4` for search); on payment `visitCount`, `lastVisitAt`, `pointsBalance` |
+| CustomerPoints              | writes          | One row per earning (plus) or use (minus), with the bill id                                          |
+| Order                       | writes          | `customerId`, `customerName`, `customerPhone`                                                        |
+| Bill, OrderLine             | reads           | The usual dish                                                                                       |
+| Setting                     | reads           | `customer.points` rules                                                                              |
+| AuditLog, Event, SyncOutbox | writes          | One each                                                                                             |
 
 ## Live events
 

@@ -1,12 +1,12 @@
 # Backups and restore
 
-| Key        | Value                                                                   |
-| ---------- | ----------------------------------------------------------------------- |
-| Module     | Settings (feature plan, Module 7, item 12); Architecture, Backups       |
-| Build plan | 10.1 `feature/backups`, W8 (screen)                                     |
-| Screens    | Backups and remote access `set-backups`, phone backups `set-ph-backups` |
-| Depends on | [Notifications](everyday-notifications.md)                              |
-| Status     | Not built                                                               |
+| Key        | Value                                                                                |
+| ---------- | ------------------------------------------------------------------------------------ |
+| Module     | Settings (feature plan, Module 7, item 12); Architecture, Backups                    |
+| Build plan | 10.1 `feature/backups`, W8 (screen)                                                  |
+| Screens    | Backups and remote access `set-backups`, phone backups `set-ph-backups`              |
+| Depends on | [Notifications](everyday-notifications.md), [Savora cloud](everyday-savora-cloud.md) |
+| Status     | Not built                                                                            |
 
 ## What it does
 
@@ -72,8 +72,8 @@ sequenceDiagram
   RT-)O: Devices show Paused and keep their own changes waiting
   SVC->>DB: Close, replace the file, run prisma migrate deploy, reopen
   SVC->>DB: AuditLog (restore, who, which backup), Notification
-  SVC-)RT: system.restored with the new latestSeq
-  RT-)O: Devices see their lastSeq above latestSeq and reload all data
+  SVC-)RT: system.restored
+  RT-)O: Every device sends its outbox and reloads all data (decision 128)
   SVC-->>UI: 200 IBackupRow
 ```
 
@@ -136,12 +136,31 @@ restoring an edited backup.
 ## Rules and edge cases
 
 - **Consistent copy:** use SQLite's online backup (through better-sqlite3)
-  in the server process; never copy the file while it is being written (WAL).
+  in the server process, which copies in small steps; never copy the file
+  while it is being written (WAL).
+- **The check runs in its own worker:** each backup spawns a worker thread to
+  open and check the copy, and ends it when the check is done (decision 129),
+  so a several-GB check never freezes billing. Compression runs in a worker
+  too ([Heavy jobs](everyday-heavy-jobs.md)).
 - **Photos and logos** go with the backup.
+- **The server's certificate, its key and `server.id` go with every backup**
+  (decision 152), encrypted with the rest, so a restore on a new computer keeps
+  every phone and counter paired. The tunnel token, the box key and the other
+  secrets in `secrets.json` do not: a new computer gets its own from the Savora
+  cloud (decision 166).
+- **Cloud copies go to the Savora cloud** (decision 149), encrypted on the main
+  computer before they leave, so the cloud stores files it can't read. The key
+  is made at installation and kept in the data folder (see open questions for
+  how the owner keeps a copy).
+- **Every update takes a snapshot first** (decision 159), locally and to the
+  cloud; the last 3 update snapshots are kept besides the daily backups.
+- **Restore on a new install:** the installer offers the latest cloud backup for
+  the shop (decision 166), and the restore runs before the server opens to
+  devices.
 - **Backup password:** the backup is encrypted with it; without it a locked
   backup can't be restored (the screen says to keep it safe).
-- **Restore after the event log moved back:** devices notice their last
-  number is above `latestSeq` and reload (decisions.md, live events 3).
+- **Restore after the event log moved back:** devices get `system.restored`
+  and reload, as on any reconnect (decision 128).
 - **Unsent phone changes** made before the restore are sent after it; the
   server treats them as new (their ids may not exist any more, and are
   refused with a plain message if so).
@@ -165,8 +184,13 @@ restoring an edited backup.
 
 ## Open questions
 
-- **Cloud storage:** Google Drive, Cloudflare R2 or Backblaze (the plan lists
-  all three). Which one in V1?
+- **Cloud storage:** answered in part by decision 149: cloud copies go to the
+  Savora cloud. Where the cloud keeps them (Cloudflare R2, Backblaze, or
+  another) is open in [Savora cloud](everyday-savora-cloud.md).
+- **The backup key:** if the main computer is lost, the cloud backups open
+  only with the key. Show the owner a recovery code once at the end of setup,
+  or keep a copy of the key in the Savora cloud locked with the owner's
+  password?
 - **Restore from a file:** allowed for any `.db` file, or only Savora backups
   with a check?
 - **Who can restore:** owner only (this spec), or managers too?

@@ -15,11 +15,11 @@ describe('default roles', () => {
     expect(owner.locked).toBe(true);
   });
 
-  it('leaves only role.manage out for the manager', () => {
+  it('leaves only role.manage and branch.all out for the manager', () => {
     const manager = getDefaultRole('manager');
 
     expect(PERMISSIONS.filter((p) => !manager.permissions.includes(p))).toEqual(
-      ['role.manage'],
+      ['role.manage', 'branch.all'],
     );
   });
 

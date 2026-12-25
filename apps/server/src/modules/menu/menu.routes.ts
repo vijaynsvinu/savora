@@ -1,19 +1,26 @@
 import {
+  applyImportBodySchema,
   catalogueQuerySchema,
+  copyComboBodySchema,
+  MAX_IMPORT_FILE_BYTES,
   MAX_MENU_PHOTO_BYTES,
+  menuExportQuerySchema,
   menuItemListQuerySchema,
   reorderCategoriesBodySchema,
   saveAddonGroupBodySchema,
   saveCategoryBodySchema,
+  saveComboBodySchema,
   saveItemPricingBodySchema,
   saveMenuItemBodySchema,
+  setAvailabilityBodySchema,
 } from '@savora/shared';
-import express, { Router } from 'express';
+import express, { Router, type Response } from 'express';
 import { z } from 'zod';
 
 import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
 import type { TDb } from '../../lib/db';
 import { AppError } from '../../lib/AppError';
+import { XLSX_CONTENT_TYPE } from '../../lib/excel';
 import { requirePermission } from '../../lib/permissions';
 import {
   createAddonGroup,
@@ -21,7 +28,20 @@ import {
   listAddonGroups,
   updateAddonGroup,
 } from './addonGroups.service';
+import {
+  listAvailability,
+  setAvailability,
+  turnAllOn,
+} from './availability.service';
 import { getCatalogue } from './catalogue.service';
+import {
+  copyCombo,
+  createCombo,
+  deleteCombo,
+  getCombo,
+  listCombos,
+  updateCombo,
+} from './combos.service';
 import {
   createCategory,
   deleteCategory,
@@ -29,6 +49,12 @@ import {
   reorderCategories,
   updateCategory,
 } from './categories.service';
+import { buildImportTemplate, exportMenu } from './menuExport.service';
+import {
+  applyImport,
+  checkImport,
+  type TImportStore,
+} from './menuImport.service';
 import {
   createMenuItem,
   deleteMenuItem,
@@ -41,12 +67,22 @@ import { saveItemPricing } from './menuPricing.service';
 
 const idSchema = z.uuid();
 
+function sendWorkbook(res: Response, fileName: string, file: Buffer): void {
+  res
+    .attachment(fileName)
+    .type(XLSX_CONTENT_TYPE)
+    .set('Cache-Control', 'no-store')
+    .send(file);
+}
+
 export function createMenuRouter(
   db: TDb,
   { requireStaff }: IRouteAuth,
   mediaDir: string,
 ): Router {
   const router = Router();
+  // Sheets that were checked and are waiting to be imported
+  const imports: TImportStore = new Map();
   const canView = [requireStaff, requirePermission('menu.view')];
   const canManage = [requireStaff, requirePermission('menu.manage')];
 
@@ -58,6 +94,53 @@ export function createMenuRouter(
       await getCatalogue(db, staff.branchId, query.orderType, query.lang),
     );
   });
+
+  router.get('/menu/export', ...canView, async (req, res) => {
+    const query = menuExportQuerySchema.parse(req.query);
+    const file = await exportMenu(db, getSignedInStaff(req), query);
+
+    sendWorkbook(res, 'menu.xlsx', file);
+  });
+
+  router.get('/menu/import/template', ...canManage, async (req, res) => {
+    const file = await buildImportTemplate(db, getSignedInStaff(req));
+
+    sendWorkbook(res, 'menu-template.xlsx', file);
+  });
+
+  // The Excel file itself is the request body, as with a dish photo
+  router.post(
+    '/menu/import/check',
+    ...canManage,
+    express.raw({
+      type: [XLSX_CONTENT_TYPE, 'application/octet-stream'],
+      limit: MAX_IMPORT_FILE_BYTES,
+    }),
+    async (req, res) => {
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        throw new AppError(
+          400,
+          'import.not_excel',
+          'Send an Excel file (.xlsx) as the body.',
+        );
+      }
+
+      res.json(await checkImport(db, imports, getSignedInStaff(req), req.body));
+    },
+  );
+
+  router.post(
+    '/menu/import/:importId/apply',
+    ...canManage,
+    async (req, res) => {
+      const id = idSchema.parse(req.params.importId);
+      const { skipProblems } = applyImportBodySchema.parse(req.body);
+
+      res.json(
+        await applyImport(db, imports, getSignedInStaff(req), id, skipProblems),
+      );
+    },
+  );
 
   router.get('/categories', ...canView, async (_req, res) => {
     res.json(await listCategories(db));
@@ -118,6 +201,41 @@ export function createMenuRouter(
     res.status(204).end();
   });
 
+  router.get('/combos', ...canView, async (_req, res) => {
+    res.json(await listCombos(db));
+  });
+
+  router.get('/combos/:comboId', ...canView, async (req, res) => {
+    res.json(await getCombo(db, idSchema.parse(req.params.comboId)));
+  });
+
+  router.post('/combos', ...canManage, async (req, res) => {
+    const body = saveComboBodySchema.parse(req.body);
+
+    res.status(201).json(await createCombo(db, getSignedInStaff(req), body));
+  });
+
+  router.put('/combos/:comboId', ...canManage, async (req, res) => {
+    const id = idSchema.parse(req.params.comboId);
+    const body = saveComboBodySchema.parse(req.body);
+
+    res.json(await updateCombo(db, getSignedInStaff(req), { ...body, id }));
+  });
+
+  router.post('/combos/:comboId/copy', ...canManage, async (req, res) => {
+    const id = idSchema.parse(req.params.comboId);
+    const { newId } = copyComboBodySchema.parse(req.body);
+
+    res.status(201).json(await copyCombo(db, getSignedInStaff(req), id, newId));
+  });
+
+  router.delete('/combos/:comboId', ...canManage, async (req, res) => {
+    const id = idSchema.parse(req.params.comboId);
+
+    await deleteCombo(db, getSignedInStaff(req), id);
+    res.status(204).end();
+  });
+
   router.get('/addon-groups', ...canView, async (_req, res) => {
     res.json(await listAddonGroups(db));
   });
@@ -152,6 +270,34 @@ export function createMenuRouter(
 
     res.json(await saveItemPricing(db, getSignedInStaff(req), id, body));
   });
+
+  const canSwitchDishes = [
+    requireStaff,
+    requirePermission('dish.availability'),
+  ];
+
+  router.get('/menu/availability', ...canView, async (req, res) => {
+    res.json(await listAvailability(db, getSignedInStaff(req)));
+  });
+
+  router.put(
+    '/menu-items/:itemId/availability',
+    ...canSwitchDishes,
+    async (req, res) => {
+      const id = idSchema.parse(req.params.itemId);
+      const body = setAvailabilityBodySchema.parse(req.body);
+
+      res.json(await setAvailability(db, getSignedInStaff(req), id, body));
+    },
+  );
+
+  router.post(
+    '/menu/availability/turn-all-on',
+    ...canSwitchDishes,
+    async (req, res) => {
+      res.json(await turnAllOn(db, getSignedInStaff(req)));
+    },
+  );
 
   // The picture itself is the request body (a JPEG, PNG or WebP)
   router.post(

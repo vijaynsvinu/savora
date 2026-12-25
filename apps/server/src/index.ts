@@ -10,14 +10,18 @@ import { createDb } from './lib/db';
 import { createSocketAuthenticator } from './lib/deviceAuth';
 import { setEventEmitter } from './lib/events';
 import { logger } from './lib/logger';
+import { ensureOwnerPermissions } from './lib/ownerPermissions';
 import { installProcessGuards } from './lib/processGuards';
 import { registerRealtime, setDeviceDisconnecter } from './lib/realtime';
 import { createShutdown } from './lib/shutdown';
+import { startAvailabilityJob } from './modules/menu/availabilityJob';
 import { isSetupDone } from './modules/setup/setup.service';
 import { newSetupCode } from './modules/setup/setupCode';
 
 const env = loadEnv();
 const db = await createDb(env.DATABASE_URL);
+// A version that adds a permission gives it to the Owner of a restaurant that is already set up
+await ensureOwnerPermissions(db);
 // A restaurant that is not set up yet gets a setup code, so only the person at this computer can
 // run first-run setup. It changes every time the server starts.
 const setupCode = (await isSetupDone(db)) ? null : newSetupCode();
@@ -40,12 +44,21 @@ const realtime = registerRealtime({
 setEventEmitter(realtime.emitToBranch);
 setDeviceDisconnecter(realtime.disconnectDevice);
 
-const shutdown = createShutdown({ httpServer, io, db });
+// Set below, once the job is started; shutdown stops it first
+let stopAvailabilityJob: () => Promise<void> = async () => {};
+const shutdown = createShutdown({
+  httpServer,
+  io,
+  db,
+  beforeClose: () => stopAvailabilityJob(),
+});
 
 // SIGTERM and Ctrl+C are a normal stop, so they must not pass the signal name as an exit code
 process.on('SIGTERM', () => void shutdown());
 process.on('SIGINT', () => void shutdown());
 installProcessGuards({ shutdown });
+// Dishes that were sold out for an hour or the day come back by themselves
+stopAvailabilityJob = startAvailabilityJob(db);
 
 httpServer.listen(env.PORT, env.HOST, () => {
   logger.info(`Savora server on http://${env.HOST}:${env.PORT}`);

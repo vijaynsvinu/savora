@@ -107,6 +107,9 @@ None.
 - **Stock value on a past date** is rebuilt from movements up to that date.
 - **Consumption** is `sale` movements; wastage is `wastage` movements.
 - **Discounts and cancels by person** count who gave them and who approved.
+- **Attendance over a range** reads the attendance totals
+  ([Report totals](reports-summary-totals.md)); stock value on a past date and
+  other long reads run in a [worker thread](everyday-heavy-jobs.md).
 - **Quantities** show in the material's base unit, converted for display.
 
 ## Done when

@@ -1,12 +1,12 @@
 # First-run setup
 
-| Key        | Value                                                                                                                                                                                                                              |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Module     | Everyday screens (feature plan, item 2)                                                                                                                                                                                            |
-| Build plan | 1.7 `feature/settings-and-setup` (endpoints), W1 (screens)                                                                                                                                                                         |
-| Screens    | First-run setup `common-setup`                                                                                                                                                                                                     |
-| Depends on | [Business and tax settings](settings-business-tax-numbering.md), [Printing](everyday-printing.md), [Service style](settings-service-style.md), [Staff profiles](staff-profiles-and-roles.md), [Menu import](menu-import-export.md) |
-| Status     | Built so far: setup code, status, the restaurant, tax and people steps, and finish (1.7c). Not built: the printers and menu steps and the screens (they wait for printing, the menu and W1)                                        |
+| Key        | Value                                                                                                                                                                                                                                                                        |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Everyday screens (feature plan, item 2)                                                                                                                                                                                                                                      |
+| Build plan | 1.7 `feature/settings-and-setup` (endpoints), W1 (screens)                                                                                                                                                                                                                   |
+| Screens    | First-run setup `common-setup`                                                                                                                                                                                                                                               |
+| Depends on | [Business and tax settings](settings-business-tax-numbering.md), [Printing](everyday-printing.md), [Service style](settings-service-style.md), [Staff profiles](staff-profiles-and-roles.md), [Menu import](menu-import-export.md), [Installation](everyday-installation.md) |
+| Status     | Built so far: setup code, status, the restaurant, tax and people steps, and finish (1.7c). Not built: the printers and menu steps and the screens (they wait for printing, the menu and W1)                                                                                  |
 
 ## What it does
 
@@ -15,6 +15,12 @@ restaurant ready to bill: its details, tax and bills, the printers found on
 the computer and Wi-Fi, the service style, the owner and the staff who use
 the counter, and a menu from a template, an Excel sheet or a sample menu.
 Answers save as you go, so it can be closed and finished later.
+
+Setup starts where the install ends ([Installation](everyday-installation.md),
+decisions 143 to 148): on a Windows PC the counter app opens on step 1 with the
+setup code already filled in; on a box we supply, a screen attached to it shows
+a QR, or the owner opens the setup link from the welcome email on the phone.
+Nobody types an address or a code by hand unless they choose to.
 
 ## User flow
 
@@ -91,12 +97,12 @@ sequenceDiagram
 
 ## API
 
-| Method | Path                   | Permission                          | Body              | Answer            |
-| ------ | ---------------------- | ----------------------------------- | ----------------- | ----------------- |
-| GET    | `/setup/status`        | none (only before setup is done)    | none              | `ISetupStatus`    |
-| PUT    | `/setup/steps/:step`   | setup code (header `x-setup-code`)  | the step's schema | `ISetupStatus`    |
-| GET    | `/setup/printers/scan` | not built yet (comes with printing) | none              | `IFoundPrinter[]` |
-| POST   | `/setup/finish`        | setup code                          | none              | `ISetupStatus`    |
+| Method | Path                   | Permission                          | Body                                            | Answer                                                                                   |
+| ------ | ---------------------- | ----------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| GET    | `/setup/status`        | none (only before setup is done)    | none                                            | `ISetupStatus`                                                                           |
+| PUT    | `/setup/steps/:step`   | setup code (header `x-setup-code`)  | the step's schema                               | `ISetupStatus`                                                                           |
+| GET    | `/setup/printers/scan` | not built yet (comes with printing) | none                                            | `IFoundPrinter[]`                                                                        |
+| POST   | `/setup/finish`        | setup code                          | optional `{ device: { name, platform, kind } }` | `ISetupStatus`, plus `deviceToken` when a device was sent: it is approved as the owner's |
 
 Steps: `restaurant`, `tax`, `people` (owner and staff; the service style comes
 with its own feature) are built. `printers` and `menu` come with printing and
@@ -126,6 +132,25 @@ which steps are saved.
 
 ## Rules and edge cases
 
+- **Three ways in, one setup** (decisions 143 and 148). The counter app on the
+  server's own PC reads the setup code from `GET /setup/local-code` on the
+  internal port, which the tunnel and the shop network never reach (decision
+  147). A box's screen shows `GET /setup/qr` as a QR (local address, server id,
+  certificate fingerprint, setup code) for the Savora phone app to scan. With no
+  screen, the email's setup link gives the phone the same details through the
+  Savora cloud, with a one-time setup token the box registered there; the box
+  accepts that token like the setup code, once, for 24 hours.
+- **The device that finishes setup is paired.** Finishing setup from the phone
+  app or the counter app pairs and approves that device as the owner's (kind
+  `owner`, or `counter` for the counter app), because the person holding the
+  setup code is the owner. Every other device pairs as usual ([Device
+  pairing](everyday-device-pairing.md)).
+- **The setup QR disappears from the box's screen** as soon as setup is
+  finished, and the screen then shows only the Savora logo and the local
+  address.
+- **Restoring instead of a fresh setup:** an install that restored a cloud
+  backup (decision 166) has a business already, so setup is skipped and the
+  owner signs in.
 - **Saves as you go:** closing the browser keeps finished steps.
 - **The setup routes close for good** once finished, so nobody on the Wi-Fi
   can run setup again over a working restaurant.
@@ -135,6 +160,12 @@ which steps are saved.
 
 ## Done when
 
+- [ ] The counter app on the server's PC opens setup with the code filled in;
+      `/setup/local-code` is not reachable from the shop network or the
+      tunnel.
+- [ ] A phone scanning the box's QR, or opening the email's setup link,
+      reaches step 1 without typing an address or code.
+- [ ] The device that finishes setup is paired and approved as the owner's.
 - [x] Setup routes work only before setup is done, and 409 after.
 - [x] Each step saves and can be revisited (restaurant, tax and people; the other two wait).
 - [x] Finish refuses until business, tax and owner exist.

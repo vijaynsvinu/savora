@@ -7,6 +7,26 @@ import { PrismaClient } from '../generated/prisma/client';
 
 export type TDb = PrismaClient;
 
+/** How many values one statement may carry in the SQLite that better-sqlite3 brings. */
+const MAX_BIND_VALUES = 32_766;
+
+/**
+ * Tells Prisma that limit. Left alone it takes SQLite to allow 999, the limit of very old versions,
+ * and then fails to read more rows than that together with their sizes (a big menu).
+ */
+class SqliteAdapter extends PrismaBetterSqlite3 {
+  override async connect() {
+    const adapter = await super.connect();
+
+    adapter.getConnectionInfo = () => ({
+      maxBindValues: MAX_BIND_VALUES,
+      supportsRelationJoins: false,
+    });
+
+    return adapter;
+  }
+}
+
 /** The file path inside a SQLite URL like `file:./data/savora.db`. */
 function getFilePath(databaseUrl: string): string {
   return databaseUrl.replace(/^file:/, '');
@@ -14,13 +34,14 @@ function getFilePath(databaseUrl: string): string {
 
 /**
  * Opens the database and sets it up for one writer with many readers.
- * These PRAGMA lines are the only SQLite-specific code in the app. Everything else goes through Prisma.
+ * These PRAGMA lines and `SqliteAdapter` above are the only SQLite-specific code in the app.
+ * Everything else goes through Prisma.
  */
 export async function createDb(databaseUrl: string): Promise<TDb> {
   mkdirSync(dirname(getFilePath(databaseUrl)), { recursive: true });
 
   const db = new PrismaClient({
-    adapter: new PrismaBetterSqlite3({ url: databaseUrl }),
+    adapter: new SqliteAdapter({ url: databaseUrl }),
   });
 
   // WAL lets screens read while a bill is being saved, and it is kept in the file

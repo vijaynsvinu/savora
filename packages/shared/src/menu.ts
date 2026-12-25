@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
+import type { ICatalogueCombo } from './combos';
 import { uuidSchema } from './ids';
+import { servingSchema, type TServing } from './servingTimes';
 import { orderTypeSchema, type TOrderType } from './status';
 import {
   categorySchema,
@@ -119,6 +121,7 @@ export const saveMenuItemBodySchema = z
     foodType: foodTypeSchema,
     taxRateId: uuidSchema,
     stationId: uuidSchema,
+    serving: servingSchema,
     variants: z.array(variantBodySchema).min(1).max(MAX_VARIANTS_PER_ITEM),
     translations: z
       .array(itemTranslationSchema)
@@ -282,6 +285,7 @@ export interface IMenuItemRow {
   foodType: TFoodType;
   photoUrl: string | null;
   isCombo: boolean;
+  serving: TServing;
   /** The price of the size shown first. */
   pricePaise: number;
   variantCount: number;
@@ -321,6 +325,7 @@ export interface IMenuItemDetail {
   taxRateId: string;
   stationId: string;
   isCombo: boolean;
+  serving: TServing;
   variants: IMenuItemVariant[];
   /** The add-on groups this dish offers, in order. */
   addonGroupIds: string[];
@@ -335,8 +340,8 @@ export interface IMenuItemDetail {
 
 /**
  * The menu as billing and captain phones read it, for one branch and one order type: prices follow
- * the price rules, and a dish hidden in this branch is left out. Sold-out marks and combos are filled
- * in as their features are built (docs/specs/menu-*.md): until then every dish is available.
+ * the price rules, a dish hidden in this branch is left out, and so is a combo that is not on sale. A
+ * combo is in `items` like a dish; `combos` says what is in it.
  */
 export interface IMenuCatalogue {
   orderType: TOrderType;
@@ -357,17 +362,67 @@ export interface IMenuCatalogue {
     foodType: TFoodType;
     photoUrl: string | null;
     isCombo: boolean;
+    /** The item's own switch. For a combo, show the state in `combos`, which counts its dishes too. */
     isAvailable: boolean;
     unavailableUntil: string | null;
+    /** When it can be ordered. Screens hide it outside these with `isServedAt`. */
+    serving: TServing;
     quickKey: number | null;
     variants: IMenuItemVariant[];
     addonGroupIds: string[];
   }[];
   /** Only the groups that a listed dish offers. */
   addonGroups: IAddonGroup[];
-  combos: never[];
+  /** Only the combos in `items`, with what is in them and what the guest picks. */
+  combos: ICatalogueCombo[];
   /** The number of the last menu event this catalogue includes (0 when there is none). */
   version: number;
+}
+
+/** How long a dish stays off: an hour, until the branch's day ends, or until someone turns it on. */
+export const AVAILABILITY_UNTIL = [
+  'one_hour',
+  'end_of_day',
+  'until_turned_on',
+] as const;
+export type TAvailabilityUntil = (typeof AVAILABILITY_UNTIL)[number];
+
+/**
+ * Turns a dish off or on for the signed-in person's branch. `until` says how long it stays off;
+ * leaving it out means until someone turns it on. Turning a dish on takes no `until`.
+ */
+export const setAvailabilityBodySchema = z
+  .object({
+    isAvailable: z.boolean(),
+    until: z.enum(AVAILABILITY_UNTIL).optional(),
+  })
+  .superRefine((body, ctx) => {
+    if (body.isAvailable && body.until !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['until'],
+        message: 'A dish that is turned on has no end time.',
+      });
+    }
+  });
+export type TSetAvailabilityBody = z.infer<typeof setAvailabilityBodySchema>;
+
+/** One dish's switch in the signed-in person's branch. */
+export interface IItemAvailability {
+  itemId: string;
+  isAvailable: boolean;
+  /** UTC. Empty with isAvailable false means until someone turns it on. */
+  unavailableUntil: string | null;
+  /** The person who last flipped the switch; empty when the clock turned it back on. */
+  changedBy: string | null;
+  changedAt: string;
+}
+
+/** What `dish.availability` carries: the new state, so a tile changes without asking again. */
+export interface IDishAvailabilityPayload {
+  itemId: string;
+  isAvailable: boolean;
+  unavailableUntil: string | null;
 }
 
 /** The answer to a photo upload. */
@@ -377,6 +432,7 @@ export interface IMenuPhotoResult {
 
 /** What `menu.changed` carries: which categories or items changed, so a screen asks for them again. */
 export interface IMenuChangedPayload {
-  kind: 'category' | 'item' | 'addon_group';
+  /** `catalogue`: much changed at once (an import), so ask for all of it again. */
+  kind: 'category' | 'item' | 'addon_group' | 'catalogue';
   ids: string[];
 }

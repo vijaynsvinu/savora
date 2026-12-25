@@ -163,6 +163,9 @@ Cancelled).
 
 ## Rules and edge cases
 
+- **Focus mode** (decision 142): a kitchen device starts in focus mode by
+  default, and leaving it needs a 2-second press on Exit and a manager's PIN.
+  See [Focus mode](everyday-focus-mode.md).
 - **Lanes only go forward** (new, cooking, ready, picked up). Ready straight
   from New is allowed (a quick dish). The only way back is **Recall last**,
   which brings the most recently picked-up KOT of that station back to Ready.
@@ -177,7 +180,7 @@ Cancelled).
 - **Two cooks tap the same ticket:** moves apply in arrival order; a move that
   is no longer the next lane gets 409 and the screen shows the current lane.
 - **Offline kitchen screen:** shows Offline; taps wait in its outbox and send
-  in order on reconnect, then `events.since` runs. Printed KOTs keep the
+  in order on reconnect, then the screen reloads its tickets. Printed KOTs keep the
   kitchen going meanwhile.
 
 ## Done when

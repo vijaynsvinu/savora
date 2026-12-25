@@ -9,6 +9,8 @@ interface IShutdownOptions {
   httpServer: HttpServer;
   io: SocketServer;
   db: TDb;
+  /** Runs first: stops timers and jobs, so none of them touches the database as it closes. */
+  beforeClose?: () => Promise<void>;
   timeoutMs?: number;
   exit?: (code: number) => void;
 }
@@ -23,6 +25,7 @@ export function createShutdown({
   httpServer,
   io,
   db,
+  beforeClose,
   timeoutMs = 10_000,
   exit = (code) => process.exit(code),
 }: IShutdownOptions): (exitCode?: number) => Promise<void> {
@@ -45,6 +48,8 @@ export function createShutdown({
     forceTimer.unref();
 
     try {
+      await beforeClose?.();
+
       // io.close also closes the HTTP server and waits for running requests
       const closed = new Promise<void>((resolve) => io.close(() => resolve()));
 

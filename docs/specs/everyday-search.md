@@ -51,8 +51,8 @@ sequenceDiagram
   UI->>UI: Screens match on the device (menu of screens the person may open)
   UI->>API: q=18342 (after 200 ms without typing)
   API->>SVC: search(staff, q)
-  SVC->>DB: Bills by number, MenuItem by name or code, Staff by name or code, DiningTable by label, RawMaterial by name, only what the person may see
-  SVC-->>UI: ISearchResults (up to 5 per group)
+  SVC->>DB: Bills by billSeq (exact, branchId + billSeq index), Customers by phoneLast4 or whole phone, MenuItem by name or code, Staff by name or code, DiningTable by label, RawMaterial by name, only what the person may see
+  SVC-->>UI: ISearchResults (up to 5 per group, newest first, with a More link when there are more)
   P->>UI: Enter
   UI->>UI: Opens the bill
 ```
@@ -96,8 +96,24 @@ for a cook without `staff.view`).
   works, but there is no box or icon in the header.
 - **List search** matches what that list shows, case and accents ignored;
   "No one matches" with a way to clear.
-- **Phone numbers** match on their last digits but show only the last 4.
-- **Speed:** results in under 300 ms on the mini PC for a year of bills.
+- **Phone numbers:** spaces, `+91` and a leading 0 are dropped first. Then 4
+  digits match the last 4 (`phoneLast4`) and 10 digits match the whole phone,
+  both exact. Digits alone always look up the bill too (below), so 5 to 9
+  digits still show any matching bill, with the line "To find a customer, type
+  the last 4 digits or the whole number" under the bill results. Results show
+  only the last 4.
+- **Speed:** results in under 300 ms on the mini PC across the records window (this financial year and the 7 before).
+- **Only indexed matches** (decision 132): a bill is found by its counting
+  number (`billSeq`) when only digits are typed, an exact match through the
+  `branchId, billSeq` index, or by its full number when a full number is typed,
+  an exact match through the unique `branchId, financialYear, billNo` key for
+  each GST year still live; every hit in
+  the records window (this financial year and the 7 before) is listed with its date and full number, newest first (5 shown,
+  then More); years kept for the GST limit are included. A customer by the
+  last 4 digits of the phone (`phoneLast4`) or the whole phone; names in the
+  small tables (dishes, staff, tables, materials) as they are. No starts-with
+  or middle match on bill or phone numbers, since SQLite would read every row
+  for it.
 
 ## Done when
 

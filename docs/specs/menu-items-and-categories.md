@@ -130,6 +130,7 @@ saveMenuItemBodySchema = z.object({
   foodType: z.enum(['veg', 'non_veg', 'egg']),
   taxRateId: z.uuid(),
   stationId: z.uuid(),
+  serving: servingSchema, // when it can be ordered, see menu-availability.md
   variants: z
     .array(
       z.object({
@@ -167,6 +168,7 @@ interface IMenuCatalogue {
     foodType: 'veg' | 'non_veg' | 'egg';
     photoUrl: string | null;
     isCombo: boolean;
+    serving: TServing;
     isAvailable: boolean;
     unavailableUntil: string | null;
     quickKey: number | null; // 1 to 0, the best sellers
@@ -179,7 +181,7 @@ interface IMenuCatalogue {
     addonGroupIds: string[];
   }[];
   addonGroups: IAddonGroup[]; // see the add-ons spec
-  combos: ICombo[]; // see the combos spec
+  combos: ICatalogueCombo[]; // see the combos spec
   version: number; // the last menu event seq it includes
 }
 ```
@@ -201,6 +203,10 @@ interface IMenuCatalogue {
 | `menu.category_cycle`     | 400    | The move puts a category inside itself, or deeper than 3 levels           |
 | `menu.unknown_reference`  | 400    | The category, parent, GST rate or station does not exist (`{ field }`)    |
 | `tax_rate.in_use`         | 409    | A GST rate that live dishes use was removed (`{ items }`)                 |
+
+Since 2.5 the dish list leaves combos out, and the dish calls refuse to change
+or remove a combo, or to remove a dish or size a combo uses (see the
+[combos spec](menu-combos.md)).
 
 ## Data
 
@@ -225,6 +231,13 @@ interface IMenuCatalogue {
 
 ## Rules and edge cases
 
+- **The catalogue is cached** in memory, one copy per branch, order type and
+  language, and cleared on any change that alters it (`menu.changed`,
+  `dish.availability` for that branch, a tax rate change, and a
+  `setting.changed` for a setting the catalogue shows). A sold-out end time is
+  checked again each time the cached copy is served, so a dish whose sold-out
+  time has passed shows as available at once. Many devices reloading at once
+  cost one build (decision 131).
 - **Every item has at least one variant;** an item with no sizes has one named
   "Regular", so prices, recipes and bill lines always point to a variant.
 - **Short codes are unique** across the business (case does not matter), so

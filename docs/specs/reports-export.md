@@ -19,9 +19,9 @@ totals.
 ```mermaid
 flowchart TD
   s1[["Any report page"]] --> a1["Tap Export, pick PDF or Excel"]
-  a1 --> d1{"Bigger than 10,000 rows?"}
+  a1 --> d1{"Over the row limit? (Excel 200,000, PDF 10,000)"}
   d1 -->|Yes| w1["App: Asks for a shorter date range"]
-  d1 -->|No| a2["App: Makes the file on the main computer"]
+  d1 -->|No| a2["App: Makes the file in a worker thread on the main computer"]
   a2 --> d2{"On a phone?"}
   d2 -->|Yes| a3["App: Opens the share sheet (WhatsApp, email, save)"]
   d2 -->|No| a4["App: Downloads the file"]
@@ -70,6 +70,10 @@ reports).
 
 ## Rules and edge cases
 
+- **Built in a worker thread** ([Heavy jobs](everyday-heavy-jobs.md)), so
+  billing never waits for a PDF or Excel file. Rows are streamed to the file
+  in pages of 1,000; up to 200,000 rows in Excel and 10,000 in a PDF, 30
+  seconds per 10,000 rows.
 - **Same numbers as the screen:** the export calls the report function the
   screen uses.
 - **Money** shows as rupees with two decimals in Excel cells that are numbers

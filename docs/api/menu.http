@@ -29,7 +29,8 @@ Content-Type: application/json
   "translations": [{ "language": "kn", "value": "ತಿಂಡಿ" }]
 }
 
-### 3. Add a dish with two sizes (the short code is kept in capitals)
+### 3. Add a dish with two sizes (the short code is kept in capitals), served at breakfast and in the evening
+# serving.times may be empty (all day). The catalogue still lists the dish at other times; screens hide it.
 POST {{baseUrl}}/menu-items
 Authorization: Bearer {{owner.response.body.$.token}}
 Content-Type: application/json
@@ -43,6 +44,13 @@ Content-Type: application/json
   "foodType": "veg",
   "taxRateId": "{{taxRateId}}",
   "stationId": "{{stationId}}",
+  "serving": {
+    "times": [
+      { "name": "Breakfast", "from": "07:00", "to": "11:00" },
+      { "name": "Evening", "from": "16:00", "to": "19:00" }
+    ],
+    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+  },
   "variants": [
     { "id": "018f0000-0000-7000-8000-000000000003", "name": "Regular", "pricePaise": 9000, "isDefault": true },
     { "id": "018f0000-0000-7000-8000-000000000004", "name": "Large", "pricePaise": 12000, "isDefault": false }
@@ -128,6 +136,7 @@ Content-Type: application/json
   "foodType": "veg",
   "taxRateId": "{{taxRateId}}",
   "stationId": "{{stationId}}",
+  "serving": { "times": [], "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
   "variants": [{ "id": "018f0000-0000-7000-8000-000000000006", "name": "Regular", "pricePaise": 5000, "isDefault": true }],
   "translations": []
 }
@@ -147,6 +156,7 @@ Content-Type: application/json
   "foodType": "veg",
   "taxRateId": "{{taxRateId}}",
   "stationId": "{{stationId}}",
+  "serving": { "times": [], "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
   "variants": [],
   "translations": []
 }
@@ -156,7 +166,118 @@ Content-Type: application/json
 DELETE {{baseUrl}}/categories/{{categoryId}}
 Authorization: Bearer {{owner.response.body.$.token}}
 
-### 9. Remove the dish, then the category (both answer 204)
+### 9. Sold out: switch the dish off for the rest of today (the cook, cashier or captain does this)
+# 200 { isAvailable: false, unavailableUntil: midnight India time in UTC }
+# until is one_hour, end_of_day or until_turned_on (leave it out for the same)
+PUT {{baseUrl}}/menu-items/{{itemId}}/availability
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "isAvailable": false, "until": "end_of_day" }
+
+### 9b. What is off right now in this branch (menu.view)
+GET {{baseUrl}}/menu/availability
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9c. The catalogue now shows the dish grey: isAvailable false and unavailableUntil set
+GET {{baseUrl}}/menu/catalogue?orderType=parcel
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9d. Turn every switch of the branch back on (answers the dishes that came back)
+POST {{baseUrl}}/menu/availability/turn-all-on
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9e. A combo: the Large dosa is always in it, and the guest picks a drink or nothing
+# 201 ICombo with separatePricePaise and savingPaise. A combo needs an item or a choice group.
+@comboId = 018f0000-0000-7000-8000-000000000021
+POST {{baseUrl}}/combos
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "id": "{{comboId}}",
+  "name": "Dosa meal",
+  "code": "DML",
+  "categoryId": "{{categoryId}}",
+  "pricePaise": 11000,
+  "taxRateId": "{{taxRateId}}",
+  "isOnSale": true,
+  "serving": { "times": [], "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
+  "fixedParts": [{ "variantId": "018f0000-0000-7000-8000-000000000004", "quantity": 1 }],
+  "choiceGroups": [
+    {
+      "id": "018f0000-0000-7000-8000-000000000022",
+      "name": "Add a size",
+      "minPick": 0,
+      "maxPick": 1,
+      "options": [
+        {
+          "id": "018f0000-0000-7000-8000-000000000023",
+          "variantId": "018f0000-0000-7000-8000-000000000003",
+          "extraPricePaise": 5000
+        }
+      ]
+    }
+  ],
+  "translations": []
+}
+
+### 9f. The combos list, then one combo
+GET {{baseUrl}}/combos
+Authorization: Bearer {{owner.response.body.$.token}}
+
+###
+GET {{baseUrl}}/combos/{{comboId}}
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9g. Copy it: new ids, a new code (DML2), off sale
+POST {{baseUrl}}/combos/{{comboId}}/copy
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "newId": "018f0000-0000-7000-8000-000000000024" }
+
+### 9h. The catalogue lists the combo (not the copy, which is off sale) under combos
+GET {{baseUrl}}/menu/catalogue
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9i. REFUSED: removing the dish while a combo uses it
+# 409 menu.used_in_combo
+DELETE {{baseUrl}}/menu-items/{{itemId}}
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9i2. The menu as an Excel file (save the response body as menu.xlsx)
+GET {{baseUrl}}/menu/export?translations=true
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9i3. The sheet to fill in for an import (save as menu-template.xlsx)
+GET {{baseUrl}}/menu/import/template
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9i4. Check a filled sheet (put your own file next to this one)
+# @name check
+POST {{baseUrl}}/menu/import/check
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+< ./menu-filled.xlsx
+
+### 9i5. Import it (skipProblems leaves out the dishes with a problem)
+POST {{baseUrl}}/menu/import/{{check.response.body.$.importId}}/apply
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "skipProblems": false }
+
+### 9j. Remove both combos (204)
+DELETE {{baseUrl}}/combos/{{comboId}}
+Authorization: Bearer {{owner.response.body.$.token}}
+
+###
+DELETE {{baseUrl}}/combos/018f0000-0000-7000-8000-000000000024
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 10. Remove the dish, then the category (both answer 204)
 DELETE {{baseUrl}}/menu-items/{{itemId}}
 Authorization: Bearer {{owner.response.body.$.token}}
 

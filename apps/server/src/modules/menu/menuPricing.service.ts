@@ -29,6 +29,19 @@ function pricingOf(item: IMenuItemDetail) {
   };
 }
 
+/** Null means every branch (the owner). Anyone else works on their own branch only. */
+function branchScopeOf(actor: IStaffContext): string | null {
+  return actor.permissions.includes('branch.all') ? null : actor.branchId;
+}
+
+function forbiddenBranch(): AppError {
+  return new AppError(
+    403,
+    'auth.forbidden',
+    'You can change the prices and hiding of your own branch only.',
+  );
+}
+
 function overrideKey(
   variantId: string,
   branchId: string | null,
@@ -44,9 +57,43 @@ async function checkReferences(
   body: TSaveItemPricingBody,
 ): Promise<void> {
   const variantIds = new Set(item.variants.map((v) => v.id));
+  const scope = branchScopeOf(actor);
+
+  // A combo has its own choice groups; no screen could show add-ons on one
+  if (item.isCombo && body.addonGroupIds.length > 0) {
+    throw new AppError(
+      409,
+      'menu.is_combo',
+      'A combo cannot offer add-on groups. Use its choice groups.',
+    );
+  }
 
   if (body.overrides.some((o) => !variantIds.has(o.variantId))) {
     throw unknownReference('variantId');
+  }
+
+  // A branch manager changes their own branch only: not another one, and not "every branch". What
+  // the screen sends back unchanged for the others is fine, so it may send the whole list.
+  if (scope) {
+    const storedPrices = new Set(
+      item.overrides.map(
+        (o) =>
+          `${overrideKey(o.variantId, o.branchId, o.orderType)}|${o.pricePaise}`,
+      ),
+    );
+    const changesOthers =
+      body.overrides.some(
+        (o) =>
+          o.branchId !== scope &&
+          !storedPrices.has(
+            `${overrideKey(o.variantId, o.branchId, o.orderType)}|${o.pricePaise}`,
+          ),
+      ) ||
+      body.hiddenInBranchIds.some(
+        (id) => id !== scope && !item.hiddenInBranchIds.includes(id),
+      );
+
+    if (changesOthers) throw forbiddenBranch();
   }
 
   // One menu for the business, so a price may be set for any branch of this business
@@ -101,17 +148,23 @@ async function syncOverrides(
   tx: TTx,
   item: IMenuItemDetail,
   overrides: TSaveItemPricingBody['overrides'],
+  scope: string | null,
 ): Promise<void> {
   const variantIds = item.variants.map((v) => v.id);
   const existing = await tx.priceOverride.findMany({
-    where: { variantId: { in: variantIds }, deletedAt: null },
+    // A branch manager's save leaves the prices of other branches, and of every branch, alone
+    where: {
+      variantId: { in: variantIds },
+      deletedAt: null,
+      ...(scope ? { branchId: scope } : undefined),
+    },
     select: { id: true, variantId: true, branchId: true, orderType: true },
   });
   const wanted = new Map(
-    overrides.map((o) => [
-      overrideKey(o.variantId, o.branchId, o.orderType),
-      o,
-    ]),
+    overrides
+      // A branch manager's save only works on their own branch's prices
+      .filter((o) => !scope || o.branchId === scope)
+      .map((o) => [overrideKey(o.variantId, o.branchId, o.orderType), o]),
   );
   const kept = new Set<string>();
   const now = new Date();
@@ -152,14 +205,24 @@ async function syncHidden(
   tx: TTx,
   itemId: string,
   hiddenInBranchIds: string[],
+  scope: string | null,
 ): Promise<void> {
   // A row is kept when a branch shows the dish again: sold out marks live in the same row
   await tx.branchItem.updateMany({
-    where: { itemId, deletedAt: null, branchId: { notIn: hiddenInBranchIds } },
+    where: {
+      itemId,
+      deletedAt: null,
+      // A branch manager only shows the dish again in their own branch
+      branchId: scope
+        ? { equals: scope, notIn: hiddenInBranchIds }
+        : { notIn: hiddenInBranchIds },
+    },
     data: { isHidden: false },
   });
 
   for (const branchId of hiddenInBranchIds) {
+    if (scope && branchId !== scope) continue;
+
     await tx.branchItem.upsert({
       where: { branchId_itemId: { branchId, itemId } },
       create: { branchId, itemId, isHidden: true },
@@ -180,8 +243,8 @@ export async function saveItemPricing(
 
     await checkReferences(tx, actor, before, body);
     await syncAddonLinks(tx, itemId, body.addonGroupIds);
-    await syncOverrides(tx, before, body.overrides);
-    await syncHidden(tx, itemId, body.hiddenInBranchIds);
+    await syncOverrides(tx, before, body.overrides, branchScopeOf(actor));
+    await syncHidden(tx, itemId, body.hiddenInBranchIds, branchScopeOf(actor));
 
     const after = await readMenuItem(tx, itemId);
 
