@@ -78,32 +78,36 @@ export function createPresenceSender({
 
       if (branch.lastList && isSameList(branch.lastList, list)) return;
 
-      branch.lastList = list;
       send(branchId, list);
+      branch.lastList = list;
     } catch (error) {
       logger.error('Could not send who is connected.', error);
+      // The change is still unsent, so try again after another wait
+      changed(branchId);
     }
+  }
+
+  function changed(branchId: string): void {
+    if (isStopped) return;
+
+    const branch = getBranch(branchId);
+    // A clock that only goes forward, so a time sync cannot hold the list back
+    const now = performance.now();
+
+    branch.pendingSince ??= now;
+    clearTimeout(branch.timer);
+
+    const untilCap = branch.pendingSince + maxWaitMs - now;
+
+    branch.timer = setTimeout(
+      () => void sendNow(branchId),
+      Math.max(0, Math.min(quietMs, untilCap)),
+    );
   }
 
   return {
     /** Call on every join and leave of the branch. */
-    changed(branchId: string): void {
-      if (isStopped) return;
-
-      const branch = getBranch(branchId);
-      // A clock that only goes forward, so a time sync cannot hold the list back
-      const now = performance.now();
-
-      branch.pendingSince ??= now;
-      clearTimeout(branch.timer);
-
-      const untilCap = branch.pendingSince + maxWaitMs - now;
-
-      branch.timer = setTimeout(
-        () => void sendNow(branchId),
-        Math.max(0, Math.min(quietMs, untilCap)),
-      );
-    },
+    changed,
 
     /** The list last sent to the branch, for a device that has just connected. */
     getLastList(branchId: string): IPresenceClient[] | undefined {

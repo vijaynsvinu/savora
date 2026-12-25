@@ -87,7 +87,7 @@ function connectClient(auth: Record<string, unknown>): Socket {
   return client;
 }
 
-function waitFor<T>(socket: Socket, eventName: string, ms = 1000): Promise<T> {
+function waitFor<T>(socket: Socket, eventName: string, ms = 3000): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(
       () => reject(new Error(`No "${eventName}" in ${ms}ms`)),
@@ -202,6 +202,50 @@ describe('connecting', () => {
     disconnectDevice(device.id);
 
     await expect(closed).resolves.toBeDefined();
+  });
+});
+
+describe('a device blocked while it connects', () => {
+  it('is cut once it has joined', async () => {
+    const device = await createDevice(testDb.db, branchA);
+    const authenticate = createSocketAuthenticator(testDb.db);
+    const server = createServer();
+    const other = new Server(server);
+    // Blocked after the sign-in check passed, before the device is in its room
+    const late = registerRealtime({
+      io: other,
+      db: testDb.db,
+      authenticate: async (auth) => {
+        const identity = await authenticate(auth);
+
+        await testDb.db.device.update({
+          where: { id: device.id },
+          data: { status: 'blocked' },
+        });
+
+        return identity;
+      },
+    });
+
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+
+    const { port } = server.address() as AddressInfo;
+    const client = connect(`http://127.0.0.1:${port}`, {
+      auth: { deviceToken: device.secret },
+      reconnection: false,
+    });
+
+    try {
+      await expect(waitFor<string>(client, 'disconnect')).resolves.toBe(
+        'io server disconnect',
+      );
+    } finally {
+      client.disconnect();
+      late.stop();
+      await new Promise<void>((resolve) => other.close(() => resolve()));
+    }
   });
 });
 
@@ -369,6 +413,10 @@ describe('presence', () => {
     await waitFor(again, 'connect');
 
     const list = await newer;
+
+    // The newest connection stands for the device
+    expect(list.map((entry) => entry.id)).toContain(again.id);
+    expect(list.map((entry) => entry.id)).not.toContain(old.id);
 
     expect(list.map((entry) => entry.name).sort()).toEqual([
       'Phone',

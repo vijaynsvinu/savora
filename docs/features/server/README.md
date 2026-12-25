@@ -6,7 +6,7 @@ Mirrors `apps/server/`. Each guide sits where its code sits, so to read about a 
 | -------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------- |
 | `prisma/`, `src/lib/db.ts`, `src/scripts/`                           | [prisma/database.md](prisma/database.md)                 | The tables, the sample data, how to look inside            |
 | `src/lib/` (`AppError`, `errorHandler`, `requestLogger`, `shutdown`) | [lib/errors-and-logging.md](lib/errors-and-logging.md)   | The one error shape, the request log, safe shutdown        |
-| `src/lib/` (`events`, `realtime`, `transaction`)                     | [lib/live-events.md](lib/live-events.md)                 | Events, who is connected, catching up after a drop         |
+| `src/lib/` (`events`, `presence`, `realtime`, `transaction`)         | [lib/live-events.md](lib/live-events.md)                 | Events, who is connected, catching up after a drop         |
 | `src/lib/` (`audit`, `numbering`)                                    | [lib/audit-and-numbering.md](lib/audit-and-numbering.md) | The audit log, and bill, KOT and token numbers with no gap |
 | `src/lib/rateLimit.ts`                                               | [lib/rate-limits.md](lib/rate-limits.md)                 | Limits on wrong passwords, pairing codes and setup codes   |
 | `src/lib/clientRequests.ts`                                          | [lib/safe-resends.md](lib/safe-resends.md)               | A change sent twice is done once                           |

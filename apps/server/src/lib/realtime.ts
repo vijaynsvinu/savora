@@ -139,6 +139,24 @@ export function registerRealtime({
     );
   }
 
+  // A device blocked while it was connecting was not yet in its room to be cut, so look again
+  async function dropIfBlocked(
+    socket: Socket,
+    deviceId: string,
+  ): Promise<void> {
+    try {
+      const approved = await db.device.findFirst({
+        where: { id: deviceId, status: 'approved', deletedAt: null },
+        select: { id: true },
+      });
+
+      if (!approved) socket.disconnect(true);
+    } catch (error) {
+      logger.error('Could not check a device that just connected.', error);
+      socket.disconnect(true);
+    }
+  }
+
   io.use(async (socket, next) => {
     try {
       socket.data.identity = await authenticate(socket.handshake.auth);
@@ -154,7 +172,10 @@ export function registerRealtime({
 
     socket.data.connectionNo = ++connectionNo;
     void socket.join(getBranchRoom(identity.branchId));
-    if (identity.deviceId) void socket.join(getDeviceRoom(identity.deviceId));
+    if (identity.deviceId) {
+      void socket.join(getDeviceRoom(identity.deviceId));
+      void dropIfBlocked(socket, identity.deviceId);
+    }
     handleEventsSince(socket);
 
     socket.on('disconnect', () => presence.changed(identity.branchId));
@@ -162,7 +183,7 @@ export function registerRealtime({
     // The last list at once, so the header is not empty while this join settles
     const lastList = presence.getLastList(identity.branchId);
 
-    if (lastList) socket.emit(SOCKET_EVENTS.presence, lastList);
+    if (lastList?.length) socket.emit(SOCKET_EVENTS.presence, lastList);
 
     presence.changed(identity.branchId);
   });

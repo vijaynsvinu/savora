@@ -47,7 +47,7 @@ That is the live list working: it changes about a second after someone joins or 
 - an event reaches every screen of its branch and **no screen of another branch**
 - catching up: only the events after your number, oldest first, one page at a time (1000), "there is more" when the gap is bigger, and a clear error for a wrong number
 - who is connected updates on joining and leaving, and never shows another branch's screens
-- 20 devices connecting at once give far fewer lists than 20, each device shows once, and nothing is sent while the server shuts down (`presence.test.ts`)
+- 20 devices connecting at once give far fewer lists than 20, each device shows once, and nothing is sent while the server shuts down (`realtime.test.ts`, `presence.test.ts`)
 - a connection with no secret, an unknown secret, a waiting device or a blocked device is refused, and a branch sent by the screen opens nothing
 - the branch, name and kind come from the device, and a blocked device is cut at once
 
