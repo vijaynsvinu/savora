@@ -291,7 +291,8 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      twice gives the same answer. A refund or change on a bill of an earlier
      day, or a fixed attendance row, marks that day for a rebuild, which runs a
      few seconds later with its month. GST rows are the exception to the
-     business day: they follow the bill's invoice date, because GST months do.
+     business day: they follow the bill's invoice date, because GST months do; so do bill numbers, whose period, printed year and
+     `financialYear` come from the invoice date, never the business day.
      Totals are not updated on every bill, to keep writes off the billing path.
      When the feature first ships, one backfill fills every past day.
 114. **"Refresh report totals" for the times numbers look off.** The day close
@@ -327,7 +328,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      and year-on-year reports still cover every year.
 117. **(Later) A year that leaves the window becomes one read-only archive
      file,** such as `savora-archive-2018-19.db`, with the same tables. Nothing
-     is lost on the way: once a year, at night, a worker copies that year's
+     is lost on the way: on the first night of the month after a year becomes eligible, a worker copies that year's
      rows into the new file; the server checks the row count of every table
      and a checksum against the live rows; the file goes up with the cloud
      backup and the server checks the copy is there; only then are those rows

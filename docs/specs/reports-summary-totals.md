@@ -64,14 +64,14 @@ sequenceDiagram
   participant RT as Socket.IO
   participant O as Dashboards
   SH-)SUM: After commit: the business day's last shift closed
-  SUM->>DB: Mark the day in ReportTotalsDirty (missed) first
+  SUM->>DB: Mark the day in ReportTotalsDirty (cutoff_pending) first
   SUM->>W: buildDay(branchId, businessDay)
   alt Pool busy, too slow or the worker failed
-    SUM->>SUM: Leave the day marked; it is tried again a minute later and at the cut-off hour
+    SUM->>DB: Turn the mark into missed; it is tried again a minute later and at the cut-off hour
   end
   W->>W: Read that day's paid and cancelled bills, lines, payments, attendance
   W-->>SUM: Day rows for sales, items and attendance (GST rows come from the cut-off rebuild by invoice date)
-  SUM->>DB: Transaction: delete the day's rows, insert the new ones, rebuild the month's rows from its day rows, swap the `missed` mark for `cutoff_pending` (if not newer than the worker's read)
+  SUM->>DB: Transaction: delete the day's rows, insert the new ones, rebuild the month's rows from its day rows, keep the `cutoff_pending` mark for the cut-off rebuild
   SUM-)RT: After commit: totals.updated
   RT-)O: Dashboards reload the range they show
 ```
@@ -234,6 +234,11 @@ all history does not push thousands of messages to every device.
   the change has committed.
 - **Marking is an upsert that always sets `markedAt` to now** (and `why`), so
   marking a day that is already marked moves its time forward.
+- **Day close shows the status without `report.view`.** The day close answer
+  (`IShiftSummary`) carries `reportTotals: { upToDate, daysToRefreshCount }`,
+  so a cashier sees the line; **Refresh now** shows only to someone with
+  `report.refresh`. `GET /reports/totals/status` stays for the Reports
+  settings card.
 - **`cutoff_pending` is not a problem to show.** It only reminds the server
   to rebuild the day at the cut-off (or on start after a power cut), so the
   day close line and `daysToRefreshCount` leave it out: after a good close
@@ -272,7 +277,10 @@ all history does not push thousands of messages to every device.
   so a missing row always means "not filled yet". Only `SalesTotal` has a row
   for every filled day, so it is the marker: the keyed tables (items, GST,
   attendance) can have no rows on a filled day. GST days are marked filled by
-  `gstFilledAt` on the `SalesTotal` day row of the same date. The invoice dates
+  `gstFilledAt` on the `SalesTotal` day row of the same date. A
+  business-day rebuild reads that value before it deletes the row and writes
+  it back, so rebuilding sales never wipes the GST marker; only a GST rebuild
+  of that date sets it. The invoice dates
   that the GST rebuild has not reached yet (today, and the day before until the
   cut-off) are read live, not counted as stale; any earlier date whose
   `gstFilledAt` is still empty is stale and read from its bills.
@@ -300,10 +308,11 @@ all history does not push thousands of messages to every device.
   later never moves its old sales.
 - **A refresh never changes a bill.** It only rereads them. At worst it uses
   CPU for a few seconds per month of days.
-- **A fill that cannot run is not lost.** The day is marked for a rebuild
-  before the worker is asked, and the mark is cleared only when the new rows
-  commit. If the pool is busy, too slow or fails, the day stays marked, is
-  tried again a minute later, and day close shows "1 day needs refreshing".
+- **A fill that cannot run is not lost.** The day is marked
+  `cutoff_pending` before the worker is asked, so day close shows "Report
+  totals up to date" while the fill runs. If the pool is busy, too slow or
+  fails, the mark becomes `missed`, the fill is tried again a minute later,
+  and only then does day close show "1 day needs refreshing".
 - **One at a time.** A second refresh is queued; a refresh and the day close
   fill never run on the same day at once (the later waits).
 

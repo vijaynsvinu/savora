@@ -95,10 +95,10 @@ sequenceDiagram
   PAY->>SVC: issueBill(tx, staff, orderId)
   SVC->>DB: Read Order, active lines, discounts, tax settings
   SVC->>SVC: calculateBillTotals (same helper as the screen)
-  SVC->>NUM: takeNextNumber(tx, branchId, series bill, getPeriodKey(restart, now))
+  SVC->>NUM: takeNextNumber(tx, branchId, series bill, getPeriodKey(restart, invoiceDate))
   NUM->>DB: NumberSequence for that period: lastNumber + 1 (one statement)
   NUM-->>SVC: 18343
-  SVC->>SVC: formatBillNumber(format, businessDate, 18343) = MN/26-27/18343
+  SVC->>SVC: formatBillNumber(format, invoiceDate, 18343) = MN/26-27/18343
   SVC->>DB: Bill (billNo, financialYear (GST, April to March), billSeq, businessDay, invoiceDate, subtotal, discount, CGST, SGST, roundOff, total)
   SVC->>DB: BillDiscount.billId set, Order.status = billed
   SVC->>DB: Stock deduction and customer points (their own specs)
@@ -176,8 +176,12 @@ interface IBill {
   says so (GST needs bill numbers unique within a financial year, so they
   never restart daily). A failed payment rolls the number back with
   everything else, so there are no gaps from failures.
-- **The financial year and business date** come from the branch's own date
-  (India, UTC + 5:30), via `getBusinessDate` and `getFinancialYear`.
+- **Two dates on a bill.** The invoice date is the calendar date in India
+  (UTC + 5:30) when the bill is issued; the bill number's period, the year in
+  the printed number and `Bill.financialYear` (GST, April to March) all come
+  from it, so a bill at 00:40 on 1 April starts the new GST year. The business
+  date (`getBusinessDate`, with the branch's cut-off hour, D12) is saved as
+  `Bill.businessDay` and is used only for day close, tokens and report totals.
 - **Locked:** an issued bill and its lines are never updated or deleted. The
   only later changes are `printCount`, `sentOnWhatsAppAt` and cancelling.
 - **Reprints** increase `printCount` and print "Duplicate" at the top.

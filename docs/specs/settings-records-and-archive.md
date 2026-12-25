@@ -60,12 +60,12 @@ sequenceDiagram
   Note over JOB,DB: No device reads old events: a device that reconnects reloads its screens (decision 120)
 ```
 
-### Moving a year to its archive file (Later, once a year)
+### Moving a year to its archive file (Later, checked monthly)
 
 ```mermaid
 sequenceDiagram
   autonumber
-  participant JOB as Yearly job (night, after the financial year's first month starts)
+  participant JOB as Archive job (first night of each month)
   participant W as Worker thread
   participant F as savora-archive-2018-19.db (new)
   participant DB as Live SQLite (main process)
@@ -182,6 +182,9 @@ in", and open old records (Later).
   movements being deleted (the balance as of the window start, not today's)
   and whose `unitCost` is the average cost at that moment, so stock balances,
   stock on a past date, stock value and average cost all stay the same.
+- **(Later) When the job runs:** on the first night of every month it looks
+  for a year that has left the window and is past its GST limit, so whatever
+  the start month, a year is archived within a month of becoming eligible.
 - **(Later) Year labels:** a year that starts in January is labelled by its
   calendar year (`2019`); any other start month gives the two years it spans
   (`2018-19`). The file name, the banner and the `/archive/:year` route all use
