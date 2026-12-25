@@ -58,8 +58,7 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [x] 1.1 `feature/db-core-schema`
 - [x] 1.2 `feature/server-base`
 - [x] 1.3 `feature/live-events`
-- [ ] 1.3b `feature/presence-debounce`
-  - Added after 1.3 was merged. Build it before billing (Phase 4), when many devices start to connect.
+- [x] 1.3b `feature/presence-debounce`
 - [x] 1.4 `feature/auth-schema-and-pin`
 - [x] 1.5 `feature/device-pairing`
 - [x] 1.6 `feature/audit-and-numbering`
@@ -250,7 +249,7 @@ Folder layout and the pattern for a module are in the `savora-project-rules` ski
 
 **Spike inside 1.1:** check how Prisma 7 on SQLite handles enum-like columns and CHECK constraints, and write down the result in `docs/decisions.md`.
 
-**1.3b in detail (presence debounce).** Today `sendPresence` in `apps/server/src/lib/realtime.ts` runs on every connect and every disconnect: it fetches the branch room and sends the full list to every device in it. When the shop Wi-Fi drops and comes back, about 60 devices reconnect within a few seconds. Each reconnect sends a growing list to a growing room: about 1,800 messages (about 6 MB, at about 85 bytes a device) on a clean reconnect, and about 5,400 (tens of MB) while the old connections are still in the room (see below), all within a few seconds. Only the last list matters.
+**1.3b in detail (presence debounce).** Before this item, `sendPresence` in `apps/server/src/lib/realtime.ts` ran on every connect and every disconnect: it fetches the branch room and sends the full list to every device in it. When the shop Wi-Fi drops and comes back, about 60 devices reconnect within a few seconds. Each reconnect sends a growing list to a growing room: about 1,800 messages (about 6 MB, at about 85 bytes a device) on a clean reconnect, and about 5,400 (tens of MB) while the old connections are still in the room (see below), all within a few seconds. Only the last list matters.
 
 - **What it does.** A join or leave starts a timer for that branch instead of sending. Each new join or leave in the same branch restarts the timer. When about one second passes with no change, the server fetches the room once and sends one list to the branch. A device that has just connected also gets the last list sent to its branch straight away, from memory and without a new fetch, sent to that one socket only, so its header is not empty while it waits. Just after a server start there is no remembered list yet, so nothing is sent to it and it waits for the branch send like everyone else. The remembered list is updated only by a branch send that goes out, never by one that is dropped. That list may not include it yet; the branch send that its own join started follows within the window and corrects it. Both are sent from the same process in that order, so the older one can never arrive last. So in a reconnect storm each device gets about two lists (its own on connecting, then the one to the branch) instead of up to about 60, a few hundred messages in all instead of 1,800 to 5,400, and the dots in the header update about a second later.
 - **A cap.** A steady trickle of joins (a device that keeps dropping) could restart the timer forever, so the list is sent at the latest about 5 seconds after the first change that has not been sent yet. When a branch send finishes (sent, skipped as unchanged, or dropped as older), the start time moves to the first change that came after that send began its fetch, or is cleared if there was none, so a change made during a slow fetch still goes out within about 5 seconds.

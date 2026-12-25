@@ -56,6 +56,7 @@ beforeAll(async () => {
     io,
     db: testDb.db,
     authenticate: createSocketAuthenticator(testDb.db),
+    presence: { quietMs: 50, maxWaitMs: 250 },
   });
 
   setEventEmitter(realtime.emitToBranch);
@@ -73,6 +74,7 @@ afterEach(() => {
 afterAll(async () => {
   setEventEmitter(() => {});
   setDeviceDisconnecter(() => {});
+  realtime.stop();
   await new Promise<void>((resolve) => io.close(() => resolve()));
   await testDb.cleanup();
 });
@@ -85,7 +87,7 @@ function connectClient(auth: Record<string, unknown>): Socket {
   return client;
 }
 
-function waitFor<T>(socket: Socket, eventName: string, ms = 1000): Promise<T> {
+function waitFor<T>(socket: Socket, eventName: string, ms = 3000): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(
       () => reject(new Error(`No "${eventName}" in ${ms}ms`)),
@@ -96,6 +98,25 @@ function waitFor<T>(socket: Socket, eventName: string, ms = 1000): Promise<T> {
       clearTimeout(timer);
       resolve(value);
     });
+  });
+}
+
+// The first presence list that passes; an older remembered one may come before it
+function listWith(
+  socket: Socket,
+  passes: (names: string[]) => boolean,
+): Promise<IPresenceClient[]> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('No such list')), 2000);
+    const check = (list: IPresenceClient[]) => {
+      if (!passes(list.map((entry) => entry.name))) return;
+
+      clearTimeout(timer);
+      socket.off(SOCKET_EVENTS.presence, check);
+      resolve(list);
+    };
+
+    socket.on(SOCKET_EVENTS.presence, check);
   });
 }
 
@@ -159,9 +180,8 @@ describe('connecting', () => {
       name: 'Liar',
       kind: 'owner',
     });
-    const list = await waitFor<IPresenceClient[]>(
-      client,
-      SOCKET_EVENTS.presence,
+    const list = await listWith(client, (names) =>
+      names.includes('Kitchen TV'),
     );
 
     expect(list.map((entry) => [entry.name, entry.kind])).toContainEqual([
@@ -182,6 +202,50 @@ describe('connecting', () => {
     disconnectDevice(device.id);
 
     await expect(closed).resolves.toBeDefined();
+  });
+});
+
+describe('a device blocked while it connects', () => {
+  it('is cut once it has joined', async () => {
+    const device = await createDevice(testDb.db, branchA);
+    const authenticate = createSocketAuthenticator(testDb.db);
+    const server = createServer();
+    const other = new Server(server);
+    // Blocked after the sign-in check passed, before the device is in its room
+    const late = registerRealtime({
+      io: other,
+      db: testDb.db,
+      authenticate: async (auth) => {
+        const identity = await authenticate(auth);
+
+        await testDb.db.device.update({
+          where: { id: device.id },
+          data: { status: 'blocked' },
+        });
+
+        return identity;
+      },
+    });
+
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+
+    const { port } = server.address() as AddressInfo;
+    const client = connect(`http://127.0.0.1:${port}`, {
+      auth: { deviceToken: device.secret },
+      reconnection: false,
+    });
+
+    try {
+      await expect(waitFor<string>(client, 'disconnect')).resolves.toBe(
+        'io server disconnect',
+      );
+    } finally {
+      client.disconnect();
+      late.stop();
+      await new Promise<void>((resolve) => other.close(() => resolve()));
+    }
   });
 });
 
@@ -280,22 +344,13 @@ describe('presence', () => {
       name: 'Counter 1',
       kind: 'counter',
     });
-    const firstList = waitFor<IPresenceClient[]>(
-      counter,
-      SOCKET_EVENTS.presence,
-    );
+    const joined = listWith(counter, (names) => names.length === 2);
     const captain = await connected({
       branchId,
       name: 'Imran',
       kind: 'captain',
     });
-
-    // The counter hears about the captain joining
-    let list = await firstList;
-
-    while (list.length < 2) {
-      list = await waitFor<IPresenceClient[]>(counter, SOCKET_EVENTS.presence);
-    }
+    const list = await joined;
 
     expect(list.map((client) => client.name).sort()).toEqual([
       'Counter 1',
@@ -305,16 +360,82 @@ describe('presence', () => {
       'captain',
     );
 
-    const afterLeave = waitFor<IPresenceClient[]>(
-      counter,
-      SOCKET_EVENTS.presence,
-    );
+    const afterLeave = listWith(counter, (names) => names.length === 1);
 
     captain.disconnect();
 
     expect((await afterLeave).map((client) => client.name)).toEqual([
       'Counter 1',
     ]);
+  });
+
+  it('sends far fewer lists than joins when many devices come at once, the last one complete', async () => {
+    const branchId = await createBranch();
+    const devices = await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        createDevice(testDb.db, branchId, { name: `Phone ${index}` }),
+      ),
+    );
+    const lists: IPresenceClient[][] = [];
+    const first = connectClient({ deviceToken: devices[0]!.secret });
+
+    first.on(SOCKET_EVENTS.presence, (list: IPresenceClient[]) =>
+      lists.push(list),
+    );
+    await waitFor(first, 'connect');
+
+    const complete = listWith(first, (names) => names.length === 20);
+
+    for (const device of devices.slice(1)) {
+      connectClient({ deviceToken: device.secret });
+    }
+
+    await complete;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(lists.length).toBeLessThan(10);
+    expect(lists.at(-1)).toHaveLength(20);
+  });
+
+  it('shows a device once when its old connection is still there', async () => {
+    const branchId = await createBranch();
+    const device = await createDevice(testDb.db, branchId, { name: 'Phone' });
+    const watcher = await connected({ branchId, name: 'Watcher' });
+    const both = listWith(watcher, (names) => names.length === 2);
+    const old = connectClient({ deviceToken: device.secret });
+
+    await waitFor(old, 'connect');
+    await both;
+
+    const newer = listWith(watcher, (names) => names.length === 2);
+    const again = connectClient({ deviceToken: device.secret });
+
+    await waitFor(again, 'connect');
+
+    const list = await newer;
+
+    // The newest connection stands for the device
+    expect(list.map((entry) => entry.id)).toContain(again.id);
+    expect(list.map((entry) => entry.id)).not.toContain(old.id);
+
+    expect(list.map((entry) => entry.name).sort()).toEqual([
+      'Phone',
+      'Watcher',
+    ]);
+  });
+
+  it('gives a device that connects the last list at once', async () => {
+    const branchId = await createBranch();
+    const first = await connected({ branchId, name: 'First' });
+
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    const device = await createDevice(testDb.db, branchId, { name: 'Late' });
+    const late = connectClient({ deviceToken: device.secret });
+    const list = await waitFor<IPresenceClient[]>(late, SOCKET_EVENTS.presence);
+
+    expect(list.map((entry) => entry.name)).toEqual(['First']);
+    expect(first.connected).toBe(true);
   });
 
   it('does not show a device of another branch', async () => {

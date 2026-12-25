@@ -136,8 +136,8 @@ The kiosk gets only name, staff code and in or out, on its own narrow stream.
 
 ## Not saved as events
 
-- **Who is connected** (`presence`) is sent whenever a device joins or leaves,
-  but never saved, because it is only true right now.
+- **Who is connected** (`presence`) is sent once joins and leaves settle (about
+  one second), but never saved, because it is only true right now.
 - **Report totals progress** (`totals.progress`) goes only to the socket of the
   person who started the refresh, and is never saved.
 - **Pop-up settings** stay on each device.
