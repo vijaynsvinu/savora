@@ -74,7 +74,9 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [x] 2.4 `feature/menu-availability`
 - [x] 2.5 `feature/menu-combos`
 - [x] 2.5b `feature/menu-serving-times`
-- [ ] 2.6 `feature/menu-import-export`
+- [x] 2.6 `feature/menu-export`
+- [ ] 2.6b `feature/menu-import`
+- [ ] 2.6c `feature/menu-sample`
 
 **Phase 3: tables, stations and printers (configuration)**
 
@@ -221,7 +223,9 @@ Folder layout and the pattern for a module are in the `savora-project-rules` ski
 | 2.4  | `feature/menu-availability`  | Sold out until a time, end of day or turned back on, time-limited items, live `dish.availability`. | S    |
 | 2.5  | `feature/menu-combos`        | Combo parts and choice groups with extra charges.                                                  | M    |
 | 2.5b | `feature/menu-serving-times` | Dishes and combos shown only at certain times and days.                                            | S    |
-| 2.6  | `feature/menu-import-export` | Excel import and export, a sample menu and templates for first-run setup.                          | M    |
+| 2.6  | `feature/menu-export`        | Excel library, the menu export and the import template.                                            | S    |
+| 2.6b | `feature/menu-import`        | Excel import: check the sheet, then apply it.                                                      | M    |
+| 2.6c | `feature/menu-sample`        | A sample South Indian menu for first-run setup.                                                    | S    |
 
 ### Phase 3: tables, stations and printers (configuration)
 
@@ -345,19 +349,19 @@ Vijay left the choice to Claude, and B was chosen. The pull request list does no
 
 ## 8. Decisions needed before the phase that uses them
 
-| #   | Question                                                                                                    | Needed by     | Proposal                                                                                          |
-| --- | ----------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
-| D1  | ~~Prettier `printWidth` 100 or 80?~~                                                                        | 0.2           | **Decided: 80.**                                                                                  |
-| D2  | ~~Test framework.~~                                                                                         | 0.3           | **Decided: Vitest.**                                                                              |
-| D3  | ~~Error body shape `{ error: { code, message } }`.~~                                                        | 1.2           | **Decided: yes.**                                                                                 |
-| D4  | Money columns: `Int` (largest about ₹2 crore per value) or `BigInt`.                                        | 1.1           | `Int` for prices, `BigInt` only for report sums if needed.                                        |
-| D5  | Sign-in details: PIN length, JWT lifetime, refresh or sign in again.                                        | 1.4           | 4 to 6 digit PIN, 12 hour JWT (one shift), no refresh token.                                      |
-| D6  | Client-made UUIDs for orders so offline phones can resend safely.                                           | 4.1           | Yes, the server accepts a client id and ignores a repeat.                                         |
-| D7  | WhatsApp bill: a `wa.me` link the cashier taps (free), or the WhatsApp Business API (paid, automatic).      | 6.3           | `wa.me` link for V1.                                                                              |
-| D8  | Libraries: ESC/POS printing, Excel (import and export), PDF (reports and payslips).                         | 6.1, 2.6, 9.6 | Chosen at the start of each phase, after a short check that they run on the mini PC Docker image. |
-| D9  | Financial year for GST numbering: April to March.                                                           | 1.6           | Yes.                                                                                              |
-| D10 | ~~Stacked pull requests.~~                                                                                  | now           | **Decided: yes, one deep, with the review loop in section 1.**                                    |
-| D11 | Multi-branch sync stays out of V1, but `SyncOutbox` rows are written from Phase 1 so nothing is lost later. | 1.1           | Yes.                                                                                              |
+| #   | Question                                                                                                    | Needed by     | Proposal                                                                                                                         |
+| --- | ----------------------------------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | ~~Prettier `printWidth` 100 or 80?~~                                                                        | 0.2           | **Decided: 80.**                                                                                                                 |
+| D2  | ~~Test framework.~~                                                                                         | 0.3           | **Decided: Vitest.**                                                                                                             |
+| D3  | ~~Error body shape `{ error: { code, message } }`.~~                                                        | 1.2           | **Decided: yes.**                                                                                                                |
+| D4  | Money columns: `Int` (largest about ₹2 crore per value) or `BigInt`.                                        | 1.1           | `Int` for prices, `BigInt` only for report sums if needed.                                                                       |
+| D5  | Sign-in details: PIN length, JWT lifetime, refresh or sign in again.                                        | 1.4           | 4 to 6 digit PIN, 12 hour JWT (one shift), no refresh token.                                                                     |
+| D6  | Client-made UUIDs for orders so offline phones can resend safely.                                           | 4.1           | Yes, the server accepts a client id and ignores a repeat.                                                                        |
+| D7  | WhatsApp bill: a `wa.me` link the cashier taps (free), or the WhatsApp Business API (paid, automatic).      | 6.3           | `wa.me` link for V1.                                                                                                             |
+| D8  | Libraries: ESC/POS printing, Excel (import and export), PDF (reports and payslips).                         | 6.1, 2.6, 9.6 | Chosen at the start of each phase, after a short check that they run on the mini PC Docker image. Excel: exceljs (decision 109). |
+| D9  | Financial year for GST numbering: April to March.                                                           | 1.6           | Yes.                                                                                                                             |
+| D10 | ~~Stacked pull requests.~~                                                                                  | now           | **Decided: yes, one deep, with the review loop in section 1.**                                                                   |
+| D11 | Multi-branch sync stays out of V1, but `SyncOutbox` rows are written from Phase 1 so nothing is lost later. | 1.1           | Yes.                                                                                                                             |
 
 ## 9. Risks to watch
 

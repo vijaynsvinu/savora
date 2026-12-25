@@ -246,6 +246,14 @@ Authorization: Bearer {{owner.response.body.$.token}}
 DELETE {{baseUrl}}/menu-items/{{itemId}}
 Authorization: Bearer {{owner.response.body.$.token}}
 
+### 9i2. The menu as an Excel file (save the response body as menu.xlsx)
+GET {{baseUrl}}/menu/export?translations=true
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9i3. The sheet to fill in for an import (save as menu-template.xlsx)
+GET {{baseUrl}}/menu/import/template
+Authorization: Bearer {{owner.response.body.$.token}}
+
 ### 9j. Remove both combos (204)
 DELETE {{baseUrl}}/combos/{{comboId}}
 Authorization: Bearer {{owner.response.body.$.token}}

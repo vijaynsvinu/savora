@@ -22,12 +22,15 @@ One menu for the whole business (decision 68).
 - **Serving times (2.5b):** every dish and combo save sends `serving`: up to 6 named times (`{ "name": "Lunch", "from": "12:00", "to": "15:30" }`, none means all day) and the days. An end before the start runs past midnight. The catalogue still lists the dish at other times and gives `serving`, so screens hide it with `isServedAt`; billing's `assertDishAvailable` refuses it with 409 `dish.not_served_now`.
 - **Combos (2.5):** `/combos` makes a combo: a price, a GST rate, items always in it, and choice groups ("pick 1 drink") whose options can cost extra. Each answer says what the same food costs bought one by one and what the guest saves. **Copy** makes a new one with a new code, off sale. **On sale off** keeps a combo and leaves it out of billing. To hide a combo in a branch, or give it a branch or parcel price, use the dish pricing call with the combo's id (and its `variantId`). A combo cannot hold a combo. A dish or size that is in a combo cannot be removed (409 `menu.used_in_combo`), and a combo cannot be changed through the dish calls (409 `menu.is_combo`). In the catalogue a combo greys out when a dish that is always in it is sold out, or a group has too few options left.
 
+- **Menu as Excel (2.6):** `GET /menu/export` downloads `menu.xlsx` (dishes, sizes, prices, add-ons, combos; add `?translations=true` for the other languages, `variants=false` or `prices=false` to leave parts out). `GET /menu/import/template` (`menu.manage`) downloads the sheet to fill in, holding the current menu and a Help sheet. Importing a filled sheet is not built yet.
+
 ## Try it by hand
 
 1. `pnpm db:seed` (it adds a "Main kitchen" station and a "GST 5%" rate), then `pnpm dev`.
 2. Open [docs/api/menu.http](../../../api/menu.http) in VS Code (REST Client) and send the calls from top to bottom.
 3. You should see: the category and the dish saved (the code `msd` comes back as `MSD`), the dish in the list, the catalogue in Kannada with the Kannada names, the same code refused with 409, a dish with no size refused with 400, the dish switched off until midnight and shown grey in the catalogue, then the whole branch turned back on, a combo made, listed, copied and shown in the catalogue, the dish refused for removal while the combo uses it, both combos removed, the category refused with 409 while it holds the dish, then both removed with 204.
 4. Sign in as a cashier (PIN) and try a save: it answers 403.
+5. For Excel: send the two download calls (9i2 and 9i3), use **Save Response Body** and name the files `.xlsx`. Open them in Excel: each dish is one row on the Dishes sheet, its other sizes are on Sizes.
 
 ## Good to know
 
