@@ -6,7 +6,7 @@
 | Build plan | 1.7 `feature/settings-and-setup` (endpoints), W1 (screens)                                                                                                                                                                                                                   |
 | Screens    | First-run setup `common-setup`                                                                                                                                                                                                                                               |
 | Depends on | [Business and tax settings](settings-business-tax-numbering.md), [Printing](everyday-printing.md), [Service style](settings-service-style.md), [Staff profiles](staff-profiles-and-roles.md), [Menu import](menu-import-export.md), [Installation](everyday-installation.md) |
-| Status     | Built so far: setup code, status, the restaurant, tax and people steps, and finish (1.7c). Not built: the printers and menu steps and the screens (they wait for printing, the menu and W1)                                                                                  |
+| Status     | Built so far: setup code, status, the restaurant, tax and people steps, finish (1.7c) and the menu step with the sample (2.6c). Not built: the printers step and the screens (they wait for printing and W1)                                                                 |
 
 ## What it does
 
@@ -45,8 +45,8 @@ flowchart TD
   st4 --> o1["Owner username and password, staff names and PINs"]
   o1 --> st5[["Step 5: Your menu"]]
   st5 --> d3{"How?"}
-  d3 -->|Template| m1["Pick a template"]
-  d3 -->|Excel| m2["Upload, check, import"]
+  d3 -->|Start empty| m1["Add dishes later"]
+  d3 -->|Excel| m2["Import after signing in"]
   d3 -->|Sample| m3["Sample menu to try things"]
   m1 --> st6
   m2 --> st6
@@ -62,7 +62,8 @@ flowchart TD
    again**; or skip.
 4. **Owner and staff:** the owner's sign in, the service style, and the staff
    who use the counter with their PINs.
-5. **Your menu:** template, Excel sheet or sample menu.
+5. **Your menu:** the sample menu, an Excel sheet, or start empty. Setup can
+   finish without it. An Excel sheet is imported after signing in.
 6. **Ready:** sign in and start.
 
 ## Data flow
@@ -86,7 +87,7 @@ sequenceDiagram
   else Wrong or missing setup code
     API-->>UI: 403 setup.code_invalid
   end
-  SVC->>DB: Transaction: Business, Branch (and Setting, TaxRate, Printer, Staff, Role, menu rows by step), AuditLog
+  SVC->>DB: Transaction: Business, Branch and Main kitchen station (and Setting, TaxRate, Printer, Staff, Role, sample menu rows by step), AuditLog
   SVC-->>UI: 200 ISetupStatus
   P->>UI: Ready
   UI->>API: POST /setup/finish
@@ -105,8 +106,8 @@ sequenceDiagram
 | POST   | `/setup/finish`        | setup code                          | optional `{ device: { name, platform, kind } }` | `ISetupStatus`, plus `deviceToken` when a device was sent: it is approved as the owner's |
 
 Steps: `restaurant`, `tax`, `people` (owner and staff; the service style comes
-with its own feature) are built. `printers` and `menu` come with printing and
-the menu. Each step's schema reuses the matching settings schema.
+with its own feature) and `menu` (`{ "template": "south_indian" }`, decision 174) are built. `printers` comes with printing. Finish needs the first three.
+Saving `restaurant` also makes the branch's Main kitchen station (decision 175). Each step's schema reuses the matching settings schema.
 
 ## Data
 
@@ -151,6 +152,9 @@ which steps are saved.
 - **Restoring instead of a fresh setup:** an install that restored a cloud
   backup (decision 166) has a business already, so setup is skipped and the
   owner signs in.
+- **The sample menu** goes only into an empty menu. Saving the step again
+  changes nothing. Changing the GST scheme afterwards moves its dishes between
+  5% and 0%.
 - **Saves as you go:** closing the browser keeps finished steps.
 - **The setup routes close for good** once finished, so nobody on the Wi-Fi
   can run setup again over a working restaurant.
@@ -170,7 +174,7 @@ which steps are saved.
 - [x] Each step saves and can be revisited (restaurant, tax and people; the other two wait).
 - [x] Finish refuses until business, tax and owner exist.
 - [ ] The printer scan lists USB and network printers it can reach (waits for printing).
-- [ ] The sample menu loads a working menu (waits for the menu).
+- [x] The sample menu loads a working menu.
 
 ## Open questions
 

@@ -117,7 +117,7 @@ describe('who may run setup', () => {
 
     expect(status).toEqual({
       done: false,
-      steps: { restaurant: false, tax: false, people: false },
+      steps: { restaurant: false, tax: false, people: false, menu: false },
     });
   });
 
@@ -171,6 +171,7 @@ describe('the restaurant step', () => {
       restaurant: true,
       tax: false,
       people: false,
+      menu: false,
     });
     expect(branch).toMatchObject({ code: 'MNH', isMain: true, city: 'Mysuru' });
     expect(JSON.parse(numbering.value)).toEqual({
@@ -493,7 +494,7 @@ describe('finishing setup', () => {
 
     expect(finished).toEqual({
       done: true,
-      steps: { restaurant: true, tax: true, people: true },
+      steps: { restaurant: true, tax: true, people: true, menu: false },
     });
 
     for (const [method, path, body] of [

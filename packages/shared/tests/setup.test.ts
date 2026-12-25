@@ -18,7 +18,7 @@ const owner = {
 
 describe('first-run setup schemas', () => {
   it('names the steps this version can save and the header for the code', () => {
-    expect(SETUP_STEPS).toEqual(['restaurant', 'tax', 'people']);
+    expect(SETUP_STEPS).toEqual(['restaurant', 'tax', 'people', 'menu']);
     expect(SETUP_CODE_HEADER).toBe('x-setup-code');
   });
 

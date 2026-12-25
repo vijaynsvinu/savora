@@ -788,3 +788,18 @@ decisions answer the installation questions left open in decision 141, in
 173. **What is a warning** (Claude's pick): a category the import will make, a
      price that at least doubles or halves, a changed food type and a renamed
      size. Each is something that can be meant, or can be a typing mistake.
+
+## The sample menu and the first kitchen (built in 2.6c, Dec 25, 2026)
+
+174. **The sample menu is 48 vegetarian South Indian dishes, and only for an
+     empty menu** (Claude's pick). Breakfast, dosa, rice, meals, snacks,
+     sweets and drinks, one size each, with prices to edit. All are veg, so a
+     pure-veg shop can start with it as it is. Over a menu that has even one
+     dish it changes nothing, so it can never reprice the owner's dish. The
+     rate is GST 5% when the shop is registered, else 0%, made if missing, and
+     the dishes follow when the scheme is changed during setup. First-run setup
+     offers it as the `menu` step, which setup can finish without.
+175. **Every branch has a "Main kitchen" station from the start** (Claude's
+     pick). A dish needs a station, so saving the restaurant in setup makes
+     one, and a shop that starts with an empty menu can add dishes too. Other
+     stations and their printers come with item 3.2.

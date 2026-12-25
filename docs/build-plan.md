@@ -82,7 +82,7 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [x] 2.6 `feature/menu-export`
 - [x] 2.6b `feature/menu-import`
 - [x] 2.6d `feature/menu-import-review`
-- [ ] 2.6c `feature/menu-sample`
+- [x] 2.6c `feature/menu-sample`
 
 **Phase 3: tables, stations and printers (configuration)**
 

@@ -24,6 +24,7 @@ export const ERROR_CODES = [
   'setup.restaurant_first',
   'setup.not_ready',
   'menu.code_taken',
+  'menu.not_empty',
   'menu.category_not_empty',
   'menu.category_cycle',
   'menu.unknown_reference',
