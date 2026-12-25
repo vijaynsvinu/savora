@@ -82,13 +82,13 @@ sequenceDiagram
   TX-->>SVC: Committed
   EV-)RT: After commit: emit event to branch room
   RT-)B: event (seq, type, payload, createdAt)
-  B->>B: Apply in place, remember lastSeq
+  B->>B: Apply in place
   Note over B,RT: B drops off and comes back
-  B->>RT: events.since(lastSeq)
-  RT-->>B: events, hasMore, latestSeq
-  alt hasMore, or lastSeq above latestSeq
-    B->>API: Reload the screen's data
-  end
+  B->>B: Wait a random 0 to 2 seconds (60 devices don't all send at once)
+  B->>API: Send its waiting outbox changes first, in order
+  B->>B: Rejoin the branch room first, and hold any pushed events from now on
+  B->>API: Reload the screen's data (decision 128), no event replay
+  B->>B: Apply the held events in seq order on top of the reload, then apply pushes as they come
 ```
 
 ### Device outbox (offline changes)
@@ -119,7 +119,7 @@ Socket.IO messages (built, in `packages/shared/src/events.ts`):
 | Message        | Direction        | Body                                                   |
 | -------------- | ---------------- | ------------------------------------------------------ |
 | `event`        | server to device | `ILiveEvent` (seq, branchId, type, payload, createdAt) |
-| `events.since` | device to server | last seq; answer `IEventsSinceReply`                   |
+| `events.since` | device to server | Built in PR #11; removed by 1.8 (decision 128)         |
 | `presence`     | server to device | `IPresenceClient[]` (who is connected)                 |
 
 ## Data
@@ -143,10 +143,10 @@ and, for staff screens, a staff token are checked.
 
 Devices with no staff sign in get a narrow stream, never the branch room:
 
-| Device kind    | Room                 | Events it gets                                                                                       | `events.since`    |
+| Device kind    | Room                 | Events it gets                                                                                       | On reconnect      |
 | -------------- | -------------------- | ---------------------------------------------------------------------------------------------------- | ----------------- |
-| `token_screen` | `branch:<id>:tokens` | `kot.created`, `kot.status` and `token.called` for token orders, with only the token number and lane | Only those events |
-| `kiosk`        | `branch:<id>:kiosk`  | `staff.checkin`, `staff.checkout`, `staff.changed` with only name, staff code and in or out          | Only those events |
+| `token_screen` | `branch:<id>:tokens` | `kot.created`, `kot.status` and `token.called` for token orders, with only the token number and lane | Reloads its board |
+| `kiosk`        | `branch:<id>:kiosk`  | `staff.checkin`, `staff.checkout`, `staff.changed` with only name, staff code and in or out          | Reloads its list  |
 
 The server builds these small payloads itself; a full bill, a customer's
 phone, payroll or settings never reach these devices.
@@ -154,8 +154,9 @@ phone, payroll or settings never reach these devices.
 ## Rules and edge cases
 
 - Built rules (decisions.md, live events): after-commit sending, a rolled-back
-  change sends nothing, seq counts across branches, catch-up answer shape,
-  presence not saved, fixed client kinds.
+  change sends nothing, seq counts across branches, presence not saved, fixed
+  client kinds. The catch-up answer is replaced by a reload on every
+  reconnect (decision 128).
 - **Who is connected is sent once things settle (1.3b, planned).** Today the
   full list goes to every device on each join and each leave, so when the shop
   Wi-Fi comes back and about 60 devices reconnect, that is between about 1,800
@@ -169,6 +170,19 @@ phone, payroll or settings never reach these devices.
   the complete one; the others see the change about a second late, which is
   fine. Each device is listed once, so the old connections left by a Wi-Fi drop
   don't show it twice. Details are in the build plan, 1.3b.
+- **A switch between the local and the Cloudflare address is a reconnect**
+  (decision 137): the socket closes, opens on the new address, sends the
+  outbox and reloads, as after any drop. See
+  [Connecting in the shop or from outside](everyday-connection.md).
+- **Reload whatever the outbox says.** The reload runs after the outbox has
+  sent what it can, even when an item got a 409 and waits for the person; that
+  item is then settled on top of the fresh data.
+- **No stale reload:** the device rejoins the room before it asks for the
+  reload and holds every event pushed while the reload runs, then applies them
+  in seq order on top of the reload. Every handler upserts by the record's id (a
+  `kot.created` for a ticket the reload already shows replaces it, never adds a
+  second), so applying an event the reload already holds changes nothing, and a change made while the
+  reload ran is never lost.
 - **The payload is the new state** the screens need (the whole bill with
   totals), so screens update without asking again.
 - **Arrival order:** the server applies changes in the order they arrive;
@@ -193,13 +207,15 @@ phone, payroll or settings never reach these devices.
       `stop()`, even when every socket then disconnects (1.3b).
 - [ ] Each device shows once in the list, even with an old connection still
       in the room, and a device of another branch never shows (1.3b).
-- [ ] The shared client hook applies events in seq order and reloads on
-      `hasMore` or a restored server.
+- [ ] The shared client hook applies events as they arrive, and on every
+      reconnect (and on `system.restored`) waits a random 0 to 2 seconds, sends
+      its outbox, then reloads its screen's data, with no event replay; an
+      event the reload already holds never shows a record twice.
 - [ ] The outbox keeps offline changes in order, survives an app restart on
       phones, and stops on a 409 to ask the person.
 - [ ] A `token_screen` or `kiosk` device never receives `bill.*`,
-      `payment.taken`, `payroll.changed` or customer data, and its catch-up
-      holds only its own events.
+      `payment.taken`, `payroll.changed` or customer data, and its reload
+      holds only its own data.
 - [ ] A test with many devices shows every device gets each event within a
       second (10.3 load test).
 

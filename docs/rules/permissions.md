@@ -53,11 +53,17 @@ confirmed yet.
 | `expense.add`       | ✓     | ✓       | ✓       |         |      |        |
 | `expense.manage`    | ✓     | ✓       |         |         |      |        |
 | `report.view`       | ✓     | ✓       |         |         |      |        |
+| `report.refresh`    | ✓     | ✓       |         |         |      |        |
 | `customer.manage`   | ✓     | ✓       | ✓       |         |      |        |
 | `settings.manage`   | ✓     | ✓       |         |         |      |        |
 | `device.manage`     | ✓     | ✓       |         |         |      |        |
 | `role.manage`       | ✓     |         |         |         |      |        |
 | `branch.all`        | ✓     |         |         |         |      |        |
+| `data.archive`      | ✓     |         |         |         |      |        |
+
+`report.refresh` and `data.archive` are new keys, added to `PERMISSIONS` by the pull
+requests that build them: `report.refresh` by 9.2d (decision 122),
+`data.archive` by 10.5 for the financial year setting (decision 124).
 
 The helper has no permissions: checking in and out at the kiosk needs only
 their own PIN.
@@ -99,6 +105,8 @@ on the spot works for someone without the key.
 | Ask for your own leave, see your own payslips    | signed in                                                            | Only your own                                |
 | Check in and out at the kiosk                    | your own PIN                                                         | Three wrong PINs lock the name for 5 minutes |
 | Reports and the owner's day                      | `report.view`                                                        |                                              |
+| Refresh report totals                            | `report.refresh`                                                     | Without `branch.all`: own branch, a year     |
+| Financial year month, view old records (Later)   | `data.archive`                                                       | Owner only                                   |
 | Settings, printers, service style, designs       | `settings.manage`                                                    |                                              |
 | Approve or block a device                        | `device.manage`                                                      |                                              |
 | Change what a role may do                        | `role.manage`                                                        | Owner only                                   |

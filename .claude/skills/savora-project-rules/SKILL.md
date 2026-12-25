@@ -12,7 +12,7 @@ Related skills: `savora-frontend-style`, `savora-api-style`, `savora-mobile-styl
 Files here:
 
 - [references/server-modules.md](references/server-modules.md): where the server's own rules live (they are in `savora-api-style` now) and the cross-app points the server must keep.
-- [references/realtime-events.md](references/realtime-events.md): the numbered event log, emitting, reconnect catch-up, the client hook.
+- [references/realtime-events.md](references/realtime-events.md): the numbered event log, emitting, reload on reconnect (no replay), the client hook.
 - [references/web-and-mobile.md](references/web-and-mobile.md): tokens, i18n, api-client, the UI rules from decisions.md, Expo notes.
 
 ## 0. Before you build anything
@@ -22,7 +22,8 @@ Files here:
 3. Build only what is marked **V1**. Leave **Later** items out.
 4. Check `packages/shared` first: the schema, type or helper you need may already exist. New cross-app code goes there, not in an app.
 5. Tell Vijay if the docs and the prototype disagree. Don't pick silently.
-6. **Read the feature's spec in `docs/specs/`** (the index is `docs/specs/README.md`) before you write any code, and follow it: its flow diagram, data flow diagram, routes, schema names, events, permissions, edge cases and "Done when" list. If the code has to differ or the spec is missing something, update the spec and both diagrams in the same PR. If it lists an open question your feature needs, ask Vijay (don't guess) and record the answer in `docs/decisions.md`.
+6. **Keep the one server thread free** (decisions 117 to 133): heavy reports, exports, payslip and bill PDFs, the report totals rebuild and backup checks run in worker threads (`docs/specs/everyday-heavy-jobs.md`); ranges of dates read the report totals (`docs/specs/reports-summary-totals.md`), a day is the smallest filter, and indexes follow `docs/rules/indexes.md` (as few as possible). Menu import is at most 500 rows, checked first, saved all or nothing.
+7. **Read the feature's spec in `docs/specs/`** (the index is `docs/specs/README.md`) before you write any code, and follow it: its flow diagram, data flow diagram, routes, schema names, events, permissions, edge cases and "Done when" list. If the code has to differ or the spec is missing something, update the spec and both diagrams in the same PR. If it lists an open question your feature needs, ask Vijay (don't guess) and record the answer in `docs/decisions.md`.
 
 ## 1. Where code goes
 

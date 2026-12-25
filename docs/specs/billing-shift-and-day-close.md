@@ -64,6 +64,10 @@ flowchart TD
    nothing); the rest shows as "take to the bank".
 5. Tap **Close the day**. The summary (sales, UPI and card, bill count) prints
    if asked and goes to the owner.
+6. (From 9.2c and 9.2d.) A line then shows "Report totals up to date", or "2 days need refreshing"
+   ([Report totals](reports-summary-totals.md)); the status comes in the close
+   answer (`IShiftSummary.reportTotals`), so cashiers see it too, and
+   **Refresh now** shows only to someone with `report.refresh`.
 
 ## Data flow
 
@@ -123,6 +127,7 @@ sequenceDiagram
   end
   SVC->>DB: Transaction: Shift closed (counted, float, reason, closedBy, closedAt), Notification to the owner, AuditLog, Event
   SVC-)PR: After commit: print the summary if asked
+  SVC-)SVC: After commit (from 9.2c and 9.2d): fill the business day's report totals in a worker (reportTotals.service)
   SVC-->>UI: 200 IShiftSummary
   SVC-)RT: After commit: shift.closed
   RT-)O: Owner today shows the day closed and the difference
@@ -172,6 +177,7 @@ interface IShiftSummary {
   salesPaise: number;
   byMethod: { method: TPaymentMethod; amountPaise: number }[];
   billCount: number;
+  reportTotals?: { upToDate: boolean; daysToRefreshCount: number }; // decision 122, added by 9.2c and 9.2d
   cancelledCount: number;
 }
 ```
@@ -204,6 +210,9 @@ is an open question: no permission key for it exists yet.
 
 ## Rules and edge cases
 
+- **Report totals:** closing the business day's last shift fills that day's
+  report totals in a worker thread; it never delays the close
+  ([Report totals](reports-summary-totals.md)).
 - **No shift, no bill:** creating an order without an open shift gives 409
   `shift.not_open` (see [New bill](billing-new-bill.md)).
 - **One open shift per branch** in this spec, shared by every counter.
@@ -241,10 +250,11 @@ is an open question: no permission key for it exists yet.
   both screens, but `Shift` has no counter or device. With two cash drawers,
   each needs its own shift.
 - **Missing columns on Shift:** the opening note, the closing reason, the
-  float left in the drawer, who checked, the note counts and `closedAt` (the
-  ERD has `closedAt`, the table list does not). Add them in 4.9?
-- **Business day after midnight:** if the restaurant closes at 1 AM, which
-  date do the day's bills and tokens belong to? This spec takes the shift's
-  opening date. Confirm.
+  float left in the drawer, who checked and the note counts. Add them in 4.9?
+  (`closedAt` is decided: the feature plan now lists it, and the open shift is
+  the one with no `closedAt`.)
+- **Business day after midnight:** decided (D12): bills and tokens belong to
+  the day the shop opened, up to a cut-off hour each branch sets (4 AM by
+  default). The setting itself is still to be placed in Settings.
 - **The float choices** (₹5,000, ₹3,000, nothing) are fixed in the
   prototype; should they be a setting?

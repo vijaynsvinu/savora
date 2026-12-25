@@ -114,13 +114,14 @@ Savora is a local-first restaurant management app for a food hotel (no accommoda
 1. **\[V1\] Expenses:** category, amount, payment mode, bill photo and branch, with one-tap repeats of the usual ones from the last 30 days.
 2. **\[V1\] Recurring expenses:** monthly ones like rent filled in as reminders.
 3. **\[V1\] Cash book:** opening cash, sales, expenses and closing cash each day, matched against the day close.
-4. **\[V1\] Sales reports:** by day, hour, item, category, order type, payment mode and cashier.
+4. **\[V1\] Sales reports:** by day, item, category, order type, payment mode and cashier.
 5. **\[V1\] Tax report:** GST collected by rate each month, for the accountant.
 6. **\[V1\] Inventory reports:** stock and its value, consumption, wastage, purchases and amounts owed.
 7. **\[V1\] Staff reports:** attendance, salary sheet, advances, and discounts and cancels by person.
 8. **\[V1\] Profit and loss:** sales minus food cost, expenses and salary, for any date range.
 9. **\[V1\] Owner dashboard:** today’s sales, best sellers, low stock, cash in hand and a “Needs you” list of things waiting for the owner, on his phone from anywhere.
 10. **\[V1\] Export:** every report as PDF or Excel.
+11. **\[V1\] Report totals:** daily and monthly totals (sales, items, GST, attendance) filled at day close, so reports and dashboards for any dates load fast without slowing billing, with a "Refresh report totals" option. Heavy reports and exports run in worker threads.
 
 ## Module 7: Settings and branches
 
@@ -139,6 +140,8 @@ Savora is a local-first restaurant management app for a food hotel (no accommoda
 13. **\[V1\] Remote access:** set up the Cloudflare Tunnel from a screen.
 14. **\[V1\] Updates:** check for and install new versions, with a backup taken first.
 15. **\[Later\] Branches:** add branches, pick a main branch, sync menus and prices down, and send sales and stock up for combined reports.
+16. **\[V1\] Records window:** the main computer keeps the current financial year and the 7 before it (for GST), with the year's first month an owner setting (April by default); a day is the smallest step for any report or filter; live events are kept 7 days, and a device that reconnects reloads its screens instead of replaying them. Each branch sets the hour its business day ends (4 AM by default).
+17. **\[Later\] View old records:** each year that leaves the window becomes one read-only archive file, kept with the cloud backup and deleted from the main computer only after it is checked, which only the owner can open, read only, on their own device.
 
 ## Everyday screens
 
@@ -214,42 +217,42 @@ Every item has at least one variant (“Regular” when it has no sizes), so pri
 
 ### Billing
 
-An order is the working cart; a bill is the final numbered invoice. A paid bill is never edited or deleted: a mistake is cancelled (keeping its number and a reason) and a new bill is issued, so GST invoice numbers stay unique and in order within each financial year.
+An order is the working cart; a bill is the final numbered invoice. A paid bill is never edited or deleted (the only delete is the checked move of a year older than the records window (this financial year and the 7 before) to its archive file, decision 125): a mistake is cancelled (keeping its number and a reason) and a new bill is issued, so GST invoice numbers stay unique and in order within each financial year.
 
-| Table           | Key fields                                                                                                                                                                                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| DiningArea      | branchId, name (like Main hall), sortOrder                                                                                                                                                                                           |
-| DiningTable     | areaId, label, seats, shape, x, y, width, height (in plan units, not pixels), status (free, ordering, eating, food ready, wants bill, late), currentOrderId                                                                          |
-| Customer        | phone (unique), name, visitCount, pointsBalance, lastVisitAt                                                                                                                                                                         |
-| CustomerPoints  | customerId, billId, points (plus when earned, minus when used), reason                                                                                                                                                               |
-| Order           | branchId, orderType (table, token, parcel, delivery), status (open, held, billed, cancelled), tableId, guests, tokenNo, tokenKind (eat here, parcel), customerId, customerName, customerPhone, deliveryAddress, shiftId, createdById |
-| OrderLine       | orderId, variantId, quantity, sentQuantity, note, status, cancelReason; snapshot of item name, unit price and tax rate                                                                                                               |
-| OrderLineAddon  | lineId, addonId, quantity; snapshot of name and price                                                                                                                                                                                |
-| OrderLineChoice | lineId, comboChoiceOptionId; snapshot of name and extra price (the options picked for a combo)                                                                                                                                       |
-| Kot, KotLine    | orderId, stationId, kotNo, type (new, additional, cancel), lane (new, cooking, ready, picked up), printedAt, startedAt, readyAt, pickedUpAt; links to lines, each with a done mark                                                   |
-| Bill            | orderId, branchId, billNo, subtotal, discount, CGST, SGST, roundOff, total, status, printCount, sentOnWhatsAppAt                                                                                                                     |
-| BillDiscount    | billId, optional lineId, type (percent, flat), value, amount, reason, approvedById                                                                                                                                                   |
-| Payment         | billId, method (cash, UPI, card), amount, tendered, reference                                                                                                                                                                        |
-| NumberSequence  | branchId, series (bill, KOT, token), financialYear or day, lastNumber; increased in the bill’s transaction                                                                                                                           |
-| Shift           | branchId, openedBy, closedBy, openingCash, expectedCash, countedCash                                                                                                                                                                 |
-| AuditLog        | entity, entityId, action, userId, reason, before and after JSON                                                                                                                                                                      |
+| Table           | Key fields                                                                                                                                                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DiningArea      | branchId, name (like Main hall), sortOrder                                                                                                                                                                                                  |
+| DiningTable     | areaId, label, seats, shape, x, y, width, height (in plan units, not pixels), status (free, ordering, eating, food ready, wants bill, late), currentOrderId                                                                                 |
+| Customer        | phone (unique), phoneLast4 (for search), name, visitCount, pointsBalance, lastVisitAt                                                                                                                                                       |
+| CustomerPoints  | customerId, billId (a plain id, no foreign key, so a bill can be archived later), points (plus when earned, minus when used), reason                                                                                                        |
+| Order           | branchId, orderType (table, token, parcel, delivery), status (open, held, billed, cancelled), tableId, guests, tokenNo, tokenKind (eat here, parcel), customerId, customerName, customerPhone, deliveryAddress, shiftId, createdById        |
+| OrderLine       | orderId, variantId, quantity, sentQuantity, note, status, cancelReason; snapshot of item name, categoryId, unit price and tax rate                                                                                                          |
+| OrderLineAddon  | lineId, addonId, quantity; snapshot of name and price                                                                                                                                                                                       |
+| OrderLineChoice | lineId, comboChoiceOptionId; snapshot of name and extra price (the options picked for a combo)                                                                                                                                              |
+| Kot, KotLine    | orderId, stationId, kotNo, type (new, additional, cancel), lane (new, cooking, ready, picked up), printedAt, startedAt, readyAt, pickedUpAt; links to lines, each with a done mark                                                          |
+| Bill            | orderId, branchId, billNo, financialYear (GST year, April to March), billSeq (the counting number), businessDay, invoiceDate (calendar date for GST), subtotal, discount, CGST, SGST, roundOff, total, status, printCount, sentOnWhatsAppAt |
+| BillDiscount    | billId, optional lineId, type (percent, flat), value, amount, reason, approvedById                                                                                                                                                          |
+| Payment         | billId, method (cash, UPI, card), amount, tendered, reference                                                                                                                                                                               |
+| NumberSequence  | branchId, series (bill, KOT, token), financialYear or day, lastNumber; increased in the bill’s transaction                                                                                                                                  |
+| Shift           | branchId, openedBy, closedBy, openingCash, expectedCash, countedCash, closedAt                                                                                                                                                              |
+| AuditLog        | entity, entityId, action, userId, reason, before and after JSON                                                                                                                                                                             |
 
 ### Inventory
 
 Stock is a ledger: every change is a StockMovement row, and StockBalance is a cached total that can be rebuilt. Stock is deducted when a bill is made and reversed if it is cancelled; cooked food from a cancelled item goes to wastage. Stock may go negative and is flagged, so billing is never blocked.
 
-| Table                      | Key fields                                                                                                                         |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| RawMaterial                | name, category, baseUnit (g, ml, piece), minStock, orderUpTo, isMarketItem                                                         |
-| MaterialUnit               | materialId, name (like a 25 kg bag), baseUnits                                                                                     |
-| Supplier                   | name, phone, GSTIN, isMarket                                                                                                       |
-| Purchase                   | branchId, supplierId, invoiceNo, date, total, paid, billPhoto                                                                      |
-| PurchaseLine               | purchaseId, materialId, unitId, quantity, rate, GST, baseQuantity                                                                  |
-| SupplierPayment            | supplierId, optional purchaseId, amount, method                                                                                    |
-| RecipeLine                 | variant or add-on (later a prepared item), materialId, baseQuantity                                                                |
-| StockMovement              | branchId, materialId, type (purchase, sale, wastage, adjustment, transfer), signed quantity, unitCost, source link, reason, userId |
-| StockBalance               | branchId, materialId, quantity, averageCost                                                                                        |
-| StockCount, StockCountLine | counted against system quantity; differences become adjustments                                                                    |
+| Table                      | Key fields                                                                                                                                                                            |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RawMaterial                | name, category, baseUnit (g, ml, piece), minStock, orderUpTo, isMarketItem                                                                                                            |
+| MaterialUnit               | materialId, name (like a 25 kg bag), baseUnits                                                                                                                                        |
+| Supplier                   | name, phone, GSTIN, isMarket                                                                                                                                                          |
+| Purchase                   | branchId, supplierId, invoiceNo, date, total, paid, billPhoto                                                                                                                         |
+| PurchaseLine               | purchaseId, materialId, unitId, quantity, rate, GST, baseQuantity                                                                                                                     |
+| SupplierPayment            | supplierId, optional purchaseId, amount, method                                                                                                                                       |
+| RecipeLine                 | variant or add-on (later a prepared item), materialId, baseQuantity                                                                                                                   |
+| StockMovement              | branchId, materialId, businessDay, type (purchase, sale, wastage, adjustment, transfer, opening), signed quantity, unitCost, source link (a plain id, no foreign key), reason, userId |
+| StockBalance               | branchId, materialId, quantity, averageCost                                                                                                                                           |
+| StockCount, StockCountLine | counted against system quantity; differences become adjustments                                                                                                                       |
 
 ### Staff
 
@@ -506,6 +509,7 @@ erDiagram
         int quantity
         int sentQuantity
         string itemName "snapshot"
+        uuid categoryId "snapshot"
         int unitPricePaise "snapshot"
         int taxRateBp "snapshot"
         string note
@@ -546,6 +550,10 @@ erDiagram
         uuid orderId FK
         uuid branchId FK
         string billNo
+        string financialYear
+        int billSeq
+        string businessDay
+        string invoiceDate
         int subtotalPaise
         int discountPaise
         int cgstPaise
@@ -581,6 +589,7 @@ erDiagram
     }
     CUSTOMER {
         string phone "unique"
+        string phoneLast4
         string name
         int visitCount
         int pointsBalance
@@ -669,7 +678,8 @@ erDiagram
     STOCK_MOVEMENT {
         uuid branchId FK
         uuid materialId FK
-        string type "purchase, sale, wastage, adjustment, transfer"
+        string businessDay
+        string type "purchase, sale, wastage, adjustment, transfer, opening"
         int quantityMilli "signed"
         int unitCostPaise
         string sourceType
@@ -923,10 +933,10 @@ One pnpm monorepo with Turborepo, the savora repository, so web, mobile and serv
 
 - **Server layout:** src/modules/ has one folder per module (menu, billing, kitchen, inventory, staff, expenses, reports, settings), each with routes, a service and schemas. src/lib/ holds the database, auth, audit log, numbering and stock posting, beside printing, backup jobs and prisma/.
 - **REST under /api/v1:** for example /orders, /bills/:id/cancel, /purchases, /stock/counts, /payroll-runs, /reports/sales.
-- **Realtime with Socket.IO:** every change is saved as a numbered event and pushed to every connected device within a second, covering bills, KOTs, tables, payments, sold out dishes, check-ins, expenses, settings and printer alerts. A device that reconnects asks for every event it missed.
+- **Realtime with Socket.IO:** every change is saved as a numbered event and pushed to every connected device within a second, covering bills, KOTs, tables, payments, sold out dishes, check-ins, expenses, settings and printer alerts. A device that reconnects sends its waiting changes, then reloads its screen (decision 128).
 - **Auth in two layers:** an approved device token, then a staff PIN or password that gives a short-lived JWT with the role’s permissions.
-- **Pairing:** Settings shows a QR code with the local and tunnel addresses; the mobile app scans it once and picks the local address on the hotel Wi-Fi, the tunnel elsewhere.
-- **Expo notes:** turn on usesCleartextTraffic with expo-build-properties for plain http on the LAN; the tunnel stays https. Use expo-camera (QR), expo-image-picker (selfies, bill photos), expo-secure-store (device token) and EAS Update (app fixes without a Play Store release).
+- **Pairing:** Settings shows a QR code with the local and tunnel addresses, the server id and the certificate fingerprint; at each start, while the logo shows, the mobile app checks both at once and uses the local address if it answers within 500 ms, the tunnel otherwise (decisions 134 to 141, spec everyday-connection.md).
+- **Expo notes:** the local address is https with the server's own certificate, pinned by the fingerprint from pairing (no usesCleartextTraffic); the tunnel keeps its normal certificate. Use expo-camera (QR), expo-image-picker (selfies, bill photos), expo-secure-store (device token) and EAS Update (app fixes without a Play Store release).
 - **Tooling:** Node 24 and pnpm 10 pinned in the repo, TypeScript 6, ESLint and Prettier run before each commit, and CI that lints, type checks and builds every pull request. The server checks its settings with Zod and stops on a missing or wrong one.
 
 ## Deployment and power

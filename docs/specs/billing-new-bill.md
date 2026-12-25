@@ -144,7 +144,7 @@ sequenceDiagram
   else Dish is outside its serving times
     SVC-->>UI: 409 dish.not_served_now
   end
-  SVC->>SVC: Snapshot name, unit price for this order type, tax rate
+  SVC->>SVC: Snapshot name, categoryId, unit price for this order type, tax rate
   SVC->>SVC: calculateBillTotals from packages/shared
   SVC->>DB: Transaction: OrderLine (+ OrderLineAddon, OrderLineChoice), AuditLog, Event
   SVC-->>UI: 201 IOrder with new totals
@@ -266,6 +266,9 @@ Every payload is the whole `IOrder`, so screens replace the bill in place.
 
 ## Rules and edge cases
 
+- **Focus mode** (decision 142): the counter can take the whole display, with
+  the bill panel still in view; Exit or Esc brings the menu back with the bill
+  as it was. See [Focus mode](everyday-focus-mode.md).
 - **Prices:** the unit price is the branch and order-type `PriceOverride` if
   there is one, else the variant price, plus add-ons and combo extras. It is
   copied onto the line, so later menu changes never alter this bill.

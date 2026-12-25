@@ -11,8 +11,11 @@ where they name an event, this page uses the same name and the same senders.
   change, then sent to the branch's Socket.IO room after the commit
   (`saveAndEmitEvent`, built). A change that rolls back sends nothing.
 - Devices receive `ILiveEvent { seq, branchId, type, payload, createdAt }`.
-  `seq` always goes up. A device that reconnects sends `events.since` with the
-  last `seq` it saw.
+  `seq` always goes up. A device that reconnects sends its waiting outbox
+  changes, then reloads its screen's data; it never replays missed events
+  (decision 128).
+- Events are kept for 7 days (decision 123), only to look into problems; no
+  device reads them back.
 - **The payload is the new state** the screens need, so a screen updates in
   place without asking again. Ids are UUIDs, money is paise, times are UTC.
 - A payload never holds a secret (PIN, password, token), another branch's
@@ -122,10 +125,13 @@ The kiosk gets only name, staff code and in or out, on its own narrow stream.
 | `notification.read`    | New    | A notification is read                                  | `{ notificationId, staffId }`                                  | The same person's other devices                     |
 | `printer.alert`        | New    | A printer fails or falls back to the backup             | `{ printerName, stationName \| null, kotNo \| null, message }` | Counter banner, notifications                       |
 | `system.maintenance`   | New    | A restore or update is about to start                   | `{ reason, startsAt }`                                         | Every device shows "Back in a moment"               |
-| `system.restored`      | New    | The server is back after a restore                      | `{ latestSeq }`                                                | Every device reloads its data                       |
+| `system.restored`      | New    | The server is back after a restore                      | `{ restoredAt }`                                               | Every device reloads its data                       |
+| `totals.updated`       | New    | Report totals are filled or refreshed                   | `{ from, to, failedDays }`                                     | Dashboards, owner today, open reports reload        |
 
 ## Not saved as events
 
 - **Who is connected** (`presence`) is sent whenever a device joins or leaves,
   but never saved, because it is only true right now.
+- **Report totals progress** (`totals.progress`) goes only to the socket of the
+  person who started the refresh, and is never saved.
 - **Pop-up settings** stay on each device.

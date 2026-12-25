@@ -1,19 +1,25 @@
 # Menu import and export (Excel)
 
-| Key        | Value                                                                                                                      |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Module     | Menu (feature plan, Module 2, item 11); first-run setup's menu step                                                        |
-| Build plan | 2.6 `feature/menu-export`, 2.6b `feature/menu-import`, 2.6c `feature/menu-sample`                                          |
-| Screens    | Import and export cards in `menu-combo-editor`, Import from Excel and Export on `menu-items`, setup step in `common-setup` |
-| Depends on | [Menu items](menu-items-and-categories.md), [Add-ons and prices](menu-addons-and-prices.md)                                |
-| Status     | Export, template (2.6) and import (2.6b) built. Sample menus (2.6c) are not built                                          |
+| Key        | Value                                                                                                                                   |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Menu (feature plan, Module 2, item 11); first-run setup's menu step                                                                     |
+| Build plan | 2.6 `feature/menu-export`, 2.6b `feature/menu-import`, 2.6d `feature/menu-import-one-step`, 2.6c `feature/menu-sample`                  |
+| Screens    | Import and export cards in `menu-combo-editor`, Import from Excel and Export on `menu-items`, setup step in `common-setup`              |
+| Depends on | [Menu items](menu-items-and-categories.md), [Add-ons and prices](menu-addons-and-prices.md)                                             |
+| Status     | Export, template (2.6) and import (2.6b) built. The one-step, 500-row import (2.6d, decision 127) and sample menus (2.6c) are not built |
 
 ## What it does
 
 The owner downloads a template (with the current menu in it), fills it in
-Excel, uploads it, sees what will change ("55 new, 7 will update, 2 need
-fixing") with the exact rows to fix, and imports. The menu can also be
-exported to Excel. First-run setup uses the same import, or a sample menu.
+Excel and uploads it. Every row is checked: if all are right they are saved
+together, and if any is wrong nothing is saved and the rows to fix are listed.
+The menu can also be exported to Excel. First-run setup uses the same import,
+or a sample menu.
+
+This spec describes the one-step import of decision 127, which item 2.6d
+builds. Until then the import works as item 2.6b left it: a check, then a
+separate import that can skip bad rows, with up to 2000 rows and 5 MB
+(decision 116).
 
 ## User flow
 
@@ -23,28 +29,31 @@ flowchart TD
   a1 --> a2["Fill it in Excel, upload it"]
   a2 --> d0{"File too big or not Excel?"}
   d0 -->|Yes| e0["App: Says why in plain words"]
-  d0 -->|No| a3["App: Checks every row: 55 new, 7 will update, 2 need fixing"]
-  a3 --> d1{"Problems?"}
-  d1 -->|Yes| d2{"Skip them or fix the sheet?"}
-  d2 -->|Fix| a2
-  d2 -->|Skip| a4
-  d1 -->|No| a4["Import"]
-  a4 --> d3{"Menu changed since the check?"}
-  d3 -->|Yes| e1["App: Check again"]
-  e1 --> a3
-  d3 -->|No| a5(["App: Imported, every catalogue reloads"])
+  d0 -->|No| dr{"More than 500 rows?"}
+  dr -->|Yes| er["App: At most 500 rows in one upload, split the sheet"]
+  dr -->|No| a3["App: Checks every row with the shared rules"]
+  a3 --> d1{"Any row wrong?"}
+  d1 -->|Yes| e1["App: Nothing saved; each problem by row, fix the sheet and upload again"]
+  e1 --> a2
+  d1 -->|No| a4["App: Saves every row in one transaction"]
+  a4 --> d3{"Did the save fail?"}
+  d3 -->|Yes| e2["App: Nothing saved, says why, upload again"]
+  d3 -->|No| a5(["App: Imported 62 items, every catalogue reloads"])
   x1["Export"] --> x3["Tick: sizes and add-ons, branch prices, other languages"]
   x3 --> x2(["App: Downloads menu.xlsx with those parts and the combos"])
 ```
 
 1. Menu, **Import from Excel**.
 2. **Download** the template (it holds the current menu, so it also works for
-   bulk price changes).
-3. Upload the filled sheet. The app checks it and shows counts, the categories
-   it will make, and each problem by sheet and row: "Row 14, Paneer 65: the price
-   is empty."
-4. **Skip the 2 rows** or fix the sheet and upload again.
-5. **Import 62 items.** Billing updates on every device.
+   bulk price changes). A menu over 500 rows comes as several parts of up to
+   500 rows, each with its dishes' sizes and prices, and each part is uploaded
+   on its own.
+3. Upload the filled sheet, at most 500 rows.
+4. If any row is wrong, **nothing is saved**, and the app lists each problem by
+   sheet and row: "Row 14, Paneer 65: the price is empty." Fix the sheet and
+   upload again.
+5. If every row is right, all of them are saved together: "Imported 62 items."
+   Billing updates on every device.
 6. **Export** gives the menu as an Excel file, with sheets for items,
    variants and add-ons, and prices by branch.
 
@@ -62,20 +71,18 @@ sequenceDiagram
   participant RT as Socket.IO
   participant O as Counters and captain phones
   P->>UI: Uploads menu-december.xlsx
-  UI->>API: POST /menu/import/check (the file as the body)
-  API->>SVC: checkImport(staff, file)
+  UI->>API: POST /menu/import (the file as the body)
+  API->>SVC: importMenu(staff, file)
   SVC->>XL: Read rows
-  SVC->>DB: Read the menu, categories, stations, tax rates, branches
-  SVC->>SVC: Match each row by code: new, update, unchanged or problem
-  SVC->>SVC: Keep the sheet in memory for 30 minutes (importId)
-  SVC-->>UI: IImportCheck (counts, problems by row, importId)
-  P->>UI: Skip the 2 rows, Import 62 items
-  UI->>API: POST /menu/import/:importId/apply (skipProblems true)
-  API->>SVC: applyImport(staff, importId)
-  alt Menu changed since the check
-    SVC-->>UI: 409 import.stale, check again
+  alt More than 500 rows
+    SVC-->>UI: 400 import.too_many_rows (stop)
   end
-  SVC->>DB: Transaction: work the changes out again, then write categories, dishes,<br/>sizes, prices, translations, one AuditLog row and the Event
+  SVC->>DB: Transaction: read the menu, categories, stations, tax rates, branches
+  SVC->>SVC: Check every row, match each by code: new, update, unchanged or problem
+  alt Any row wrong
+    SVC-->>UI: 400 import.rows_invalid with every problem by row, nothing saved (stop)
+  end
+  SVC->>DB: Same transaction: categories, dishes, sizes, prices, translations,<br/>one AuditLog row and the Event
   SVC-->>UI: 200 IImportResult
   SVC-)RT: After commit: menu.changed (reload the catalogue)
   RT-)O: The whole catalogue reloads
@@ -143,14 +150,16 @@ own list works. It needs the headings Name, Category and Price. Sizes and Prices
 are read when they are there. Other sheets, and columns it does not know, are
 ignored.
 
-**What the file may hold.** The uploaded file is never opened by the Excel
+**What the file may hold.** At most 1 MB is uploaded, and at most 500 rows,
+counted across the Dishes, Sizes and Prices sheets. The uploaded file is never opened by the Excel
 library as it is. The server unpacks only the parts it reads (the workbook,
-the sheets, their text and number formats), up to 60 MB and 500 such parts, and
+the sheets, their text and number formats), up to 10 MB and 500 such parts, and
 hands the library a clean copy of those. A merged cell reads as its first
 cell does (up to 20,000 merged ranges a sheet), and text longer than the
 32,767 characters Excel allows is not read. Validations, column
 settings, links, pictures and named ranges are passed over, so a range that
-claims millions of cells costs nothing.
+claims millions of cells costs nothing. The library's streaming reader is not
+used (decision 109).
 
 **An unchanged cell leaves the field alone** (decision 112), so an untouched
 template changes nothing. Two categories can have the same path (a name may hold
@@ -177,55 +186,45 @@ again, and so is a row without a code whose name is on another row). It is serve
 holds at most 200 branch and order type prices, as in the item editor.
 
 **A category that does not exist is made** (decision 113), up to three levels.
-The check lists them first.
+They are made in the same transaction as the
+dishes.
 
-**Problems.** A problem on any of a dish's rows leaves the whole dish out. Each
+**Problems.** A problem on any row means nothing is saved. Each
 has the sheet, the row, a code (`IMPORT_PROBLEMS` in `packages/shared`) and
 plain words.
 
 ## API
 
-| Method | Path                           | Permission    | Body                                                   | Answer          |
-| ------ | ------------------------------ | ------------- | ------------------------------------------------------ | --------------- |
-| GET    | `/menu/export`                 | `menu.view`   | query: `variants`, `prices` (on), `translations` (off) | Excel file      |
-| GET    | `/menu/import/template`        | `menu.manage` | none                                                   | Excel file      |
-| POST   | `/menu/import/check`           | `menu.manage` | the .xlsx file itself as the body, up to 5 MB          | `IImportCheck`  |
-| POST   | `/menu/import/:importId/apply` | `menu.manage` | `{ skipProblems: boolean }`                            | `IImportResult` |
-| POST   | `/menu/sample`                 | `menu.manage` | `{ template: 'south_indian' }` (others later)          | `IImportResult` |
+| Method | Path                    | Permission    | Body                                                    | Answer          |
+| ------ | ----------------------- | ------------- | ------------------------------------------------------- | --------------- |
+| GET    | `/menu/export`          | `menu.view`   | query: `variants`, `prices` (on), `translations` (off)  | Excel file      |
+| GET    | `/menu/import/template` | `menu.manage` | none                                                    | Excel file      |
+| POST   | `/menu/import`          | `menu.manage` | the .xlsx file itself as the body, up to 1 MB, 500 rows | `IImportResult` |
+| POST   | `/menu/sample`          | `menu.manage` | `{ template: 'south_indian' }` (others later)           | `IImportResult` |
 
 ```ts
-interface IImportCheck {
-  importId: string;
-  newCount: number;
-  updateCount: number;
-  unchangedCount: number;
-  skippedCount: number; // dishes left out because of a problem
-  newCategories: string[]; // paths
-  problems: {
-    sheet: string;
-    row: number;
-    item: string;
-    code: string; // TImportProblemCode
-    message: string;
-  }[];
+// 400 import.rows_invalid carries details.problems: IImportProblem[]
+interface IImportProblem {
+  sheet: string;
+  row: number;
+  item: string;
+  code: string; // TImportProblemCode
+  message: string; // plain words
 }
 interface IImportResult {
   created: number;
   updated: number;
-  skipped: number;
 }
 ```
 
-| Error                    | Status | When                                               |
-| ------------------------ | ------ | -------------------------------------------------- |
-| `import.not_excel`       | 400    | The body is not an .xlsx file                      |
-| `import.missing_columns` | 400    | No Name, Category or Price heading                 |
-| `import.too_many_rows`   | 400    | Over 2000 rows of dishes, or 10000 sizes or prices |
-| `import.too_big`         | 413    | Over 60 MB unpacked, 500 parts or 20,000 merges    |
-| `validation.failed`      | 413    | The file is over 5 MB                              |
-| `import.has_problems`    | 409    | Problems, and `skipProblems` is false              |
-| `import.stale`           | 409    | The menu changed since the check                   |
-| `import.expired`         | 404    | Over 30 minutes, another person, or a newer upload |
+| Error                    | Status | When                                        |
+| ------------------------ | ------ | ------------------------------------------- |
+| `import.not_excel`       | 400    | The body is not an .xlsx file               |
+| `import.missing_columns` | 400    | No Name, Category or Price heading          |
+| `import.too_many_rows`   | 400    | Over 500 rows                               |
+| `import.rows_invalid`    | 400    | Any row is wrong, with every problem by row |
+| `import.too_big`         | 413    | Over 10 MB unpacked                         |
+| `validation.failed`      | 413    | The file is over 1 MB                       |
 
 ## Data
 
@@ -254,12 +253,15 @@ holds every branch's prices, which `menu.view` can already read on a dish.
 - **Prices in the sheet are rupees** (like 220 or 220.50) and are turned into
   paise with `parseRupeesToPaise`; anything else is a problem row.
 - **GST rate** is written as a percent (5) and matched to a tax rate.
-- **All or nothing:** the apply step is one transaction.
-- **Big files** over 5 MB or 2000 rows are refused with a plain message. The
-  2000 counts every dish on the sheet, those already on the menu too.
-- **One waiting sheet a person.** A new upload replaces it, and a restart of the
-  server forgets it.
-- **Asking to apply twice** gives the first answer again and writes once.
+- **Check first, then all or nothing:** nothing is written until every row has
+  passed. The read, the check and the save are one transaction, so the menu
+  cannot change in between. If the save fails, nothing is saved.
+- **At most 500 rows** (decision 127), counted across the Dishes, Sizes and
+  Prices sheets, those already on the menu too. A dish's sizes and prices stay
+  in the same file as the dish.
+- **Uploading the same file twice** changes nothing the second time, as every
+  cell then matches the menu. A new dish with no code is a problem row on the
+  second upload.
 - **A branch manager** changes the prices of their own branch only (decision 94);
   a changed price for another branch is a problem row.
 - **Combos** are not imported in V1 (made in the combo editor), but are
@@ -271,13 +273,17 @@ holds every branch's prices, which `menu.view` can already read on a dish.
 - [x] The template needs `menu.manage` and the export `menu.view`.
 - [x] The export's ticks leave out or add their sheets and columns.
 - [x] A code like 007 stays text, and a name starting with `=` is not a formula.
-- [x] Check finds empty prices, unknown stations, unknown categories (offered
-      as new), repeated codes, and bad GST rates, each with its row.
-- [x] Apply creates and updates the right counts in one transaction.
-- [x] A menu changed between check and apply gives 409 `import.stale`.
+- [ ] The check finds empty prices, unknown stations, repeated codes and bad
+      GST rates, each with its row, and saves nothing (2.6d).
+- [ ] A category that does not exist is made in the same transaction (2.6d).
+- [ ] 501 rows are refused with `import.too_many_rows` (2.6d).
+- [ ] A good upload creates and updates the right counts in one transaction,
+      with one event and one audit row; a failure halfway leaves the menu as it
+      was (2.6d).
+- [ ] A menu over 500 rows downloads as parts that each upload on their own
+      (2.6d).
 - [x] An untouched template or export changes nothing.
 - [x] A branch manager cannot change another branch's prices.
-- [x] Applying twice writes once.
 - [x] Export opens in Excel with items, variants, add-ons and prices (checked
       by hand in Excel; the tests read the file back with the library).
 
