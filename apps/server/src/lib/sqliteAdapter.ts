@@ -85,12 +85,16 @@ export class SqliteAdapter extends PrismaBetterSqlite3 {
           try {
             await finish();
           } finally {
-            const { client } = writer as unknown as {
-              client: { inTransaction: boolean; exec: (sql: string) => void };
-            };
+            // Whatever happens here, the next one must be let in
+            try {
+              const { client } = writer as unknown as {
+                client: { inTransaction: boolean; exec: (sql: string) => void };
+              };
 
-            if (client.inTransaction) client.exec('ROLLBACK');
-            release();
+              if (client.inTransaction) client.exec('ROLLBACK');
+            } finally {
+              release();
+            }
           }
         };
 
