@@ -124,6 +124,8 @@ None. Reports load on request; today's numbers live on the
 - **Days are business days** in the branch's local time, from UTC, up to the
   branch's cut-off hour. A day is the smallest step: there is no report by
   hour (decision 112).
+- **GST months follow invoice dates,** not business days: a bill at 00:40 on
+  1 April is April's and the new GST year's (decision 113).
 - **GST comes from the saved bills,** never worked out again, so the report
   matches the printed bills to the paisa.
 - **Item sales** use the line snapshots (name and price at the time).

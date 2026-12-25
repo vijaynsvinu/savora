@@ -76,9 +76,9 @@ None of its own. Report and export routes may answer `503 job.busy`,
 
 ## Data
 
-| Table | Reads or writes | What changes                                                             |
-| ----- | --------------- | ------------------------------------------------------------------------ |
-| Any   | reads (worker)  | Nothing. Workers never write; the main process saves what must be saved. |
+| Table | Reads or writes | What changes                                                                                                                                       |
+| ----- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Any   | reads (worker)  | Nothing in the live database. Workers never write it (the main process saves what must be saved); they may write temp files or a new archive file. |
 
 ## Live events
 

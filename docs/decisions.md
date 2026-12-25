@@ -246,7 +246,8 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
 110. **Heavy reads run in a pool of 2 worker threads** (`worker_threads`):
      long reports, PDF and Excel exports, backup compression and
      the rebuild of report totals. Each worker has its own read-only database
-     connection and never writes; it sends its result back and the main
+     connection and never writes the live database (only temp files or a new
+     archive file); it sends its result back and the main
      process saves anything that has to be saved. Guards: 30 seconds at most
      per job, exports up to 10,000 rows, one heavy report at a time with a
      short queue behind it, and a job that fails or runs out of memory ends
@@ -274,20 +275,22 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      sales by hour is gone from the sales report. Groupings the totals do not
      hold, such as by cashier, and the bills behind a row, read raw rows in a
      worker thread.
-113. **Totals are filled once a day, and always rebuilt, never added to.** At
-     day close a worker rebuilds that day's rows and its month's row. A bill
-     keeps its shift's business day, so a day is filled when its last shift
-     closes; at the cut-off hour the server fills any earlier day whose shifts
-     are closed but which has no rows, and when it starts, any days missed while
-     it was off. A day whose shift is still open is not filled; it is read live
-     until then. Every filled day gets a row, even with no sales, so a missing
-     row always means "not filled yet". A rebuild deletes the day's rows and
-     works them out again from the bills, so running it twice gives the same
-     answer. A refund or change on a bill of an earlier day, or a fixed
-     attendance row, marks that day for a rebuild, which runs a few seconds
-     later with its month. Totals are not updated on every bill, to keep
-     writes off the billing path. When the feature first ships, one backfill
-     fills every past day.
+113. **Totals are filled once a day, and always rebuilt, never added to.** A
+     bill's business day comes from the clock (before the branch's cut-off it
+     is the day before) and is saved on the bill. Day close of the last open
+     shift gives the day a first fill, and at the cut-off hour, when the day is
+     over, the server rebuilds it again whether or not it was closed, which
+     also picks up a late shift or a bill made after day close. Until then the
+     current business day is read live. When the server starts it fills any
+     days missed while it was off. Every filled day gets a row, even with no
+     sales, so a missing row always means "not filled yet". A rebuild deletes
+     the day's rows and works them out again from the bills, so running it
+     twice gives the same answer. A refund or change on a bill of an earlier
+     day, or a fixed attendance row, marks that day for a rebuild, which runs a
+     few seconds later with its month. GST rows are the exception to the
+     business day: they follow the bill's invoice date, because GST months do.
+     Totals are not updated on every bill, to keep writes off the billing path.
+     When the feature first ships, one backfill fills every past day.
 114. **"Refresh report totals" for the times numbers look off.** The day close
      screen shows "Report totals up to date" or "2 days need refreshing" with
      Refresh now; a "Report totals" card in Reports settings shows the last

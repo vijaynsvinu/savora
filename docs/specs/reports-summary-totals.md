@@ -150,13 +150,13 @@ first day of the month), `createdAt`, `updatedAt` and `deletedAt`, which is
 never set: a rebuild deletes and rewrites rows (decision 113), so `deletedAt` is
 not in the unique key and `readTotals` does not filter on it.
 
-| Table               | Key (unique)                    | Totals                                                                                                                                                                                                    |
-| ------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SalesTotal`        | branchId, grain, periodStart    | sales, taxable value, tax, discounts, round-off, bill count, guests, cancelled count and amount, cash, UPI, card, other, sales by order type (table, token, parcel, delivery), first and last bill number |
-| `ItemSalesTotal`    | + itemId, variantId, categoryId | quantity, sales, discounts, bill count                                                                                                                                                                    |
-| `GstTotal`          | + rateBp                        | taxable value, CGST, SGST, bill count                                                                                                                                                                     |
-| `AttendanceTotal`   | + staffId                       | day: status, minutes worked, late minutes, overtime; month: present, half, leave and absent days, minutes, overtime                                                                                       |
-| `ReportTotalsDirty` | branchId, businessDay           | why (`late_change`, `missed`, `refresh`), markedAt                                                                                                                                                        |
+| Table               | Key (unique)                    | Totals                                                                                                                                                                        |
+| ------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SalesTotal`        | branchId, grain, periodStart    | sales, taxable value, tax, discounts, round-off, bill count, guests, cancelled count and amount, cash, UPI, card, other, sales by order type (table, token, parcel, delivery) |
+| `ItemSalesTotal`    | + itemId, variantId, categoryId | quantity, sales, discounts, bill count                                                                                                                                        |
+| `GstTotal`          | + rateBp                        | taxable value, CGST, SGST, bill count                                                                                                                                         |
+| `AttendanceTotal`   | + staffId                       | day: status, minutes worked, late minutes, overtime; month: present, half, leave and absent days, minutes, overtime                                                           |
+| `ReportTotalsDirty` | branchId, businessDay           | why (`late_change`, `missed`, `refresh`), markedAt                                                                                                                            |
 
 | Table                                  | Reads or writes | What changes                                  |
 | -------------------------------------- | --------------- | --------------------------------------------- |
@@ -175,7 +175,9 @@ Salary is not summed here: payroll runs are already one row per month.
 | `totals.progress` | Each day of a refresh is done | `{ jobId, done, total }`             |
 | `totals.updated`  | A fill or a refresh ends      | `{ from, to, failedDays: string[] }` |
 
-Both new. Sent to the branch, to devices whose person has `report.view`.
+Both new. Sent to the branch room like every event; the payloads carry only
+job ids, counts and dates, never a total, so a kitchen or captain device learns
+nothing from them, and only screens with `report.view` reload.
 
 ## Permissions
 
@@ -196,19 +198,28 @@ Both new. Sent to the branch, to devices whose person has `report.view`.
   before the branch's cut-off hour belongs to the day the shop opened. The
   cut-off is a branch setting, `business.dayCutoff`, 04:00 by default, and day
   close and token numbers use the same day.
+- **GST counts by invoice date.** `GstTotal` rows are keyed by the bill's
+  invoice date (its calendar date in India time, `Bill.invoiceDate`), not the
+  business day, because GST months and years follow invoice dates. Only for a
+  bill between midnight and the cut-off do the two differ. The GST report's
+  first and last bill number and counts are read from that month's bills in a
+  worker.
 - **A day is the smallest step.** No report or filter works by the hour.
-- **A bill belongs to its shift's business day.** The cut-off hour decides
-  the business day a shift opens on, and every bill of that shift keeps it,
-  even one made after the cut-off. So day close and the totals always count
-  the same bills.
-- **A late shift on a filled day.** A shift opened after the day's last
-  close but before the cut-off belongs to that same day, which already has
-  rows, so opening it marks the day for a rebuild, and the day is filled again
-  when that shift closes.
-- **When it fills.** At the close of the business day's last shift. At the
-  cut-off hour, an earlier day whose shifts are all closed but which has no
-  rows yet is filled; a day whose shift is still open waits for that close.
-  When the server starts, missed days are filled oldest first.
+- **A bill's business day comes from the clock.** A bill made before the
+  branch's cut-off hour belongs to the day before; it is saved once as
+  `Bill.businessDay` and never worked out again. Day close counts by shift, so
+  a shift that runs past the cut-off covers bills of two business days; its
+  summary says so, and the totals split them by day.
+- **The current business day is always live.** Until the cut-off hour passes,
+  today (the current business day) is read from live bills, even after day
+  close has filled it, so a late shift or a bill after day close is never
+  missed.
+- **When it fills.** At the close of the business day's last open shift (a
+  quick first fill), and again at the cut-off hour, when the day is over: the
+  server rebuilds the day that just ended whether or not it was closed, which
+  also picks up anything made after day close. When the server starts, missed
+  days are filled oldest first. A shift left open past the cut-off gets the
+  owner a notification; its later bills already take the new business day.
 - **Late changes.** A refund, cancel or edit on a bill of an earlier day, or an
   attendance row added or fixed for an earlier day, marks
   that day in `ReportTotalsDirty`; the rebuild runs a few seconds later, after
@@ -254,13 +265,14 @@ Both new. Sent to the branch, to devices whose person has `report.view`.
 - [ ] Filling the same day twice gives the same rows.
 - [ ] A refund on an old bill marks that day, and its day and month rows are
       right a few seconds later.
-- [ ] At the cut-off hour, a day whose shifts are all closed but which has no
-      rows is filled; a day with an open shift is read live; days missed while
-      the server was off are filled on start.
+- [ ] At the cut-off hour the day that just ended is rebuilt, closed or not;
+      days missed while the server was off are filled on start.
 - [ ] `readTotals` for any range equals the raw-bill sum for that range,
       including today and ranges that start or end mid-month.
 - [ ] A bill after midnight and before the branch's cut-off counts on the day
       before; changing the cut-off setting applies from the next day.
+- [ ] GST month rows follow the bill's invoice date: a bill at 00:40 on 1
+      April counts in April and in the new GST year.
 - [ ] A manager cannot refresh more than 366 days or another branch; the owner
       can rebuild all history; each refresh writes an audit row.
 - [ ] A refresh never touches an archived day's totals.
