@@ -141,8 +141,10 @@ interface IImportResult {
 ## Done when
 
 - [ ] Template download holds the current menu.
-- [ ] The check finds empty prices, unknown stations, unknown categories,
-      repeated codes and bad GST rates, each with its row, and saves nothing.
+- [ ] The check finds empty prices, unknown stations, repeated codes and bad
+      GST rates, each with its row, and saves nothing.
+- [ ] A category named in the sheet that does not exist is created in the same
+      transaction (see the open question).
 - [ ] 501 rows are refused with `import.too_many_rows`.
 - [ ] A good upload creates and updates the right counts in one transaction,
       with one event and one audit row; a failure halfway leaves the menu as it

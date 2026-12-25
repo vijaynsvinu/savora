@@ -28,7 +28,7 @@ tables need few indexes.
 
 | Table                                    | Indexes beyond keys                       | Used by                                      |
 | ---------------------------------------- | ----------------------------------------- | -------------------------------------------- |
-| `Event`                                  | none once decision 120 is built           | Pruning reads by `seq`, the primary key      |
+| `Event`                                  | none once decision 120 is built           | Pruning finds its cut-off by `seq`, the key  |
 | `AuditLog`                               | `branchId, createdAt`; `entity, entityId` | Activity log pages; one record's history     |
 | `Notification`                           | `branchId, staffId, readAt`               | A person's unread list                       |
 | `Device`                                 | `branchId, status`                        | Devices list and approval                    |
@@ -43,18 +43,18 @@ pull request that changes those tables.
 
 ## Tables still to build
 
-| Table                 | Indexes beyond keys                                | Used by                                                                                 |
-| --------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `Order`               | `branchId, status`                                 | Open and held bills, table status                                                       |
-| `OrderLine`           | `orderId`                                          | Loading one bill                                                                        |
-| `Bill`                | `branchId, businessDay`; unique `branchId, billNo` | Bills today, day close, cash book, cashier report; Ctrl K by bill number (prefix match) |
-| `Payment`             | `billId`                                           | One bill's payments (days come through `Bill`)                                          |
-| `Kot`                 | `branchId, status`                                 | Kitchen lanes                                                                           |
-| `KotLine`             | `kotId`                                            | Loading one ticket                                                                      |
-| `Customer`            | unique `businessId, phone`; `phoneLast4`           | Phone lookup at billing; Ctrl K by last 4 digits                                        |
-| `StockMovement`       | `materialId, businessDay`                          | Stock on a past date, consumption                                                       |
-| `Expense`             | `branchId, businessDay`                            | Expenses list, cash book, P and L                                                       |
-| `Attendance`          | unique `staffId, businessDay`                      | Day and month attendance                                                                |
-| `Shift`               | `branchId, status`                                 | The open shift                                                                          |
-| The four total tables | the unique key only                                | `readTotals` (decision 111)                                                             |
-| `ReportTotalsDirty`   | the unique key only                                | Days to rebuild                                                                         |
+| Table                 | Indexes beyond keys                                | Used by                                                                        |
+| --------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `Order`               | `branchId, status`                                 | Open and held bills, table status                                              |
+| `OrderLine`           | `orderId`                                          | Loading one bill                                                               |
+| `Bill`                | `branchId, businessDay`; unique `branchId, billNo` | Bills today, day close, cash book, cashier report; Ctrl K by exact bill number |
+| `Payment`             | `billId`                                           | One bill's payments (days come through `Bill`)                                 |
+| `Kot`                 | `branchId, status`                                 | Kitchen lanes                                                                  |
+| `KotLine`             | `kotId`                                            | Loading one ticket                                                             |
+| `Customer`            | unique `businessId, phone`; `phoneLast4`           | Phone lookup at billing; Ctrl K by last 4 digits                               |
+| `StockMovement`       | `materialId, businessDay`                          | Stock on a past date, consumption                                              |
+| `Expense`             | `branchId, businessDay`                            | Expenses list, cash book, P and L                                              |
+| `Attendance`          | unique `staffId, businessDay`                      | Day and month attendance                                                       |
+| `Shift`               | `branchId, status`                                 | The open shift                                                                 |
+| The four total tables | the unique key only                                | `readTotals` (decision 111)                                                    |
+| `ReportTotalsDirty`   | the unique key only                                | Days to rebuild                                                                |

@@ -55,7 +55,8 @@ sequenceDiagram
   autonumber
   participant JOB as Nightly job (main process)
   participant DB as SQLite (Prisma)
-  JOB->>DB: Delete Event rows older than 7 days by seq, 5,000 at a time
+  JOB->>DB: Find the cut-off seq: a binary search on seq (the key), reading createdAt at each probe
+  JOB->>DB: Delete rows with seq below the cut-off, 5,000 at a time by seq range
   Note over JOB,DB: No device reads old events: a device that reconnects reloads its screens (decision 120)
 ```
 
@@ -141,7 +142,10 @@ in", and open old records (Later).
 
 - **Events kept 7 days.** A fixed rule, not a setting, only to look into a
   problem afterwards; no device reads old events (decision 120). `SyncOutbox`
-  is never pruned this way. Deleting runs in small batches so billing never
+  is never pruned this way. Seq only goes up, so the job finds the first event
+  newer than 7 days with a binary search on `seq` (the primary key, a few
+  dozen reads) and deletes everything below it in batches of 5,000 by `seq`
+  range. It never filters on `createdAt`, which has no index, so billing never
   waits.
 - **The window** is the current financial year and the 7 before it, with no
   shorter option (GST asks for 72 months from the due date of the annual

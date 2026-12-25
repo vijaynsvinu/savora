@@ -56,7 +56,7 @@ Everything in the approved prototype is version 1, including tables, captain ord
 ## Live events (found while building 1.3)
 
 1. **After-commit sending.** Prisma has no "after commit" hook, so `runInTransaction` (in `lib/transaction.ts`) collects callbacks and runs them once the transaction commits. `saveAndEmitEvent` uses it. A change that rolls back saves no event and sends nothing. A callback that fails is logged and does not fail the request, because the data is already saved.
-2. **Event numbers.** `Event.seq` counts up across all branches, so one branch sees gaps in its own numbers. That is fine: a device only asks for "everything after the last number I saw".
+2. **Event numbers.** `Event.seq` counts up across all branches, so one branch sees gaps in its own numbers. That is fine: a device only asks for "everything after the last number I saw". (Since decision 120 a device reloads on reconnect and asks for no numbers.)
 3. **(Replaced by decision 120: a device reloads on every reconnect.) Catch-up answer.** `events.since` answers `{ events, hasMore, latestSeq }`. A device reloads its screen data when `hasMore` is true, or when its last number is higher than `latestSeq` (the server was restored from an older backup).
 4. **Who is connected is not saved.** The list is sent as a `presence` message to the branch whenever a device joins or leaves.
 5. **(Replaced in 1.5, see Devices below.) Temporary socket sign-in.** Device and staff sign-in come in 1.4 and 1.5. Until then `lib/devSocketAuth.ts` trusts the branch id a device sends, and it **refuses every connection when `NODE_ENV` is `production`**. No module sends events yet, so nothing is exposed. 1.5 replaces it and deletes the file.
@@ -256,7 +256,8 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      one per dashboard: sales totals, item sales, GST by rate, and staff
      attendance. Every row has `branchId`, `grain` (`day` or `month`) and
      `periodStart`, then the totals; the unique key is `branchId` + `grain` +
-     `periodStart` (+ `itemId` and `variantId`, the rate, or `staffId`). There
+     `periodStart` (+ `itemId`, `variantId` and the line's `categoryId`, the rate, or
+     `staffId`). There
      are no year rows: a year is the sum of its 12 month rows. Rows count
      business days, so a shop open past midnight counts those bills on the day
      it opened, up to a cut-off hour that each branch sets (4 AM by default).
@@ -292,7 +293,8 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      dashboards update when it ends. A manager refreshes up to one year of
      their own branch; the owner any range, including a full rebuild. Every
      refresh is written to the audit log. It only rereads bills, so it can
-     never change a bill.
+     never change a bill, and it only covers days inside the 7-year window,
+     so archived years keep their totals.
 115. **Live events are kept for 7 days.** Since no device replays events
      (decision 120), the `Event` table is only needed to number each push as
      it goes out and to look into a problem afterwards. A nightly job removes
@@ -369,11 +371,13 @@ Vijay's answers on the other spots that could block the one server thread.
      it (`menu.changed`, `dish.availability` for that branch, a tax rate
      change). Then 60 devices reloading after a menu change cost one build,
      not 60.
-124. **Ctrl K search uses indexes.** Typed digits become the full bill number
-     in the branch's format and are found through the bill number's unique
-     index (a full bill number matches from its start), and a customer is found by
-     the last 4 digits of their phone through a `phoneLast4` column. Search
-     never matches the middle of a number across 7 years of rows.
+124. **Ctrl K search uses indexes.** A bill is found by an exact match on
+     `branchId` + bill number: typed digits are made into the full bill number
+     in the branch's format first, and a typed full number is matched as it is.
+     There is no starts-with match, because Prisma turns that into `LIKE`,
+     which SQLite does not serve from an ordinary index. A customer is found
+     by the last 4 digits of their phone through a `phoneLast4` column. Search
+     never reads every bill.
 125. **As few indexes as possible.** Each index makes writes slower and the
      file bigger, so a table gets only the indexes its real filters need:
      unique keys, day columns (`businessDay`, since a day is the smallest

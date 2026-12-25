@@ -226,7 +226,7 @@ An order is the working cart; a bill is the final numbered invoice. A paid bill 
 | Customer        | phone (unique), name, visitCount, pointsBalance, lastVisitAt                                                                                                                                                                         |
 | CustomerPoints  | customerId, billId, points (plus when earned, minus when used), reason                                                                                                                                                               |
 | Order           | branchId, orderType (table, token, parcel, delivery), status (open, held, billed, cancelled), tableId, guests, tokenNo, tokenKind (eat here, parcel), customerId, customerName, customerPhone, deliveryAddress, shiftId, createdById |
-| OrderLine       | orderId, variantId, quantity, sentQuantity, note, status, cancelReason; snapshot of item name, unit price and tax rate                                                                                                               |
+| OrderLine       | orderId, variantId, quantity, sentQuantity, note, status, cancelReason; snapshot of item name, category, unit price and tax rate                                                                                                     |
 | OrderLineAddon  | lineId, addonId, quantity; snapshot of name and price                                                                                                                                                                                |
 | OrderLineChoice | lineId, comboChoiceOptionId; snapshot of name and extra price (the options picked for a combo)                                                                                                                                       |
 | Kot, KotLine    | orderId, stationId, kotNo, type (new, additional, cancel), lane (new, cooking, ready, picked up), printedAt, startedAt, readyAt, pickedUpAt; links to lines, each with a done mark                                                   |
@@ -509,6 +509,7 @@ erDiagram
         int quantity
         int sentQuantity
         string itemName "snapshot"
+        uuid categoryId "snapshot"
         int unitPricePaise "snapshot"
         int taxRateBp "snapshot"
         string note

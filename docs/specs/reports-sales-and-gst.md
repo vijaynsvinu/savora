@@ -130,8 +130,8 @@ None. Reports load on request; today's numbers live on the
 - **Big ranges:** day, item, category, order type, payment mode and GST read
   the [report totals](reports-summary-totals.md) through `readTotals`, so any
   range loads in milliseconds. Cashier and the bills behind a row read
-  raw rows in a [worker thread](everyday-heavy-jobs.md), within "Keep records
-  for"; a year of bills must still load in under 2 seconds on the mini PC.
+  raw rows in a [worker thread](everyday-heavy-jobs.md), within the 7-year
+  window ([Keeping records](settings-records-and-archive.md)); a year of bills must still load in under 2 seconds on the mini PC.
 - **Totals as of:** if a day in the range is marked for a rebuild, the report
   says "Totals as of" the last good day (decision 114).
 - **Money sums** may pass ₹2 crore over long ranges; use `BigInt` for sums

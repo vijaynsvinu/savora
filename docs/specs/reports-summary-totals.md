@@ -144,13 +144,13 @@ All money is `BigInt` paise, quantities in thousandths. Every table has `id`,
 `branchId`, `grain` (`day` or `month`), `periodStart` (the business day, or the
 first day of the month), `createdAt`, `updatedAt`, `deletedAt`.
 
-| Table               | Key (unique)                 | Totals                                                                                                                                                                                                    |
-| ------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SalesTotal`        | branchId, grain, periodStart | sales, taxable value, tax, discounts, round-off, bill count, guests, cancelled count and amount, cash, UPI, card, other, sales by order type (table, token, parcel, delivery), first and last bill number |
-| `ItemSalesTotal`    | + itemId, variantId          | quantity, sales, discounts, bill count                                                                                                                                                                    |
-| `GstTotal`          | + rateBp                     | taxable value, CGST, SGST, bill count                                                                                                                                                                     |
-| `AttendanceTotal`   | + staffId                    | day: status, minutes worked, late minutes, overtime; month: present, half, leave and absent days, minutes, overtime                                                                                       |
-| `ReportTotalsDirty` | branchId, businessDay        | why (`late_change`, `missed`, `refresh`), markedAt                                                                                                                                                        |
+| Table               | Key (unique)                    | Totals                                                                                                                                                                                                    |
+| ------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SalesTotal`        | branchId, grain, periodStart    | sales, taxable value, tax, discounts, round-off, bill count, guests, cancelled count and amount, cash, UPI, card, other, sales by order type (table, token, parcel, delivery), first and last bill number |
+| `ItemSalesTotal`    | + itemId, variantId, categoryId | quantity, sales, discounts, bill count                                                                                                                                                                    |
+| `GstTotal`          | + rateBp                        | taxable value, CGST, SGST, bill count                                                                                                                                                                     |
+| `AttendanceTotal`   | + staffId                       | day: status, minutes worked, late minutes, overtime; month: present, half, leave and absent days, minutes, overtime                                                                                       |
+| `ReportTotalsDirty` | branchId, businessDay           | why (`late_change`, `missed`, `refresh`), markedAt                                                                                                                                                        |
 
 | Table                                  | Reads or writes | What changes                                  |
 | -------------------------------------- | --------------- | --------------------------------------------- |
@@ -208,6 +208,13 @@ Both new. Sent to the branch, to devices whose person has `report.view`.
   rows in a worker, within the 7-year window.
 - **First release.** A one-time backfill fills every past day, in the worker,
   with progress like a refresh.
+- **Only days inside the 7-year window can be refreshed.** Once a year is
+  archived its bills are no longer in the live database, so a rebuild would
+  turn its kept totals to zero. A refresh or **Rebuild all history** skips
+  archived days and says so (decision 116).
+- **Category comes from the bill line,** not the dish's current category: the
+  line keeps a snapshot of its category, so moving a dish to another category
+  later never moves its old sales.
 - **A refresh never changes a bill.** It only rereads them. At worst it uses
   CPU for a few seconds per month of days.
 - **One at a time.** A second refresh is queued; a refresh and the day close
@@ -228,6 +235,9 @@ Both new. Sent to the branch, to devices whose person has `report.view`.
       before; changing the cut-off setting applies from the next day.
 - [ ] A manager cannot refresh more than 366 days or another branch; the owner
       can rebuild all history; each refresh writes an audit row.
+- [ ] A refresh never touches an archived day's totals.
+- [ ] A dish moved to another category keeps its earlier sales under the old
+      category.
 - [ ] Billing answers stay under 50 ms while a full rebuild runs.
 
 ## Open questions
