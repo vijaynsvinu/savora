@@ -150,7 +150,8 @@ preparePayrollBodySchema = z.object({
 
 - **Payslip PDFs are made in a worker thread** (decision 130,
   [Heavy jobs](everyday-heavy-jobs.md)), one at a time or a whole run, so
-  billing never waits.
+  billing never waits. From 8.5 until the worker pool (9.2b) they are made on
+  the main thread.
 - **Money in paise.** Pay per day = monthly salary ÷ day basis (30, or the
   days in that month), rounded by the shared helper; unpaid days × pay per
   day. Half days count as 0.5.

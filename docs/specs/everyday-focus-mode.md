@@ -1,12 +1,12 @@
 # Focus mode
 
-| Key        | Value                                                                                                                                                                     |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Module     | Everyday screens (feature plan, item 7)                                                                                                                                   |
-| Build plan | W0 (the focus layout and exit control, `Device.startsInFocus`), M0 (the same on the phone app); each screen gets it in its own item (W3, W4, M2, M3)                      |
-| Screens    | Counter `f-bill`, tables `f-tables`, owner today `f-owner`, kitchen screen `f-kitchen`, token screen `f-tokens` and `common-token`, Devices `set-devices` (start setting) |
-| Depends on | [Device pairing](everyday-device-pairing.md), [Sign in](everyday-sign-in.md), [Empty, loading and error states](everyday-screen-states.md)                                |
-| Status     | Not built                                                                                                                                                                 |
+| Key        | Value                                                                                                                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Everyday screens (feature plan, item 7)                                                                                                                                                                 |
+| Build plan | 1.10 `feature/device-focus-mode` (`Device.startsInFocus`, the exit route), W0 (the focus layout and exit control), M0 (the same on the phone app); each screen gets it in its own item (W3, W4, M2, M3) |
+| Screens    | Counter `f-bill`, tables `f-tables`, owner today `f-owner`, kitchen screen `f-kitchen`, token screen `f-tokens` and `common-token`, Devices `set-devices` (start setting)                               |
+| Depends on | [Device pairing](everyday-device-pairing.md), [Sign in](everyday-sign-in.md), [Empty, loading and error states](everyday-screen-states.md)                                                              |
+| Status     | Not built                                                                                                                                                                                               |
 
 ## What it does
 
