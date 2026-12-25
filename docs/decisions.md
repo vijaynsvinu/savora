@@ -56,8 +56,8 @@ Everything in the approved prototype is version 1, including tables, captain ord
 ## Live events (found while building 1.3)
 
 1. **After-commit sending.** Prisma has no "after commit" hook, so `runInTransaction` (in `lib/transaction.ts`) collects callbacks and runs them once the transaction commits. `saveAndEmitEvent` uses it. A change that rolls back saves no event and sends nothing. A callback that fails is logged and does not fail the request, because the data is already saved.
-2. **Event numbers.** `Event.seq` counts up across all branches, so one branch sees gaps in its own numbers. That is fine: a device only asks for "everything after the last number I saw". (Since decision 120 a device reloads on reconnect and asks for no numbers.)
-3. **(Replaced by decision 120: a device reloads on every reconnect.) Catch-up answer.** `events.since` answers `{ events, hasMore, latestSeq }`. A device reloads its screen data when `hasMore` is true, or when its last number is higher than `latestSeq` (the server was restored from an older backup).
+2. **Event numbers.** `Event.seq` counts up across all branches, so one branch sees gaps in its own numbers. That is fine: a device only asks for "everything after the last number I saw". (Since decision 128 a device reloads on reconnect and asks for no numbers.)
+3. **(Replaced by decision 128: a device reloads on every reconnect.) Catch-up answer.** `events.since` answers `{ events, hasMore, latestSeq }`. A device reloads its screen data when `hasMore` is true, or when its last number is higher than `latestSeq` (the server was restored from an older backup).
 4. **Who is connected is not saved.** The list is sent as a `presence` message to the branch whenever a device joins or leaves.
 5. **(Replaced in 1.5, see Devices below.) Temporary socket sign-in.** Device and staff sign-in come in 1.4 and 1.5. Until then `lib/devSocketAuth.ts` trusts the branch id a device sends, and it **refuses every connection when `NODE_ENV` is `production`**. No module sends events yet, so nothing is exposed. 1.5 replaces it and deletes the file.
 6. **Kinds of connected screen** are a fixed list in `packages/shared` (`CLIENT_KINDS`: counter, kitchen, captain, owner, token_screen, kiosk), so a typo cannot hide a device from the "who is connected" list. A new kind of screen adds a value there.
@@ -234,7 +234,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
 [Heavy jobs in worker threads](specs/everyday-heavy-jobs.md) and
 [Keeping records and old years](specs/settings-records-and-archive.md).
 
-109. **One Node process handles every request, socket and write.** Express and
+117. **One Node process handles every request, socket and write.** Express and
      Socket.IO share one HTTP server and one thread. That is enough for a shop,
      because each request is short and waiting on the network or the disk does
      not block the thread. What blocks it is long synchronous work: a big loop,
@@ -243,7 +243,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      billing, the kitchen screen and every phone wait. SQLite allows one writer
      at a time, and live events leave from the process that holds the sockets,
      so every write stays in this one process.
-110. **Heavy reads run in a pool of 2 worker threads** (`worker_threads`):
+118. **Heavy reads run in a pool of 2 worker threads** (`worker_threads`):
      long reports, PDF and Excel exports and
      the rebuild of report totals. Each worker has its own read-only database
      connection and never writes the live database (only temp files or a new
@@ -258,7 +258,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      GB): at worst about 3 GB in use (the main process plus the 2 pool workers,
      one bill PDF worker and one file job, 512 MB each), so the 8 GB leaves
      plenty of room.
-111. **Report totals are kept in summary tables, one table per subject,** not
+119. **Report totals are kept in summary tables, one table per subject,** not
      one per dashboard: sales totals, item sales, GST by rate, and staff
      attendance. Every row has `branchId`, `grain` (`day` or `month`) and
      `periodStart`, then the totals; the unique key is `branchId` + `grain` +
@@ -272,7 +272,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      Why it pays, for a busy shop of 500 bills a day with about 5 lines each:
      a year is 182,500 bills and about 912,000 lines, against 365 day rows for
      the totals and about 36,500 item-day rows.
-112. **One server function reads any date range, and a day is the smallest
+120. **One server function reads any date range, and a day is the smallest
      time step.** Whole months come from month rows, the days at each end from
      day rows, and today from live bills (today is not closed yet). Dashboards
      and reports only ask "from date A to date B", so custom date ranges work
@@ -282,7 +282,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      prototype) and "same day last week up to now", both from one day's bills. Groupings the totals do not
      hold, such as by cashier, and the bills behind a row, read raw rows in a
      worker thread.
-113. **Totals are filled once a day, and always rebuilt, never added to.** A
+121. **Totals are filled once a day, and always rebuilt, never added to.** A
      bill's business day comes from the clock (before the branch's cut-off it
      is the day before) and is saved on the bill. Day close of the last open
      shift gives the day a first fill, and at the cut-off hour, when the day is
@@ -300,7 +300,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      `financialYear` come from the invoice date, never the business day.
      Totals are not updated on every bill, to keep writes off the billing path.
      When the feature first ships, one backfill fills every past day.
-114. **"Refresh report totals" for the times numbers look off.** The day close
+122. **"Refresh report totals" for the times numbers look off.** The day close
      screen shows "Report totals up to date" or "2 days need refreshing" with
      Refresh now; a "Report totals" card in Reports settings shows the last
      day filled and the days marked for a rebuild, and refreshes one day or a
@@ -311,12 +311,12 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      refresh is written to the audit log. It only rereads bills, so it can
      never change a bill, and it only covers days not yet archived, so
      archived years keep their totals.
-115. **Live events are kept for 7 days** (first planned as 30; Vijay agreed
+123. **Live events are kept for 7 days** (first planned as 30; Vijay agreed
      to 7 on Dec 25 once devices stopped replaying events). Since no device replays events
-     (decision 120), the `Event` table is only needed to number each push as
+     (decision 128), the `Event` table is only needed to number each push as
      it goes out and to look into a problem afterwards. A nightly job removes
      older rows in small batches.
-116. **The live database keeps the current financial year and the 7 before
+124. **The live database keeps the current financial year and the 7 before
      it, as a sliding window.** Vijay first said 5 years. GST law asks for
      records to be kept for 72 months from the due date of that year's annual
      return (31 December after the GST year ends), up to about 7.75 years from
@@ -332,7 +332,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      window, except a year that has left it but waits for the GST limit before
      it is archived: its rows stay listable until its archive file exists. Summary rows are kept forever in the live database, so dashboards
      and year-on-year reports still cover every year.
-117. **(Later) A year that leaves the window becomes one read-only archive
+125. **(Later) A year that leaves the window becomes one read-only archive
      file,** such as `savora-archive-2018-19.db`, with the same tables. Nothing
      is lost on the way: on the first night of the month after a year becomes eligible, a worker copies that year's
      rows into the new file; the server checks the row count of every table
@@ -364,14 +364,14 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      years open both and add the results; bill lists do not. The first year to
      archive comes about 8 years after a shop starts, so this is built much
      later but written down now.
-118. **Not now: moving old data to a cloud server.** Splitting hot data on the
+126. **Not now: moving old data to a cloud server.** Splitting hot data on the
      mini PC from cold data in the cloud would break offline use for old bills
      (a refund or reprint fails when the internet is down), make reports join
      two sources, and add a second server to keep in step and pay for. The
      cloud stays a backup, never the source of truth. Look again if a shop's
      database passes about 20 GB (by our estimate a busy shop adds about 2 GB a
      year).
-119. **Menu import takes at most 500 rows in one upload.** Every row is checked
+127. **Menu import takes at most 500 rows in one upload.** Every row is checked
      first with the shared Zod rules. If any row is wrong, nothing is saved and
      the person sees each problem by row, to fix the sheet and upload again. A
      good upload is saved in one transaction (all or nothing), with one
@@ -384,7 +384,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
 
 Vijay's answers on the other spots that could block the one server thread.
 
-120. **A device that reconnects reloads; it never replays missed events.**
+128. **A device that reconnects reloads; it never replays missed events.**
      Replaying hundreds of events to each of 60 devices after a Wi-Fi drop
      could freeze the server for seconds. So on every reconnect (and on
      `system.restored`) a device waits a random 0 to 2 seconds so the devices
@@ -392,14 +392,14 @@ Vijay's answers on the other spots that could block the one server thread.
      order (an item refused with 409 waits for the person), and then,
      whatever the outbox result, reloads its screen's data from the normal
      routes. That
-     reload stays light: the cached menu (decision 123), open and held bills,
+     reload stays light: the cached menu (decision 131), open and held bills,
      tables, today's numbers. The device rejoins the room before it reloads
      and holds the events pushed during the reload, then applies them in seq
      order on top of it, so a change made meanwhile is never lost. While
      connected, a device applies pushed events as they arrive. `events.since` goes away (build item 1.8). This replaces
      the catch-up answer (Live events point 3) and shortens how long events are
-     kept (decision 115).
-121. **Long file jobs run in their own worker.** Checking that a backup copy
+     kept (decision 123).
+129. **Long file jobs run in their own worker.** Checking that a backup copy
      opens, compressing a backup and copying a year to its archive file read
      files of several GB, so each spawns its own worker, with no 30-second
      limit (it is ended only if it stops making progress for a minute), and
@@ -407,14 +407,14 @@ Vijay's answers on the other spots that could block the one server thread.
      SQLite's online backup, which works in small steps; the yearly archive
      copy instead reads that year's rows and writes them into the new file in
      batches, because online backup copies the whole database.
-122. **Payslip and bill PDFs are worker jobs,** like report exports (decision
-     110), so a whole payroll run of payslips never blocks billing.
-123. **The menu catalogue is built once and kept in memory,** one copy per
+130. **Payslip and bill PDFs are worker jobs,** like report exports (decision
+     118), so a whole payroll run of payslips never blocks billing.
+131. **The menu catalogue is built once and kept in memory,** one copy per
      branch, order type and language, and cleared on any change that alters
      it (`menu.changed`, `dish.availability` for that branch, a tax rate
      change, a `setting.changed` for a setting it shows). Then 60 devices reloading after a menu change cost one build,
      not 60.
-124. **Ctrl K search uses indexes.** A bill keeps its counting number
+132. **Ctrl K search uses indexes.** A bill keeps its counting number
      (`billSeq`) and its GST financial year (always April to March, whatever
      the owner's year setting) beside the printed bill number, because
      a format can have no year part or a date part and can change over time.
@@ -427,7 +427,7 @@ Vijay's answers on the other spots that could block the one server thread.
      from an ordinary index. A customer is found by the last 4 digits of their
      phone through a `phoneLast4` column, or by the whole phone. Search never
      reads every bill.
-125. **As few indexes as possible.** Each index makes writes slower and the
+133. **As few indexes as possible.** Each index makes writes slower and the
      file bigger, so a table gets only the indexes its real filters need:
      unique keys, day columns (`businessDay`, since a day is the smallest
      filter) and the few lookups the specs list. Small tables (menu, staff,
@@ -444,52 +444,52 @@ while the logo shows, anyone in the branch connecting remotely, and local
 HTTPS. How the mini PC's address is fixed at installation is left for the
 installation talk.
 
-126. **Pairing saves both addresses and who the server is.** The pairing QR
+134. **Pairing saves both addresses and who the server is.** The pairing QR
      holds the local address (`https://` with the mini PC's Wi-Fi address),
      the Cloudflare address, the server id (a UUID made at first start and
      kept in the `server.id` setting) and the fingerprint of the server's own
-     certificate (decision 131). The phone keeps all four in secure storage.
+     certificate (decision 139). The phone keeps all four in secure storage.
      The server id lets the phone tell its own shop's server from any other
      machine at the same address, such as a router on someone's home Wi-Fi.
-127. **The address is chosen once, while the app logo shows.** Expo's splash
+135. **The address is chosen once, while the app logo shows.** Expo's splash
      screen stays up until the choice is made, for 1.5 seconds at most. With
      no Wi-Fi (or wired network) the phone goes straight to the Cloudflare
      address and makes no local check. On Wi-Fi it checks the local and the
      Cloudflare address at the same time: if the local one answers within
      500 ms with the right server id, it is used; if not, whichever answered
      is used; if neither answers by 1.5 seconds the app opens offline and keeps
-     its changes waiting (decision 120). Checking both together means a local
+     its changes waiting (decision 128). Checking both together means a local
      check that hangs on the wrong Wi-Fi costs nothing. The chosen address is
      set once in one connection manager, and the API client and the socket
      both take it from there, so no screen knows or cares which one is in use.
-128. **The phone's check is a light route of its own,** `GET /api/v1/hello`:
+136. **The phone's check is a light route of its own,** `GET /api/v1/hello`:
      no sign-in, no database call, it answers the server id and version in a
      few milliseconds. `/health` stays as it is for Docker and the updater,
      because it has to prove the database answers (Vijay left the choice of
      route to Claude).
-129. **After the logo, switching happens in the background.** When the
+137. **After the logo, switching happens in the background.** When the
      phone joins or leaves a network (Expo's NetInfo), or its socket drops,
      it runs the same check again. While it uses the Cloudflare address on
      Wi-Fi, it tries the local address again every 45 seconds, so walking into
      the shop moves it back. A switch closes the socket, opens it on the new
-     address, then does what any reconnect does (decision 120: outbox, then
+     address, then does what any reconnect does (decision 128: outbox, then
      reload). The screen changes only once the new address has answered, so
      nobody waits on a check.
-130. **The header shows which way the phone is connected:** a small "In shop"
+138. **The header shows which way the phone is connected:** a small "In shop"
      or "Remote" marker, so staff know why things feel slower away from the
      shop.
-131. **Anyone who belongs to the branch may connect remotely** (Vijay). There
+139. **Anyone who belongs to the branch may connect remotely** (Vijay). There
      is no per-role limit on the Cloudflare address: an approved device and a
      staff PIN are still needed, and permissions decide what each person can
      do, wherever they are.
-132. **Local connections use HTTPS with the server's own certificate.** The
+140. **Local connections use HTTPS with the server's own certificate.** The
      server makes a certificate at first start and keeps it in the data
      volume; the QR carries the fingerprint of its public key, and the phone
      accepts that one key on the local address and nothing else. Plain http on
      the shop Wi-Fi could be read by anyone else on it, and Android blocks it by
      default, so `usesCleartextTraffic` is no longer needed. The Cloudflare
      address keeps its normal certificate.
-133. **A changed local address repairs itself.** The router can give the mini
+141. **A changed local address repairs itself.** The router can give the mini
      PC a new address after a restart. Then the local check fails, but the
      Cloudflare one answers; the phone asks `GET /devices/me` over Cloudflare,
      which carries the server's current local address, saves it and moves back
@@ -500,7 +500,7 @@ installation talk.
 
 ## Focus mode (Dec 25, 2026)
 
-134. **Focus mode gives a few screens the whole display, and leaves without a
+142. **Focus mode gives a few screens the whole display, and leaves without a
      reload** (Vijay agreed, Dec 25). It hides the side menu, the header and
      the browser's own bars; the screen itself, its data and the live
      connection stay mounted, so entering and leaving is instant and nothing

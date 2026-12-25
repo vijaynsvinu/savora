@@ -131,7 +131,7 @@ example `bill.discount` to approve a discount).
 
 ## Rules and edge cases
 
-- **Focus mode** (decision 134): owner today can take the whole display, for a
+- **Focus mode** (decision 142): owner today can take the whole display, for a
   TV or an office tablet; Exit or Esc brings the menu back. See [Focus
   mode](everyday-focus-mode.md).
 - **Sales in P and L are without GST** (GST is not the restaurant's income).
@@ -142,9 +142,9 @@ example `bill.discount` to approve a discount).
 - **Away from the restaurant** the phone uses the tunnel address; if the main
   computer is offline it shows the last numbers with their time.
 - **Sales by hour today** stays: it is a chart of today's live bills, not a
-  filter (decision 112).
+  filter (decision 120).
 - **Same day last week** compares up to the same time of day. This is a
-  time-of-day read allowed by decision 112 (no filters by the hour): it
+  time-of-day read allowed by decision 120 (no filters by the hour): it
   reads that one day's bills up to the same time, through the
   `branchId, businessDay` index.
 - **Today is always live** from the bills; the dashboard's other ranges (week,

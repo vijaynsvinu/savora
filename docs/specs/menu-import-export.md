@@ -129,7 +129,7 @@ interface IImportResult {
 - **Prices in the sheet are rupees** (like 220 or 220.50) and are turned into
   paise with `parseRupeesToPaise`; anything else is a problem row.
 - **GST rate** is written as a percent (5) and matched to a tax rate.
-- **At most 500 rows** in one upload (decision 119), counted across every
+- **At most 500 rows** in one upload (decision 127), counted across every
   sheet (dishes, sizes and prices); a dish's sizes and prices always stay in
   the same file as the dish, so the check and the save
   are quick and run in the main process, with no worker, batches or undo. A

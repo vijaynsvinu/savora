@@ -17,7 +17,7 @@ version before it. Phones update themselves when they next connect.
 
 **Remote access:** a Cloudflare Tunnel gives the branch's phones a web
 address that works from anywhere, with no router changes. Anyone who belongs to
-the branch may use it from an approved device (decision 131); phones pick it
+the branch may use it from an approved device (decision 139); phones pick it
 on their own when the shop's local address does not answer
 ([Connecting in the shop or from outside](everyday-connection.md)). The screen shows whether it
 is connected, tests it from outside, and restarts it.
@@ -132,7 +132,7 @@ interface IRemoteAccess {
 - **Phones** get app fixes through EAS Update when they next connect.
 - **The tunnel token** is a setting in `docker/.env`, never shown on screen.
 - **The tunnel also serves `/api/v1/hello`,** the light check phones use to
-  choose an address (decision 128); `/health` keeps its database check for the
+  choose an address (decision 136); `/health` keeps its database check for the
   updater.
 - **Offline internet:** the check fails quietly and the screen shows when it
   last checked.

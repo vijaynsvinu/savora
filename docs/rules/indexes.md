@@ -1,9 +1,9 @@
 # Database indexes
 
-The short list of indexes the specs need (decision 125). An index speeds up
+The short list of indexes the specs need (decision 133). An index speeds up
 one kind of lookup but makes every write slower and the file bigger, so a table
 gets only the indexes its real filters use. Reports filter by whole days at the
-smallest (decision 112) and read totals, not raw rows, for most ranges, so raw
+smallest (decision 120) and read totals, not raw rows, for most ranges, so raw
 tables need few indexes.
 
 ## Rules
@@ -32,7 +32,7 @@ tables need few indexes.
 
 | Table                                    | Indexes beyond keys                                        | Used by                                      |
 | ---------------------------------------- | ---------------------------------------------------------- | -------------------------------------------- |
-| `Event`                                  | none once decision 120 is built; 1.8 drops `branchId, seq` | Pruning finds its cut-off by `seq`, the key  |
+| `Event`                                  | none once decision 128 is built; 1.8 drops `branchId, seq` | Pruning finds its cut-off by `seq`, the key  |
 | `AuditLog`                               | `branchId, createdAt`; `entity, entityId`                  | Activity log pages; one record's history     |
 | `Notification`                           | `branchId, staffId, readAt`                                | A person's unread list                       |
 | `Device`                                 | `branchId, status`                                         | Devices list and approval                    |
@@ -67,5 +67,5 @@ pairing codes.
 | `Expense`                           | `branchId, date`                                                                                                                  | Expenses list, cash book, P and L                                                                                                                                          |
 | `Attendance`                        | unique `staffId, date`; `date`                                                                                                    | One person's month; everyone on one day (day screen, totals)                                                                                                               |
 | `Shift`                             | none (a few rows a day; about 8,800 in the records window)                                                                        | The open shift is the branch's row with no `closedAt`; reading the table takes about a millisecond                                                                         |
-| The four total tables               | the unique key only                                                                                                               | `readTotals` (decision 111)                                                                                                                                                |
+| The four total tables               | the unique key only                                                                                                               | `readTotals` (decision 119)                                                                                                                                                |
 | `ReportTotalsDirty`                 | the unique key only                                                                                                               | Days to rebuild                                                                                                                                                            |

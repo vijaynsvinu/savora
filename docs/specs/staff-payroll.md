@@ -148,7 +148,7 @@ preparePayrollBodySchema = z.object({
 
 ## Rules and edge cases
 
-- **Payslip PDFs are made in a worker thread** (decision 122,
+- **Payslip PDFs are made in a worker thread** (decision 130,
   [Heavy jobs](everyday-heavy-jobs.md)), one at a time or a whole run, so
   billing never waits.
 - **Money in paise.** Pay per day = monthly salary ÷ day basis (30, or the

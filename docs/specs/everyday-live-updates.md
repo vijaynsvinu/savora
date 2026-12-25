@@ -87,7 +87,7 @@ sequenceDiagram
   B->>B: Wait a random 0 to 2 seconds (60 devices don't all send at once)
   B->>API: Send its waiting outbox changes first, in order
   B->>B: Rejoin the branch room first, and hold any pushed events from now on
-  B->>API: Reload the screen's data (decision 120), no event replay
+  B->>API: Reload the screen's data (decision 128), no event replay
   B->>B: Apply the held events in seq order on top of the reload, then apply pushes as they come
 ```
 
@@ -119,7 +119,7 @@ Socket.IO messages (built, in `packages/shared/src/events.ts`):
 | Message        | Direction        | Body                                                   |
 | -------------- | ---------------- | ------------------------------------------------------ |
 | `event`        | server to device | `ILiveEvent` (seq, branchId, type, payload, createdAt) |
-| `events.since` | device to server | Built in PR #11; removed by 1.8 (decision 120)         |
+| `events.since` | device to server | Built in PR #11; removed by 1.8 (decision 128)         |
 | `presence`     | server to device | `IPresenceClient[]` (who is connected)                 |
 
 ## Data
@@ -156,9 +156,9 @@ phone, payroll or settings never reach these devices.
 - Built rules (decisions.md, live events): after-commit sending, a rolled-back
   change sends nothing, seq counts across branches, presence not saved, fixed
   client kinds. The catch-up answer is replaced by a reload on every
-  reconnect (decision 120).
+  reconnect (decision 128).
 - **A switch between the local and the Cloudflare address is a reconnect**
-  (decision 129): the socket closes, opens on the new address, sends the
+  (decision 137): the socket closes, opens on the new address, sends the
   outbox and reloads, as after any drop. See
   [Connecting in the shop or from outside](everyday-connection.md).
 - **Reload whatever the outbox says.** The reload runs after the outbox has

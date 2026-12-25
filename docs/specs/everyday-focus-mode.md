@@ -13,7 +13,7 @@
 A few screens can take the whole display: the side menu, the header and the
 browser's bars go away, and a small button in a corner brings the normal app
 back at once. Nothing reloads, because only the layout around the screen
-changes (decision 134). The kitchen screen and the token screen lock their exit
+changes (decision 142). The kitchen screen and the token screen lock their exit
 behind a manager's PIN, so cooks and customers stay on the one screen.
 
 ## User flow
@@ -110,7 +110,7 @@ and the device applies it the next time it opens.
 - **Layout only.** Focus mode is a state of the app layout; the screen
   component, its data, its draft bill and its socket stay mounted, so
   entering and leaving never reloads or loses anything.
-- **Only these five screens** (decision 134) show the **Focus** button.
+- **Only these five screens** (decision 142) show the **Focus** button.
   Settings, reports, staff and stock never do.
 - **Browsers need a tap before full screen.** A device that starts in focus
   mode opens in the focus layout at once; real full screen follows the first
@@ -121,7 +121,7 @@ and the device applies it the next time it opens.
 - **The bill panel stays in view** on billing in focus mode, as in the normal
   layout; the extra room goes to the dish list.
 - **Offline and alerts still show:** the offline bar, printer alerts and the
-  "In shop" or "Remote" marker (decision 130) sit in a slim strip at the top
+  "In shop" or "Remote" marker (decision 138) sit in a slim strip at the top
   while in focus mode, so nothing important is hidden.
 - **Phones:** the phone app uses the same rule on Android tablets and phones
   (status and navigation bars hidden, swiping from the edge shows them for a

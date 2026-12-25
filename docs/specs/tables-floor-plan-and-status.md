@@ -220,7 +220,7 @@ see the plan.
 
 ## Rules and edge cases
 
-- **Focus mode** (decision 134): the table map can take the whole display, for a
+- **Focus mode** (decision 142): the table map can take the whole display, for a
   host stand or a captain's tablet; Exit or Esc brings the menu back. See [Focus
   mode](everyday-focus-mode.md).
 - **Status is worked out by the server** from the order and its KOTs, in the

@@ -85,7 +85,7 @@ None.
 - **One main button per screen** (prototype rule).
 - **Never a blank screen,** never a raw error text or stack.
 - **In shop or Remote:** the phone header shows a small "In shop" or "Remote"
-  marker beside the offline state, from the connection manager (decision 130,
+  marker beside the offline state, from the connection manager (decision 138,
   [Connecting in the shop or from outside](everyday-connection.md)).
 
 ## Done when

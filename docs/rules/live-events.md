@@ -13,8 +13,8 @@ where they name an event, this page uses the same name and the same senders.
 - Devices receive `ILiveEvent { seq, branchId, type, payload, createdAt }`.
   `seq` always goes up. A device that reconnects sends its waiting outbox
   changes, then reloads its screen's data; it never replays missed events
-  (decision 120).
-- Events are kept for 7 days (decision 115), only to look into problems; no
+  (decision 128).
+- Events are kept for 7 days (decision 123), only to look into problems; no
   device reads them back.
 - **The payload is the new state** the screens need, so a screen updates in
   place without asking again. Ids are UUIDs, money is paise, times are UTC.

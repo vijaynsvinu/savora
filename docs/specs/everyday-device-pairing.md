@@ -132,7 +132,7 @@ valid, because the token carries the device id and the server checks it.
   board; a `kiosk` only lists names and punches attendance.
 - **This replaces `lib/devSocketAuth.ts`** (decisions.md, live events 5): the
   socket checks the device secret, then the file is deleted.
-- **HTTPS on the restaurant Wi-Fi too** (decision 132): the local address is
+- **HTTPS on the restaurant Wi-Fi too** (decision 140): the local address is
   `https://` with the server's own certificate, and the phone accepts only the
   key whose fingerprint came in the QR. No `usesCleartextTraffic`. Which
   address a phone uses is in
@@ -148,7 +148,7 @@ valid, because the token carries the device id and the server checks it.
 - [x] `devSocketAuth.ts` is removed.
 - [ ] The Devices screen and the pairing screens (web W1, phone M0).
 - [ ] The QR adds the server id and the certificate fingerprint, and the local
-      address is `https://` (1.9, decision 126).
+      address is `https://` (1.9, decision 134).
 
 ## Open questions
 

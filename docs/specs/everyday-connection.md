@@ -15,7 +15,7 @@ shop Wi-Fi and the Cloudflare address that works from anywhere. While the app
 logo shows, the phone picks the one that answers, the shop's own server first,
 so in the shop it is fast and still works when the internet is down, and away
 from the shop it works through Cloudflare. Nobody picks anything and nobody
-waits (decisions 126 to 133).
+waits (decisions 134 to 141).
 
 ## User flow
 
@@ -137,12 +137,12 @@ never in the database or the repo.
 
 ## Live events
 
-None. A switch of address is a reconnect, which follows decision 120.
+None. A switch of address is a reconnect, which follows decision 128.
 
 ## Permissions
 
 None of its own. Anyone who belongs to the branch may connect through the
-Cloudflare address (decision 131); the approved device and the staff PIN still
+Cloudflare address (decision 139); the approved device and the staff PIN still
 decide who gets in and what they may do.
 
 ## Rules and edge cases

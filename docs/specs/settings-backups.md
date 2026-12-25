@@ -73,7 +73,7 @@ sequenceDiagram
   SVC->>DB: Close, replace the file, run prisma migrate deploy, reopen
   SVC->>DB: AuditLog (restore, who, which backup), Notification
   SVC-)RT: system.restored
-  RT-)O: Every device sends its outbox and reloads all data (decision 120)
+  RT-)O: Every device sends its outbox and reloads all data (decision 128)
   SVC-->>UI: 200 IBackupRow
 ```
 
@@ -139,14 +139,14 @@ restoring an edited backup.
   in the server process, which copies in small steps; never copy the file
   while it is being written (WAL).
 - **The check runs in its own worker:** each backup spawns a worker thread to
-  open and check the copy, and ends it when the check is done (decision 121),
+  open and check the copy, and ends it when the check is done (decision 129),
   so a several-GB check never freezes billing. Compression runs in a worker
   too ([Heavy jobs](everyday-heavy-jobs.md)).
 - **Photos and logos** go with the backup.
 - **Backup password:** the backup is encrypted with it; without it a locked
   backup can't be restored (the screen says to keep it safe).
 - **Restore after the event log moved back:** devices get `system.restored`
-  and reload, as on any reconnect (decision 120).
+  and reload, as on any reconnect (decision 128).
 - **Unsent phone changes** made before the restore are sent after it; the
   server treats them as new (their ids may not exist any more, and are
   refused with a plain message if so).

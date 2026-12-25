@@ -237,7 +237,7 @@ or remove a combo, or to remove a dish or size a combo uses (see the
   `setting.changed` for a setting the catalogue shows). A sold-out end time is
   checked again each time the cached copy is served, so a dish whose sold-out
   time has passed shows as available at once. Many devices reloading at once
-  cost one build (decision 123).
+  cost one build (decision 131).
 - **Every item has at least one variant;** an item with no sizes has one named
   "Regular", so prices, recipes and bill lines always point to a variant.
 - **Short codes are unique** across the business (case does not matter), so

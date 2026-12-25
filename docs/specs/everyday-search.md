@@ -103,7 +103,7 @@ for a cook without `staff.view`).
   the last 4 digits or the whole number" under the bill results. Results show
   only the last 4.
 - **Speed:** results in under 300 ms on the mini PC across the records window (this financial year and the 7 before).
-- **Only indexed matches** (decision 124): a bill is found by its counting
+- **Only indexed matches** (decision 132): a bill is found by its counting
   number (`billSeq`) when only digits are typed, an exact match through the
   `branchId, billSeq` index, or by its full number when a full number is typed,
   an exact match through the unique `branchId, financialYear, billNo` key for

@@ -189,7 +189,7 @@ the data model, so they are worth answering first.
    ([Kitchen alerts](kitchen-alerts.md))
 6. **Business day after midnight:** which date do late-night bills and
    tokens belong to? ([Day close](billing-shift-and-day-close.md)) **Decided
-   (D12, decision 111):** the day the shop opened, up to a cut-off hour each
+   (D12, decision 119):** the day the shop opened, up to a cut-off hour each
    branch sets, 4 AM by default.
 7. **One shift per branch or per counter?**
    ([Day close](billing-shift-and-day-close.md))

@@ -123,9 +123,9 @@ None. Reports load on request; today's numbers live on the
 - **Paid bills only;** cancelled bills are counted apart.
 - **Days are business days** in the branch's local time, from UTC, up to the
   branch's cut-off hour. A day is the smallest step: there is no report by
-  hour (decision 112).
+  hour (decision 120).
 - **GST months follow invoice dates,** not business days: a bill at 00:40 on
-  1 April is April's and the new GST year's (decision 113).
+  1 April is April's and the new GST year's (decision 121).
 - **GST comes from the saved bills,** never worked out again, so the report
   matches the printed bills to the paisa.
 - **Item sales** use the line snapshots (name and price at the time).
@@ -135,7 +135,7 @@ None. Reports load on request; today's numbers live on the
   raw rows in a [worker thread](everyday-heavy-jobs.md), within the records
   window (this financial year and the 7 before) ([Keeping records](settings-records-and-archive.md)); a year of bills must still load in under 2 seconds on the mini PC.
 - **Totals as of:** if a day in the range is marked for a rebuild, the report
-  says "Totals as of" the last good day (decision 114).
+  says "Totals as of" the last good day (decision 122).
 - **Money sums** may pass ₹2 crore over long ranges; use `BigInt` for sums
   where needed (decision D4).
 

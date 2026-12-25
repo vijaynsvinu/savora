@@ -177,7 +177,7 @@ interface IShiftSummary {
   salesPaise: number;
   byMethod: { method: TPaymentMethod; amountPaise: number }[];
   billCount: number;
-  reportTotals?: { upToDate: boolean; daysToRefreshCount: number }; // decision 114, added by 9.2c and 9.2d
+  reportTotals?: { upToDate: boolean; daysToRefreshCount: number }; // decision 122, added by 9.2c and 9.2d
   cancelledCount: number;
 }
 ```

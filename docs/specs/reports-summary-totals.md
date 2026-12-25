@@ -14,7 +14,7 @@ Reports and dashboards read small tables of daily and monthly totals instead of
 every bill, so a year of sales loads in milliseconds, offline, without slowing
 billing. The totals are worked out once a day, at day close, and can always be
 rebuilt from the bills. A manager or the owner can refresh them when numbers
-look off. Decisions 109 to 114.
+look off. Decisions 117 to 122.
 
 ## User flow
 
@@ -149,7 +149,7 @@ All money is `BigInt` paise, quantities in thousandths. Every table has `id`,
 `branchId`, `grain` (`day` or `month`), `periodStart` (the business day, or the
 first day of the month; for `GstTotal` the invoice date, or the first day of
 that invoice month), `createdAt`, `updatedAt` and `deletedAt`, which is
-never set: a rebuild deletes and rewrites rows (decision 113), so `deletedAt` is
+never set: a rebuild deletes and rewrites rows (decision 121), so `deletedAt` is
 not in the unique key and `readTotals` does not filter on it.
 
 | Table               | Key (unique)                                        | Totals                                                                                                                                                                                                                                  |
@@ -342,7 +342,7 @@ all history does not push thousands of messages to every device.
   plus any year still waiting for its GST limit. Once a year is archived its
   bills are no longer in the live database, so a rebuild would turn its kept
   totals to zero. A refresh or **Rebuild all history** skips archived days and
-  says so (decision 116). `readTotals` never works out an archived day from
+  says so (decision 124). `readTotals` never works out an archived day from
   live bills: a missing archived day is an error in the answer, not a zero.
 - **Category comes from the bill line,** not the dish's current category: the
   line keeps a snapshot of its category, so moving a dish to another category
