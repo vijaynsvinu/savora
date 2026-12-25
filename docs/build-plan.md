@@ -158,8 +158,6 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [ ] 10.9 `feature/counter-app`
   - Added Dec 25, 2026 (decisions 143 to 167). Build 10.2 and 10.6 to 10.9, with C1 to C3, before the first shop installs Savora.
 
-- [ ] Token screens and check-in kiosks get their own narrow live stream, not the branch room (spec everyday-live-updates, "Permissions"): build with 4.10 (token screen) and 8.3 (kiosk), before either kind can pair in a shop.
-
 **Web phases**
 
 - [ ] W0 App shell
