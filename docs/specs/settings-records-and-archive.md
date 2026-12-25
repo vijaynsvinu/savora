@@ -170,8 +170,9 @@ in", and open old records (Later).
   is made on each bill's own GST year (from its `invoiceDate`): a year is
   archived only when the latest `invoiceDate` among its bills is past the GST
   limit. A bill made after midnight on 1 April, before the cut-off, has its
-  business day in the old year but its GST year in the new one, so it makes
-  that year's archive wait one more year rather than leave early.
+  business day in the old year but its GST year in the new one, so with an
+  April start the year waits until the January after it leaves the window
+  (that bill's GST limit ends on 31 December) rather than leave early.
 - **Summary rows are kept forever**, so dashboards and year-on-year reports
   cover every year without the archive.
 - **(Later) Nothing is deleted until four checks pass:** every day of the year

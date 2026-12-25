@@ -320,8 +320,10 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      return (31 December after the GST year ends), up to about 7.75 years from
      the oldest bill, so 7 it is, with no shorter option. Whatever the start
      month, a year is archived only once every bill in it is past that GST
-     limit; with an April start that is the year leaving the window, with
-     another start month the archive waits a few months longer. Years follow the owner's "Financial year starts in" setting
+     limit; with an April start that is the January after the year leaves the
+     window (bills made after midnight on 1 April, before the cut-off, belong
+     to the new GST year), with another start month it can wait a few months
+     longer. Years follow the owner's "Financial year starts in" setting
      (April by default, Vijay, Dec 24), which locks once the first archive file
      exists. GST bill numbers keep April to March whatever it says (D9).
      Bill lists and other screens that read raw rows do not reach past the

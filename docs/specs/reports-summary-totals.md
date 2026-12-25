@@ -64,7 +64,7 @@ sequenceDiagram
   participant RT as Socket.IO
   participant O as Dashboards
   SH-)SUM: After commit: the business day's last shift closed
-  SUM->>DB: Add a kind cutoff mark for the day (kept until the cut-off rebuild)
+  SUM->>DB: Before the day's cut-off: add a kind cutoff mark (kept until the cut-off rebuild). After it: add a kind business mark instead
   SUM->>W: buildDay(branchId, businessDay), waiting for a free slot if the pool is busy
   alt The job fails or times out
     SUM->>DB: Add a kind business mark (why missed); it is tried again a minute later
@@ -109,7 +109,7 @@ sequenceDiagram
   participant DB as SQLite (Prisma)
   participant RT as Socket.IO
   P->>UI: Picks days, taps Refresh
-  UI->>API: { from, to } or { all: true }
+  UI->>API: { from, to }, { days } (Refresh now) or { all: true }
   API->>SUM: refreshTotals(staff, body)
   alt Not allowed (range too long, other branch, all without branch.all)
     SUM-->>UI: 403 auth.forbidden or 400 report.range_too_long
@@ -127,10 +127,10 @@ sequenceDiagram
 
 ## API
 
-| Method | Path                      | Permission       | Body                                                    | Answer                    |
-| ------ | ------------------------- | ---------------- | ------------------------------------------------------- | ------------------------- |
-| GET    | `/reports/totals/status`  | `report.view`    | none                                                    | `IReportTotalsStatus`     |
-| POST   | `/reports/totals/refresh` | `report.refresh` | `{ branchId?, from, to }` or `{ branchId?, all: true }` | 202 `{ jobId, dayCount }` |
+| Method | Path                      | Permission       | Body                                                                           | Answer                    |
+| ------ | ------------------------- | ---------------- | ------------------------------------------------------------------------------ | ------------------------- |
+| GET    | `/reports/totals/status`  | `report.view`    | none                                                                           | `IReportTotalsStatus`     |
+| POST   | `/reports/totals/refresh` | `report.refresh` | `{ branchId?, from, to }`, `{ branchId?, days }` or `{ branchId?, all: true }` | 202 `{ jobId, dayCount }` |
 
 ```ts
 interface IReportTotalsStatus {
@@ -189,7 +189,9 @@ all history does not push thousands of messages to every device.
 - `report.refresh` (new key; Owner and Manager by default) to refresh.
 - `branchId` defaults to the person's own branch. Without `branch.all`, a
   refresh covers that branch only and at most
-  366 days. With `branch.all` (the Owner), any branch, any range, and
+  366 days, counted as days refreshed, not as the span between them. **Refresh
+  now** on day close sends the marked days as `days`, so two marked days a
+  year apart are still one refresh. With `branch.all` (the Owner), any branch, any range, and
   **Rebuild all history**.
 
 ## Rules and edge cases
@@ -240,6 +242,11 @@ all history does not push thousands of messages to every device.
   so a cashier sees the line; **Refresh now** shows only to someone with
   `report.refresh`. `GET /reports/totals/status` stays for the Reports
   settings card.
+- **A close after the cut-off gets no `cutoff` mark.** If the business day's
+  last shift closes after that day's cut-off (its cut-off rebuild has already
+  run), day close adds a `business` mark instead, which the fill clears like
+  any rebuild. Otherwise a `cutoff` mark would stay with no rebuild left to
+  remove it.
 - **A `cutoff` mark is its own kind, not a problem to show.** It only reminds
   the server to rebuild the day at the cut-off (or on start after a power
   cut), so other marks never overwrite it, only the cut-off rebuild removes
@@ -270,6 +277,11 @@ all history does not push thousands of messages to every device.
   out.
 - **Not on every bill.** Today always comes from live bills, so the billing
   path writes no totals.
+- **Today's live part is a grouped sum, not a row read.** It is one `groupBy`
+  sum per table on the `branchId, businessDay` index, run in the main process
+  because it is one day. It has to stay under the 50 ms slow-query warning on
+  a 500-bill day; 9.2c measures it, and if it does not, today's part moves to
+  a worker too.
 - **Reading a range** (`readTotals`): whole months from month rows, edge days
   from day rows, plus today's live bills if today is in the range. For 3 March
   to 17 August that is 4 month rows and 46 day rows instead of 168. A
@@ -295,8 +307,8 @@ all history does not push thousands of messages to every device.
   rows, and the missing days from their bills. The current business day is
   only ever read live: its own day row is never used, and the month holding
   today is read from its other days' rows plus today's live bills, so today is
-  never counted twice. Days before the branch's first business day (its first
-  bill) and days after today count as zero, never stale and never sent to a
+  never counted twice. Days before the branch's first business day (the
+  earlier of its first bill and its first attendance row) and days after today count as zero, never stale and never sent to a
   worker.
 - **A `cutoff` mark still makes a past day stale for reading.** Once the
   business day has ended, a day that still has its `cutoff` mark (the cut-off
@@ -309,7 +321,7 @@ all history does not push thousands of messages to every device.
   rows in a worker, within the records window (this financial year and the 7
   before).
 - **First release.** A one-time backfill fills every past day from the
-  branch's first bill, in the worker, newest day first, with progress like a
+  branch's first business day, in the worker, newest day first, with progress like a
   refresh.
 - **While the first backfill runs, reports do not read years of raw bills.**
   `readTotals` works out from bills only when a range has 31 or fewer unfilled
@@ -318,6 +330,11 @@ all history does not push thousands of messages to every device.
   are being built (120 of 900 days)" instead of totals that leave days out.
   Because the newest days fill first, this month and last month are right
   within minutes. After the backfill ends this limit no longer applies.
+- **A refresh never touches a day that can still get bills.** It skips the
+  current business day (always read live) and every invoice date from it on,
+  whose GST rows the cut-off rebuild writes. A range that reaches today stops
+  at the last day whose cut-off has passed, so a refresh can never leave an
+  open day with a row and no mark.
 - **Only days not yet archived can be refreshed.** That is the records window
   plus any year still waiting for its GST limit. Once a year is archived its
   bills are no longer in the live database, so a rebuild would turn its kept

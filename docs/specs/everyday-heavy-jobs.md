@@ -103,7 +103,8 @@ None of its own; each job keeps its route's permission.
   than 2 seconds. Each spawns its worker and ends it when done, so it never
   waits behind a report or holds a pool slot. At most one bill PDF worker runs
   at a time.
-- **Pool of 2.** One report and one export can run side by side; a third job
+- **Pool of 2.** One heavy job and one other job (a short report, an export of
+  up to 10,000 rows or a totals rebuild) can run side by side; a third job
   waits. Queue length 4, then `job.busy`.
 - **Report totals jobs are never refused.** The day-close fill, the cut-off
   rebuild, catch-up on start, a late-change rebuild and each day of a refresh
@@ -151,12 +152,12 @@ None of its own; each job keeps its route's permission.
       request answers normally.
 - [ ] A job that throws or runs out of memory gives `job.failed`, and the pool
       starts a fresh worker.
-- [ ] While two heavy jobs run, adding a dish to a bill still answers within
+- [ ] While a heavy job and another job run, adding a dish to a bill still answers within
       50 ms.
 - [ ] With both workers busy, four more jobs wait and the next one gets
       `job.busy`.
 - [ ] A worker's connection refuses a write.
-- [ ] A bill PDF answers within 2 seconds while two heavy jobs run and the
+- [ ] A bill PDF answers within 2 seconds while both pool workers are busy and the
       queue is full.
 
 ## Open questions

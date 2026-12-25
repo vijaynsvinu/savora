@@ -142,9 +142,9 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [ ] 10.1 `feature/backups`
 - [ ] 10.2 `feature/updates-and-tunnel`
 - [ ] 10.3 `feature/server-hardening`
+- [x] 10.3a `feature/server-rate-limits` (the rate limit part of 10.3, done early; CORS and body size limits stay in 10.3)
 - [ ] 10.4 `feature/event-pruning`
 - [ ] 10.5 `feature/records-window`
-- [x] 10.3a `feature/server-rate-limits` (the rate limit part of 10.3, done early; CORS and body size limits stay in 10.3)
 
 **Web phases**
 
