@@ -217,7 +217,7 @@ Every item has at least one variant (“Regular” when it has no sizes), so pri
 
 ### Billing
 
-An order is the working cart; a bill is the final numbered invoice. A paid bill is never edited or deleted (the only delete is the checked move of a year older than the 7-year window to its archive file, decision 117): a mistake is cancelled (keeping its number and a reason) and a new bill is issued, so GST invoice numbers stay unique and in order within each financial year.
+An order is the working cart; a bill is the final numbered invoice. A paid bill is never edited or deleted (the only delete is the checked move of a year older than the records window (this financial year and the 7 before) to its archive file, decision 117): a mistake is cancelled (keeping its number and a reason) and a new bill is issued, so GST invoice numbers stay unique and in order within each financial year.
 
 | Table           | Key fields                                                                                                                                                                                                                                  |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

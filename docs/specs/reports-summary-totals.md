@@ -157,7 +157,7 @@ not in the unique key and `readTotals` does not filter on it.
 | `ItemSalesTotal`    | + itemId, variantId, categoryId           | quantity, sales, discounts, bill count                                                                                                                                                                                                  |
 | `GstTotal`          | + rateBp                                  | taxable value, CGST, SGST, bill count                                                                                                                                                                                                   |
 | `AttendanceTotal`   | + staffId                                 | day: status, minutes worked, late minutes, overtime; month: present, half, leave and absent days, minutes, overtime                                                                                                                     |
-| `ReportTotalsDirty` | branchId, kind (`business` or `gst`), day | why (`late_change`, `missed`, `refresh`), markedAt; plus the usual `id`, `createdAt`, `updatedAt` and `deletedAt` (never set; a mark is removed once rebuilt)                                                                           |
+| `ReportTotalsDirty` | branchId, kind (`business` or `gst`), day | why (`late_change`, `missed`, `refresh`, `cutoff_pending`), markedAt; plus the usual `id`, `createdAt`, `updatedAt` and `deletedAt` (never set; a mark is removed once rebuilt)                                                         |
 
 | Table                                  | Reads or writes | What changes                                  |
 | -------------------------------------- | --------------- | --------------------------------------------- |
@@ -219,10 +219,12 @@ all history does not push thousands of messages to every device.
   close has filled it, so a late shift or a bill after day close is never
   missed.
 - **When it fills.** At the close of the business day's last open shift (a
-  quick first fill), and again at the cut-off hour, when the day is over: the
+  quick first fill, which leaves the day marked `cutoff_pending`), and again
+  at the cut-off hour, when the day is over: the
   server rebuilds the day that just ended whether or not it was closed, which
   also picks up anything made after day close. When the server starts, missed
-  days are filled oldest first, both kinds: the business-day rows and the GST
+  days and days still marked (`cutoff_pending` or any other mark) are filled
+  oldest first, both kinds: the business-day rows and the GST
   rows of each missed invoice date. A shift that closes after the cut-off
   marks every business day its bills fall on. A shift left open past the cut-off gets the
   owner a notification; its later bills already take the new business day.
@@ -268,12 +270,20 @@ all history does not push thousands of messages to every device.
   `gstFilledAt` is still empty is stale and read from its bills.
   A month row is used only when every past day of that month has its day row
   and none is marked for a rebuild; otherwise that month is read from its day
-  rows, and the missing days from their bills.
+  rows, and the missing days from their bills. The current business day is
+  only ever read live: its own day row is never used, and the month holding
+  today is read from its other days' rows plus today's live bills, so today is
+  never counted twice. Days before the branch's first business day (its first
+  bill) and days after today count as zero, never stale and never sent to a
+  worker.
 - **Groupings the totals do not hold** (cashier, table, one bill): read raw
-  rows in a worker, within the 7-year window.
-- **First release.** A one-time backfill fills every past day, in the worker,
+  rows in a worker, within the records window (this financial year and the 7
+  before).
+- **First release.** A one-time backfill fills every past day from the
+  branch's first bill, in the worker,
   with progress like a refresh.
-- **Only days inside the 7-year window can be refreshed.** Once a year is
+- **Only days inside the records window (this financial year and the 7
+  before) can be refreshed.** Once a year is
   archived its bills are no longer in the live database, so a rebuild would
   turn its kept totals to zero. A refresh or **Rebuild all history** skips
   archived days and says so (decision 116).

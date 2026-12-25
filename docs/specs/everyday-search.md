@@ -98,11 +98,11 @@ for a cook without `staff.view`).
   "No one matches" with a way to clear.
 - **Phone numbers:** 4 digits match the last 4 (`phoneLast4`), 10 digits match
   the whole phone; both are exact matches. Results show only the last 4.
-- **Speed:** results in under 300 ms on the mini PC across the 7-year window.
+- **Speed:** results in under 300 ms on the mini PC across the records window (this financial year and the 7 before).
 - **Only indexed matches** (decision 124): a bill is found by its counting
   number (`billSeq`, the digits typed, or the digits at the end of a typed full
   number), an exact match through the `branchId, billSeq` index; every hit in
-  the 7-year window is listed with its date and full number. A customer by the
+  the records window (this financial year and the 7 before) is listed with its date and full number. A customer by the
   last 4 digits of the phone (`phoneLast4`) or the whole phone; names in the
   small tables (dishes, staff, tables, materials) as they are. No starts-with
   or middle match on bill or phone numbers, since SQLite would read every row

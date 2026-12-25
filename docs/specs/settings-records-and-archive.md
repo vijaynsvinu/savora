@@ -25,7 +25,7 @@ flowchart TD
   f1 -->|Yes| f2(["App: Locked, shows the month in use and why"])
   f1 -->|No| f3(["Owner picks a month (April by default), the window follows it"])
   s1[["Any bill list or raw-row report"]] --> a1["Pick dates"]
-  a1 --> d1{"Before the 7-year window?"}
+  a1 --> d1{"Before the records window (this financial year and the 7 before)?"}
   d1 -->|Yes| w1["App: Older years are in the archive, and the owner can open them (Later)"]
   d1 -->|No| a2["App: Shows the rows"]
   s2[["View old records (Later, owner only)"]] --> b1["Pick a range of archived years"]
@@ -119,7 +119,9 @@ sequenceDiagram
 | GET    | `/archive/:year/...` (Later) | `data.archive` | none             | Read-only lists and reports                                          |
 
 Routes that list raw rows answer 400 `range.outside_window` for dates before
-the window.
+the window, except a year that has left the window but is not archived yet
+(it waits for the GST limit): its rows stay listable until its archive file
+exists.
 
 ## Data
 
@@ -177,8 +179,9 @@ in", and open old records (Later).
 - **(Later) Stock keeps its opening balance.** Before a year's stock
   movements are deleted, one `opening` movement per material and branch is
   written at the start of the window whose quantity is the sum of the
-  movements being deleted (the balance as of the window start, not today's), so
-  stock balances and stock on a past date still add up.
+  movements being deleted (the balance as of the window start, not today's)
+  and whose `unitCost` is the average cost at that moment, so stock balances,
+  stock on a past date, stock value and average cost all stay the same.
 - **(Later) Year labels:** a year that starts in January is labelled by its
   calendar year (`2019`); any other start month gives the two years it spans
   (`2018-19`). The file name, the banner and the `/archive/:year` route all use

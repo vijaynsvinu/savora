@@ -102,6 +102,10 @@ None of its own; each job keeps its route's permission.
   a several-GB check never waits behind a report or holds a pool slot.
 - **Pool of 2.** One report and one export can run side by side; a third job
   waits. Queue length 4, then `job.busy`.
+- **Bills first.** A bill PDF for a customer at the counter goes to the front
+  of the queue and is never refused with `job.busy`; if both workers stay busy
+  for more than 2 seconds it is made in a short-lived worker of its own. Only
+  reports, exports and payslip runs can wait or be refused.
 - **Heavy reports one at a time.** A long report (over about 90 days of raw
   rows) takes one worker; a second long report waits rather than taking the
   other worker, so an export or a totals rebuild still has room.
@@ -131,6 +135,8 @@ None of its own; each job keeps its route's permission.
 - [ ] With both workers busy, four more jobs wait and the next one gets
       `job.busy`.
 - [ ] A worker's connection refuses a write.
+- [ ] A bill PDF answers within 2 seconds while two heavy jobs run and the
+      queue is full.
 
 ## Open questions
 

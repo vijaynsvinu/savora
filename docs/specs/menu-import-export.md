@@ -135,9 +135,9 @@ interface IImportResult {
   are quick and run in the main process, with no worker, batches or undo. A
   bigger menu goes in as several uploads. Files over 1 MB are refused at the door, and the sheet is read with a
   streaming reader that stops at row 501. An .xlsx file is a zip, so before
-  reading, its entries' unpacked sizes (listed in the zip itself) must add up
-  to 10 MB or less; a file that unpacks bigger is refused, so it never blocks
-  the server.
+  reading, its entries' listed unpacked sizes must add up to 10 MB or less,
+  and while reading, the bytes really unpacked are counted too and the read
+  stops at 10 MB whatever the file claims, so it never blocks the server.
 - **Check first, then all or nothing:** every row is checked with the shared
   Zod rules before anything is written. If any row is wrong, nothing is saved
   and every problem comes back by row. A good upload is saved in one

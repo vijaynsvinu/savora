@@ -303,7 +303,8 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      dashboards update when it ends. A manager refreshes up to one year of
      their own branch; the owner any range, including a full rebuild. Every
      refresh is written to the audit log. It only rereads bills, so it can
-     never change a bill, and it only covers days inside the 7-year window,
+     never change a bill, and it only covers days inside the records window (this financial year and the 7
+     before),
      so archived years keep their totals.
 115. **Live events are kept for 7 days** (first planned as 30; Vijay agreed
      to 7 on Dec 25 once devices stopped replaying events). Since no device replays events
