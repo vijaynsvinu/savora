@@ -1,6 +1,6 @@
 # Live updates
 
-**Code:** `apps/server/src/lib/` (`events.ts`, `realtime.ts`, `transaction.ts`). **Built in:** item 1.3. **Helper script:** `pnpm live:listen`.
+**Code:** `apps/server/src/lib/` (`events.ts`, `realtime.ts`, `presence.ts`, `transaction.ts`). **Built in:** items 1.3 and 1.3b. **Helper script:** `pnpm live:listen`.
 
 ## What it does
 
@@ -30,11 +30,11 @@ You need three terminals. Do the one-time steps in the [README](../../README.md#
    Connected now (1): Sample counter [counter]
    ```
 
-3. **Terminal 3:** pair a second device as in [devices.md](../modules/devices.md) (code, join, approve), then run it with its secret: `DEVICE_TOKEN=<secret> pnpm live:listen` (in PowerShell: `$env:DEVICE_TOKEN="<secret>"; pnpm live:listen`). It prints `Connected now (2): ...` and, in **Terminal 2**, a new line appears by itself.
+3. **Terminal 3:** pair a second device as in [devices.md](../modules/devices.md) (code, join, approve), then run it with its secret: `DEVICE_TOKEN=<secret> pnpm live:listen` (in PowerShell: `$env:DEVICE_TOKEN="<secret>"; pnpm live:listen`). It prints `Connected now (2): ...` and, in **Terminal 2**, a new line appears by itself about a second later.
 
 4. Press **Ctrl+C** in Terminal 3. Terminal 2 prints `Connected now (1): Sample counter [counter]`.
 
-That is the live list working: it changes the moment someone joins or leaves, with no refresh. The name and kind come from the device, as the owner approved them.
+That is the live list working: it changes about a second after someone joins or leaves, with no refresh. The second lets many devices that come back together send one list, not dozens. The name and kind come from the device, as the owner approved them.
 
 ## Tested automatically
 
@@ -47,6 +47,7 @@ That is the live list working: it changes the moment someone joins or leaves, wi
 - an event reaches every screen of its branch and **no screen of another branch**
 - catching up: only the events after your number, oldest first, one page at a time (1000), "there is more" when the gap is bigger, and a clear error for a wrong number
 - who is connected updates on joining and leaving, and never shows another branch's screens
+- 20 devices connecting at once give far fewer lists than 20, each device shows once, and nothing is sent while the server shuts down (`presence.test.ts`)
 - a connection with no secret, an unknown secret, a waiting device or a blocked device is refused, and a branch sent by the screen opens nothing
 - the branch, name and kind come from the device, and a blocked device is cut at once
 

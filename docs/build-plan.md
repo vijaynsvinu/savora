@@ -57,8 +57,7 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [x] 1.1 `feature/db-core-schema`
 - [x] 1.2 `feature/server-base`
 - [x] 1.3 `feature/live-events`
-- [ ] 1.3b `feature/presence-debounce`
-  - Added after 1.3 was merged. Build it before billing (Phase 4), when many devices start to connect.
+- [x] 1.3b `feature/presence-debounce`
 - [x] 1.4 `feature/auth-schema-and-pin`
 - [x] 1.5 `feature/device-pairing`
 - [x] 1.6 `feature/audit-and-numbering`

@@ -50,7 +50,10 @@ const shutdown = createShutdown({
   httpServer,
   io,
   db,
-  beforeClose: () => stopAvailabilityJob(),
+  beforeClose: async () => {
+    realtime.stop();
+    await stopAvailabilityJob();
+  },
 });
 
 // SIGTERM and Ctrl+C are a normal stop, so they must not pass the signal name as an exit code
