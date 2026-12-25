@@ -1,7 +1,10 @@
 import {
+  applyImportBodySchema,
   catalogueQuerySchema,
   copyComboBodySchema,
+  MAX_IMPORT_FILE_BYTES,
   MAX_MENU_PHOTO_BYTES,
+  menuExportQuerySchema,
   menuItemListQuerySchema,
   reorderCategoriesBodySchema,
   saveAddonGroupBodySchema,
@@ -11,12 +14,13 @@ import {
   saveMenuItemBodySchema,
   setAvailabilityBodySchema,
 } from '@savora/shared';
-import express, { Router } from 'express';
+import express, { Router, type Response } from 'express';
 import { z } from 'zod';
 
 import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
 import type { TDb } from '../../lib/db';
 import { AppError } from '../../lib/AppError';
+import { XLSX_CONTENT_TYPE } from '../../lib/excel';
 import { requirePermission } from '../../lib/permissions';
 import {
   createAddonGroup,
@@ -45,6 +49,12 @@ import {
   reorderCategories,
   updateCategory,
 } from './categories.service';
+import { buildImportTemplate, exportMenu } from './menuExport.service';
+import {
+  applyImport,
+  checkImport,
+  type TImportStore,
+} from './menuImport.service';
 import {
   createMenuItem,
   deleteMenuItem,
@@ -57,12 +67,22 @@ import { saveItemPricing } from './menuPricing.service';
 
 const idSchema = z.uuid();
 
+function sendWorkbook(res: Response, fileName: string, file: Buffer): void {
+  res
+    .attachment(fileName)
+    .type(XLSX_CONTENT_TYPE)
+    .set('Cache-Control', 'no-store')
+    .send(file);
+}
+
 export function createMenuRouter(
   db: TDb,
   { requireStaff }: IRouteAuth,
   mediaDir: string,
 ): Router {
   const router = Router();
+  // Sheets that were checked and are waiting to be imported
+  const imports: TImportStore = new Map();
   const canView = [requireStaff, requirePermission('menu.view')];
   const canManage = [requireStaff, requirePermission('menu.manage')];
 
@@ -74,6 +94,53 @@ export function createMenuRouter(
       await getCatalogue(db, staff.branchId, query.orderType, query.lang),
     );
   });
+
+  router.get('/menu/export', ...canView, async (req, res) => {
+    const query = menuExportQuerySchema.parse(req.query);
+    const file = await exportMenu(db, getSignedInStaff(req), query);
+
+    sendWorkbook(res, 'menu.xlsx', file);
+  });
+
+  router.get('/menu/import/template', ...canManage, async (req, res) => {
+    const file = await buildImportTemplate(db, getSignedInStaff(req));
+
+    sendWorkbook(res, 'menu-template.xlsx', file);
+  });
+
+  // The Excel file itself is the request body, as with a dish photo
+  router.post(
+    '/menu/import/check',
+    ...canManage,
+    express.raw({
+      type: [XLSX_CONTENT_TYPE, 'application/octet-stream'],
+      limit: MAX_IMPORT_FILE_BYTES,
+    }),
+    async (req, res) => {
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        throw new AppError(
+          400,
+          'import.not_excel',
+          'Send an Excel file (.xlsx) as the body.',
+        );
+      }
+
+      res.json(await checkImport(db, imports, getSignedInStaff(req), req.body));
+    },
+  );
+
+  router.post(
+    '/menu/import/:importId/apply',
+    ...canManage,
+    async (req, res) => {
+      const id = idSchema.parse(req.params.importId);
+      const { skipProblems } = applyImportBodySchema.parse(req.body);
+
+      res.json(
+        await applyImport(db, imports, getSignedInStaff(req), id, skipProblems),
+      );
+    },
+  );
 
   router.get('/categories', ...canView, async (_req, res) => {
     res.json(await listCategories(db));
