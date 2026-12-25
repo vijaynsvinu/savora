@@ -933,10 +933,10 @@ One pnpm monorepo with Turborepo, the savora repository, so web, mobile and serv
 
 - **Server layout:** src/modules/ has one folder per module (menu, billing, kitchen, inventory, staff, expenses, reports, settings), each with routes, a service and schemas. src/lib/ holds the database, auth, audit log, numbering and stock posting, beside printing, backup jobs and prisma/.
 - **REST under /api/v1:** for example /orders, /bills/:id/cancel, /purchases, /stock/counts, /payroll-runs, /reports/sales.
-- **Realtime with Socket.IO:** every change is saved as a numbered event and pushed to every connected device within a second, covering bills, KOTs, tables, payments, sold out dishes, check-ins, expenses, settings and printer alerts. A device that reconnects asks for every event it missed.
+- **Realtime with Socket.IO:** every change is saved as a numbered event and pushed to every connected device within a second, covering bills, KOTs, tables, payments, sold out dishes, check-ins, expenses, settings and printer alerts. A device that reconnects sends its waiting changes, then reloads its screen (decision 120).
 - **Auth in two layers:** an approved device token, then a staff PIN or password that gives a short-lived JWT with the role’s permissions.
-- **Pairing:** Settings shows a QR code with the local and tunnel addresses; the mobile app scans it once and picks the local address on the hotel Wi-Fi, the tunnel elsewhere.
-- **Expo notes:** turn on usesCleartextTraffic with expo-build-properties for plain http on the LAN; the tunnel stays https. Use expo-camera (QR), expo-image-picker (selfies, bill photos), expo-secure-store (device token) and EAS Update (app fixes without a Play Store release).
+- **Pairing:** Settings shows a QR code with the local and tunnel addresses, the server id and the certificate fingerprint; at each start, while the logo shows, the mobile app checks both at once and uses the local address if it answers within 500 ms, the tunnel otherwise (decisions 126 to 133, spec everyday-connection.md).
+- **Expo notes:** the local address is https with the server's own certificate, pinned by the fingerprint from pairing (no usesCleartextTraffic); the tunnel keeps its normal certificate. Use expo-camera (QR), expo-image-picker (selfies, bill photos), expo-secure-store (device token) and EAS Update (app fixes without a Play Store release).
 - **Tooling:** Node 24 and pnpm 10 pinned in the repo, TypeScript 6, ESLint and Prettier run before each commit, and CI that lints, type checks and builds every pull request. The server checks its settings with Zod and stops on a missing or wrong one.
 
 ## Deployment and power

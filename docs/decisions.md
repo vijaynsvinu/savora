@@ -435,3 +435,65 @@ Vijay's answers on the other spots that could block the one server thread.
      [rules/indexes.md](rules/indexes.md). A query slower than 50 ms is logged
      as a warning (timed in the server, nothing stored), so a missing index
      shows up in the logs.
+
+## How phones reach the server (Dec 25, 2026)
+
+Vijay asked how the phone app moves between the shop's own server and the
+Cloudflare address without anyone noticing a delay. He chose the parallel check
+while the logo shows, anyone in the branch connecting remotely, and local
+HTTPS. How the mini PC's address is fixed at installation is left for the
+installation talk.
+
+126. **Pairing saves both addresses and who the server is.** The pairing QR
+     holds the local address (`https://` with the mini PC's Wi-Fi address),
+     the Cloudflare address, the server id (a UUID made at first start and
+     kept in the `server.id` setting) and the fingerprint of the server's own
+     certificate (decision 131). The phone keeps all four in secure storage.
+     The server id lets the phone tell its own shop's server from any other
+     machine at the same address, such as a router on someone's home Wi-Fi.
+127. **The address is chosen once, while the app logo shows.** Expo's splash
+     screen stays up until the choice is made, for 1.5 seconds at most. With
+     no Wi-Fi (or wired network) the phone goes straight to the Cloudflare
+     address and makes no local check. On Wi-Fi it checks the local and the
+     Cloudflare address at the same time: if the local one answers within
+     500 ms with the right server id, it is used; if not, whichever answered
+     is used; if neither answers by 1.5 seconds the app opens offline and keeps
+     its changes waiting (decision 120). Checking both together means a local
+     check that hangs on the wrong Wi-Fi costs nothing. The chosen address is
+     set once in one connection manager, and the API client and the socket
+     both take it from there, so no screen knows or cares which one is in use.
+128. **The phone's check is a light route of its own,** `GET /api/v1/hello`:
+     no sign-in, no database call, it answers the server id and version in a
+     few milliseconds. `/health` stays as it is for Docker and the updater,
+     because it has to prove the database answers (Vijay left the choice of
+     route to Claude).
+129. **After the logo, switching happens in the background.** When the
+     phone joins or leaves a network (Expo's NetInfo), or its socket drops,
+     it runs the same check again. While it uses the Cloudflare address on
+     Wi-Fi, it tries the local address again every 45 seconds, so walking into
+     the shop moves it back. A switch closes the socket, opens it on the new
+     address, then does what any reconnect does (decision 120: outbox, then
+     reload). The screen changes only once the new address has answered, so
+     nobody waits on a check.
+130. **The header shows which way the phone is connected:** a small "In shop"
+     or "Remote" marker, so staff know why things feel slower away from the
+     shop.
+131. **Anyone who belongs to the branch may connect remotely** (Vijay). There
+     is no per-role limit on the Cloudflare address: an approved device and a
+     staff PIN are still needed, and permissions decide what each person can
+     do, wherever they are.
+132. **Local connections use HTTPS with the server's own certificate.** The
+     server makes a certificate at first start and keeps it in the data
+     volume; the QR carries the fingerprint of its public key, and the phone
+     accepts that one key on the local address and nothing else. Plain http on
+     the shop Wi-Fi could be read by anyone else on it, and Android blocks it by
+     default, so `usesCleartextTraffic` is no longer needed. The Cloudflare
+     address keeps its normal certificate.
+133. **A changed local address repairs itself.** The router can give the mini
+     PC a new address after a restart. Then the local check fails, but the
+     Cloudflare one answers; the phone asks `GET /devices/me` over Cloudflare,
+     which carries the server's current local address, saves it and moves back
+     to local on the next check, with no new pairing. The server also
+     announces itself as `savora.local` on the Wi-Fi, so a phone can find it
+     by name when the internet is down. Reserving the address in the router at
+     installation is not decided: Vijay will discuss installation separately.

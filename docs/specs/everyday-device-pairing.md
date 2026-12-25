@@ -11,9 +11,9 @@
 ## What it does
 
 Every phone, tablet, counter and TV must be approved before it connects. The
-main computer shows a QR code (with the local Wi-Fi address and the outside
-tunnel address); the new device scans it, names itself, asks to join, and the
-owner approves it in the list. A lost phone is blocked at once and every
+main computer shows a QR code (with the local Wi-Fi address, the outside
+tunnel address, the server id and its certificate fingerprint); the new device
+scans it, names itself, asks to join, and the owner approves it in the list. A lost phone is blocked at once and every
 connection it has is cut. This is the first of the two sign-in layers: an
 approved device, then a staff PIN.
 
@@ -33,9 +33,7 @@ flowchart TD
   a2 --> d2{"Approve?"}
   d2 -->|Decline| b8(["App: The phone is told, start again"])
   d2 -->|Approve| b5["App: The phone gets its device token, then sign in with a PIN"]
-  b5 --> d3{"On the restaurant Wi-Fi?"}
-  d3 -->|Yes| b6["App: Uses the local address"]
-  d3 -->|No| b7["App: Uses the tunnel address"]
+  b5 --> b6["App: Picks the local or tunnel address at each start (Connecting in the shop or from outside)"]
   a2 --> x1["Later: Block a lost phone"]
   x1 --> x2(["App: Its connections are cut at once, every call refused"])
 ```
@@ -54,7 +52,7 @@ sequenceDiagram
   participant RT as Socket.IO
   MC->>API: POST /devices/pairing-code
   API->>SVC: makePairingCode(staff)
-  SVC-->>MC: QR payload (local address, tunnel address, one-time code, expires in 10 minutes)
+  SVC-->>MC: QR payload (local https address, tunnel address, server id, certificate fingerprint, one-time code, expires in 10 minutes)
   PH->>API: POST /devices/join (code, name, platform, kind)
   API->>SVC: requestJoin(body)
   alt Code wrong, used or expired
@@ -95,7 +93,7 @@ joinDeviceBodySchema = z.object({
 });
 
 interface IPairingCode {
-  qr: string; // JSON: { localUrl, tunnelUrl, code }
+  qr: string; // JSON: { localUrl, tunnelUrl, serverId, certFingerprint, code } (1.9 adds the last three fields)
   expiresAt: string;
 }
 ```
@@ -134,8 +132,11 @@ valid, because the token carries the device id and the server checks it.
   board; a `kiosk` only lists names and punches attendance.
 - **This replaces `lib/devSocketAuth.ts`** (decisions.md, live events 5): the
   socket checks the device secret, then the file is deleted.
-- **Plain http on the restaurant Wi-Fi** needs `usesCleartextTraffic` in the
-  Expo build; the tunnel stays https.
+- **HTTPS on the restaurant Wi-Fi too** (decision 132): the local address is
+  `https://` with the server's own certificate, and the phone accepts only the
+  key whose fingerprint came in the QR. No `usesCleartextTraffic`. Which
+  address a phone uses is in
+  [Connecting in the shop or from outside](everyday-connection.md).
 
 ## Done when
 
@@ -146,6 +147,8 @@ valid, because the token carries the device id and the server checks it.
 - [x] The secret is never stored or returned in plain form after the join.
 - [x] `devSocketAuth.ts` is removed.
 - [ ] The Devices screen and the pairing screens (web W1, phone M0).
+- [ ] The QR adds the server id and the certificate fingerprint, and the local
+      address is `https://` (1.9, decision 126).
 
 ## Open questions
 

@@ -157,6 +157,10 @@ phone, payroll or settings never reach these devices.
   change sends nothing, seq counts across branches, presence not saved, fixed
   client kinds. The catch-up answer is replaced by a reload on every
   reconnect (decision 120).
+- **A switch between the local and the Cloudflare address is a reconnect**
+  (decision 129): the socket closes, opens on the new address, sends the
+  outbox and reloads, as after any drop. See
+  [Connecting in the shop or from outside](everyday-connection.md).
 - **Reload whatever the outbox says.** The reload runs after the outbox has
   sent what it can, even when an item got a 409 and waits for the person; that
   item is then settled on top of the fresh data.

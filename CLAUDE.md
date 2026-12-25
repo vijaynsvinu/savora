@@ -43,6 +43,7 @@ pnpm workspaces with Turborepo. Node and pnpm versions are pinned (`.nvmrc`, `pa
 
 - [docs/rules/](docs/rules/README.md): the rules that cross features, with real numbers: worked bill examples (GST, discounts, combos, round-off, split payment), status lifecycles, who can do what, clash and failure rules, the live event catalogue, full-day walkthroughs and Indian billing rules (GSTIN, FSSAI, bill numbers). Each rule has an id; use it in the test's name.
 - **Keep the one server thread free:** decisions 109 to 125 in `docs/decisions.md` (worker threads for heavy jobs, report totals for date ranges, reload on reconnect instead of event replay, as few indexes as possible per [docs/rules/indexes.md](docs/rules/indexes.md)).
+- **Phones pick the local or Cloudflare address while the logo shows:** decisions 126 to 133 in `docs/decisions.md` and `docs/specs/everyday-connection.md` (one connection manager, a light `/api/v1/hello` check, local HTTPS with the server's own pinned certificate, anyone in the branch may connect remotely).
 - [docs/glossary.md](docs/glossary.md): what each word means (KOT, token, parcel, captain, service style) and its name in code.
 - `packages/shared`: `src/rules/` (lifecycles, default roles, rule settings with defaults) and `src/schemas/` (stored record shapes and money limits). Use them; never write a second copy.
 - `@savora/shared/fixtures`: the sample restaurant (menu, tables, staff, three days of bills) for the seed and for tests.

@@ -63,6 +63,8 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
   - Settings, business and tax rates, first-run setup are built. The service style and the opening cash of a shift come with their own features.
 - [ ] 1.8 `feature/reconnect-refresh`
   - Added Dec 25, 2026 (decision 120). Build it before billing (Phase 4).
+- [ ] 1.9 `feature/connection-check`
+  - Added Dec 25, 2026 (decisions 126 to 133). Build it before M0.
 
 **Phase 2: menu**
 
@@ -197,6 +199,7 @@ Folder layout and the pattern for a module are in the `savora-project-rules` ski
 | 1.6 | `feature/audit-and-numbering` | `writeAuditLog`, bill, KOT and token numbering (financial year and daily series), tested for gaps and races.                                                                                                                                                                                                                                                                                                                                                             | S    |
 | 1.7 | `feature/settings-and-setup`  | Settings API (business, branch, tax rates, service style, token options), first-run setup endpoints, the owner account, start-of-shift opening cash.                                                                                                                                                                                                                                                                                                                     | M    |
 | 1.8 | `feature/reconnect-refresh`   | Remove `events.since`: a device that reconnects waits a random 0 to 2 s, sends its outbox, then reloads its screen's data (decision 120). The menu catalogue is cached per branch, order type and language and cleared on `menu.changed`, `dish.availability`, a tax rate change or a `setting.changed` the catalogue shows (decision 123). Event pruning keeps 7 days (10.4). Drops the `Event (branchId, seq)` index, which nothing reads once `events.since` is gone. | S    |
+| 1.9 | `feature/connection-check`    | Server side of choosing the local or Cloudflare address: `server.id` and the server's own certificate made at first start, the local address served over HTTPS, `GET /api/v1/hello` (no sign-in, no database), the current local address in `GET /devices/me`, the QR adds the server id and certificate fingerprint, `savora.local` announced on the Wi-Fi. The phone side is in M0. Spec: [Connecting](specs/everyday-connection.md).                                  | M    |
 
 **Spike inside 1.1:** check how Prisma 7 on SQLite handles enum-like columns and CHECK constraints, and write down the result in `docs/decisions.md`.
 
@@ -320,14 +323,14 @@ Starts when the server finish line is reached (or earlier, see section 7). The l
 
 ## 6. Mobile phases
 
-| Phase | What                                                                                                                               | Pull requests (about) |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| M0    | Expo shell: navigation, tokens theme, i18n, API client and live hook, QR pairing, secure storage of the device token, PIN sign-in. | 3                     |
-| M1    | Captain: tables, take an order by dish name or code, send to kitchen, the table's bill. **Offline queue** that resends safely.     | 4                     |
-| M2    | Kitchen on a phone, ready alerts, notifications.                                                                                   | 2                     |
-| M3    | Owner's day, sold-out items, add expense, stock (market buy from a bill photo, wastage, evening count, low-stock list).            | 4                     |
-| M4    | Staff: check-in with selfie, my attendance, leave, payslips, manager approvals.                                                    | 3                     |
-| M5    | Hardening: reconnect and reload tests, update channel, build and release setup.                                                    | 2                     |
+| Phase | What                                                                                                                                                                                                                                      | Pull requests (about) |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| M0    | Expo shell: navigation, tokens theme, i18n, API client and live hook, QR pairing, secure storage of the device token, PIN sign-in, the connection manager that picks the local or Cloudflare address while the logo shows (decision 127). | 3                     |
+| M1    | Captain: tables, take an order by dish name or code, send to kitchen, the table's bill. **Offline queue** that resends safely.                                                                                                            | 4                     |
+| M2    | Kitchen on a phone, ready alerts, notifications.                                                                                                                                                                                          | 2                     |
+| M3    | Owner's day, sold-out items, add expense, stock (market buy from a bill photo, wastage, evening count, low-stock list).                                                                                                                   | 4                     |
+| M4    | Staff: check-in with selfie, my attendance, leave, payslips, manager approvals.                                                                                                                                                           | 3                     |
+| M5    | Hardening: reconnect and reload tests, update channel, build and release setup.                                                                                                                                                           | 2                     |
 
 The phone view of any screen that is already approved must not change.
 
