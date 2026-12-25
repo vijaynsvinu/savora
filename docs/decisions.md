@@ -676,8 +676,8 @@ decisions answer the installation questions left open in decision 141, in
 159. **Every update follows the same steps, and undoes itself on any failure.**
      (1) Download in the background and check the checksum and the signature.
      (2) Stop taking changes and tell every device to pause
-     (`system.maintenance`). (3) Take a database snapshot, locally and to the
-     cloud. (4) Swap: on Windows the new
+     (`system.maintenance`). (3) Take a database snapshot on the computer; its cloud copy uploads in the
+     background. (4) Swap: on Windows the new
      version goes into its own folder and the service points at it; on Linux the
      new image tag is pulled and the container recreated. (5) Run the
      migrations, then the health check and a short self-test. (6) Tell devices

@@ -95,21 +95,21 @@ Cloud routes (under `https://api.<our domain>/v1`). A main computer signs each
 request with its box key (Ed25519; the cloud keeps only the public key from the
 claim). Admin routes need Vijay's sign-in with two-step verification.
 
-| Method  | Path                              | Who              | Body                                      | Answer                                                |
-| ------- | --------------------------------- | ---------------- | ----------------------------------------- | ----------------------------------------------------- |
-| POST    | `/installs/claim`                 | installer        | `{ installCode, boxPublicKey, platform }` | `{ shopId, boxId, channel, release }`                 |
-| POST    | `/boxes/:boxId/hello`             | box (signed)     | `IBoxHello`                               | `{ tunnel? }`                                         |
-| POST    | `/boxes/:boxId/tunnel`            | box (signed)     | none                                      | `{ hostname, token }`                                 |
-| POST    | `/boxes/:boxId/health`            | box (signed)     | `IBoxHealth`                              | `IHealthAnswer`                                       |
-| POST    | `/boxes/:boxId/setup-token`       | box (signed)     | `{ token, expiresAt }`                    | `204`                                                 |
-| POST    | `/setup-links/redeem`             | phone app        | `{ link }`                                | `{ localUrl, serverId, certFingerprint, setupToken }` |
-| GET     | `/releases/:channel`              | box (signed)     | none                                      | `IReleaseFile` for this box                           |
-| POST    | `/boxes/:boxId/update-result`     | box (signed)     | `{ from, to, ok, step?, error? }`         | `204`                                                 |
-| POST    | `/boxes/:boxId/backups`           | box (signed)     | encrypted backup (multipart, resumable)   | `{ backupId }`                                        |
-| GET     | `/boxes/:boxId/backups`           | box (signed)     | none                                      | the shop's backups                                    |
-| GET     | `/boxes/:boxId/backups/:backupId` | box (signed)     | none                                      | the encrypted file, resumable                         |
-| POST    | `/boxes/:boxId/report`            | box or installer | a failure log, no business data           | `204`                                                 |
-| (admin) | `/admin/...`                      | Vijay            | shops, codes, releases, rollout, pause    |                                                       |
+| Method  | Path                              | Who              | Body                                      | Answer                                                         |
+| ------- | --------------------------------- | ---------------- | ----------------------------------------- | -------------------------------------------------------------- |
+| POST    | `/installs/claim`                 | installer        | `{ installCode, boxPublicKey, platform }` | `{ shopId, boxId, channel, release }`                          |
+| POST    | `/boxes/:boxId/hello`             | box (signed)     | `IBoxHello`                               | `{ tunnel? }`                                                  |
+| POST    | `/boxes/:boxId/tunnel`            | box (signed)     | none                                      | `{ hostname, token }`                                          |
+| POST    | `/boxes/:boxId/health`            | box (signed)     | `IBoxHealth`                              | `IHealthAnswer`                                                |
+| POST    | `/boxes/:boxId/setup-token`       | box (signed)     | `{ token, expiresAt }`                    | `204`                                                          |
+| POST    | `/setup-links/redeem`             | phone app        | `{ link }`                                | `{ localUrl, serverId, certFingerprint, setupToken }`          |
+| GET     | `/releases/:channel`              | box (signed)     | none                                      | `IReleaseFile` for this box and the signed freshness statement |
+| POST    | `/boxes/:boxId/update-result`     | box (signed)     | `{ from, to, ok, step?, error? }`         | `204`                                                          |
+| POST    | `/boxes/:boxId/backups`           | box (signed)     | encrypted backup (multipart, resumable)   | `{ backupId }`                                                 |
+| GET     | `/boxes/:boxId/backups`           | box (signed)     | none                                      | the shop's backups                                             |
+| GET     | `/boxes/:boxId/backups/:backupId` | box (signed)     | none                                      | the encrypted file, resumable                                  |
+| POST    | `/boxes/:boxId/report`            | box or installer | a failure log, no business data           | `204`                                                          |
+| (admin) | `/admin/...`                      | Vijay            | shops, codes, releases, rollout, pause    |                                                                |
 
 ```ts
 interface IBoxHealth {

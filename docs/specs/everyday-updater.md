@@ -42,9 +42,9 @@ flowchart TD
   w1 -->|No| w4["Updater: Checks again in 15 minutes; after 3 nights reminds the owner"]
   w4 --> w1
   w1 -->|Yes| s0["App: system.maintenance, the server refuses changes, every device shows Updating Savora"]
-  s0 --> s1["Updater: Disk check, snapshot locally and to the cloud"]
+  s0 --> s1["Updater: Disk check, local snapshot (cloud copy follows)"]
   s1 --> d1{"Snapshot fine?"}
-  d1 -->|No| f0["Updater: Takes changes again, changes nothing, tells the owner"]
+  d1 -->|No| f0["Updater: Cancel: takes changes again, system.updated so devices resume, tells the owner"]
   d1 -->|Yes| s3["Updater: Stops the server, swaps the version"]
   s3 --> s4["Updater: Runs migrations, starts the server"]
   s4 --> d2{"Health check and self-test pass in 2 minutes?"}
@@ -94,7 +94,7 @@ sequenceDiagram
   SRV->>SRV: Refuse every change (503 system.updating)
   SRV-)RT: system.maintenance { reason: update, startsAt }
   RT-)O: Devices pause and keep changes in their outbox
-  SRV->>BK: Snapshot now (local, then cloud)
+  SRV->>BK: Snapshot now (local; the cloud copy follows in the background)
   SRV-->>UPD: { snapshotId }
   UPD->>UPD: State file: swapping
   UPD->>SRV: Stop (service stop, or container stop with 30 s grace)
@@ -137,7 +137,7 @@ else gets 404:
 | ------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/internal/update/readiness` | `{ safe, reasons[] }`; reasons: `day_open`, `open_bills`, `kots_waiting`, `backup_running`, `restore_running`, `heavy_job_running`, `outside_window` |
 | POST   | `/internal/update/prepare`   | stops taking changes, sends `system.maintenance`, then takes the snapshot, returns `{ snapshotId }`                                                  |
-| POST   | `/internal/update/cancel`    | takes changes again (nothing was swapped)                                                                                                            |
+| POST   | `/internal/update/cancel`    | takes changes again (nothing was swapped) and sends `system.updated` with the version still running                                                  |
 | POST   | `/internal/update/selftest`  | the database opens, the migration count matches the build, settings read, a write in a transaction that is rolled back, the certificate loads        |
 | POST   | `/internal/update/finish`    | sends `system.updated`, writes the audit row and the notification                                                                                    |
 | POST   | `/internal/update/check`     | the server asks the updater to check now (the updater listens on `127.0.0.1:3001`)                                                                   |
@@ -184,11 +184,11 @@ settingSchemas['updates'] = z.object({
 
 ## Live events
 
-| Event                  | Sent when                                      | Screens that update                                       |
-| ---------------------- | ---------------------------------------------- | --------------------------------------------------------- |
-| `system.maintenance`   | An update is starting (also used by a restore) | Every device shows "Updating Savora" and keeps its outbox |
-| `system.updated` (new) | The new version passed its checks              | Every device reconnects, sends its outbox and reloads     |
-| `notification.created` | Update ready, installed, failed, or waiting    | Owner phone, notifications list                           |
+| Event                  | Sent when                                         | Screens that update                                       |
+| ---------------------- | ------------------------------------------------- | --------------------------------------------------------- |
+| `system.maintenance`   | An update is starting (also used by a restore)    | Every device shows "Updating Savora" and keeps its outbox |
+| `system.updated` (new) | An update ended: passed, cancelled or rolled back | Every device reconnects, sends its outbox and reloads     |
+| `notification.created` | Update ready, installed, failed, or waiting       | Owner phone, notifications list                           |
 
 ## Permissions
 
@@ -222,10 +222,14 @@ package must also carry our Authenticode signature (decision 155).
 plus the package size, plus 1 GB. Otherwise the update stops before changing
 anything and the owner is told to free space.
 
+**Devices always get an end.** `finish`, `cancel` and the end of a rollback
+(sent by the old version once it is healthy) all send `system.updated` with the
+version now running, so devices leave the pause, send their outbox and reload.
+
 **The snapshot** uses the backups service (SQLite's online backup, decision
-129's worker for the check) and goes to the local backup folder and to the
-cloud. If the cloud copy fails, the update still runs with the local snapshot,
-and the owner sees "Cloud copy late". The last 3 update snapshots are kept
+129's worker for the check) and goes to the local backup folder first. The update carries on as soon as that
+copy is checked; the cloud copy uploads in the background, so slow or missing
+internet never holds billing. If it fails, the owner sees "Cloud copy late". The last 3 update snapshots are kept
 besides the normal backups.
 
 **The swap.**
@@ -281,9 +285,10 @@ every change, until the updater says `finish` or has rolled back.
 
 **Release file** (decision 165). Two signatures, both Ed25519, with both public
 keys built into the updater. The release file is signed once by CI with our
-release key (its private half needs Vijay's approval to use). Each day the
-cloud signs a short statement with its own key: the channel's version, the
-file's checksum, the time and whether it is paused. The updater needs both, a
+release key (its private half needs Vijay's approval to use). With each answer the
+cloud signs a short statement with its own key for the exact file it offers
+that computer (the channel's version, a stepping stone or the version before a
+bad one): version, file checksum, the time and whether it is paused. The updater needs both, a
 statement under 7 days old, a version higher than the one installed, and
 `requiresFrom` satisfied or a stepping stone first. The cloud's key cannot
 sign code.

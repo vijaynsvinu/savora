@@ -126,7 +126,7 @@ The kiosk gets only name, staff code and in or out, on its own narrow stream.
 | `printer.alert`        | New    | A printer fails or falls back to the backup             | `{ printerName, stationName \| null, kotNo \| null, message }` | Counter banner, notifications                         |
 | `system.maintenance`   | New    | A restore or update is about to start                   | `{ reason, startsAt }`                                         | Every device shows "Back in a moment"                 |
 | `system.restored`      | New    | The server is back after a restore                      | `{ restoredAt }`                                               | Every device reloads its data                         |
-| `system.updated`       | New    | The new version passed its checks after an update       | `{ version }`                                                  | Every device reconnects, sends its outbox and reloads |
+| `system.updated`       | New    | An update ended: passed, cancelled or rolled back       | `{ version }`                                                  | Every device reconnects, sends its outbox and reloads |
 | `totals.updated`       | New    | Report totals are filled or refreshed                   | `{ from, to, failedDays }`                                     | Dashboards, owner today, open reports reload          |
 
 ## Not saved as events
