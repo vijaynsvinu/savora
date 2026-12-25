@@ -27,7 +27,7 @@ flowchart TD
   d1 -->|Yes| e2["App: 2 days need refreshing, with Refresh now"]
   s2[["Reports settings, Report totals card"]] --> b1["App: Last day filled, days marked for a rebuild"]
   b1 --> b2["Pick one day or a date range, tap Refresh"]
-  e2 --> b3
+  e2 --> d2
   b2 --> d2{"Allowed? (permission, own branch, one year at most for a manager)"}
   d2 -->|No| x1["App: Says why, for example: a manager can refresh up to one year"]
   d2 -->|Yes| d3{"Another refresh running?"}
@@ -72,7 +72,7 @@ sequenceDiagram
   W->>W: Read that day's paid and cancelled bills, lines, payments, attendance
   W-->>SUM: Day rows for sales, items and attendance (GST rows come from the cut-off rebuild by invoice date)
   SUM->>DB: Transaction: delete the day's rows, insert the new ones, rebuild the month's rows from its day rows; the cutoff mark stays
-  SUM-)RT: After commit: totals.updated
+  SUM->>DB: Transaction: saveAndEmitEvent totals.updated { from, to, failedDays }
   RT-)O: Dashboards reload the range they show
 ```
 
@@ -122,7 +122,7 @@ sequenceDiagram
     SUM->>DB: Transaction: replace the day's rows and its GST rows by invoice date, then the month's; remove both kinds of mark if not newer than the read
     SUM-)RT: totals.progress { jobId, done, total } to the person who asked only, not saved
   end
-  SUM-)RT: totals.updated { from, to }
+  SUM->>DB: Transaction: saveAndEmitEvent totals.updated { from, to, failedDays }
 ```
 
 ## API
@@ -175,8 +175,8 @@ Salary is not summed here: payroll runs are already one row per month.
 | ---------------- | ------------------------ | ------------------------------------ |
 | `totals.updated` | A fill or a refresh ends | `{ from, to, failedDays: string[] }` |
 
-New. Sent to the branch room like every event; the payloads carry only
-job ids, counts and dates, never a total, so a kitchen or captain device learns
+New. Saved and sent to the branch room like every event; the payload carries
+only dates, never a total, so a kitchen or captain device learns
 nothing from them, and only screens with `report.view` reload.
 
 `totals.progress` is not an event: like `presence`, it is sent only to the
@@ -245,6 +245,9 @@ all history does not push thousands of messages to every device.
   cut), so other marks never overwrite it, only the cut-off rebuild removes
   it, and the day close line and `daysToRefreshCount` leave it out: after a
   good close the line says "Report totals up to date".
+- **A failed GST rebuild is marked.** If the cut-off GST rebuild of an invoice
+  date fails or times out, that date gets a `gst` mark (why `missed`) and is
+  tried again a minute later, like a failed day-close fill.
 - **A late change rebuilds GST too.** The rebuild that runs a few seconds
   after a late change also rebuilds the GST rows of the bill's invoice date
   and clears its `gst` mark with the same check.
@@ -287,7 +290,8 @@ all history does not push thousands of messages to every device.
   cut-off) are read live, not counted as stale; any earlier date whose
   `gstFilledAt` is still empty is stale and read from its bills.
   A month row is used only when every past day of that month has its day row
-  and none is marked for a rebuild; otherwise that month is read from its day
+  and none is marked for a rebuild (and, for a `GstTotal` month row, every
+  past day of that month has `gstFilledAt`); otherwise that month is read from its day
   rows, and the missing days from their bills. The current business day is
   only ever read live: its own day row is never used, and the month holding
   today is read from its other days' rows plus today's live bills, so today is

@@ -166,6 +166,12 @@ in", and open old records (Later).
   which always restart in April (D9), and a year is archived only once every
   bill in it is past the GST limit (72 months from 31 December after its GST
   year ends), so a start month other than April only makes the archive wait.
+- **Rows go into the archive year of their business day,** and the GST check
+  is made on each bill's own GST year (from its `invoiceDate`): a year is
+  archived only when the latest `invoiceDate` among its bills is past the GST
+  limit. A bill made after midnight on 1 April, before the cut-off, has its
+  business day in the old year but its GST year in the new one, so it makes
+  that year's archive wait one more year rather than leave early.
 - **Summary rows are kept forever**, so dashboards and year-on-year reports
   cover every year without the archive.
 - **(Later) Nothing is deleted until four checks pass:** every day of the year

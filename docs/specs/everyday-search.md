@@ -98,8 +98,10 @@ for a cook without `staff.view`).
   "No one matches" with a way to clear.
 - **Phone numbers:** spaces, `+91` and a leading 0 are dropped first. Then 4
   digits match the last 4 (`phoneLast4`) and 10 digits match the whole phone,
-  both exact; 5 to 9 digits show "Type the last 4 digits or the whole
-  number". Results show only the last 4.
+  both exact. Digits alone always look up the bill too (below), so 5 to 9
+  digits still show any matching bill, with the line "To find a customer, type
+  the last 4 digits or the whole number" under the bill results. Results show
+  only the last 4.
 - **Speed:** results in under 300 ms on the mini PC across the records window (this financial year and the 7 before).
 - **Only indexed matches** (decision 124): a bill is found by its counting
   number (`billSeq`) when only digits are typed, an exact match through the

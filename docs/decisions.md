@@ -251,8 +251,9 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      process saves anything that has to be saved. Guards: 30 seconds at most
      per job (exports: 30 seconds per 10,000 rows, streamed to the temp file
      in pages, up to 200,000 rows in Excel and 10,000 in a PDF), one heavy
-     report at a time with a
-     short queue behind it, and a job that fails or runs out of memory ends
+     job (a long report or an export over 10,000 rows) at a time with a
+     short queue behind it (report totals jobs wait in their own line and are
+     never refused), and a job that fails or runs out of memory ends
      that job only, never the server. Sized for the target PC (i7, 8 GB, 512
      GB): about 2 GB in use at the busiest, so 2 workers leave plenty of room.
 111. **Report totals are kept in summary tables, one table per subject,** not

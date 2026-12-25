@@ -25,7 +25,7 @@ flowchart TD
   d1 -->|No, queue has room| q1["App: Waiting for another report"]
   d1 -->|No, queue full| x1(["App: The computer is busy with reports, try again in a minute"])
   q1 --> a2
-  a2 --> d2{"Finished within 30 seconds?"}
+  a2 --> d2{"Finished within its time limit? (30 s; an export 30 s per 10,000 rows)"}
   d2 -->|Yes| e1(["App: Shows the report or downloads the file"])
   d2 -->|No| x2(["App: Took too long, pick a shorter date range"])
   a2 --> d3{"Worker failed or ran out of memory?"}
@@ -57,7 +57,7 @@ sequenceDiagram
   end
   POOL->>W: Message: job name and plain arguments
   W->>DB: Reads only (WAL lets it read while the main process writes)
-  alt Over 30 s
+  alt Over its time limit
     POOL->>W: Terminate, start a fresh worker
     POOL-->>UI: 504 job.timeout
   else Worker crashed or out of memory
@@ -105,19 +105,27 @@ None of its own; each job keeps its route's permission.
   at a time.
 - **Pool of 2.** One report and one export can run side by side; a third job
   waits. Queue length 4, then `job.busy`.
+- **Report totals jobs are never refused.** The day-close fill, the cut-off
+  rebuild, catch-up on start, a late-change rebuild and each day of a refresh
+  wait in a line of their own, outside the queue of 4, and take a pool slot
+  when one frees, one totals job at a time. So a full queue never stops a fill
+  or a refresh; it only makes it wait.
 - **Bills first.** A bill PDF for a customer at the counter goes to the front
   of the queue and is never refused with `job.busy`; if both workers stay busy
   for more than 2 seconds it is made in a short-lived worker of its own. There
   is only one such extra worker: while it is busy, further bill PDFs wait in
   front of everything else and go to it, or to the first pool slot that frees,
   in turn. A bill PDF takes well under a second, so a rush of 8 waits a few
-  seconds at most, and memory never goes past 3 workers (about 1.5 GB). Only
+  seconds at most. The long file jobs also have the 512 MB limit, read and
+  write their files in parts, and run one after another, never side by side,
+  so at most 4 workers (about 2 GB) are up at once. Only
   reports, exports and payslip runs can wait or be refused.
-- **Heavy reports one at a time.** A long report (over about 90 days of raw
-  rows) takes one worker; a second long report waits rather than taking the
-  other worker, so an export or a totals rebuild still has room.
-- **Limits.** 30 seconds per pool job (a totals rebuild: 30 seconds per day it
-  rebuilds); the long file jobs (backup check, backup compression, the yearly
+- **Heavy jobs one at a time.** A long report (over about 90 days of raw rows)
+  and a big export (over 10,000 rows) are both heavy jobs, and only one heavy
+  job runs at a time: a second one waits rather than taking the other worker,
+  so a short report or a totals rebuild still has room.
+- **Limits.** 30 seconds per pool job (an export: 30 seconds per 10,000 rows it
+  writes; a totals rebuild: 30 seconds per day it rebuilds); the long file jobs (backup check, backup compression, the yearly
   archive copy) run in their own spawned worker with no time limit, ended only
   if they make no progress for a minute (decision 121); a memory limit per
   worker (`resourceLimits`, about 512 MB).
