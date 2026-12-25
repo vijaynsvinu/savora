@@ -136,7 +136,8 @@ which steps are saved.
   server's own PC reads the setup code from `GET /setup/local-code` on the
   internal port, which the tunnel and the shop network never reach (decision
   147). A box's screen shows `GET /setup/qr` as a QR (local address, server id,
-  certificate fingerprint, setup code) for the Savora phone app to scan. With no
+  certificate fingerprint, setup code) for the Savora phone app to scan; it too
+  is served on the internal port only, as it carries the code. With no
   screen, the email's setup link gives the phone the same details through the
   Savora cloud, with a one-time setup token the box registered there; the box
   accepts that token like the setup code, once, for 24 hours.
@@ -161,8 +162,8 @@ which steps are saved.
 ## Done when
 
 - [ ] The counter app on the server's PC opens setup with the code filled in;
-      `/setup/local-code` is not reachable from the shop network or the
-      tunnel.
+      `/setup/local-code` and `/setup/qr` are not reachable from the shop
+      network or the tunnel.
 - [ ] A phone scanning the box's QR, or opening the email's setup link,
       reaches step 1 without typing an address or code.
 - [ ] The device that finishes setup is paired and approved as the owner's.
