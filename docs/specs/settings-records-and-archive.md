@@ -166,11 +166,16 @@ in", and open old records (Later).
   point into an archived year (a customer's points row, a stock movement's
   source) keep the id as plain text, with no foreign key into archived years,
   and show "archived" when opened.
+- **(Later) Stock keeps its opening balance.** Before a year's stock
+  movements are deleted, one `opening` movement per material and branch is
+  written at the start of the window with the balance at that moment, so
+  stock balances and stock on a past date still add up.
 - **(Later) Deleting** runs in batches of 5,000 rows at night, and then SQLite's
   incremental vacuum gives the disk space back in small steps (this needs
-  `PRAGMA auto_vacuum = INCREMENTAL`, set in `db.ts` by 10.5 while databases
-  are small; on an existing database it takes effect after one full VACUUM,
-  run once during an update), so the shop
+  `PRAGMA auto_vacuum = INCREMENTAL`, which takes effect only after one full
+  VACUUM because migrations create the tables first; 10.5 sets it and runs
+  that VACUUM once on any database not already incremental, while databases
+  are small), so the shop
   never stops.
 - **(Later) Read only on one device.** The switch is the owner's device only.
   The server enforces it: archive routes open the file in read-only mode on a

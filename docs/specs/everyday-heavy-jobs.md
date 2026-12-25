@@ -57,16 +57,17 @@ sequenceDiagram
   end
   POOL->>W: Message: job name and plain arguments
   W->>DB: Reads only (WAL lets it read while the main process writes)
-  W-->>POOL: Result (plain data, or a file in a temp folder)
   alt Over 30 s
     POOL->>W: Terminate, start a fresh worker
     POOL-->>UI: 504 job.timeout
   else Worker crashed or out of memory
     POOL->>POOL: Start a fresh worker
     POOL-->>UI: 500 job.failed
+  else Finished in time
+    W-->>POOL: Result (plain data, or a file in a temp folder)
+    POOL-->>SVC: Result
+    SVC-->>UI: 200
   end
-  POOL-->>SVC: Result
-  SVC-->>UI: 200
 ```
 
 ## API

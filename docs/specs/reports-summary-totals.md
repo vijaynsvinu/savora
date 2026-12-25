@@ -71,7 +71,7 @@ sequenceDiagram
   end
   W->>W: Read that day's paid and cancelled bills, lines, payments, attendance
   W-->>SUM: Day rows for sales, items, GST, attendance
-  SUM->>DB: Transaction: delete the day's rows, insert the new ones, rebuild the month's rows from its day rows, mark the day clean
+  SUM->>DB: Transaction: delete the day's rows, insert the new ones, rebuild the month's rows from its day rows, clear the mark only if it is not newer than the worker's read
   SUM-)RT: After commit: totals.updated
   RT-)O: Dashboards reload the range they show
 ```
@@ -116,7 +116,7 @@ sequenceDiagram
   SUM->>DB: AuditLog (who, which days)
   SUM-->>UI: 202 { jobId, dayCount }
   loop Each day, in order
-    SUM->>W: buildDay
+    SUM->>W: buildDay (waits for a free slot if the pool is busy; never counted as failed for that)
     W-->>SUM: Day rows
     SUM->>DB: Transaction: replace the day's rows, then the month's
     SUM-)RT: totals.progress { jobId, done, total }
@@ -150,13 +150,13 @@ first day of the month), `createdAt`, `updatedAt` and `deletedAt`, which is
 never set: a rebuild deletes and rewrites rows (decision 113), so `deletedAt` is
 not in the unique key and `readTotals` does not filter on it.
 
-| Table               | Key (unique)                    | Totals                                                                                                                                                                        |
-| ------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SalesTotal`        | branchId, grain, periodStart    | sales, taxable value, tax, discounts, round-off, bill count, guests, cancelled count and amount, cash, UPI, card, other, sales by order type (table, token, parcel, delivery) |
-| `ItemSalesTotal`    | + itemId, variantId, categoryId | quantity, sales, discounts, bill count                                                                                                                                        |
-| `GstTotal`          | + rateBp                        | taxable value, CGST, SGST, bill count                                                                                                                                         |
-| `AttendanceTotal`   | + staffId                       | day: status, minutes worked, late minutes, overtime; month: present, half, leave and absent days, minutes, overtime                                                           |
-| `ReportTotalsDirty` | branchId, businessDay           | why (`late_change`, `missed`, `refresh`), markedAt                                                                                                                            |
+| Table               | Key (unique)                              | Totals                                                                                                                                                                        |
+| ------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SalesTotal`        | branchId, grain, periodStart              | sales, taxable value, tax, discounts, round-off, bill count, guests, cancelled count and amount, cash, UPI, card, other, sales by order type (table, token, parcel, delivery) |
+| `ItemSalesTotal`    | + itemId, variantId, categoryId           | quantity, sales, discounts, bill count                                                                                                                                        |
+| `GstTotal`          | + rateBp                                  | taxable value, CGST, SGST, bill count                                                                                                                                         |
+| `AttendanceTotal`   | + staffId                                 | day: status, minutes worked, late minutes, overtime; month: present, half, leave and absent days, minutes, overtime                                                           |
+| `ReportTotalsDirty` | branchId, kind (`business` or `gst`), day | why (`late_change`, `missed`, `refresh`), markedAt; plus the usual `id`, `createdAt`, `updatedAt` and `deletedAt` (never set; a mark is removed once rebuilt)                 |
 
 | Table                                  | Reads or writes | What changes                                  |
 | -------------------------------------- | --------------- | --------------------------------------------- |
@@ -224,6 +224,18 @@ nothing from them, and only screens with `report.view` reload.
   attendance row added or fixed for an earlier day, marks
   that day in `ReportTotalsDirty`; the rebuild runs a few seconds later, after
   the change has committed.
+- **A mark is cleared only if it is older than the rebuild's read.** The
+  rebuild notes when its worker started reading; at commit it removes the mark
+  only if `markedAt` is not later than that. A refund that lands while the
+  worker reads keeps its mark, and the day is rebuilt again.
+- **GST rows rebuild by invoice date.** A changed bill marks both its business
+  day and its invoice date (`kind` `gst`). The cut-off rebuild of business day
+  D also rebuilds the GST rows of invoice date D, which is complete by then. A
+  business-day rebuild never writes GST rows.
+- **A refresh waits for the pool.** Each day is its own job; when the pool is
+  busy the refresh waits for a free slot and holds at most one, so reports and
+  exports keep running. A day counts as failed only if its job fails or times
+  out.
 - **Not on every bill.** Today always comes from live bills, so the billing
   path writes no totals.
 - **Reading a range** (`readTotals`): whole months from month rows, edge days

@@ -325,12 +325,17 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      backup and the server checks the copy is there; only then are those rows
      deleted from the live database, in small batches so billing never waits,
      and the freed disk space is taken back with SQLite's incremental vacuum.
-     That needs `PRAGMA auto_vacuum = INCREMENTAL`, which only works when set
-     before the tables are filled (or after one full VACUUM), so item 10.5 sets
-     it in `db.ts` now, while each shop's database is still small, and
+     That needs `PRAGMA auto_vacuum = INCREMENTAL`, which only takes effect
+     on a file with no tables yet or after one full VACUUM. Migrations create
+     the tables before the server starts, so item 10.5 sets it and, once, runs a
+     full VACUUM on any database whose `auto_vacuum` is not already incremental
+     (at start, while each shop's database is still small), and
      `incremental_vacuum` joins the PRAGMA lines as an allowed exception to
      "ORM only", kept in one helper in `db.ts` that the archive job calls.
-     If any check fails, nothing is deleted and the owner is told. Summary rows
+     Before stock movements are deleted, an opening balance movement is
+     written for each material and branch at the start of the window, so
+     stock balances and stock on a past date stay right. If any check fails,
+     nothing is deleted and the owner is told. Summary rows
      are never moved. Every run is written to the audit log. The owner alone
      gets "View old records": pick a range (a missing file is fetched from the
      backup first), and only that owner's device switches to read only, with
