@@ -131,6 +131,9 @@ example `bill.discount` to approve a discount).
 
 ## Rules and edge cases
 
+- **Focus mode** (decision 134): owner today can take the whole display, for a
+  TV or an office tablet; Exit or Esc brings the menu back. See [Focus
+  mode](everyday-focus-mode.md).
 - **Sales in P and L are without GST** (GST is not the restaurant's income).
 - **Food cost** uses the cost saved on each `sale` movement, so it does not
   change when prices change later.

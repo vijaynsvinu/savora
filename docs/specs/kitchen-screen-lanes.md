@@ -163,6 +163,9 @@ Cancelled).
 
 ## Rules and edge cases
 
+- **Focus mode** (decision 134): a kitchen device starts in focus mode by
+  default, and leaving it needs a 2-second press on Exit and a manager's PIN.
+  See [Focus mode](everyday-focus-mode.md).
 - **Lanes only go forward** (new, cooking, ready, picked up). Ready straight
   from New is allowed (a quick dish). The only way back is **Recall last**,
   which brings the most recently picked-up KOT of that station back to Ready.

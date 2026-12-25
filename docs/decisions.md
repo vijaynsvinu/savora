@@ -497,3 +497,23 @@ installation talk.
      announces itself as `savora.local` on the Wi-Fi, so a phone can find it
      by name when the internet is down. Reserving the address in the router at
      installation is not decided: Vijay will discuss installation separately.
+
+## Focus mode (Dec 25, 2026)
+
+134. **Focus mode gives a few screens the whole display, and leaves without a
+     reload** (Vijay agreed, Dec 25). It hides the side menu, the header and
+     the browser's own bars; the screen itself, its data and the live
+     connection stay mounted, so entering and leaving is instant and nothing
+     on a bill is lost. On the web it uses the browser's full-screen feature;
+     on Android it hides the status and navigation bars. Five screens have
+     it: billing at the counter, the table map and owner today (exit free,
+     owner today is optional, for a TV or office tablet), and the kitchen
+     screen and the token screen (exit needs a manager's PIN, so cooks and
+     customers cannot wander into other screens). Settings, reports, staff and
+     stock keep the normal layout, because they are form screens that need the
+     menu. The exit is a small corner button that fades after a few seconds
+     and comes back on a tap or a mouse move, plus Esc on a keyboard; on the
+     two locked screens a 2-second press on it asks for the PIN, and Esc only
+     leaves the browser's full screen, never focus mode. A device can
+     be set to start in focus mode, so a kitchen screen opens straight into it.
+     Spec: [Focus mode](specs/everyday-focus-mode.md).

@@ -149,6 +149,9 @@ interface ITokenBoard {
 
 ## Rules and edge cases
 
+- **Focus mode** (decision 134): the customer token screen is a locked focus
+  screen; leaving it needs a 2-second press on Exit and a manager's PIN. See
+  [Focus mode](everyday-focus-mode.md).
 - **Numbers** restart each business day at the first number set in Service
   style (when "restart daily" is on), from `lib/numbering`, never `count + 1`.
 - **A token with dishes at two stations** has two KOTs; the token is ready
