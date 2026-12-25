@@ -266,6 +266,13 @@ Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 POST {{baseUrl}}/menu/import/{{check.response.body.$.importId}}/apply
 Authorization: Bearer {{owner.response.body.$.token}}
 
+### 9i6. The sample menu (409 menu.not_empty here, as the menu has a dish)
+POST {{baseUrl}}/menu/sample
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "template": "south_indian" }
+
 ### 9j. Remove both combos (204)
 DELETE {{baseUrl}}/combos/{{comboId}}
 Authorization: Bearer {{owner.response.body.$.token}}

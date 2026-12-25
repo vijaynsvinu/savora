@@ -6,7 +6,7 @@
 | Build plan | 2.6 `feature/menu-export`, 2.6b `feature/menu-import`, 2.6d `feature/menu-import-review`, 2.6c `feature/menu-sample`       |
 | Screens    | Import and export cards in `menu-combo-editor`, Import from Excel and Export on `menu-items`, setup step in `common-setup` |
 | Depends on | [Menu items](menu-items-and-categories.md), [Add-ons and prices](menu-addons-and-prices.md)                                |
-| Status     | Export, template (2.6) and import (2.6b, 2.6d) built. Sample menus (2.6c) are not built                                    |
+| Status     | Export, template (2.6) and import (2.6b, 2.6d) built. The sample menu (2.6c) is built                                      |
 
 ## What it does
 
@@ -110,6 +110,28 @@ sequenceDiagram
   SVC->>DB: One transaction: categories, dishes, sizes, prices, add-ons, combos
   SVC->>XL: writeWorkbook(sheets)
   API-->>UI: menu.xlsx or menu-template.xlsx (with X-Template-Parts)
+```
+
+The sample menu (built in 2.6c), from first-run setup or after signing in:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor P as Owner
+  participant UI as Setup step 5, or an empty menu
+  participant API as /api/v1
+  participant SVC as menuSample.service
+  participant DB as SQLite (Prisma)
+  participant RT as Socket.IO
+  P->>UI: Start with the sample menu
+  UI->>API: PUT /setup/steps/menu (setup code) or POST /menu/sample (signed in)
+  API->>SVC: addSampleMenu(branch)
+  alt The menu already has a dish
+    SVC-->>UI: Setup: nothing changes. After signing in: 409 menu.not_empty
+  end
+  SVC->>DB: One transaction: Main kitchen station if none, categories, 48 dishes and sizes, AuditLog
+  SVC-->>UI: ISetupStatus or IImportResult
+  SVC-)RT: After signing in only: menu.changed (reload the catalogue)
 ```
 
 ## The sheets
@@ -250,6 +272,8 @@ interface IImportResult {
 | `validation.failed`      | 413    | The file is over 1 MB                   |
 | `validation.failed`      | 400    | A template part that does not exist     |
 | `import.stale`           | 409    | The menu changed since the check        |
+| `menu.not_empty`         | 409    | The sample, over a menu with a dish     |
+| `menu.no_tax_rate`       | 409    | The sample, before any GST rate         |
 | `import.expired`         | 404    | Over 30 minutes, another person, or old |
 
 ## Data
@@ -313,12 +337,16 @@ holds every branch's prices, which `menu.view` can already read on a dish.
 - [x] An untouched template changes nothing, and so does an untouched export of
       up to 500 rows.
 - [x] A branch manager cannot change another branch's prices.
+- [x] The sample menu puts 48 dishes into an empty menu, and is refused with
+      `menu.not_empty` when there is a dish.
 - [x] Export opens in Excel with items, variants, add-ons and prices (checked
       by hand in Excel; the tests read the file back with the library).
+
+- **The sample menu** is 48 vegetarian dishes and goes only into an empty menu
+  (decision 174).
 
 ## Open questions
 
 - **The Excel library:** settled, exceljs (decision 109).
-- **Sample menus (2.6c):** the prototype's setup screen offers one, a South
-  Indian menu of 48 items, so only `south_indian` is planned for V1.
+- **Sample menus:** settled, one South Indian menu of 48 dishes (decision 174).
 - **Unknown category in the sheet:** settled, it is made (decision 113).

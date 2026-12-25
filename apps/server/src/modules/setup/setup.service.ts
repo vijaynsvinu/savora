@@ -13,10 +13,14 @@ import {
 import { AppError } from '../../lib/AppError';
 import { writeAuditLog } from '../../lib/audit';
 import type { TDb } from '../../lib/db';
+import { ensureMainStation } from '../../lib/stations';
 import { hashSecret } from '../../lib/passwords';
 import { runInTransaction, type TTx } from '../../lib/transaction';
+import { addSampleMenu } from '../menu/menuSample.service';
 
 const OWNER_ROLE_NAME = 'Owner';
+/** The menu can also come later, from Excel or typed in, so it is not on this list. */
+const REQUIRED_STEPS = ['restaurant', 'tax', 'people'] as const;
 
 function setupDone(): AppError {
   return new AppError(
@@ -67,7 +71,7 @@ export async function assertSetupOpen(db: TDb | TTx): Promise<void> {
 export async function getSetupStatus(db: TDb | TTx): Promise<ISetupStatus> {
   const business = await findBusiness(db);
   const branch = business?.branches[0];
-  const steps = { restaurant: false, tax: false, people: false };
+  const steps = { restaurant: false, tax: false, people: false, menu: false };
 
   if (business && branch) {
     steps.restaurant = true;
@@ -84,6 +88,7 @@ export async function getSetupStatus(db: TDb | TTx): Promise<ISetupStatus> {
           account: { isNot: null },
         },
       })) > 0;
+    steps.menu = (await db.menuItem.count({ where: { deletedAt: null } })) > 0;
   }
 
   return { done: Boolean(business?.setupDoneAt), steps };
@@ -196,6 +201,7 @@ export async function saveRestaurantStep(
           data: { ...branchData, businessId: business.id, isMain: true },
         });
 
+    await ensureMainStation(tx, branch.id);
     await writeNumberingPrefix(
       tx,
       branch.id,
@@ -426,14 +432,23 @@ export async function savePeopleStep(
   });
 }
 
+/** Step 5: the sample menu. Saving it again, or over a menu that has dishes, changes nothing. */
+export async function saveMenuStep(db: TDb): Promise<ISetupStatus> {
+  return runInTransaction(db, async (tx) => {
+    const branch = await requireBranch(tx);
+
+    await addSampleMenu(tx, { branchId: branch.id });
+
+    return getSetupStatus(tx);
+  });
+}
+
 /** Closes setup for good, once the restaurant, the tax and the owner are saved. */
 export async function finishSetup(db: TDb): Promise<ISetupStatus> {
   return runInTransaction(db, async (tx) => {
     const business = await openBusiness(tx);
     const status = await getSetupStatus(tx);
-    const missing = Object.entries(status.steps)
-      .filter(([, saved]) => !saved)
-      .map(([step]) => step);
+    const missing = REQUIRED_STEPS.filter((step) => !status.steps[step]);
 
     if (!business || !business.branches[0] || missing.length > 0) {
       throw new AppError(

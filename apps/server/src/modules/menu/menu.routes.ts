@@ -7,6 +7,7 @@ import {
   menuTemplateQuerySchema,
   menuItemListQuerySchema,
   reorderCategoriesBodySchema,
+  sampleMenuBodySchema,
   saveAddonGroupBodySchema,
   saveCategoryBodySchema,
   saveComboBodySchema,
@@ -55,6 +56,7 @@ import {
   checkImport,
   type TImportStore,
 } from './menuImport.service';
+import { loadSampleMenu } from './menuSample.service';
 import {
   createMenuItem,
   deleteMenuItem,
@@ -151,6 +153,12 @@ export function createMenuRouter(
       res.json(await applyImport(db, imports, getSignedInStaff(req), id));
     },
   );
+
+  router.post('/menu/sample', ...canManage, async (req, res) => {
+    sampleMenuBodySchema.parse(req.body);
+
+    res.json(await loadSampleMenu(db, getSignedInStaff(req)));
+  });
 
   router.get('/categories', ...canView, async (_req, res) => {
     res.json(await listCategories(db));

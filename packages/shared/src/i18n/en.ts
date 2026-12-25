@@ -30,6 +30,9 @@ export const en = {
   'errors.setup.code_invalid':
     'The setup code is wrong. It is on the screen of the main computer where the server started.',
   'errors.setup.restaurant_first': 'Fill in your restaurant first.',
+  'errors.menu.not_empty':
+    'The menu already has dishes. The sample is only for an empty menu.',
+  'errors.menu.no_tax_rate': 'Add a GST rate first.',
   'errors.menu.code_taken':
     'Another dish already has that short code. Use a different one.',
   'errors.menu.category_not_empty':
