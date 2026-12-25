@@ -13,7 +13,9 @@ import {
 import { AppError } from '../../lib/AppError';
 import { writeAuditLog } from '../../lib/audit';
 import type { TDb } from '../../lib/db';
+import { safeJson } from '../../lib/safeJson';
 import { ensureMainStation } from '../../lib/stations';
+import { ensureTaxRate } from '../../lib/taxRates';
 import { hashSecret } from '../../lib/passwords';
 import { runInTransaction, type TTx } from '../../lib/transaction';
 import { addSampleMenu } from '../menu/menuSample.service';
@@ -166,14 +168,6 @@ async function writeNumberingPrefix(
   });
 }
 
-function safeJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-}
-
 /** Step 1: the business and its main branch. Saving again changes them. */
 export async function saveRestaurantStep(
   db: TDb,
@@ -220,6 +214,23 @@ export async function saveRestaurantStep(
   });
 }
 
+/**
+ * The GST scheme can be changed while setup is open, after the sample menu went in. Its dishes
+ * then move between 5% and 0%, so a registered shop never bills them without GST.
+ */
+async function moveMenuToScheme(tx: TTx, registered: boolean): Promise<void> {
+  const where = {
+    deletedAt: null,
+    taxRate: { rateBp: registered ? 0 : 500 },
+  };
+
+  if ((await tx.menuItem.count({ where })) === 0) return;
+
+  const taxRateId = await ensureTaxRate(tx, registered ? 500 : 0);
+
+  await tx.menuItem.updateMany({ where, data: { taxRateId } });
+}
+
 /** Step 2: the GST scheme and prices, with a first GST rate when there is none. */
 export async function saveTaxStep(
   db: TDb,
@@ -249,6 +260,8 @@ export async function saveTaxStep(
     } else if (registered && rates.every((rate) => rate.rateBp === 0)) {
       await tx.taxRate.create({ data: { name: 'GST 5%', rateBp: 500 } });
     }
+
+    await moveMenuToScheme(tx, registered);
 
     await writeAuditLog(tx, {
       branchId: branch.id,

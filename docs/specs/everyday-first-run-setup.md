@@ -153,7 +153,8 @@ which steps are saved.
   backup (decision 166) has a business already, so setup is skipped and the
   owner signs in.
 - **The sample menu** goes only into an empty menu. Saving the step again
-  changes nothing.
+  changes nothing. Changing the GST scheme afterwards moves its dishes between
+  5% and 0%.
 - **Saves as you go:** closing the browser keeps finished steps.
 - **The setup routes close for good** once finished, so nobody on the Wi-Fi
   can run setup again over a working restaurant.

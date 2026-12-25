@@ -9,36 +9,23 @@ import {
 import { AppError } from '../../lib/AppError';
 import { writeAuditLog } from '../../lib/audit';
 import type { TDb } from '../../lib/db';
+import { safeJson } from '../../lib/safeJson';
 import { ensureMainStation } from '../../lib/stations';
+import { ensureTaxRate } from '../../lib/taxRates';
 import { runInTransaction, type TTx } from '../../lib/transaction';
 import { announceMenuChanged } from './categories.service';
 import { SOUTH_INDIAN_MENU } from './sampleMenu.data';
 
-/** The rate the sample dishes get: 5% for a shop that charges GST, else the 0% one. */
+/** The rate the sample dishes get: 5% for a shop that charges GST, else 0%. */
 async function pickTaxRate(tx: TTx, branchId: string): Promise<string> {
-  const [setting, rates] = await Promise.all([
-    tx.setting.findFirst({
-      where: { branchId, key: 'tax.setup', deletedAt: null },
-      select: { value: true },
-    }),
-    tx.taxRate.findMany({
-      where: { deletedAt: null },
-      select: { id: true, rateBp: true },
-      orderBy: { id: 'asc' },
-    }),
-  ]);
-  const saved = taxSetupSchema.safeParse(
-    setting ? JSON.parse(setting.value) : DEFAULT_TAX_SETUP,
-  );
+  const setting = await tx.setting.findFirst({
+    where: { branchId, key: 'tax.setup', deletedAt: null },
+    select: { value: true },
+  });
+  const saved = taxSetupSchema.safeParse(safeJson(setting?.value));
   const scheme = saved.data?.gstScheme ?? DEFAULT_TAX_SETUP.gstScheme;
-  const wanted = scheme === 'regular' ? 500 : 0;
-  const rate = rates.find((r) => r.rateBp === wanted) ?? rates[0];
 
-  if (!rate) {
-    throw new AppError(409, 'menu.no_tax_rate', 'Add a GST rate first.');
-  }
-
-  return rate.id;
+  return ensureTaxRate(tx, scheme === 'regular' ? 500 : 0);
 }
 
 /** The ids of the sample's categories. A top category with the same name is used, not doubled. */

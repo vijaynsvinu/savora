@@ -20,6 +20,10 @@ First-run setup uses the same import, or a sample menu.
 
 ```mermaid
 flowchart TD
+  s0[["Empty menu"]] --> d9{"Start with the sample menu?"}
+  d9 -->|Yes| d8{"Still empty?"}
+  d8 -->|Yes| a9(["App: 48 dishes added, every catalogue reloads"])
+  d8 -->|No| e9["App: Says the sample is only for an empty menu"]
   s1[["Menu, Import from Excel"]] --> a1["Download the template (holds the current menu)"]
   a1 --> a2["Fill it in Excel, upload it"]
   a2 --> d0{"File too big, not Excel or over 500 rows?"}
@@ -273,7 +277,6 @@ interface IImportResult {
 | `validation.failed`      | 400    | A template part that does not exist     |
 | `import.stale`           | 409    | The menu changed since the check        |
 | `menu.not_empty`         | 409    | The sample, over a menu with a dish     |
-| `menu.no_tax_rate`       | 409    | The sample, before any GST rate         |
 | `import.expired`         | 404    | Over 30 minutes, another person, or old |
 
 ## Data
@@ -317,6 +320,9 @@ holds every branch's prices, which `menu.view` can already read on a dish.
 - **Combos** are not imported in V1 (made in the combo editor), but are
   exported.
 
+- **The sample menu** is 48 vegetarian dishes and goes only into an empty menu
+  (decision 174). A 5% or 0% rate is made if the shop has none.
+
 ## Done when
 
 - [x] Template download holds the current menu.
@@ -341,9 +347,6 @@ holds every branch's prices, which `menu.view` can already read on a dish.
       `menu.not_empty` when there is a dish.
 - [x] Export opens in Excel with items, variants, add-ons and prices (checked
       by hand in Excel; the tests read the file back with the library).
-
-- **The sample menu** is 48 vegetarian dishes and goes only into an empty menu
-  (decision 174).
 
 ## Open questions
 

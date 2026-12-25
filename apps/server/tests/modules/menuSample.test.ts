@@ -172,6 +172,46 @@ describe('the sample menu in first-run setup', () => {
     },
   );
 
+  it.each([
+    ['regular', 'composition', 0],
+    ['none', 'regular', 500],
+  ])(
+    'moves the dishes when GST changes from %s to %s',
+    async (first, then, rateBp) => {
+      await setUpShop(first);
+      await json(await step('menu', sample));
+      await json(
+        await step('tax', {
+          tax: {
+            gstScheme: then,
+            priceMode: 'exclusive',
+            roundOff: 'nearest_rupee',
+          },
+        }),
+      );
+
+      const rates = (await loadedDishes()).map((d) => d.taxRate.rateBp);
+
+      expect(new Set(rates)).toEqual(new Set([rateBp]));
+    },
+  );
+
+  it('gives the right rate after the scheme was switched before loading', async () => {
+    await setUpShop('regular');
+    await json(
+      await step('tax', {
+        tax: {
+          gstScheme: 'composition',
+          priceMode: 'exclusive',
+          roundOff: 'nearest_rupee',
+        },
+      }),
+    );
+    await json(await step('menu', sample));
+
+    expect((await loadedDishes())[0]!.taxRate.rateBp).toBe(0);
+  });
+
   it('writes nothing when saved again, with one audit row', async () => {
     await setUpShop();
     await json(await step('menu', sample));

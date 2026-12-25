@@ -25,7 +25,6 @@ export const ERROR_CODES = [
   'setup.not_ready',
   'menu.code_taken',
   'menu.not_empty',
-  'menu.no_tax_rate',
   'menu.category_not_empty',
   'menu.category_cycle',
   'menu.unknown_reference',

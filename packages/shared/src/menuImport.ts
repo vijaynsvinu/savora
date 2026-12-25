@@ -4,11 +4,11 @@ import { z } from 'zod';
 // sections (ready, warnings, errors) and what can be said about a row.
 
 export const MAX_IMPORT_FILE_BYTES = 1024 * 1024;
-/** The most filled rows in one upload, counted across the Dishes, Sizes and Prices sheets. */
 export const sampleMenuBodySchema = z.object({
   template: z.literal('south_indian'),
 });
 
+/** The most filled rows in one upload, counted across the Dishes, Sizes and Prices sheets. */
 export const MAX_IMPORT_ROWS = 500;
 /** How long a checked sheet waits to be imported. */
 export const IMPORT_CHECK_MINUTES = 30;

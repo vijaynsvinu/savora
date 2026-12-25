@@ -796,7 +796,8 @@ decisions answer the installation questions left open in decision 141, in
      sweets and drinks, one size each, with prices to edit. All are veg, so a
      pure-veg shop can start with it as it is. Over a menu that has even one
      dish it changes nothing, so it can never reprice the owner's dish. The
-     rate is GST 5% when the shop is registered, else 0%. First-run setup
+     rate is GST 5% when the shop is registered, else 0%, made if missing, and
+     the dishes follow when the scheme is changed during setup. First-run setup
      offers it as the `menu` step, which setup can finish without.
 175. **Every branch has a "Main kitchen" station from the start** (Claude's
      pick). A dish needs a station, so saving the restaurant in setup makes

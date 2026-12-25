@@ -268,7 +268,7 @@ Authorization: Bearer {{owner.response.body.$.token}}
 
 ### 9i6. The sample menu (409 menu.not_empty here, as the menu has a dish)
 POST {{baseUrl}}/menu/sample
-Authorization: Bearer {{token}}
+Authorization: Bearer {{owner.response.body.$.token}}
 Content-Type: application/json
 
 { "template": "south_indian" }
