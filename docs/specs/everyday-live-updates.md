@@ -3,10 +3,10 @@
 | Key        | Value                                                                                                                                                 |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Module     | Everyday screens (feature plan, item 8); Real time (decisions.md rule 12)                                                                             |
-| Build plan | 1.3 `feature/live-events` (built), W0 and M0 (the client hook and offline outbox)                                                                     |
+| Build plan | 1.3 `feature/live-events` (built), 1.3b `feature/presence-debounce` (planned, before billing), W0 and M0 (the client hook and offline outbox)         |
 | Screens    | Every screen; Live button and presence in the header; offline banner `common-ph-offline` and the "Main computer not reachable" bar in `common-states` |
 | Depends on | [Device pairing](everyday-device-pairing.md) (socket sign in)                                                                                         |
-| Status     | Server built in PR #11 (events, rooms, catch-up, presence); client hook and offline outbox not built                                                  |
+| Status     | Server built in PR #11 (events, rooms, catch-up, presence); presence debounce (1.3b), client hook and offline outbox not built                        |
 
 ## What it does
 
@@ -157,6 +157,19 @@ phone, payroll or settings never reach these devices.
   change sends nothing, seq counts across branches, presence not saved, fixed
   client kinds. The catch-up answer is replaced by a reload on every
   reconnect (decision 128).
+- **Who is connected is sent once things settle (1.3b, planned).** Today the
+  full list goes to every device on each join and each leave, so when the shop
+  Wi-Fi comes back and about 60 devices reconnect, that is between about 1,800
+  and 5,400 messages in a few seconds. Instead, a join or leave starts a
+  one-second timer for the branch, each new change restarts it, and when it runs
+  out the server sends one full list to the branch. The list goes out at the
+  latest 5 seconds after the first unsent change, so a device that keeps
+  dropping cannot hold it back. It stays the full list, not "joined" and "left"
+  changes, because a lost message then fixes itself with the next one. A device
+  that has just connected gets the last list sent to the branch at once, then
+  the complete one; the others see the change about a second late, which is
+  fine. Each device is listed once, so the old connections left by a Wi-Fi drop
+  don't show it twice. Details are in the build plan, 1.3b.
 - **A switch between the local and the Cloudflare address is a reconnect**
   (decision 137): the socket closes, opens on the new address, sends the
   outbox and reloads, as after any drop. See
@@ -186,6 +199,14 @@ phone, payroll or settings never reach these devices.
 
 - [x] Events saved in the transaction and sent after commit (tests in PR #11).
 - [x] Catch-up and presence (tests in PR #11).
+- [ ] Many joins and leaves in one branch inside a second give one `presence`
+      send to the branch (fake timers), and far fewer lists than joins with real
+      sockets, the last one complete. A device that connects gets the last
+      branch list at once (after the first one), then the complete one. A steady
+      trickle still sends at least every 5 seconds, and nothing is sent after
+      `stop()`, even when every socket then disconnects (1.3b).
+- [ ] Each device shows once in the list, even with an old connection still
+      in the room, and a device of another branch never shows (1.3b).
 - [ ] The shared client hook applies events as they arrive, and on every
       reconnect (and on `system.restored`) waits a random 0 to 2 seconds, sends
       its outbox, then reloads its screen's data, with no event replay; an

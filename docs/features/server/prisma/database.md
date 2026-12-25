@@ -67,9 +67,11 @@ Stop the server, delete the three files starting with `savora.db` in `apps/serve
 - event numbers only go up
 - the menu tables: a dish points to a real category, GST rate and kitchen station, a size to a real dish, a category with sub-categories cannot be removed, a translation is unique for each owner, field and language, and a food type outside veg, non_veg and egg or a negative price is **refused** (`tests/lib/menuSchema.test.ts`). The add-on and price tables refuse a group whose most picks is below its fewest, a negative price, a price with neither a branch nor an order type, an order type that is not one of the four, and a dish offered twice or twice in one branch (`tests/lib/menuPricingSchema.test.ts`)
 - the sample data can be added twice, and puts a locked person back to normal
+- a menu with more than 999 dishes can still be listed and read as the catalogue (`tests/modules/menuLarge.test.ts`)
 
 ## Good to know
 
+- **Big reads:** Prisma takes SQLite to allow 999 values in one statement, the limit of very old versions. The SQLite inside better-sqlite3 allows 32,766, and `lib/db.ts` tells Prisma so. Without it, the menu list and the catalogue failed once a menu passed about 999 dishes.
 - **Two tables are logs and are never edited:** Event and SyncOutbox. They have no `updatedAt` or `deletedAt`.
 - Deciding the exact choices each fixed column accepts is written down in [decisions.md](../../../decisions.md) (the "Database" section), including a SQLite quirk we guard against.
-- There are no money columns yet. The first ones come with the menu and billing.
+- Money columns are whole paise. The menu has the first ones (prices); billing brings the rest.

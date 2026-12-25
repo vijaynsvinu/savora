@@ -246,6 +246,29 @@ Authorization: Bearer {{owner.response.body.$.token}}
 DELETE {{baseUrl}}/menu-items/{{itemId}}
 Authorization: Bearer {{owner.response.body.$.token}}
 
+### 9i2. The menu as an Excel file (save the response body as menu.xlsx)
+GET {{baseUrl}}/menu/export?translations=true
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9i3. The sheet to fill in for an import (save as menu-template.xlsx)
+GET {{baseUrl}}/menu/import/template
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 9i4. Check a filled sheet (put your own file next to this one)
+# @name check
+POST {{baseUrl}}/menu/import/check
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+< ./menu-filled.xlsx
+
+### 9i5. Import it (skipProblems leaves out the dishes with a problem)
+POST {{baseUrl}}/menu/import/{{check.response.body.$.importId}}/apply
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "skipProblems": false }
+
 ### 9j. Remove both combos (204)
 DELETE {{baseUrl}}/combos/{{comboId}}
 Authorization: Bearer {{owner.response.body.$.token}}

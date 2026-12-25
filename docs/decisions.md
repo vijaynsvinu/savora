@@ -226,6 +226,14 @@ Everything in the approved prototype is version 1, including tables, captain ord
 106. **Serving times are wall-clock times, not UTC moments** (India time, as in decision 97): `HH:MM`, the start included and the end not. An end before the start runs past midnight and belongs to the day it started, so Saturday 19:00 to 01:00 still serves at 00:30 on Sunday. A start equal to the end is refused. "Rest of today" for a sold-out dish still ends at midnight (decision 97), even while a time that runs past midnight is still going. They are one setting for the whole business, changed with `menu.manage`, and `serving` is required in the dish and combo save bodies.
 107. **The catalogue lists everything and says when it is served;** screens hide what is not served now with `isServedAt`, and the server refuses it for a bill (409 `dish.not_served_now`). No job or event is needed. Sold out stays its own switch.
 108. **A combo follows only its own serving times,** not those of the dishes in it, as with hidden dishes (decision 102). (Asked in the pull request.)
+109. **Excel files are made with exceljs** (build plan D8), which Vijay chose over the smaller read-excel-file and write-excel-file. Only `lib/excel.ts` uses it, and never its streaming reader or writer: the reader unpacks files with a package (`unzipper`) that has a known path flaw. The `uuid` it brings has a flaw in a call exceljs does not make.
+110. **The menu sheet has one row a dish,** with the size shown first; other sizes are on a Sizes sheet and branch or order type prices on a Prices sheet, so no price is written twice and a repeated code on the Dishes sheet is a mistake. Headings and the words in cells are English in every language, as import reads them. Money is in rupees.
+111. **The export's ticks** follow the prototype: sizes and add-ons (on), branch and order type prices (on), the other languages (off). Combos are always listed, for reading only. The template is the dishes, sizes and prices with a Help sheet of the words to type.
+112. **An unchanged cell leaves the field alone on import.** A cell that still says what the export would write for that dish keeps the dish's category, GST rate or station, even where the words fit two of them or another branch's station. A changed cell that fits two things, or none, is a problem row.
+113. **Import makes a category that does not exist,** up to three levels, and the check lists it before anything is saved.
+114. **Import never guesses a new dish's food type;** the row is a problem. GST rate and station may be left empty only when there is one to pick. An empty code is made from the name.
+115. **Import only adds and changes.** A dish, size, price or translation that the sheet leaves out stays, an empty cell keeps the current value, and an empty price is a problem.
+116. **A checked sheet waits in the server's memory** for 30 minutes, one for each person, and is worked out again inside the apply transaction. If the menu changed meanwhile, it must be checked again. The file is sent as the request body, like a dish photo. (The check, the waiting sheet and the separate apply step are replaced by decision 127, built in item 2.6d.)
 
 ## Reports, summaries and old data (Dec 24, 2026)
 
@@ -371,14 +379,17 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      cloud stays a backup, never the source of truth. Look again if a shop's
      database passes about 20 GB (by our estimate a busy shop adds about 2 GB a
      year).
-127. **Menu import takes at most 500 rows in one upload.** Every row is checked
-     first with the shared Zod rules. If any row is wrong, nothing is saved and
-     the person sees each problem by row, to fix the sheet and upload again. A
-     good upload is saved in one transaction (all or nothing), with one
-     `menu.changed` event and one audit row at the end. At this size the import
-     is quick, so it runs in the main process, with no worker, batches, saved
-     check or undo (Vijay, Dec 24). This replaces the check-then-apply steps
-     and the skip of problem rows in the import spec.
+127. **Menu import takes at most 500 rows in one upload, in one step**
+     (Vijay, Dec 24, and again on Dec 25 when the built import was put to
+     him). Every row is checked first with the shared Zod rules. If any row is
+     wrong, nothing is saved and the person sees each problem by row, to fix
+     the sheet and upload again. A good upload is saved in one transaction
+     (all or nothing), with one `menu.changed` event and one audit row. At
+     this size the import is quick, so it runs in the main process, with no
+     worker, batches, waiting sheet or undo. This replaces the check-then-apply
+     steps, the skip of problem rows and the 2000-row limit of item 2.6b
+     (decision 116). Decisions 112 to 115 still hold. Item 2.6d builds it;
+     until then the import works as item 2.6b left it.
 
 ## Keeping the server from freezing (Dec 25, 2026)
 
