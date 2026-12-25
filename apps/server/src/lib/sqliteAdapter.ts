@@ -53,20 +53,25 @@ export class SqliteAdapter extends PrismaBetterSqlite3 {
       dispose: writer.dispose.bind(writer),
     };
 
+    // A COMMIT that failed can leave SQLite inside its transaction, holding its write lock, and
+    // what came next would join it unsaved
+    function endLeftOpen(): void {
+      const { client } = writer as unknown as {
+        client: { inTransaction: boolean; exec: (sql: string) => void };
+      };
+
+      if (client.inTransaction) client.exec('ROLLBACK');
+    }
+
     /**
-     * Waits for the turn to write. A COMMIT that failed can leave SQLite inside its transaction, and
-     * what came next would join it unsaved, so that one is ended first. If it cannot be, this turn
-     * fails instead of answering as saved.
+     * Waits for the turn to write. A transaction still open then is ended first, and if it cannot
+     * be, this turn fails instead of answering as saved.
      */
     async function takeTurn(): Promise<() => void> {
       const release = await lock();
 
       try {
-        const { client } = writer as unknown as {
-          client: { inTransaction: boolean; exec: (sql: string) => void };
-        };
-
-        if (client.inTransaction) client.exec('ROLLBACK');
+        endLeftOpen();
 
         return release;
       } catch (error) {
@@ -102,8 +107,17 @@ export class SqliteAdapter extends PrismaBetterSqlite3 {
         const commit = tx.commit.bind(tx);
         const rollback = tx.rollback.bind(tx);
 
-        tx.commit = () => commit().finally(release);
-        tx.rollback = () => rollback().finally(release);
+        // Ended at once too, so the file is not kept locked until the next write
+        const end = () => {
+          try {
+            endLeftOpen();
+          } finally {
+            release();
+          }
+        };
+
+        tx.commit = () => commit().finally(end);
+        tx.rollback = () => rollback().finally(end);
 
         return tx;
       } catch (error) {
