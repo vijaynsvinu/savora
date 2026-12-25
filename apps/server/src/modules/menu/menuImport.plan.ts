@@ -30,7 +30,7 @@ import {
 } from '@savora/shared';
 
 import { AppError } from '../../lib/AppError';
-import type { IReadCell, IReadSheet } from '../../lib/excel';
+import type { IReadCell, IReadSheet, IWantedSheet } from '../../lib/excel';
 import type { TTx } from '../../lib/transaction';
 import { readTranslations, TRANSLATION_ENTITY } from './translations';
 
@@ -40,20 +40,46 @@ import { readTranslations, TRANSLATION_ENTITY } from './translations';
 // The rule that keeps an untouched template from changing anything (decision 112): a cell that still
 // says what the export would write leaves the field alone.
 
-/** Which sheets are read, and how many rows each may have: the dishes, their sizes and prices. */
-export function maxRowsOf(sheetName: string, isFirst: boolean): number | null {
-  const name = sheetName.trim().toLowerCase();
+const TRANSLATED_HEADINGS = Object.values(SHEET_LANGUAGES).flatMap(
+  (language) => [
+    `${DISH_HEADINGS.name} (${language})`,
+    `${DISH_HEADINGS.description} (${language})`,
+  ],
+);
 
-  if (
-    name === MENU_SHEET_NAMES.sizes.toLowerCase() ||
-    name === MENU_SHEET_NAMES.prices.toLowerCase()
-  ) {
-    return MAX_IMPORT_OTHER_ROWS;
+/** Which sheets are read, and what of them: the dishes, their sizes and prices. */
+export function wantedSheet(
+  sheetName: string,
+  allNames: string[],
+): IWantedSheet | null {
+  const is = (a: string, b: string) =>
+    a.trim().toLowerCase() === b.toLowerCase();
+
+  if (is(sheetName, MENU_SHEET_NAMES.sizes)) {
+    return {
+      maxRows: MAX_IMPORT_OTHER_ROWS,
+      headings: Object.values(SIZE_HEADINGS),
+    };
   }
 
-  // A person's own list is the first sheet, whatever it is called
-  return isFirst || name === MENU_SHEET_NAMES.dishes.toLowerCase()
-    ? MAX_IMPORT_DISH_ROWS
+  if (is(sheetName, MENU_SHEET_NAMES.prices)) {
+    return {
+      maxRows: MAX_IMPORT_OTHER_ROWS,
+      headings: Object.values(PRICE_HEADINGS),
+    };
+  }
+
+  // A person's own list is the first sheet, when no sheet is named Dishes
+  const hasDishes = allNames.some((n) => is(n, MENU_SHEET_NAMES.dishes));
+  const isDishes = hasDishes
+    ? is(sheetName, MENU_SHEET_NAMES.dishes)
+    : sheetName === allNames[0];
+
+  return isDishes
+    ? {
+        maxRows: MAX_IMPORT_DISH_ROWS,
+        headings: [...Object.values(DISH_HEADINGS), ...TRANSLATED_HEADINGS],
+      }
     : null;
 }
 
@@ -137,15 +163,6 @@ const EMPTY: IReadCell = {
 const lower = (text: string) => text.trim().toLowerCase();
 
 /** The columns import reads. What is in any other column does not matter. */
-const READ_HEADINGS = [
-  ...Object.values(DISH_HEADINGS),
-  ...Object.values(PRICE_HEADINGS),
-  ...Object.values(SHEET_LANGUAGES).flatMap((language) => [
-    `${DISH_HEADINGS.name} (${language})`,
-    `${DISH_HEADINGS.description} (${language})`,
-  ]),
-];
-
 function toRows(sheet: IReadSheet | undefined): ISheetRow[] {
   if (!sheet) return [];
 
@@ -154,9 +171,7 @@ function toRows(sheet: IReadSheet | undefined): ISheetRow[] {
   return sheet.rows.map(({ row, cells }) => ({
     sheet: sheet.name,
     row,
-    isUnreadable: READ_HEADINGS.some(
-      (heading) => cells[columns.get(lower(heading)) ?? -1]?.isUnreadable,
-    ),
+    isUnreadable: cells.some((c) => c.isUnreadable),
     cell: (heading) => cells[columns.get(lower(heading)) ?? -1] ?? EMPTY,
   }));
 }
@@ -800,11 +815,16 @@ function planDish(context: IContext, rows: IDishRows): IPlannedDish {
   if (limit) context.add(rows.dish, 'invalid', limit);
 
   const sizeIds = new Set(sizes.map((size) => size.id));
+  // A removed branch's prices are not in the sheet, so they do not count against the row
+  const live = new Set(context.current.branches.map((b) => b.id));
+  const added = dish.prices.filter((price) => !price.id).length;
   const priceCount =
-    context.current.overrides.filter((o) => sizeIds.has(o.variantId)).length +
-    dish.prices.filter((price) => !price.id).length;
+    context.current.overrides.filter(
+      (o) => sizeIds.has(o.variantId) && (!o.branchId || live.has(o.branchId)),
+    ).length + added;
 
-  if (priceCount > MAX_PRICE_OVERRIDES_PER_ITEM) {
+  // Only a sheet that adds a price can be over the limit because of the sheet
+  if (added > 0 && priceCount > MAX_PRICE_OVERRIDES_PER_ITEM) {
     context.add(
       rows.dish,
       'too_many_prices',
@@ -896,6 +916,8 @@ export async function planImport(
   const nameCounts = new Map<string, number>();
 
   for (const row of dishRows) {
+    if (codeOf(row)) continue;
+
     const name = lower(text(row, DISH_HEADINGS.name) ?? '');
 
     nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);

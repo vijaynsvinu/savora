@@ -143,6 +143,13 @@ own list works. It needs the headings Name, Category and Price. Sizes and Prices
 are read when they are there. Other sheets, and columns it does not know, are
 ignored.
 
+**What the file may hold.** The uploaded file is never opened by the Excel
+library as it is. The server unpacks only the parts it reads (the workbook,
+the sheets, their text and number formats), up to 60 MB and 500 parts, and
+hands the library a clean copy of those. Merged cells, validations, column
+settings, links, pictures and named ranges are passed over, so a range that
+claims millions of cells costs nothing.
+
 **An unchanged cell leaves the field alone** (decision 112), so an untouched
 template changes nothing. Two categories can have the same path (a name may hold
 `>`), two GST rates the same percent, and a dish shared by the branches can name
@@ -212,7 +219,7 @@ interface IImportResult {
 | `import.not_excel`       | 400    | The body is not an .xlsx file                      |
 | `import.missing_columns` | 400    | No Name, Category or Price heading                 |
 | `import.too_many_rows`   | 400    | Over 2000 rows of dishes, or 10000 sizes or prices |
-| `import.too_big`         | 413    | It would unpack to over 60 MB                      |
+| `import.too_big`         | 413    | Over 60 MB unpacked, or over 500 parts             |
 | `validation.failed`      | 413    | The file is over 5 MB                              |
 | `import.has_problems`    | 409    | Problems, and `skipProblems` is false              |
 | `import.stale`           | 409    | The menu changed since the check                   |

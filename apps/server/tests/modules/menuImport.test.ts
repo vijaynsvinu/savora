@@ -7,6 +7,7 @@ import {
   type IMenuItemDetail,
   type ISignInResponse,
 } from '@savora/shared';
+import { createRequire } from 'node:module';
 import { deflateRawSync } from 'node:zlib';
 
 import Database from 'better-sqlite3';
@@ -21,6 +22,17 @@ import {
   type ITestServer,
 } from '../helpers/testApp';
 import { createTestDb, type ITestDb } from '../helpers/testDb';
+
+// The library's own zip reader, to change a file by hand
+const JSZip = createRequire(createRequire(import.meta.url).resolve('exceljs'))(
+  'jszip',
+) as {
+  loadAsync(data: Buffer): Promise<{
+    file(name: string): { async(type: 'string'): Promise<string> } | null;
+    file(name: string, content: string): void;
+    generateAsync(options: object): Promise<Buffer>;
+  }>;
+};
 
 const XLSX =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -682,21 +694,22 @@ describe('what is refused at the door', () => {
   it('refuses a zip that unpacks too far, whatever it says about itself', async () => {
     // One part of 70 MB of zeros, in a zip that claims it holds nothing
     const data = deflateRawSync(Buffer.alloc(70 * 1024 * 1024));
-    const local = Buffer.alloc(31);
+    const name = 'xl/sharedStrings.xml';
+    const local = Buffer.alloc(30 + name.length);
 
     local.writeUInt32LE(0x04034b50, 0);
     local.writeUInt16LE(8, 8);
     local.writeUInt32LE(data.length, 18);
-    local.writeUInt16LE(1, 26);
-    local.write('a', 30);
+    local.writeUInt16LE(name.length, 26);
+    local.write(name, 30);
 
-    const entry = Buffer.alloc(47);
+    const entry = Buffer.alloc(46 + name.length);
 
     entry.writeUInt32LE(0x02014b50, 0);
     entry.writeUInt16LE(8, 10);
     entry.writeUInt32LE(data.length, 20);
-    entry.writeUInt16LE(1, 28);
-    entry.write('a', 46);
+    entry.writeUInt16LE(name.length, 28);
+    entry.write(name, 46);
 
     const end = Buffer.alloc(22);
 
@@ -720,5 +733,87 @@ describe('what is refused at the door', () => {
     expect((await send(file, tokens.viewer)).status).toBe(403);
     expect((await send(file, '')).status).toBe(401);
     expect((await apply(newId(), false, tokens.viewer)).status).toBe(403);
+  });
+
+  /** The template as a file, with one part's XML changed by hand. */
+  async function tampered(
+    part: string,
+    edit: (xml: string) => string,
+    isEdit = true,
+  ) {
+    const zip = await JSZip.loadAsync(await toFile(await template()));
+
+    const xml = await zip.file(part)!.async('string');
+    const edited = edit(xml);
+
+    // An edit that found nothing to change would test nothing
+    if (isEdit) expect(edited).not.toBe(xml);
+
+    zip.file(part, edited);
+
+    return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+  }
+
+  const unchanged = async (file: Buffer) =>
+    expect(
+      await json<IImportCheck>(await call('POST', '/menu/import/check', file)),
+    ).toMatchObject({ unchangedCount: 2, newCount: 0, problems: [] });
+
+  it('does not spell out the huge ranges a file may claim', async () => {
+    await unchanged(
+      await tampered('xl/worksheets/sheet1.xml', (xml) =>
+        xml.replace(
+          '</sheetData>',
+          '</sheetData><mergeCells count="1"><mergeCell ref="A100:XFD1048576"/></mergeCells>' +
+            '<dataValidations count="1"><dataValidation type="whole" sqref="A1:XFD1048576">' +
+            '<formula1>1</formula1></dataValidation></dataValidations>',
+        ),
+      ),
+    );
+    await unchanged(
+      await tampered('xl/worksheets/sheet1.xml', (xml) =>
+        xml.replace(
+          '<sheetData>',
+          '<cols><col min="1" max="2000000000" width="9"/></cols><sheetData>',
+        ),
+      ),
+    );
+    await unchanged(
+      await tampered('xl/workbook.xml', (xml) =>
+        xml.replace(
+          '</sheets>',
+          '</sheets><definedNames><definedName name="x">Dishes!$A$1:$XFD$1048576</definedName></definedNames>',
+        ),
+      ),
+    );
+  });
+
+  it('refuses a zip with more parts than a menu file has', async () => {
+    const file = await tampered('xl/workbook.xml', (xml) => xml, false);
+    const zip = await JSZip.loadAsync(file);
+
+    for (let i = 0; i < 500; i += 1) zip.file(`extra/${i}`, 'x');
+
+    const many = await zip.generateAsync({ type: 'nodebuffer' });
+
+    expect(
+      await errorOf(await call('POST', '/menu/import/check', many)),
+    ).toEqual([413, 'import.too_big']);
+  });
+
+  it('reads Dishes although another long sheet comes before it', async () => {
+    const own = new ExcelJS.Workbook();
+    const sales = own.addWorksheet('Sales');
+
+    for (let i = 0; i < 2500; i += 1) sales.addRow(['sold', i]);
+
+    const dishes = own.addWorksheet('Dishes');
+
+    dishes.addRow(['Name', 'Category', 'Price', 'Food type', 'GST %', 'S.No']);
+    dishes.addRow(['Upma', 'Tiffin', 40, 'Veg', 5, 1]);
+    // Numbered ahead of the dishes to come: nothing import reads
+    for (let i = 2; i < 40; i += 1) dishes.addRow(['', '', '', '', '', i]);
+
+    expect(await check(own)).toMatchObject({ newCount: 1, problems: [] });
   });
 });

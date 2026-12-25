@@ -15,7 +15,7 @@ import { runInTransaction, type TTx } from '../../lib/transaction';
 import { announceMenuChanged } from './categories.service';
 import { refreshCombosWith } from './comboLinks';
 import {
-  maxRowsOf,
+  wantedSheet,
   planImport,
   type IImportPlan,
   type IPlannedDish,
@@ -88,7 +88,7 @@ export async function checkImport(
   file: Buffer,
   now = Date.now(),
 ): Promise<IImportCheck> {
-  const sheets = await readWorkbook(file, maxRowsOf);
+  const sheets = await readWorkbook(file, wantedSheet);
   const { plan, version } = await runInTransaction(
     db,
     async (tx) => ({
