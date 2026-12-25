@@ -939,6 +939,18 @@ describe('what is refused at the door', () => {
       updated: 1,
       skipped: 1,
     });
+
+    // A new price is held against what is charged today, not the size's own
+    const again = await template();
+    const sheet = again.getWorksheet('Prices')!;
+
+    sheet.addRow(['IDL', 'Regular', 'All branches', 'Parcel', 400]);
+    sheet.addRow(['IDL', 'Regular', 'Main', 'Table', 400]);
+
+    expect((await check(again)).warnings).toMatchObject([
+      { sheet: 'Prices', code: 'price_change' },
+      { sheet: 'Prices', code: 'price_change' },
+    ]);
   });
 
   it('splits the template of a long menu into parts that fit one upload', async () => {

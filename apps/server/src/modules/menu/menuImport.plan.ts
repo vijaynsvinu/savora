@@ -13,6 +13,7 @@ import {
   MENU_SHEET_NAMES,
   newId,
   parseRupeesToPaise,
+  resolveVariantPricePaise,
   PRICE_HEADINGS,
   saveMenuItemBodySchema,
   SHEET_ALL_BRANCHES,
@@ -32,6 +33,7 @@ import {
   type TMenuLanguage,
   type TMenuTranslationField,
   type TOrderType,
+  type TPriceOverride,
 } from '@savora/shared';
 
 import { AppError } from '../../lib/AppError';
@@ -628,7 +630,7 @@ function planSizes(
 /** The branch and order type prices that the sheet adds or changes. */
 function planPrices(
   context: IContext,
-  { prices }: IDishRows,
+  { prices, item }: IDishRows,
   sizes: IPlannedSize[],
 ): IPlannedPrice[] {
   const { actor, current, add } = context;
@@ -705,6 +707,16 @@ function planPrices(
       continue;
     }
 
+    // What billing charges today. A size the dish does not have yet has only
+    // the price this sheet gives it.
+    const before = item?.variants.find((v) => v.id === size.id);
+    const chargedNow = resolveVariantPricePaise(
+      before ?? size,
+      current.overrides as TPriceOverride[],
+      // Empty and null match no stored price of their own, only the wider ones
+      { branchId: branchId ?? '', orderType: orderType as TOrderType },
+    );
+
     changes.push({
       id: stored?.id ?? null,
       variantId: size.id,
@@ -712,7 +724,7 @@ function planPrices(
       orderType,
       pricePaise: price,
       before: stored?.pricePaise ?? null,
-      compareTo: stored?.pricePaise ?? size.pricePaise,
+      compareTo: chargedNow,
       label: [
         orderType ? SHEET_ORDER_TYPES[orderType] : SHEET_ALL_ORDER_TYPES,
         isAllBranches ? SHEET_ALL_BRANCHES : branches[0]!.name,
