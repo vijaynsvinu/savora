@@ -4,6 +4,7 @@ import {
   DEFAULT_TAX_SETUP,
   newId,
   numberingSettingSchema,
+  taxSetupSchema,
   type ISetupStatus,
   type TPeopleStepBody,
   type TRestaurantStepBody,
@@ -13,10 +14,16 @@ import {
 import { AppError } from '../../lib/AppError';
 import { writeAuditLog } from '../../lib/audit';
 import type { TDb } from '../../lib/db';
+import { safeJson } from '../../lib/safeJson';
+import { ensureMainStation } from '../../lib/stations';
+import { ensureTaxRate } from '../../lib/taxRates';
 import { hashSecret } from '../../lib/passwords';
 import { runInTransaction, type TTx } from '../../lib/transaction';
+import { addSampleMenu } from '../menu/menuSample.service';
 
 const OWNER_ROLE_NAME = 'Owner';
+/** The menu can also come later, from Excel or typed in, so it is not on this list. */
+const REQUIRED_STEPS = ['restaurant', 'tax', 'people'] as const;
 
 function setupDone(): AppError {
   return new AppError(
@@ -67,7 +74,7 @@ export async function assertSetupOpen(db: TDb | TTx): Promise<void> {
 export async function getSetupStatus(db: TDb | TTx): Promise<ISetupStatus> {
   const business = await findBusiness(db);
   const branch = business?.branches[0];
-  const steps = { restaurant: false, tax: false, people: false };
+  const steps = { restaurant: false, tax: false, people: false, menu: false };
 
   if (business && branch) {
     steps.restaurant = true;
@@ -84,6 +91,7 @@ export async function getSetupStatus(db: TDb | TTx): Promise<ISetupStatus> {
           account: { isNot: null },
         },
       })) > 0;
+    steps.menu = (await db.menuItem.count({ where: { deletedAt: null } })) > 0;
   }
 
   return { done: Boolean(business?.setupDoneAt), steps };
@@ -161,14 +169,6 @@ async function writeNumberingPrefix(
   });
 }
 
-function safeJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-}
-
 /** Step 1: the business and its main branch. Saving again changes them. */
 export async function saveRestaurantStep(
   db: TDb,
@@ -196,6 +196,7 @@ export async function saveRestaurantStep(
           data: { ...branchData, businessId: business.id, isMain: true },
         });
 
+    await ensureMainStation(tx, branch.id);
     await writeNumberingPrefix(
       tx,
       branch.id,
@@ -214,6 +215,23 @@ export async function saveRestaurantStep(
   });
 }
 
+/**
+ * The GST scheme can be changed while setup is open, after the sample menu went in. Its dishes
+ * then move between 5% and 0%, so a registered shop never bills them without GST.
+ */
+async function moveMenuToScheme(tx: TTx, registered: boolean): Promise<void> {
+  const where = {
+    deletedAt: null,
+    taxRate: { rateBp: registered ? 0 : 500 },
+  };
+
+  if ((await tx.menuItem.count({ where })) === 0) return;
+
+  const taxRateId = await ensureTaxRate(tx, registered ? 500 : 0);
+
+  await tx.menuItem.updateMany({ where, data: { taxRateId } });
+}
+
 /** Step 2: the GST scheme and prices, with a first GST rate when there is none. */
 export async function saveTaxStep(
   db: TDb,
@@ -221,6 +239,14 @@ export async function saveTaxStep(
 ): Promise<ISetupStatus> {
   return runInTransaction(db, async (tx) => {
     const branch = await requireBranch(tx);
+    const before = await tx.setting.findFirst({
+      where: { branchId: branch.id, key: 'tax.setup', deletedAt: null },
+      select: { value: true },
+    });
+    // Nothing saved yet counts as registered, which is what the sample menu takes it for
+    const was =
+      taxSetupSchema.safeParse(safeJson(before?.value)).data ??
+      DEFAULT_TAX_SETUP;
 
     await writeSetting(tx, branch.id, 'tax.setup', {
       ...DEFAULT_TAX_SETUP,
@@ -242,6 +268,10 @@ export async function saveTaxStep(
       });
     } else if (registered && rates.every((rate) => rate.rateBp === 0)) {
       await tx.taxRate.create({ data: { name: 'GST 5%', rateBp: 500 } });
+    }
+
+    if (registered !== (was.gstScheme === 'regular')) {
+      await moveMenuToScheme(tx, registered);
     }
 
     await writeAuditLog(tx, {
@@ -426,14 +456,23 @@ export async function savePeopleStep(
   });
 }
 
+/** Step 5: the sample menu. Saving it again, or over a menu that has dishes, changes nothing. */
+export async function saveMenuStep(db: TDb): Promise<ISetupStatus> {
+  return runInTransaction(db, async (tx) => {
+    const branch = await requireBranch(tx);
+
+    await addSampleMenu(tx, { branchId: branch.id });
+
+    return getSetupStatus(tx);
+  });
+}
+
 /** Closes setup for good, once the restaurant, the tax and the owner are saved. */
 export async function finishSetup(db: TDb): Promise<ISetupStatus> {
   return runInTransaction(db, async (tx) => {
     const business = await openBusiness(tx);
     const status = await getSetupStatus(tx);
-    const missing = Object.entries(status.steps)
-      .filter(([, saved]) => !saved)
-      .map(([step]) => step);
+    const missing = REQUIRED_STEPS.filter((step) => !status.steps[step]);
 
     if (!business || !business.branches[0] || missing.length > 0) {
       throw new AppError(

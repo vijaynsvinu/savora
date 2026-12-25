@@ -25,6 +25,8 @@ One menu for the whole business (decision 68).
 - **Menu as Excel (2.6):** `GET /menu/export` downloads `menu.xlsx` (dishes, sizes, prices, add-ons, combos; add `?translations=true` for the other languages, `variants=false` or `prices=false` to leave parts out). `GET /menu/import/template` (`menu.manage`) downloads the sheet to fill in, holding the current menu and a Help sheet. A menu over 500 rows comes in parts: add `?part=2`, and the `X-Template-Parts` header says how many there are.
 - **Import (2.6b):** `POST /menu/import/check` with the filled .xlsx file as the body answers with three lists, **ready**, **warnings** and **errors**, and saves nothing. `POST /menu/import/:importId/apply` then writes the ready and warning rows at once; error rows are left out. One upload takes 500 rows and 1 MB. An untouched template changes nothing. Rows match by short code; nothing is ever deleted; an empty cell keeps what the dish has.
 
+- **Sample menu (2.6c):** `POST /menu/sample` with `{ "template": "south_indian" }` puts 48 vegetarian dishes into an empty menu (409 `menu.not_empty` otherwise). First-run setup offers the same as its menu step.
+
 ## Try it by hand
 
 1. `pnpm db:seed` (it adds a "Main kitchen" station and a "GST 5%" rate), then `pnpm dev`.

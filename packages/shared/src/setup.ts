@@ -12,8 +12,8 @@ import { taxSetupSchema } from './settings';
 
 export const SETUP_CODE_HEADER = 'x-setup-code';
 
-/** The steps this version can save. Printers and the menu come with their own features. */
-export const SETUP_STEPS = ['restaurant', 'tax', 'people'] as const;
+/** The steps this version can save. Printers come with their own feature. */
+export const SETUP_STEPS = ['restaurant', 'tax', 'people', 'menu'] as const;
 export type TSetupStep = (typeof SETUP_STEPS)[number];
 
 export const MAX_SETUP_STAFF = 50;

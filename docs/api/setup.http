@@ -41,6 +41,13 @@ x-setup-code: {{setupCode}}
 
 { "owner": { "name": "Ravi", "phone": null, "username": "ravi", "password": "ravi-password-1", "pin": "1111" }, "staff": [ { "name": "Asha", "roleKey": "cashier", "pin": "1234" }, { "name": "Kumar", "roleKey": "cook", "pin": "5678" } ] }
 
+### 6b. Step 5 (optional): the sample menu of 48 dishes
+PUT {{baseUrl}}/setup/steps/menu
+Content-Type: application/json
+x-setup-code: {{setupCode}}
+
+{ "template": "south_indian" }
+
 ### 7. Finish (closes setup for good)
 POST {{baseUrl}}/setup/finish
 x-setup-code: {{setupCode}}

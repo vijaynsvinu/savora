@@ -1,5 +1,6 @@
 import {
   peopleStepBodySchema,
+  sampleMenuBodySchema,
   restaurantStepBodySchema,
   SETUP_STEPS,
   taxStepBodySchema,
@@ -12,6 +13,7 @@ import type { IRateLimits } from '../../lib/rateLimit';
 import {
   finishSetup,
   getSetupStatus,
+  saveMenuStep,
   assertSetupOpen,
   savePeopleStep,
   saveRestaurantStep,
@@ -56,6 +58,10 @@ export function createSetupRouter(
       );
     } else if (step === 'tax') {
       res.json(await saveTaxStep(db, taxStepBodySchema.parse(req.body)));
+    } else if (step === 'menu') {
+      // Only the sample for now: an Excel file is imported after signing in
+      sampleMenuBodySchema.parse(req.body);
+      res.json(await saveMenuStep(db));
     } else {
       res.json(await savePeopleStep(db, peopleStepBodySchema.parse(req.body)));
     }
