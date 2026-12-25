@@ -61,12 +61,13 @@ function stale(): AppError {
 }
 
 async function readVersion(tx: TTx, branchId: string): Promise<number> {
-  const last = await tx.event.aggregate({
+  const last = await tx.event.findFirst({
     where: { branchId, type: 'menu.changed' },
-    _max: { seq: true },
+    orderBy: { seq: 'desc' },
+    select: { seq: true },
   });
 
-  return last._max.seq ?? 0;
+  return last?.seq ?? 0;
 }
 
 function summarise(plan: IImportPlan): string {

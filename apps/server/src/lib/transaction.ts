@@ -1,4 +1,5 @@
 import type { Prisma } from '../generated/prisma/client';
+import { clearCatalogueCache } from './catalogueCache';
 import type { TDb } from './db';
 import { logger } from './logger';
 
@@ -18,14 +19,23 @@ export async function runInTransaction<T>(
 ): Promise<T> {
   const callbacks: (() => void)[] = [];
 
-  const result = await db.$transaction(
-    async (tx) => {
-      afterCommitCallbacks.set(tx, callbacks);
+  let result: T;
 
-      return work(tx);
-    },
-    timeoutMs ? { timeout: timeoutMs, maxWait: timeoutMs } : undefined,
-  );
+  try {
+    result = await db.$transaction(
+      async (tx) => {
+        afterCommitCallbacks.set(tx, callbacks);
+
+        return work(tx);
+      },
+      timeoutMs ? { timeout: timeoutMs, maxWait: timeoutMs } : undefined,
+    );
+  } catch (error) {
+    // Reads share the connection, so a catalogue built meanwhile may hold rows now rolled back
+    clearCatalogueCache();
+
+    throw error;
+  }
 
   for (const callback of callbacks) {
     // The data is already saved, so a failing callback must not turn this into an error answer

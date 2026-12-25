@@ -46,16 +46,13 @@ flowchart TD
   n7 --> n8
   n9["App: It shows Offline and keeps its own changes waiting"]
   n8 -->|Yes| n9
-  n10["App: When back, it sends them and gets what it missed"]
+  n10["App: When back, it waits 0 to 2 seconds and sends them"]
   n9 --> n10
-  h1{"Missed more than 1000 events, or the server was restored?"}
-  n10 --> h1
-  h2["App: Reloads the screen's data instead"]
-  h1 -->|Yes| h2
+  h2["App: Reloads the screen's data"]
+  n10 --> h2
   n11["App: Nothing to do"]
   n8 -->|No| n11
   n12(["Everyone sees the same thing within a second"])
-  h1 -->|No| n12
   h2 --> n12
   n11 --> n12
 ```

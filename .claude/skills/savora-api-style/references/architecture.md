@@ -48,7 +48,7 @@ A throw anywhere skips straight to `errorHandler`, which is why no step needs it
 | `errorHandler.ts`                              | `errorHandler` and `notFoundHandler`, mounted in `app.ts`. Nothing else turns errors into answers          |
 | `transaction.ts`                               | `runInTransaction(db, (tx) => ...)`, `TTx`, `afterCommit(tx, fn)` for work after the commit                |
 | `audit.ts`                                     | `writeAuditLog(tx, { branchId, entity, entityId, action, userId, reason, before, after })`                 |
-| `events.ts`                                    | `saveAndEmitEvent(tx, { branchId, type, entity, entityId, payload, userId, deviceId })`, `getEventsSince`  |
+| `events.ts`                                    | `saveAndEmitEvent(tx, { branchId, type, entity, entityId, payload, userId, deviceId })`                    |
 | `numbering.ts`                                 | `takeNextNumber(tx, { branchId, series, periodKey })`, `getPeriodKey`, `peekNextNumber`                    |
 | `clientRequests.ts`                            | `runOnce(db, { id, branchId, kind, body }, (tx) => ...)` for safe resends of device-made request ids       |
 | `auth.ts`                                      | `createAuthenticateStaff` (built in `api.ts` as `requireStaff`), `getSignedInStaff(req)`, `IRouteAuth`     |

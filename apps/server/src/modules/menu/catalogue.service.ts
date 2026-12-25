@@ -47,9 +47,10 @@ async function buildCatalogue(
 ): Promise<IBuiltCatalogue> {
   // The number is read first: if a change lands while the rest is read, the data is newer than
   // the number, so a screen that compares numbers fetches once too often, never too seldom
-  const lastEvent = await db.event.aggregate({
+  const lastEvent = await db.event.findFirst({
     where: { branchId, type: 'menu.changed' },
-    _max: { seq: true },
+    orderBy: { seq: 'desc' },
+    select: { seq: true },
   });
   const [categories, allItems, switches, overrides, links] = await Promise.all([
     db.category.findMany({
@@ -262,7 +263,7 @@ async function buildCatalogue(
         choiceGroups,
       };
     }),
-    version: lastEvent._max.seq ?? 0,
+    version: lastEvent?.seq ?? 0,
   };
 
   return {

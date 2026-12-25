@@ -63,25 +63,37 @@ describe('the kept catalogue', () => {
     return catalogue.version;
   }
 
-  it('is dropped by a menu change that is saved, and kept by one that is rolled back', async () => {
+  it('is dropped by a saved menu change, and kept by any other change', async () => {
     const branchId = await createBranch();
-    const change = {
-      ...buildInput(branchId),
-      type: 'menu.changed' as const,
-      entity: 'item',
-    };
 
     await keptVersion(branchId, 1);
+    await runInTransaction(testDb.db, (tx) =>
+      saveAndEmitEvent(tx, buildInput(branchId)),
+    );
+    expect(await keptVersion(branchId, 2)).toBe(1);
+
+    await runInTransaction(testDb.db, (tx) =>
+      saveAndEmitEvent(tx, {
+        ...buildInput(branchId),
+        type: 'menu.changed',
+        entity: 'item',
+      }),
+    );
+    expect(await keptVersion(branchId, 3)).toBe(3);
+  });
+
+  it('forgets a copy built while a change that failed was still open', async () => {
+    const branchId = await createBranch();
+
     await expect(
-      runInTransaction(testDb.db, async (tx) => {
-        await saveAndEmitEvent(tx, change);
+      runInTransaction(testDb.db, async () => {
+        // A screen asks in the middle of the change, and could see its unsaved rows
+        await keptVersion(branchId, 1);
         throw new Error('rolled back');
       }),
     ).rejects.toThrow('rolled back');
-    expect(await keptVersion(branchId, 2)).toBe(1);
 
-    await runInTransaction(testDb.db, (tx) => saveAndEmitEvent(tx, change));
-    expect(await keptVersion(branchId, 3)).toBe(3);
+    expect(await keptVersion(branchId, 2)).toBe(2);
   });
 });
 
