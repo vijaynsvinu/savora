@@ -148,7 +148,7 @@ in", and open old records (Later).
   dozen reads) and deletes everything below it in batches of 5,000 by `seq`
   range. It never filters on `createdAt`, which has no index, so billing never
   waits. The search assumes the clock only moves forward; a PC clock can jump,
-  so the cut-off is never above the newest seq minus 100,000, and a wrong
+  so the newest 10,000 events are never deleted, whatever the clock says, and a wrong
   clock can only keep extra events, never delete recent ones.
 - **The window** is the current financial year and the 7 before it, with no
   shorter option (GST asks for 72 months from the due date of the annual
@@ -174,6 +174,10 @@ in", and open old records (Later).
   movements are deleted, one `opening` movement per material and branch is
   written at the start of the window with the balance at that moment, so
   stock balances and stock on a past date still add up.
+- **(Later) Year labels:** a year that starts in January is labelled by its
+  calendar year (`2019`); any other start month gives the two years it spans
+  (`2018-19`). The file name, the banner and the `/archive/:year` route all use
+  that label.
 - **(Later) Deleting** runs in batches of 5,000 rows at night, and then SQLite's
   incremental vacuum gives the disk space back in small steps (this needs
   `PRAGMA auto_vacuum = INCREMENTAL`, which takes effect only after one full

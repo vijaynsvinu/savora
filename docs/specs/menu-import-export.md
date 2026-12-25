@@ -38,7 +38,9 @@ flowchart TD
 
 1. Menu, **Import from Excel**.
 2. **Download** the template (it holds the current menu, so it also works for
-   bulk price changes).
+   bulk price changes; a menu over 500 rows comes as several parts of up to
+   500 rows, each with its dishes' sizes and prices, and each part is uploaded
+   on its own).
 3. Upload the filled sheet, at most 500 rows. The app checks every row first.
 4. If any row is wrong, **nothing is saved**, and the app lists each problem by
    row: "Row 14, Paneer 65: the price is empty." Fix the sheet and upload
@@ -127,7 +129,9 @@ interface IImportResult {
 - **Prices in the sheet are rupees** (like 220 or 220.50) and are turned into
   paise with `parseRupeesToPaise`; anything else is a problem row.
 - **GST rate** is written as a percent (5) and matched to a tax rate.
-- **At most 500 rows** in one upload (decision 119), so the check and the save
+- **At most 500 rows** in one upload (decision 119), counted across every
+  sheet (dishes, sizes and prices); a dish's sizes and prices always stay in
+  the same file as the dish, so the check and the save
   are quick and run in the main process, with no worker, batches or undo. A
   bigger menu goes in as several uploads. Files over 1 MB are refused at the door, and the sheet is read with a
   streaming reader that stops at row 501, so a huge file never blocks the

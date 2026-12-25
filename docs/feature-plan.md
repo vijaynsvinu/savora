@@ -234,7 +234,7 @@ An order is the working cart; a bill is the final numbered invoice. A paid bill 
 | BillDiscount    | billId, optional lineId, type (percent, flat), value, amount, reason, approvedById                                                                                                                                                          |
 | Payment         | billId, method (cash, UPI, card), amount, tendered, reference                                                                                                                                                                               |
 | NumberSequence  | branchId, series (bill, KOT, token), financialYear or day, lastNumber; increased in the bill’s transaction                                                                                                                                  |
-| Shift           | branchId, openedBy, closedBy, openingCash, expectedCash, countedCash                                                                                                                                                                        |
+| Shift           | branchId, openedBy, closedBy, openingCash, expectedCash, countedCash, closedAt                                                                                                                                                              |
 | AuditLog        | entity, entityId, action, userId, reason, before and after JSON                                                                                                                                                                             |
 
 ### Inventory
@@ -679,7 +679,7 @@ erDiagram
         uuid branchId FK
         uuid materialId FK
         string businessDay
-        string type "purchase, sale, wastage, adjustment, transfer"
+        string type "purchase, sale, wastage, adjustment, transfer, opening"
         int quantityMilli "signed"
         int unitCostPaise
         string sourceType

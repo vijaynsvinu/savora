@@ -119,7 +119,7 @@ sequenceDiagram
   loop Each day, in order
     SUM->>W: buildDay (waits for a free slot if the pool is busy; never counted as failed for that)
     W-->>SUM: Day rows
-    SUM->>DB: Transaction: replace the day's rows, then the month's
+    SUM->>DB: Transaction: replace the day's rows and its GST rows by invoice date, then the month's; remove both kinds of mark if not newer than the read
     SUM-)RT: totals.progress { jobId, done, total }
   end
   SUM-)RT: totals.updated { from, to }
@@ -235,6 +235,10 @@ nothing from them, and only screens with `report.view` reload.
   day and its invoice date (`kind` `gst`). The cut-off rebuild of business day
   D also rebuilds the GST rows of invoice date D, which is complete by then. A
   business-day rebuild never writes GST rows.
+- **A refresh by hand covers GST too.** For each day it rebuilds the business
+  day's rows and the GST rows of the same invoice date, and removes both kinds
+  of mark with the same "not newer than the read" check, so the day close
+  line clears when it ends.
 - **A refresh waits for the pool.** Each day is its own job; when the pool is
   busy the refresh waits for a free slot and holds at most one, so reports and
   exports keep running. A day counts as failed only if its job fails or times
