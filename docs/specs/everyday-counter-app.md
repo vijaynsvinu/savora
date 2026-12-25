@@ -70,7 +70,7 @@ sequenceDiagram
   participant PX as App's pinned connection (Rust, inside the app)
   participant LOC as Main computer, local https
   participant CF as Main computer, Cloudflare address
-  PX->>PX: Starts on 127.0.0.1, a random port, with a random session key
+  PX->>PX: Starts on 127.0.0.1, its saved port, with a random session key
   par At the same time
     PX->>LOC: GET /api/v1/hello (accepts only the pinned key)
   and
@@ -129,8 +129,9 @@ manager's PIN (decision 142).
   screens always match the server's version and update with it (decision 163);
   the app holds only the window, the pinned connection and the start-up.
 - **Only the pinned key on the local address.** The pinned connection is a small
-  proxy in the app's Rust side on `127.0.0.1` with a random port, and it answers
-  only requests that carry its random session key, so another program on the PC
+  proxy in the app's Rust side on `127.0.0.1`, on a port it picks at first
+  start and keeps, because the web app's saved data belongs to that address. If
+  another program holds the port, the app says so and retries. It answers only requests that carry its random session key, so another program on the PC
   can't use it. It forwards pages, API calls and WebSockets to the chosen
   address. Loading the page straight from the local https address was set aside,
   because WebView2 would show the certificate warning; this is proven first in
@@ -166,6 +167,9 @@ manager's PIN (decision 142).
 - [ ] On a Windows PC with no browser setup, the app opens the counter screen
       from the local address with no certificate warning.
 - [ ] A server with another certificate key at the local address is refused.
+- [ ] Before pairing, the app shows the certificate's short fingerprint and
+      asks the owner to compare it with the one in Settings, Devices.
+- [ ] What the web app saved is still there after the app restarts.
 - [ ] Another program on the PC can't use the app's pinned connection.
 - [ ] The app picks Cloudflare when the local address doesn't answer and comes
       back to local later.

@@ -104,8 +104,9 @@ flowchart TD
   s1 --> end1(["Setup finished: the phone is paired as the owner's device"])
 ```
 
-1. We write the image to the box, link the box to the shop's account in the
-   cloud and ship it.
+1. We write the image to the box. The cloud makes an install code for the shop
+   that is valid 90 days, and we put it in a file on that box's own disk (never
+   in the shared image). Then we ship it.
 2. The owner plugs it in. With a network cable it is online at once. Without
    one, the box starts a short-lived Wi-Fi hotspot named `Savora-setup-XXXX` and
    a captive page where the owner picks the shop Wi-Fi and types its password
@@ -149,6 +150,7 @@ sequenceDiagram
   alt Code used, expired or unknown
     CL-->>INS: 409 install.code_used, 410 install.code_expired, 404 install.code_unknown
   end
+  Note over INS,CL: The code is reserved for this box key and counts as used only after its first health report, so a failed install can be run again
   CL-->>INS: shopId, boxId, channel, release file (signed)
   INS->>INS: Checks the release file signature (decision 165)
   INS->>REL: Downloads the Windows package (resumable)
@@ -178,9 +180,12 @@ sequenceDiagram
   participant CL as Savora cloud
   participant PH as Savora phone app
   BOX->>BOX: First start: secrets, server.id, certificate, setup code
+  BOX->>CL: POST /v1/installs/claim (the box's install code, box public key)
+  CL-->>BOX: shopId, boxId, channel
   BOX->>CL: POST /v1/boxes/:boxId/hello (signed): version, local address, port, fingerprint
   CL-->>BOX: tunnel token, hostname (made at first hello)
   BOX->>CL: POST /v1/boxes/:boxId/setup-token (one-time token, valid 24 h)
+  CL->>P: Email with a new setup link (the box is online now)
   P->>PH: Taps Set up Savora in the email (https://<our domain>/s#<shop link>)
   PH->>CL: POST /v1/setup-links/redeem (shop link)
   CL-->>PH: local address, fingerprint, server id, setup token
@@ -197,7 +202,7 @@ Server routes added (under `/api/v1`):
 | Method | Path                | Permission                                                                      | Body | Answer             |
 | ------ | ------------------- | ------------------------------------------------------------------------------- | ---- | ------------------ |
 | GET    | `/setup/local-code` | none; only on the internal port `127.0.0.1:3002`, only before setup is finished | none | `{ code }`         |
-| GET    | `/setup/qr`         | none; only before setup is finished                                             | none | `ISetupQr` (below) |
+| GET    | `/setup/qr`         | none; only on the internal port, only before setup is finished                  | none | `ISetupQr` (below) |
 
 Cloud routes the installer uses are in [Savora cloud](everyday-savora-cloud.md).
 
@@ -213,10 +218,11 @@ interface ISetupQr {
 interface IReleaseFile {
   version: string; // 1.4.0
   channel: 'trial' | 'stable';
-  issuedAt: string; // UTC; refused if older than 7 days
+  issuedAt: string; // UTC, when CI signed it (freshness is the cloud's statement, decision 165)
   minAppVersion: string; // oldest phone app the server accepts (decision 162)
   steppingStone: boolean; // older shops must install this one first
   requiresFrom: string | null; // lowest installed version that may jump to this one
+  noGoBack: boolean; // removes something the version before reads: going back is not offered
   notes: { en: string }; // plain-words notes for set-updates
   packages: {
     windowsX64: { url: string; sha256: string; size: number };
@@ -245,8 +251,7 @@ None: no device is paired yet.
 
 The installer needs Windows admin rights once. `/setup/local-code` is served
 only on the internal port `127.0.0.1:3002`, which the tunnel never forwards to
-(decision 147), and only before setup is finished; `/setup/qr` answers only
-before setup is finished. After setup both answer 409 `setup.done`, like every
+(decision 147), and only before setup is finished. `/setup/qr`, which carries the setup code too, is served the same way: only the box's own screen and the install script can ask for it, never the shop network or the tunnel. After setup both answer 409 `setup.done`, like every
 setup route.
 
 ## Rules and edge cases
@@ -373,8 +378,8 @@ cloud with the box id.
 - [ ] Reinstalling keeps the data; installing on a new PC with a restore keeps
       phones paired.
 - [ ] Uninstalling keeps the data folder unless the owner chooses to delete it.
-- [ ] `/setup/local-code` is not reachable through the shop network or the
-      tunnel, and answers 409 after setup.
+- [ ] `/setup/local-code` and `/setup/qr` are not reachable through the shop
+      network or the tunnel, and answer 409 after setup.
 
 ## Open questions
 

@@ -97,12 +97,12 @@ sequenceDiagram
 
 ## API
 
-| Method | Path                   | Permission                          | Body              | Answer            |
-| ------ | ---------------------- | ----------------------------------- | ----------------- | ----------------- |
-| GET    | `/setup/status`        | none (only before setup is done)    | none              | `ISetupStatus`    |
-| PUT    | `/setup/steps/:step`   | setup code (header `x-setup-code`)  | the step's schema | `ISetupStatus`    |
-| GET    | `/setup/printers/scan` | not built yet (comes with printing) | none              | `IFoundPrinter[]` |
-| POST   | `/setup/finish`        | setup code                          | none              | `ISetupStatus`    |
+| Method | Path                   | Permission                          | Body                                            | Answer                                                                                   |
+| ------ | ---------------------- | ----------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| GET    | `/setup/status`        | none (only before setup is done)    | none                                            | `ISetupStatus`                                                                           |
+| PUT    | `/setup/steps/:step`   | setup code (header `x-setup-code`)  | the step's schema                               | `ISetupStatus`                                                                           |
+| GET    | `/setup/printers/scan` | not built yet (comes with printing) | none                                            | `IFoundPrinter[]`                                                                        |
+| POST   | `/setup/finish`        | setup code                          | optional `{ device: { name, platform, kind } }` | `ISetupStatus`, plus `deviceToken` when a device was sent: it is approved as the owner's |
 
 Steps: `restaurant`, `tax`, `people` (owner and staff; the service style comes
 with its own feature) are built. `printers` and `menu` come with printing and

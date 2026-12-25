@@ -88,7 +88,7 @@ sequenceDiagram
 joinDeviceBodySchema = z.object({
   code: z.string().min(6).max(64),
   name: z.string().trim().min(1).max(40),
-  platform: z.enum(['web', 'android', 'ios']),
+  platform: z.enum(['web', 'android', 'ios', 'desktop']), // desktop: added in 10.9
   kind: clientKindSchema, // counter, kitchen, captain, owner, token_screen, kiosk
 });
 
@@ -139,10 +139,10 @@ valid, because the token carries the device id and the server checks it.
   [Connecting in the shop or from outside](everyday-connection.md).
 - **Counter PCs pair through the counter app** (decision 153), with platform
   `desktop`. A PC can't scan a QR, so the app finds the main computer as
-  `savora.local` on the Wi-Fi (or the owner types its address), checks the
-  server id and the certificate key against `/api/v1/hello` and the pinning
-  details the server sends with the code, and the owner types the one-time
-  pairing code shown in Settings, Devices. Then the usual approval follows
+  `savora.local` on the Wi-Fi (or the owner types its address), and shows the first 16 characters of the certificate key's fingerprint.
+  Settings, Devices shows the server's own beside the pairing code; only when
+  the owner confirms they match does the app send the one-time code. Nothing
+  the connection itself says is trusted before that. Then the usual approval follows
   ([Counter app](everyday-counter-app.md)).
 - **The device that finishes the first-run setup is approved at once** as the
   owner's (decision 56 holds the code), so the owner never has to approve their

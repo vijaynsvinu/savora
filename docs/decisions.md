@@ -591,9 +591,9 @@ decisions answer the installation questions left open in decision 141, in
      address as the proxy (`TRUST_PROXY=loopback`), and the Compose file's fixed
      `172.28.0.0/24` network goes away.
 148. **Boxes we supply ship ready.** A mini PC we send carries one disk image:
-     Linux, Docker, the Savora server, the updater and cloudflared. Before it
-     ships it is linked to the shop's account, so on its first start with
-     internet it gets its tunnel by itself. Every secret is made on that first
+     Linux, Docker, the Savora server, the updater and cloudflared. Before it ships, an install code for the shop (valid 90 days) is put on that
+     box's own disk, so on its first start with internet it claims itself and
+     gets its tunnel. Every secret is made on that first
      start (machine id, sign-in token key, server id, certificate), never baked
      into the image, so two boxes from the same image never share a key. With a
      screen attached the box shows the setup QR; with no screen, the owner opens
@@ -675,15 +675,17 @@ decisions answer the installation questions left open in decision 141, in
      nothing is forced.
 159. **Every update follows the same steps, and undoes itself on any failure.**
      (1) Download in the background and check the checksum and the signature.
-     (2) Take a database snapshot, locally and to the cloud. (3) Tell every
-     device to pause (`system.maintenance`). (4) Swap: on Windows the new
+     (2) Stop taking changes and tell every device to pause
+     (`system.maintenance`). (3) Take a database snapshot, locally and to the
+     cloud. (4) Swap: on Windows the new
      version goes into its own folder and the service points at it; on Linux the
      new image tag is pulled and the container recreated. (5) Run the
      migrations, then the health check and a short self-test. (6) Tell devices
      to reload (`system.updated`). If any step from (4) fails, the updater
      switches back to the previous folder or image, restores the snapshot,
-     starts the old version and tells the owner. Devices stay paused the whole
-     time, so nothing is written to a half-updated server.
+     starts the old version and tells the owner. The server refuses changes from step (2) until the update or the rollback is
+     done, so nothing saved can be lost. A version that failed, or that the owner
+     went back from, is not installed again by itself.
 160. **Migrations add first and remove a version later, so going back never
      needs old data back.** A release may add tables and columns, but a column
      or table that the previous version reads is removed only in a later
@@ -714,11 +716,12 @@ decisions answer the installation questions left open in decision 141, in
      version bad (shops on it are offered the fix or the version before), and
      mark a release as a stepping stone that older shops must pass through
      first.
-165. **The release file is signed and can't be replayed.** The updater accepts a
-     release file only with a valid signature from the key built into it, with a
-     version higher than the one installed (unless the owner chose to go back),
-     and issued within the last 7 days. A stale or tampered file is refused and
-     the owner is told when it last checked.
+165. **The release file is signed and can't be replayed.** The updater accepts a release file only with a valid signature from CI's
+     release key, with a version higher than the one installed (unless the owner
+     chose to go back), and with a statement under 7 days old that the cloud
+     signs with its own key. The cloud can say a release is still current, but
+     cannot sign code. A stale or tampered file is refused and the owner is told
+     when it last checked.
 166. **Reinstalling or moving to a new computer keeps the shop's data and
      pairings.** The installer finds an existing data folder and keeps it. On a
      new computer, a new install code for the same shop offers to restore the

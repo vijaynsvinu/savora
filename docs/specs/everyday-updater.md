@@ -26,7 +26,7 @@ flowchart TD
   t2 -->|No| t3["Vijay pauses or marks it bad in the cloud"]
   t2 -->|Yes| t4["Vijay moves it to stable (all, or by percentage)"]
   t4 --> n0
-  n0["Updater: Nightly check, or owner taps Check now"] --> n1{"Signed release file, newer, issued in 7 days, not paused, for this box?"}
+  n0["Updater: Nightly check, or owner taps Check now"] --> n1{"Release signed by CI, fresh statement from the cloud, newer, not skipped, for this box?"}
   n1 -->|No| n9(["Nothing to do; Updates shows the last check"])
   n1 -->|Yes| n2["Updater: Downloads in the background, checks checksum and signature"]
   n2 --> n3{"Download fine?"}
@@ -41,11 +41,11 @@ flowchart TD
   w3 --> s1
   w1 -->|No| w4["Updater: Checks again in 15 minutes; after 3 nights reminds the owner"]
   w4 --> w1
-  w1 -->|Yes| s1["Updater: Disk check, snapshot locally and to the cloud"]
+  w1 -->|Yes| s0["App: system.maintenance, the server refuses changes, every device shows Updating Savora"]
+  s0 --> s1["Updater: Disk check, snapshot locally and to the cloud"]
   s1 --> d1{"Snapshot fine?"}
-  d1 -->|No| f0["Updater: Stops before changing anything, tells the owner"]
-  d1 -->|Yes| s2["App: system.maintenance, every device shows Updating Savora"]
-  s2 --> s3["Updater: Stops the server, swaps the version"]
+  d1 -->|No| f0["Updater: Takes changes again, changes nothing, tells the owner"]
+  d1 -->|Yes| s3["Updater: Stops the server, swaps the version"]
   s3 --> s4["Updater: Runs migrations, starts the server"]
   s4 --> d2{"Health check and self-test pass in 2 minutes?"}
   d2 -->|Yes| s5["Updater: Tells the server Finish; system.updated; devices reload"]
@@ -84,16 +84,17 @@ sequenceDiagram
   participant O as Every device
   participant NEW as Server (new version)
   UPD->>CL: GET /v1/releases/stable (signed request)
-  CL-->>UPD: IReleaseFile
-  UPD->>UPD: Check signature, version, issuedAt, requiresFrom
+  CL-->>UPD: IReleaseFile and the cloud's freshness statement
+  UPD->>UPD: Check both signatures, version, statement age, requiresFrom
   UPD->>UPD: Download package or pull image; check sha256 or digest
   UPD->>SRV: GET http://127.0.0.1:3002/internal/update/readiness (shared secret)
   SRV-->>UPD: { safe: true } or { safe: false, reasons[] }
   UPD->>UPD: State file: preparing
   UPD->>SRV: POST /internal/update/prepare { to: 1.4.0 }
-  SRV->>BK: Snapshot now (local, then cloud)
+  SRV->>SRV: Refuse every change (503 system.updating)
   SRV-)RT: system.maintenance { reason: update, startsAt }
   RT-)O: Devices pause and keep changes in their outbox
+  SRV->>BK: Snapshot now (local, then cloud)
   SRV-->>UPD: { snapshotId }
   UPD->>UPD: State file: swapping
   UPD->>SRV: Stop (service stop, or container stop with 30 s grace)
@@ -135,7 +136,8 @@ else gets 404:
 | Method | Path                         | Answer                                                                                                                                               |
 | ------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/internal/update/readiness` | `{ safe, reasons[] }`; reasons: `day_open`, `open_bills`, `kots_waiting`, `backup_running`, `restore_running`, `heavy_job_running`, `outside_window` |
-| POST   | `/internal/update/prepare`   | takes the snapshot, sends `system.maintenance`, returns `{ snapshotId }`                                                                             |
+| POST   | `/internal/update/prepare`   | stops taking changes, sends `system.maintenance`, then takes the snapshot, returns `{ snapshotId }`                                                  |
+| POST   | `/internal/update/cancel`    | takes changes again (nothing was swapped)                                                                                                            |
 | POST   | `/internal/update/selftest`  | the database opens, the migration count matches the build, settings read, a write in a transaction that is rolled back, the certificate loads        |
 | POST   | `/internal/update/finish`    | sends `system.updated`, writes the audit row and the notification                                                                                    |
 | POST   | `/internal/update/check`     | the server asks the updater to check now (the updater listens on `127.0.0.1:3001`)                                                                   |
@@ -168,6 +170,7 @@ interface IUpdateStatus {
 | Notification                      | writes          | Update ready, installed, failed, waiting 3 nights                       |
 | AuditLog                          | writes          | Install asked, installed, rolled back, gone back                        |
 | `update-state.json` (data folder) | writes          | The updater's step, from, to, snapshot id, started at (decision 161)    |
+| `update-skip.json` (data folder)  | writes          | Versions not to install by themselves                                   |
 | `versions/` (Windows) or images   | writes          | The new version beside the old one; the last two are kept               |
 
 ```ts
@@ -245,12 +248,13 @@ besides the normal backups.
 **Migrations** run once, by the updater, before the new server starts listening
 (on Linux the container's start command keeps running `prisma migrate deploy`,
 which does nothing when they are done). They follow decision 160: add first,
-remove a version later. A release that must remove something the previous
-version reads is marked `requiresFrom` so going back past it is not offered.
+remove a version later. A release that must remove something the previous version reads is marked
+`noGoBack`, so going back is not offered.
 
 **The health check and self-test** must pass within 2 minutes: `/api/v1/health`
-(the database answers) and `/internal/update/selftest`. Devices stay paused
-until then, so no one writes to a version that might be rolled back.
+(the database answers) and `/internal/update/selftest`. The server refuses
+every change from `prepare` until `finish` or the end of a rollback, the new
+version included, so no one writes to a version that might be rolled back.
 
 **Rolling back** (decision 159). Stop the new version, swap back to the previous
 folder or digest, restore the snapshot over the database (the migrations are
@@ -260,20 +264,29 @@ the owner is told to call support; the snapshot and both versions stay on disk.
 
 **Going back later** (decision 160). "Go back to 1.3.2" on Updates swaps only
 the program, keeps the data, and runs the same health check. It is offered only
-for the previous version and only when the release did not set `requiresFrom`
-above it.
+for the previous version and only when the release is not marked `noGoBack`.
+
+**Skipped versions.** A version that failed to install, or that the owner went
+back from, is written to `update-skip.json` in the data folder (a file, so a
+restored snapshot does not forget it). The nightly install and the reminders
+pass over it. The owner can still install it by hand, and a newer version is
+offered as usual.
 
 **Power cut or crash during an update** (decision 161). The state file says
 where it stopped: before `swapping`, the update is dropped and the old version
 starts; during `swapping` or `migrating`, the updater rolls back; after
-`finishing`, it finishes. The server refuses to start while the state file says
-an update is half done, and the updater sorts it out first.
+`finishing`, it finishes. While the state file says an update is half done, the server starts in
+maintenance mode: it answers the health check and the self-test and refuses
+every change, until the updater says `finish` or has rolled back.
 
-**Release file** (decision 165). Ed25519 signature with our release key (built
-into the updater; the private key is in CI and needs Vijay's approval to use), a
-version higher than the one installed, `issuedAt` within 7 days (the cloud
-re-signs each channel's file daily), `requiresFrom` satisfied, or a stepping
-stone first.
+**Release file** (decision 165). Two signatures, both Ed25519, with both public
+keys built into the updater. The release file is signed once by CI with our
+release key (its private half needs Vijay's approval to use). Each day the
+cloud signs a short statement with its own key: the channel's version, the
+file's checksum, the time and whether it is paused. The updater needs both, a
+statement under 7 days old, a version higher than the one installed, and
+`requiresFrom` satisfied or a stepping stone first. The cloud's key cannot
+sign code.
 
 **Versions** follow semver: `1.4.0`. Release notes are plain words for the
 owner, in English first (translations come with i18n).
@@ -294,8 +307,12 @@ the result of each update goes to the cloud (no business data).
 
 - [ ] A version tag builds the image, the signed Windows package and the counter
       app from one commit and publishes a signed release file to trial.
-- [ ] A release file with a bad signature, an older version, or older than 7
-      days is refused.
+- [ ] A release file with a bad signature or an older version, or with no
+      statement from the cloud under 7 days old, is refused.
+- [ ] No change is saved between the snapshot and the end of the update or
+      rollback.
+- [ ] A version that failed or was gone back from is not installed again by
+      itself.
 - [ ] A tampered download is refused.
 - [ ] The updater never starts with an open bill, a waiting KOT, the day open,
       or outside the window, unless the owner taps Update now.
