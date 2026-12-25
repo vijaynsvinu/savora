@@ -53,8 +53,31 @@ export class SqliteAdapter extends PrismaBetterSqlite3 {
       dispose: writer.dispose.bind(writer),
     };
 
-    async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+    /**
+     * Waits for the turn to write. A COMMIT that failed can leave SQLite inside its transaction, and
+     * what came next would join it unsaved, so that one is ended first. If it cannot be, this turn
+     * fails instead of answering as saved.
+     */
+    async function takeTurn(): Promise<() => void> {
       const release = await lock();
+
+      try {
+        const { client } = writer as unknown as {
+          client: { inTransaction: boolean; exec: (sql: string) => void };
+        };
+
+        if (client.inTransaction) client.exec('ROLLBACK');
+
+        return release;
+      } catch (error) {
+        release();
+
+        throw error;
+      }
+    }
+
+    async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+      const release = await takeTurn();
 
       try {
         return await work();
@@ -72,34 +95,15 @@ export class SqliteAdapter extends PrismaBetterSqlite3 {
       inTurn(() => write.executeScript(script));
     // A transaction holds the turn until it commits or rolls back
     writer.startTransaction = async (isolationLevel) => {
-      const release = await lock();
+      const release = await takeTurn();
 
       try {
         const tx = await write.startTransaction(isolationLevel);
         const commit = tx.commit.bind(tx);
         const rollback = tx.rollback.bind(tx);
 
-        // A COMMIT that failed can leave SQLite inside the transaction, and everything after it
-        // would then join it unsaved. So end it before the next one is let in
-        const end = async (finish: () => Promise<void>) => {
-          try {
-            await finish();
-          } finally {
-            // Whatever happens here, the next one must be let in
-            try {
-              const { client } = writer as unknown as {
-                client: { inTransaction: boolean; exec: (sql: string) => void };
-              };
-
-              if (client.inTransaction) client.exec('ROLLBACK');
-            } finally {
-              release();
-            }
-          }
-        };
-
-        tx.commit = () => end(commit);
-        tx.rollback = () => end(rollback);
+        tx.commit = () => commit().finally(release);
+        tx.rollback = () => rollback().finally(release);
 
         return tx;
       } catch (error) {

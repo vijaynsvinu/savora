@@ -96,6 +96,14 @@ describe('while a change is being saved', () => {
     expect(await names()).toEqual(['First', 'Second']);
   }, 15_000);
 
+  it('a write never joins a transaction that was left open', async () => {
+    // What a failed COMMIT would leave behind
+    await testDb.db.$executeRawUnsafe('BEGIN');
+    await testDb.db.business.create({ data: { name: 'Kept' } });
+
+    expect(await names()).toEqual(['Kept']);
+  });
+
   it('other changes queue, and each is saved or not on its own', async () => {
     const end = await openChange((tx) => addBusiness(tx, 'First'));
     const second = runInTransaction(testDb.db, (tx) =>
