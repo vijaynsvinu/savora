@@ -15,7 +15,7 @@ import { runInTransaction, type TTx } from '../../lib/transaction';
 import { announceMenuChanged } from './categories.service';
 import { refreshCombosWith } from './comboLinks';
 import {
-  MAX_ROWS_OF,
+  maxRowsOf,
   planImport,
   type IImportPlan,
   type IPlannedDish,
@@ -88,7 +88,7 @@ export async function checkImport(
   file: Buffer,
   now = Date.now(),
 ): Promise<IImportCheck> {
-  const sheets = await readWorkbook(file, MAX_ROWS_OF);
+  const sheets = await readWorkbook(file, maxRowsOf);
   const { plan, version } = await runInTransaction(
     db,
     async (tx) => ({
@@ -253,10 +253,8 @@ async function writeImport(
   for (const dish of plan.dishes) await writeExtras(tx, dish);
 
   // A combo takes its food mark and station from its dishes
-  const comboIds = new Set<string>();
-
   for (const dish of changed.filter((d) => d.combosAffected)) {
-    for (const id of await refreshCombosWith(tx, dish.id)) comboIds.add(id);
+    await refreshCombosWith(tx, dish.id);
   }
 
   const result = {
@@ -274,7 +272,11 @@ async function writeImport(
     entityId: importId,
     action: 'menu.import',
     userId: actor.staffId,
-    before: changed.map((d) => ({ ...d.before, prices: d.prices })),
+    before: changed.map((d) => ({
+      ...d.before,
+      prices: d.prices,
+      translations: d.translations,
+    })),
     after: {
       ...result,
       categories: plan.newCategories,
@@ -283,6 +285,7 @@ async function writeImport(
         ...d.data,
         sizes: [...d.changedSizes, ...d.newSizes],
         prices: d.prices,
+        translations: d.translations,
       })),
     },
   });

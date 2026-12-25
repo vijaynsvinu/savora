@@ -7,6 +7,8 @@ import {
   type IMenuItemDetail,
   type ISignInResponse,
 } from '@savora/shared';
+import { deflateRawSync } from 'node:zlib';
+
 import Database from 'better-sqlite3';
 import ExcelJS from 'exceljs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -422,6 +424,101 @@ describe('importing a filled sheet', () => {
     expect(result.problems[0]!.message).toMatch(/^The name: /);
   });
 
+  it('does not mind what is in columns and sheets it does not read', async () => {
+    const book = await template();
+    const dishes = book.getWorksheet('Dishes')!;
+
+    dishes.getCell('J1').value = 'Last updated';
+    rowOf(book, 'IDL').getCell(10).value = new Date('2026-01-02');
+    // A stray cell far to the right
+    dishes.getCell('XFD1').value = ' ';
+
+    const notes = book.addWorksheet('Sales');
+
+    for (let i = 0; i < 2500; i += 1) notes.addRow([i]);
+
+    expect(await check(book)).toMatchObject({
+      unchangedCount: 2,
+      problems: [],
+    });
+  });
+
+  it('flags a dish listed twice without a code', async () => {
+    const book = await template();
+    const dishes = book.getWorksheet('Dishes')!;
+
+    dishes.addRow(newRow({ 1: 'Masala dosa' }));
+    dishes.addRow(newRow({ 1: 'masala dosa' }));
+
+    const result = await check(book);
+
+    expect(result.problems.map((p) => p.code)).toEqual([
+      'repeated_name',
+      'repeated_name',
+    ]);
+    expect(result).toMatchObject({ newCount: 0, skippedCount: 2 });
+  });
+
+  it('copes with a category whose name holds the path sign', async () => {
+    await json(
+      await call('POST', '/categories', {
+        id: newId(),
+        parentId: null,
+        name: 'A > B',
+        colour: null,
+        translations: [],
+      }),
+    );
+
+    const book = await template();
+
+    book.getWorksheet('Dishes')!.addRow(newRow({ 0: 'AB', 2: 'A>B' }));
+
+    const result = await check(book);
+
+    expect(result.newCategories).toEqual(['A', 'A > B']);
+    expect((await apply(result.importId)).status).toBe(200);
+  });
+
+  it('keeps a dish within the price limit of the item editor', async () => {
+    const book = await template();
+    const sizes = book.getWorksheet('Sizes')!;
+    const prices = book.getWorksheet('Prices')!;
+
+    for (let i = 0; i < 18; i += 1) {
+      sizes.addRow(['VDA', `Size ${i}`, 10]);
+
+      for (const branch of ['All branches', 'Main', 'Jayanagar']) {
+        for (const type of ['Table', 'Token', 'Parcel', 'Delivery']) {
+          prices.addRow(['VDA', `Size ${i}`, branch, type, 11]);
+        }
+      }
+    }
+
+    const result = await check(book);
+
+    expect(result.problems.map((p) => p.code)).toEqual(['too_many_prices']);
+  });
+
+  it('keeps old and new translations in the audit row', async () => {
+    const book = await template('/menu/export?translations=true');
+    const headings = book.getWorksheet('Dishes')!.getRow(1).values as string[];
+
+    rowOf(book, 'IDL').getCell(headings.indexOf('Name (Kannada)')).value =
+      'ಹೊಸ';
+
+    const result = await check(book);
+
+    await json(await apply(result.importId));
+
+    const row = await testDb.db.auditLog.findFirstOrThrow({
+      where: { entityId: result.importId },
+    });
+
+    expect(JSON.stringify(row)).toContain('ಇಡ್ಲಿ');
+    expect(JSON.stringify(row)).toContain('ಹೊಸ');
+  });
+
   it('lets a branch manager change only their own branch’s prices', async () => {
     const book = await template('/menu/import/template', tokens.manager);
     const prices = book.getWorksheet('Prices')!;
@@ -580,6 +677,37 @@ describe('what is refused at the door', () => {
       400,
       'import.too_many_rows',
     ]);
+  });
+
+  it('refuses a zip that unpacks too far, whatever it says about itself', async () => {
+    // One part of 70 MB of zeros, in a zip that claims it holds nothing
+    const data = deflateRawSync(Buffer.alloc(70 * 1024 * 1024));
+    const local = Buffer.alloc(31);
+
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt16LE(1, 26);
+    local.write('a', 30);
+
+    const entry = Buffer.alloc(47);
+
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt16LE(8, 10);
+    entry.writeUInt32LE(data.length, 20);
+    entry.writeUInt16LE(1, 28);
+    entry.write('a', 46);
+
+    const end = Buffer.alloc(22);
+
+    end.writeUInt32LE(0x06054b50, 0);
+    // No entries, it says
+    end.writeUInt32LE(entry.length, 12);
+    end.writeUInt32LE(local.length + data.length, 16);
+
+    expect(
+      await errorOf(await send(Buffer.concat([local, data, entry, end]))),
+    ).toEqual([413, 'import.too_big']);
   });
 
   it('refuses a file over 5 MB', async () => {

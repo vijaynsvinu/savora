@@ -140,7 +140,8 @@ order type prices" ticked.
 
 **Which rows.** The sheet named Dishes, or else the first sheet, so a person's
 own list works. It needs the headings Name, Category and Price. Sizes and Prices
-are read when they are there. Add-ons, Combos and Help are ignored.
+are read when they are there. Other sheets, and columns it does not know, are
+ignored.
 
 **An unchanged cell leaves the field alone** (decision 112), so an untouched
 template changes nothing. Two categories can have the same path (a name may hold
@@ -163,7 +164,8 @@ branch. A changed cell that fits two things, or none, is a problem row.
 never guessed, because a wrong veg mark matters. GST % and Station may be empty
 when there is only one to pick. An empty code is made from the name; if a dish of
 that name exists, the row is a problem instead (a second upload would add it
-again). It is served all day.
+again, and so is a name on two rows without a code). It is served all day. A dish
+holds at most 200 branch and order type prices, as in the item editor.
 
 **A category that does not exist is made** (decision 113), up to three levels.
 The check lists them first.

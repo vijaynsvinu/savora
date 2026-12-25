@@ -7,6 +7,7 @@ import {
   MAX_CATEGORY_DEPTH,
   MAX_IMPORT_DISH_ROWS,
   MAX_IMPORT_OTHER_ROWS,
+  MAX_PRICE_OVERRIDES_PER_ITEM,
   MENU_SHEET_NAMES,
   newId,
   parseRupeesToPaise,
@@ -39,10 +40,22 @@ import { readTranslations, TRANSLATION_ENTITY } from './translations';
 // The rule that keeps an untouched template from changing anything (decision 112): a cell that still
 // says what the export would write leaves the field alone.
 
-export const MAX_ROWS_OF = (sheetName: string): number =>
-  sheetName === MENU_SHEET_NAMES.sizes || sheetName === MENU_SHEET_NAMES.prices
-    ? MAX_IMPORT_OTHER_ROWS
-    : MAX_IMPORT_DISH_ROWS;
+/** Which sheets are read, and how many rows each may have: the dishes, their sizes and prices. */
+export function maxRowsOf(sheetName: string, isFirst: boolean): number | null {
+  const name = sheetName.trim().toLowerCase();
+
+  if (
+    name === MENU_SHEET_NAMES.sizes.toLowerCase() ||
+    name === MENU_SHEET_NAMES.prices.toLowerCase()
+  ) {
+    return MAX_IMPORT_OTHER_ROWS;
+  }
+
+  // A person's own list is the first sheet, whatever it is called
+  return isFirst || name === MENU_SHEET_NAMES.dishes.toLowerCase()
+    ? MAX_IMPORT_DISH_ROWS
+    : null;
+}
 
 export interface IPlannedSize {
   id: string;
@@ -66,6 +79,7 @@ export interface IPlannedTranslation {
   language: TMenuLanguage;
   field: TMenuTranslationField;
   value: string;
+  before: string | null;
 }
 
 export interface IPlannedDish {
@@ -122,6 +136,16 @@ const EMPTY: IReadCell = {
 
 const lower = (text: string) => text.trim().toLowerCase();
 
+/** The columns import reads. What is in any other column does not matter. */
+const READ_HEADINGS = [
+  ...Object.values(DISH_HEADINGS),
+  ...Object.values(PRICE_HEADINGS),
+  ...Object.values(SHEET_LANGUAGES).flatMap((language) => [
+    `${DISH_HEADINGS.name} (${language})`,
+    `${DISH_HEADINGS.description} (${language})`,
+  ]),
+];
+
 function toRows(sheet: IReadSheet | undefined): ISheetRow[] {
   if (!sheet) return [];
 
@@ -130,7 +154,9 @@ function toRows(sheet: IReadSheet | undefined): ISheetRow[] {
   return sheet.rows.map(({ row, cells }) => ({
     sheet: sheet.name,
     row,
-    isUnreadable: cells.some((c) => c.isUnreadable),
+    isUnreadable: READ_HEADINGS.some(
+      (heading) => cells[columns.get(lower(heading)) ?? -1]?.isUnreadable,
+    ),
     cell: (heading) => cells[columns.get(lower(heading)) ?? -1] ?? EMPTY,
   }));
 }
@@ -661,7 +687,12 @@ function planTranslations(
       );
 
       if (value && value !== before?.value) {
-        changes.push({ language, field, value });
+        changes.push({
+          language,
+          field,
+          value,
+          before: before?.value ?? null,
+        });
       }
     }
   }
@@ -768,6 +799,19 @@ function planDish(context: IContext, rows: IDishRows): IPlannedDish {
 
   if (limit) context.add(rows.dish, 'invalid', limit);
 
+  const sizeIds = new Set(sizes.map((size) => size.id));
+  const priceCount =
+    context.current.overrides.filter((o) => sizeIds.has(o.variantId)).length +
+    dish.prices.filter((price) => !price.id).length;
+
+  if (priceCount > MAX_PRICE_OVERRIDES_PER_ITEM) {
+    context.add(
+      rows.dish,
+      'too_many_prices',
+      String(MAX_PRICE_OVERRIDES_PER_ITEM),
+    );
+  }
+
   return dish;
 }
 
@@ -849,6 +893,14 @@ export async function planImport(
     if (code) counts.set(code, (counts.get(code) ?? 0) + 1);
   }
 
+  const nameCounts = new Map<string, number>();
+
+  for (const row of dishRows) {
+    const name = lower(text(row, DISH_HEADINGS.name) ?? '');
+
+    nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+  }
+
   // Codes typed on the sheet are not given out to the rows that have none
   for (const code of counts.keys()) context.takenCodes.add(code);
 
@@ -897,6 +949,16 @@ export async function planImport(
         context.add(row, 'code_needed', name);
       }
 
+      // The same dish listed twice with no code would be added twice
+      if (
+        !code &&
+        name &&
+        !context.hasProblem(row) &&
+        nameCounts.get(lower(name))! > 1
+      ) {
+        context.add(row, 'repeated_name', name);
+      }
+
       const dish = planDish(context, rows);
 
       if (!all.some((r) => bad.has(r))) {
@@ -924,20 +986,30 @@ export async function planImport(
     skipped += 1;
   }
 
-  // The parts of a new path that already exist are not made again
-  const existing = new Set(
-    [...paths.values()].map((p) =>
-      p.split(CATEGORY_PATH_SEPARATOR).map(lower).join('>'),
-    ),
-  );
+  // The parts of a new path that already exist are not made again. They are looked for level by
+  // level, as a category's own name may hold the ">" of a path
+  const exists = (path: string[]) => {
+    let parentId: string | null = null;
+
+    for (const name of path) {
+      const found: TCurrent['categories'][number] | undefined =
+        current.categories.find(
+          (c) => c.parentId === parentId && lower(c.name) === lower(name),
+        );
+
+      if (!found) return false;
+
+      parentId = found.id;
+    }
+
+    return true;
+  };
 
   return {
     dishes,
     unchanged,
     skipped,
-    newCategories: [...newCategories]
-      .filter(([key]) => !existing.has(key))
-      .map(([, path]) => path),
+    newCategories: [...newCategories.values()].filter((path) => !exists(path)),
     problems: problems.sort(
       (a, b) => a.sheet.localeCompare(b.sheet) || a.row - b.row,
     ),

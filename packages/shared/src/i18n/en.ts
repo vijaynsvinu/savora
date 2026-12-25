@@ -46,7 +46,7 @@ export const en = {
     'This is a combo. Change it on the Combos page. A combo has no add-on groups.',
   'errors.menu.combo_in_combo': 'A combo cannot be put inside a combo.',
   'errors.import.not_excel': 'This is not an Excel file (.xlsx).',
-  'errors.import.too_big': 'This file is too big. Use one up to 5 MB.',
+  'errors.import.too_big': 'This file holds too much to import.',
   'errors.import.too_many_rows': 'The sheet has too many rows.',
   'errors.import.missing_columns':
     'The sheet needs columns headed Name, Category and Price.',
