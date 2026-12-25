@@ -129,7 +129,7 @@ sequenceDiagram
       API-->>Q: The existing order id, the phone asks the captain to add the dishes there
     end
   end
-  UI->>API: After the outbox is empty: reload tables and bills (no event replay)
+  UI->>API: After the outbox has sent what it can (a 409 item waits for the captain): reload tables and bills, no event replay
 ```
 
 ## API

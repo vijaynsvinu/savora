@@ -64,7 +64,7 @@ flowchart TD
    nothing); the rest shows as "take to the bank".
 5. Tap **Close the day**. The summary (sales, UPI and card, bill count) prints
    if asked and goes to the owner.
-6. A line then shows "Report totals up to date", or "2 days need refreshing"
+6. (From 9.2c and 9.2d.) A line then shows "Report totals up to date", or "2 days need refreshing"
    ([Report totals](reports-summary-totals.md)); the status comes in the close
    answer (`IShiftSummary.reportTotals`), so cashiers see it too, and
    **Refresh now** shows only to someone with `report.refresh`.
@@ -177,7 +177,7 @@ interface IShiftSummary {
   salesPaise: number;
   byMethod: { method: TPaymentMethod; amountPaise: number }[];
   billCount: number;
-  reportTotals: { upToDate: boolean; daysToRefreshCount: number }; // decision 114
+  reportTotals?: { upToDate: boolean; daysToRefreshCount: number }; // decision 114, added by 9.2c and 9.2d
   cancelledCount: number;
 }
 ```

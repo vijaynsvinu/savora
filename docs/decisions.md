@@ -304,9 +304,8 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      dashboards update when it ends. A manager refreshes up to one year of
      their own branch; the owner any range, including a full rebuild. Every
      refresh is written to the audit log. It only rereads bills, so it can
-     never change a bill, and it only covers days inside the records window (this financial year and the 7
-     before),
-     so archived years keep their totals.
+     never change a bill, and it only covers days not yet archived, so
+     archived years keep their totals.
 115. **Live events are kept for 7 days** (first planned as 30; Vijay agreed
      to 7 on Dec 25 once devices stopped replaying events). Since no device replays events
      (decision 120), the `Event` table is only needed to number each push as
@@ -337,8 +336,10 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      That needs `PRAGMA auto_vacuum = INCREMENTAL`, which only takes effect
      on a file with no tables yet or after one full VACUUM. Migrations create
      the tables before the server starts, so item 10.5 sets it and, once, runs a
-     full VACUUM on any database whose `auto_vacuum` is not already incremental
-     (at start, while each shop's database is still small), and
+     full VACUUM on any database whose `auto_vacuum` is not already incremental,
+     during the update that brings 10.5: under `system.maintenance`, right
+     after the update's backup, after checking there is free disk space for a
+     second copy, and before the server listens. And
      `incremental_vacuum` joins the PRAGMA lines as an allowed exception to
      "ORM only", kept in one helper in `db.ts` that the archive job calls.
      Before stock movements are deleted, an opening balance movement is
@@ -381,7 +382,8 @@ Vijay's answers on the other spots that could block the one server thread.
      could freeze the server for seconds. So on every reconnect (and on
      `system.restored`) a device waits a random 0 to 2 seconds so the devices
      don't all write and ask at once, sends its waiting outbox changes in
-     order, and then reloads its screen's data from the normal routes. That
+     order (an item refused with 409 waits for the person), and then reloads,
+     whatever the outbox result its screen's data from the normal routes. That
      reload stays light: the cached menu (decision 123), open and held bills,
      tables, today's numbers. The device rejoins the room before it reloads
      and holds the events pushed during the reload, then applies them in seq
@@ -408,9 +410,10 @@ Vijay's answers on the other spots that could block the one server thread.
      (`billSeq`) and its GST financial year (always April to March, whatever
      the owner's year setting) beside the printed bill number, because
      a format can have no year part or a date part and can change over time.
-     Typed digits (or the digits at the end of a typed full number) are looked
-     up by `branchId` + `billSeq`, an exact match, and every hit in the window
-     is listed with its date and full number. The no-repeat rule is the unique
+     Typed digits alone are looked up by `branchId` + `billSeq`, an exact
+     match; a typed full bill number is looked up as it is through the unique
+     `branchId` + `financialYear` + bill number key, once for each GST year
+     still live. Every hit is listed with its date and full number. The no-repeat rule is the unique
      key `branchId` + `financialYear` + bill number. There is no starts-with
      match, because Prisma turns that into `LIKE`, which SQLite does not serve
      from an ordinary index. A customer is found by the last 4 digits of their

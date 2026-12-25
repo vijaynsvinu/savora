@@ -97,9 +97,11 @@ None of its own; each job keeps its route's permission.
 - **What runs here:** long reports, PDF and Excel exports, payslip and bill
   PDFs (decision 122) and the report totals rebuild. Backup compression runs
   in its own worker like the backup check (decision 121).
-- **The backup check is the one exception to the pool:** each backup spawns its
-  own worker to check the copy opens, and ends it when done (decision 121), so
-  a several-GB check never waits behind a report or holds a pool slot.
+- **Jobs that run in a worker of their own, outside the pool:** the backup
+  check, backup compression and the yearly archive copy (decision 121, no
+  30-second limit), and a bill PDF when both pool workers stay busy for more
+  than 2 seconds. Each spawns its worker and ends it when done, so it never
+  waits behind a report or holds a pool slot.
 - **Pool of 2.** One report and one export can run side by side; a third job
   waits. Queue length 4, then `job.busy`.
 - **Bills first.** A bill PDF for a customer at the counter goes to the front

@@ -96,12 +96,16 @@ for a cook without `staff.view`).
   works, but there is no box or icon in the header.
 - **List search** matches what that list shows, case and accents ignored;
   "No one matches" with a way to clear.
-- **Phone numbers:** 4 digits match the last 4 (`phoneLast4`), 10 digits match
-  the whole phone; both are exact matches. Results show only the last 4.
+- **Phone numbers:** spaces, `+91` and a leading 0 are dropped first. Then 4
+  digits match the last 4 (`phoneLast4`) and 10 digits match the whole phone,
+  both exact; 5 to 9 digits show "Type the last 4 digits or the whole
+  number". Results show only the last 4.
 - **Speed:** results in under 300 ms on the mini PC across the records window (this financial year and the 7 before).
 - **Only indexed matches** (decision 124): a bill is found by its counting
-  number (`billSeq`, the digits typed, or the digits at the end of a typed full
-  number), an exact match through the `branchId, billSeq` index; every hit in
+  number (`billSeq`) when only digits are typed, an exact match through the
+  `branchId, billSeq` index, or by its full number when a full number is typed,
+  an exact match through the unique `branchId, financialYear, billNo` key for
+  each GST year still live; every hit in
   the records window (this financial year and the 7 before) is listed with its date and full number, newest first (5 shown,
   then More); years kept for the GST limit are included. A customer by the
   last 4 digits of the phone (`phoneLast4`) or the whole phone; names in the

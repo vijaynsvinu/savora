@@ -157,6 +157,9 @@ phone, payroll or settings never reach these devices.
   change sends nothing, seq counts across branches, presence not saved, fixed
   client kinds. The catch-up answer is replaced by a reload on every
   reconnect (decision 120).
+- **Reload whatever the outbox says.** The reload runs after the outbox has
+  sent what it can, even when an item got a 409 and waits for the person; that
+  item is then settled on top of the fresh data.
 - **No stale reload:** the device rejoins the room before it asks for the
   reload and holds every event pushed while the reload runs, then applies them
   in seq order on top of the reload. Every handler upserts by the record's id (a

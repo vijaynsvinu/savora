@@ -71,6 +71,7 @@ sequenceDiagram
   participant DB as Live SQLite (main process)
   participant B as Cloud backup
   participant O as Owner
+  JOB->>DB: Check every day of 2018-19 has complete, unmarked report totals (rebuild first if not)
   JOB->>W: Copy financial year 2018-19
   W->>DB: Read that year's raw rows, table by table
   W->>F: Write the same tables, plus the schema version
@@ -167,9 +168,11 @@ in", and open old records (Later).
   year ends), so a start month other than April only makes the archive wait.
 - **Summary rows are kept forever**, so dashboards and year-on-year reports
   cover every year without the archive.
-- **(Later) Nothing is deleted until three checks pass:** row counts and a
-  checksum match between the live rows and the archive file, and the uploaded
-  copy is in the cloud backup. If any check fails, the live rows stay, the
+- **(Later) Nothing is deleted until four checks pass:** every day of the year
+  has its report totals (a `SalesTotal` row with `gstFilledAt`) and no mark,
+  after a rebuild first if needed; row counts and a checksum match between the
+  live rows and the archive file; and the uploaded copy is in the cloud
+  backup. If any check fails, the live rows stay, the
   owner gets a notification and the job tries again the next night.
 - **(Later) The archive worker writes only the new archive file,** never the
   live database; the main process does the deletes. Rows that stay live but

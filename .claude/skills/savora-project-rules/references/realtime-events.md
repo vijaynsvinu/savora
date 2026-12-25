@@ -28,7 +28,7 @@ await saveAndEmitEvent(tx, {
 
 ## Reconnect: reload, never replay (decision 120)
 
-A device that reconnects (or gets `system.restored`) waits a random 0 to 2 seconds, sends its waiting outbox changes in order, then rejoins its room, holds pushed events, reloads its screen's data from the normal routes and applies the held events in seq order on top. It never replays missed events. `events.since` (`getEventsSince` in `lib/events.ts`) still exists until build item 1.8 `feature/reconnect-refresh` removes it; don't build new screens on it.
+A device that reconnects (or gets `system.restored`) waits a random 0 to 2 seconds, sends its waiting outbox changes in order (a 409 item waits for the person, settled after the reload), then rejoins its room, holds pushed events, reloads its screen's data from the normal routes and applies the held events in seq order on top. It never replays missed events. `events.since` (`getEventsSince` in `lib/events.ts`) still exists until build item 1.8 `feature/reconnect-refresh` removes it; don't build new screens on it.
 
 Events are kept 7 days, only to look into problems (decision 115); a nightly job deletes older ones.
 

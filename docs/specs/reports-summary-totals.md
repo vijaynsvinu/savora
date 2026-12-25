@@ -64,14 +64,14 @@ sequenceDiagram
   participant RT as Socket.IO
   participant O as Dashboards
   SH-)SUM: After commit: the business day's last shift closed
-  SUM->>DB: Mark the day in ReportTotalsDirty (cutoff_pending) first
-  SUM->>W: buildDay(branchId, businessDay)
-  alt Pool busy, too slow or the worker failed
-    SUM->>DB: Turn the mark into missed; it is tried again a minute later and at the cut-off hour
+  SUM->>DB: Add a kind cutoff mark for the day (kept until the cut-off rebuild)
+  SUM->>W: buildDay(branchId, businessDay), waiting for a free slot if the pool is busy
+  alt The job fails or times out
+    SUM->>DB: Add a kind business mark (why missed); it is tried again a minute later
   end
   W->>W: Read that day's paid and cancelled bills, lines, payments, attendance
   W-->>SUM: Day rows for sales, items and attendance (GST rows come from the cut-off rebuild by invoice date)
-  SUM->>DB: Transaction: delete the day's rows, insert the new ones, rebuild the month's rows from its day rows, keep the `cutoff_pending` mark for the cut-off rebuild
+  SUM->>DB: Transaction: delete the day's rows, insert the new ones, rebuild the month's rows from its day rows; the cutoff mark stays
   SUM-)RT: After commit: totals.updated
   RT-)O: Dashboards reload the range they show
 ```
@@ -151,13 +151,13 @@ first day of the month), `createdAt`, `updatedAt` and `deletedAt`, which is
 never set: a rebuild deletes and rewrites rows (decision 113), so `deletedAt` is
 not in the unique key and `readTotals` does not filter on it.
 
-| Table               | Key (unique)                              | Totals                                                                                                                                                                                                                                  |
-| ------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SalesTotal`        | branchId, grain, periodStart              | gstFilledAt (when the GST rows of this date were filled), sales, taxable value, tax, discounts, round-off, bill count, guests, cancelled count and amount, cash, UPI, card, other, sales by order type (table, token, parcel, delivery) |
-| `ItemSalesTotal`    | + itemId, variantId, categoryId           | quantity, sales, discounts, bill count                                                                                                                                                                                                  |
-| `GstTotal`          | + rateBp                                  | taxable value, CGST, SGST, bill count                                                                                                                                                                                                   |
-| `AttendanceTotal`   | + staffId                                 | day: status, minutes worked, late minutes, overtime; month: present, half, leave and absent days, minutes, overtime                                                                                                                     |
-| `ReportTotalsDirty` | branchId, kind (`business` or `gst`), day | why (`late_change`, `missed`, `refresh`, `cutoff_pending`), markedAt; plus the usual `id`, `createdAt`, `updatedAt` and `deletedAt` (never set; a mark is removed once rebuilt)                                                         |
+| Table               | Key (unique)                                        | Totals                                                                                                                                                                                                                                  |
+| ------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SalesTotal`        | branchId, grain, periodStart                        | gstFilledAt (when the GST rows of this date were filled), sales, taxable value, tax, discounts, round-off, bill count, guests, cancelled count and amount, cash, UPI, card, other, sales by order type (table, token, parcel, delivery) |
+| `ItemSalesTotal`    | + itemId, variantId, categoryId                     | quantity, sales, discounts, bill count                                                                                                                                                                                                  |
+| `GstTotal`          | + rateBp                                            | taxable value, CGST, SGST, bill count                                                                                                                                                                                                   |
+| `AttendanceTotal`   | + staffId                                           | day: status, minutes worked, late minutes, overtime; month: present, half, leave and absent days, minutes, overtime                                                                                                                     |
+| `ReportTotalsDirty` | branchId, kind (`business`, `gst` or `cutoff`), day | why (`late_change`, `missed`, `refresh`; a `cutoff` mark needs none), markedAt; plus the usual `id`, `createdAt`, `updatedAt` and `deletedAt` (never set; a mark is removed once rebuilt)                                               |
 
 | Table                                  | Reads or writes | What changes                                  |
 | -------------------------------------- | --------------- | --------------------------------------------- |
@@ -219,11 +219,11 @@ all history does not push thousands of messages to every device.
   close has filled it, so a late shift or a bill after day close is never
   missed.
 - **When it fills.** At the close of the business day's last open shift (a
-  quick first fill, which leaves the day marked `cutoff_pending`), and again
+  quick first fill, which adds a `cutoff` mark), and again
   at the cut-off hour, when the day is over: the
   server rebuilds the day that just ended whether or not it was closed, which
   also picks up anything made after day close. When the server starts, missed
-  days and days still marked (`cutoff_pending` or any other mark) are filled
+  days and days with any mark (`cutoff`, `business` or `gst`) are filled
   oldest first, both kinds: the business-day rows and the GST
   rows of each missed invoice date. A shift that closes after the cut-off
   marks every business day its bills fall on. A shift left open past the cut-off gets the
@@ -234,15 +234,17 @@ all history does not push thousands of messages to every device.
   the change has committed.
 - **Marking is an upsert that always sets `markedAt` to now** (and `why`), so
   marking a day that is already marked moves its time forward.
-- **Day close shows the status without `report.view`.** The day close answer
+- **Day close shows the status without `report.view`** (added by 9.2c and
+  9.2d; until then 4.9's answer has no `reportTotals`). The day close answer
   (`IShiftSummary`) carries `reportTotals: { upToDate, daysToRefreshCount }`,
   so a cashier sees the line; **Refresh now** shows only to someone with
   `report.refresh`. `GET /reports/totals/status` stays for the Reports
   settings card.
-- **`cutoff_pending` is not a problem to show.** It only reminds the server
-  to rebuild the day at the cut-off (or on start after a power cut), so the
-  day close line and `daysToRefreshCount` leave it out: after a good close
-  the line says "Report totals up to date".
+- **A `cutoff` mark is its own kind, not a problem to show.** It only reminds
+  the server to rebuild the day at the cut-off (or on start after a power
+  cut), so other marks never overwrite it, only the cut-off rebuild removes
+  it, and the day close line and `daysToRefreshCount` leave it out: after a
+  good close the line says "Report totals up to date".
 - **A late change rebuilds GST too.** The rebuild that runs a few seconds
   after a late change also rebuilds the GST rows of the bill's invoice date
   and clears its `gst` mark with the same check.
@@ -298,20 +300,21 @@ all history does not push thousands of messages to every device.
 - **First release.** A one-time backfill fills every past day from the
   branch's first bill, in the worker,
   with progress like a refresh.
-- **Only days inside the records window (this financial year and the 7
-  before) can be refreshed.** Once a year is
-  archived its bills are no longer in the live database, so a rebuild would
-  turn its kept totals to zero. A refresh or **Rebuild all history** skips
-  archived days and says so (decision 116).
+- **Only days not yet archived can be refreshed.** That is the records window
+  plus any year still waiting for its GST limit. Once a year is archived its
+  bills are no longer in the live database, so a rebuild would turn its kept
+  totals to zero. A refresh or **Rebuild all history** skips archived days and
+  says so (decision 116). `readTotals` never works out an archived day from
+  live bills: a missing archived day is an error in the answer, not a zero.
 - **Category comes from the bill line,** not the dish's current category: the
   line keeps a snapshot of its category, so moving a dish to another category
   later never moves its old sales.
 - **A refresh never changes a bill.** It only rereads them. At worst it uses
   CPU for a few seconds per month of days.
-- **A fill that cannot run is not lost.** The day is marked
-  `cutoff_pending` before the worker is asked, so day close shows "Report
-  totals up to date" while the fill runs. If the pool is busy, too slow or
-  fails, the mark becomes `missed`, the fill is tried again a minute later,
+- **A fill that cannot run is not lost.** The day gets its `cutoff` mark
+  before the worker is asked, so day close shows "Report totals up to date"
+  while the fill runs. A busy pool only makes the fill wait for a slot, like a
+  refresh. Only a job that fails or times out adds a `business` mark (`missed`),
   and only then does day close show "1 day needs refreshing".
 - **One at a time.** A second refresh is queued; a refresh and the day close
   fill never run on the same day at once (the later waits).
