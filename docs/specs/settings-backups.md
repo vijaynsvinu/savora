@@ -1,12 +1,12 @@
 # Backups and restore
 
-| Key        | Value                                                                   |
-| ---------- | ----------------------------------------------------------------------- |
-| Module     | Settings (feature plan, Module 7, item 12); Architecture, Backups       |
-| Build plan | 10.1 `feature/backups`, W8 (screen)                                     |
-| Screens    | Backups and remote access `set-backups`, phone backups `set-ph-backups` |
-| Depends on | [Notifications](everyday-notifications.md)                              |
-| Status     | Not built                                                               |
+| Key        | Value                                                                                |
+| ---------- | ------------------------------------------------------------------------------------ |
+| Module     | Settings (feature plan, Module 7, item 12); Architecture, Backups                    |
+| Build plan | 10.1 `feature/backups`, W8 (screen)                                                  |
+| Screens    | Backups and remote access `set-backups`, phone backups `set-ph-backups`              |
+| Depends on | [Notifications](everyday-notifications.md), [Savora cloud](everyday-savora-cloud.md) |
+| Status     | Not built                                                                            |
 
 ## What it does
 
@@ -143,6 +143,20 @@ restoring an edited backup.
   so a several-GB check never freezes billing. Compression runs in a worker
   too ([Heavy jobs](everyday-heavy-jobs.md)).
 - **Photos and logos** go with the backup.
+- **The server's certificate, its key and `server.id` go with every backup**
+  (decision 144), encrypted with the rest, so a restore on a new computer keeps
+  every phone and counter paired. The tunnel token, the box key and the other
+  secrets in `secrets.json` do not: a new computer gets its own from the Savora
+  cloud (decision 158).
+- **Cloud copies go to the Savora cloud** (decision 141), encrypted on the main
+  computer before they leave, so the cloud stores files it can't read. The key
+  is made at installation and kept in the data folder (see open questions for
+  how the owner keeps a copy).
+- **Every update takes a snapshot first** (decision 151), locally and to the
+  cloud; the last 3 update snapshots are kept besides the daily backups.
+- **Restore on a new install:** the installer offers the latest cloud backup for
+  the shop (decision 158), and the restore runs before the server opens to
+  devices.
 - **Backup password:** the backup is encrypted with it; without it a locked
   backup can't be restored (the screen says to keep it safe).
 - **Restore after the event log moved back:** devices get `system.restored`
@@ -170,8 +184,13 @@ restoring an edited backup.
 
 ## Open questions
 
-- **Cloud storage:** Google Drive, Cloudflare R2 or Backblaze (the plan lists
-  all three). Which one in V1?
+- **Cloud storage:** answered in part by decision 141: cloud copies go to the
+  Savora cloud. Where the cloud keeps them (Cloudflare R2, Backblaze, or
+  another) is open in [Savora cloud](everyday-savora-cloud.md).
+- **The backup key:** if the main computer is lost, the cloud backups open
+  only with the key. Show the owner a recovery code once at the end of setup,
+  or keep a copy of the key in the Savora cloud locked with the owner's
+  password?
 - **Restore from a file:** allowed for any `.db` file, or only Savora backups
   with a check?
 - **Who can restore:** owner only (this spec), or managers too?

@@ -114,6 +114,11 @@ merged.
 | 9.6           | [Export reports as PDF or Excel](reports-export.md)                                                                | Not built                        |
 | 10.1          | [Backups and restore](settings-backups.md)                                                                         | Not built                        |
 | 10.2          | [Updates and remote access](settings-updates-and-remote-access.md)                                                 | Not built                        |
+| 10.2, 10.6    | [Updater: new versions on the main computer](everyday-updater.md)                                                  | Not built                        |
+| 10.7, 10.8    | [Installing Savora at a shop](everyday-installation.md)                                                            | Not built                        |
+| 10.9          | [Counter app (Savora desktop app)](everyday-counter-app.md)                                                        | Not built                        |
+| 1.9, M0, 10.9 | [Phone and counter app updates](everyday-app-updates.md)                                                           | Not built                        |
+| C1 to C4      | [Savora cloud](everyday-savora-cloud.md)                                                                           | Not built                        |
 | 10.4, 10.5    | [Keeping records, pruning live events and old years](settings-records-and-archive.md)                              | Not built                        |
 | W0, W1        | [Search and commands (Ctrl K) and list search](everyday-search.md)                                                 | Not built                        |
 | W0            | [Empty, loading and error states](everyday-screen-states.md)                                                       | Not built                        |
@@ -155,6 +160,7 @@ Every event the specs use. "Built" ones are already in `LIVE_EVENT_TYPES`.
 | `notification.created`, `notification.read`            | New          | [Notifications](everyday-notifications.md)                                                                                          |
 | `printer.alert`                                        | New          | [Printing](everyday-printing.md)                                                                                                    |
 | `system.maintenance`, `system.restored`                | New          | [Backups](settings-backups.md), [Updates](settings-updates-and-remote-access.md)                                                    |
+| `system.updated`                                       | New          | [Updater](everyday-updater.md), [Updates](settings-updates-and-remote-access.md)                                                    |
 | `totals.updated`                                       | New          | [Report totals](reports-summary-totals.md)                                                                                          |
 
 ## Default roles (proposal)

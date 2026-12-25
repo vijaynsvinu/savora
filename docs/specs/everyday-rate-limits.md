@@ -141,6 +141,12 @@ screen shows the 429 text and the minutes left.
 - Limits per address assume the address is real. With `TRUST_PROXY` set to a
   proxy that is not the one in front of the server, a person could invent
   addresses. The setting is the address of the tunnel connector only.
+- **With host networking and the Windows install** (decision 139), cloudflared
+  runs on the same computer and reaches the server on `127.0.0.1:3000`, so the
+  setting becomes `loopback`. Devices on the shop network come in on port 3443
+  from their own addresses, which are never loopback, so they still can't invent
+  an address. The change lands in 1.9 with the three ports; until then the
+  Compose file's fixed connector address stays.
 
 ## Done when
 

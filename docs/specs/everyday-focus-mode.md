@@ -114,7 +114,9 @@ and the device applies it the next time it opens.
   Settings, reports, staff and stock never do.
 - **Browsers need a tap before full screen.** A device that starts in focus
   mode opens in the focus layout at once; real full screen follows the first
-  tap, or the browser's kiosk setting (see open questions).
+  tap. The Savora counter app (decision 145) needs no tap: a counter, kitchen
+  screen or token screen PC set to start in focus mode opens full screen with
+  no window bars when Windows starts ([Counter app](everyday-counter-app.md)).
 - **Esc on a locked screen** leaves the browser's full screen (the browser
   does this itself and it cannot be stopped) but never focus mode: the side
   menu stays hidden and a **Full screen** button returns it.
@@ -145,7 +147,7 @@ and the device applies it the next time it opens.
 
 ## Open questions
 
-- **Auto-start on a kiosk or TV:** browsers enter real full screen only after
-  a tap, so a kitchen TV or token screen that should start in full screen with
-  no one touching it needs the browser's kiosk setting (for example Chrome's
-  kiosk mode). Part of the installation talk.
+- **Auto-start on a kiosk or TV:** answered by decision 145. A PC that drives
+  a kitchen TV or token screen runs the Savora counter app, which starts with
+  Windows and opens full screen in focus mode with no one touching it. An
+  Android TV is not in V1 ([Counter app](everyday-counter-app.md)).

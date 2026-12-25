@@ -137,6 +137,22 @@ valid, because the token carries the device id and the server checks it.
   key whose fingerprint came in the QR. No `usesCleartextTraffic`. Which
   address a phone uses is in
   [Connecting in the shop or from outside](everyday-connection.md).
+- **Counter PCs pair through the counter app** (decision 145), with platform
+  `desktop`. A PC can't scan a QR, so the app finds the main computer as
+  `savora.local` on the Wi-Fi (or the owner types its address), checks the
+  server id and the certificate key against `/api/v1/hello` and the pinning
+  details the server sends with the code, and the owner types the one-time
+  pairing code shown in Settings, Devices. Then the usual approval follows
+  ([Counter app](everyday-counter-app.md)).
+- **The device that finishes the first-run setup is approved at once** as the
+  owner's (decision 56 holds the code), so the owner never has to approve their
+  first device from a screen they can't reach yet ([First-run
+  setup](everyday-first-run-setup.md)). This replaces the rule that the main
+  computer's browser starts unapproved, for the counter app on the server's own
+  PC.
+- **Pairings survive a move to a new computer** because the certificate, its key
+  and `server.id` are in every backup (decision 144); a restore on a new
+  computer keeps every device paired.
 
 ## Done when
 
