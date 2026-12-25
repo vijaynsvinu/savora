@@ -295,7 +295,8 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      refresh is written to the audit log. It only rereads bills, so it can
      never change a bill, and it only covers days inside the 7-year window,
      so archived years keep their totals.
-115. **Live events are kept for 7 days.** Since no device replays events
+115. **Live events are kept for 7 days** (first planned as 30; Vijay agreed
+     to 7 on Dec 25 once devices stopped replaying events). Since no device replays events
      (decision 120), the `Event` table is only needed to number each push as
      it goes out and to look into a problem afterwards. A nightly job removes
      older rows in small batches.
@@ -356,8 +357,10 @@ Vijay's answers on the other spots that could block the one server thread.
      order, waits a random 0 to 2 seconds so the devices don't all ask at
      once, and then reloads its screen's data from the normal routes. That
      reload stays light: the cached menu (decision 123), open and held bills,
-     tables, today's numbers. While connected, a device applies pushed events
-     as they arrive. `events.since` goes away (build item 1.8). This replaces
+     tables, today's numbers. The device rejoins the room before it reloads
+     and holds the events pushed during the reload, then applies them in seq
+     order on top of it, so a change made meanwhile is never lost. While
+     connected, a device applies pushed events as they arrive. `events.since` goes away (build item 1.8). This replaces
      the catch-up answer (Live events point 3) and shortens how long events are
      kept (decision 115).
 121. **The backup check runs in its own worker.** Checking that a backup copy

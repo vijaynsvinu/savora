@@ -72,8 +72,8 @@ sequenceDiagram
   RT-)O: Devices show Paused and keep their own changes waiting
   SVC->>DB: Close, replace the file, run prisma migrate deploy, reopen
   SVC->>DB: AuditLog (restore, who, which backup), Notification
-  SVC-)RT: system.restored with the new latestSeq
-  RT-)O: Devices see their lastSeq above latestSeq and reload all data
+  SVC-)RT: system.restored
+  RT-)O: Every device sends its outbox and reloads all data (decision 120)
   SVC-->>UI: 200 IBackupRow
 ```
 
@@ -145,8 +145,8 @@ restoring an edited backup.
 - **Photos and logos** go with the backup.
 - **Backup password:** the backup is encrypted with it; without it a locked
   backup can't be restored (the screen says to keep it safe).
-- **Restore after the event log moved back:** devices notice their last
-  number is above `latestSeq` and reload (decisions.md, live events 3).
+- **Restore after the event log moved back:** devices get `system.restored`
+  and reload, as on any reconnect (decision 120).
 - **Unsent phone changes** made before the restore are sent after it; the
   server treats them as new (their ids may not exist any more, and are
   refused with a plain message if so).

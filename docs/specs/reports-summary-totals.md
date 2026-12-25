@@ -64,7 +64,11 @@ sequenceDiagram
   participant RT as Socket.IO
   participant O as Dashboards
   SH-)SUM: After commit: the business day's last shift closed
+  SUM->>DB: Mark the day in ReportTotalsDirty (missed) first
   SUM->>W: buildDay(branchId, businessDay)
+  alt Pool busy, too slow or the worker failed
+    SUM->>SUM: Leave the day marked; it is tried again a minute later and at the cut-off hour
+  end
   W->>W: Read that day's paid and cancelled bills, lines, payments, attendance
   W-->>SUM: Day rows for sales, items, GST, attendance
   SUM->>DB: Transaction: delete the day's rows, insert the new ones, rebuild the month's rows from its day rows, mark the day clean
@@ -142,7 +146,9 @@ Every other report keeps its own route; they read through `readTotals`.
 
 All money is `BigInt` paise, quantities in thousandths. Every table has `id`,
 `branchId`, `grain` (`day` or `month`), `periodStart` (the business day, or the
-first day of the month), `createdAt`, `updatedAt`, `deletedAt`.
+first day of the month), `createdAt`, `updatedAt` and `deletedAt`, which is
+never set: a rebuild deletes and rewrites rows (decision 113), so `deletedAt` is
+not in the unique key and `readTotals` does not filter on it.
 
 | Table               | Key (unique)                    | Totals                                                                                                                                                                                                    |
 | ------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -201,7 +207,7 @@ Both new. Sent to the branch, to devices whose person has `report.view`.
   path writes no totals.
 - **Reading a range** (`readTotals`): whole months from month rows, edge days
   from day rows, plus today's live bills if today is in the range. For 3 March
-  to 17 August that is 4 month rows and about 44 day rows instead of 168. A
+  to 17 August that is 4 month rows and 46 day rows instead of 168. A
   range never mixes in a day that is marked for a rebuild without saying so:
   the answer carries `staleDays`, and the screen shows "Totals as of".
 - **Groupings the totals do not hold** (cashier, table, one bill): read raw
@@ -217,6 +223,10 @@ Both new. Sent to the branch, to devices whose person has `report.view`.
   later never moves its old sales.
 - **A refresh never changes a bill.** It only rereads them. At worst it uses
   CPU for a few seconds per month of days.
+- **A fill that cannot run is not lost.** The day is marked for a rebuild
+  before the worker is asked, and the mark is cleared only when the new rows
+  commit. If the pool is busy, too slow or fails, the day stays marked, is
+  tried again a minute later, and day close shows "1 day needs refreshing".
 - **One at a time.** A second refresh is queued; a refresh and the day close
   fill never run on the same day at once (the later waits).
 

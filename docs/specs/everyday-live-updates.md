@@ -86,7 +86,9 @@ sequenceDiagram
   Note over B,RT: B drops off and comes back
   B->>API: Send its waiting outbox changes first, in order
   B->>B: Wait a random 0 to 2 seconds (60 devices don't reload at once)
+  B->>B: Rejoin the branch room first, and hold any pushed events from now on
   B->>API: Reload the screen's data (decision 120), no event replay
+  B->>B: Apply the held events in seq order on top of the reload, then apply pushes as they come
 ```
 
 ### Device outbox (offline changes)
@@ -155,6 +157,11 @@ phone, payroll or settings never reach these devices.
   change sends nothing, seq counts across branches, presence not saved, fixed
   client kinds. The catch-up answer is replaced by a reload on every
   reconnect (decision 120).
+- **No stale reload:** the device rejoins the room before it asks for the
+  reload and holds every event pushed while the reload runs, then applies them
+  in seq order on top of the reload. A payload is the new state, so applying an
+  event the reload already holds changes nothing, and a change made while the
+  reload ran is never lost.
 - **The payload is the new state** the screens need (the whole bill with
   totals), so screens update without asking again.
 - **Arrival order:** the server applies changes in the order they arrive;

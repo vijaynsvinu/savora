@@ -125,7 +125,7 @@ The kiosk gets only name, staff code and in or out, on its own narrow stream.
 | `notification.read`    | New    | A notification is read                                  | `{ notificationId, staffId }`                                  | The same person's other devices                     |
 | `printer.alert`        | New    | A printer fails or falls back to the backup             | `{ printerName, stationName \| null, kotNo \| null, message }` | Counter banner, notifications                       |
 | `system.maintenance`   | New    | A restore or update is about to start                   | `{ reason, startsAt }`                                         | Every device shows "Back in a moment"               |
-| `system.restored`      | New    | The server is back after a restore                      | `{ latestSeq }`                                                | Every device reloads its data                       |
+| `system.restored`      | New    | The server is back after a restore                      | `{ restoredAt }`                                               | Every device reloads its data                       |
 | `totals.progress`      | New    | A day of a report totals refresh is done                | `{ jobId, done, total }`                                       | Report totals card and day close show the progress  |
 | `totals.updated`       | New    | Report totals are filled or refreshed                   | `{ from, to, failedDays }`                                     | Dashboards, owner today, open reports reload        |
 

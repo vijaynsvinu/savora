@@ -124,7 +124,8 @@ None of its own; each job keeps its route's permission.
       starts a fresh worker.
 - [ ] While two heavy jobs run, adding a dish to a bill still answers within
       50 ms.
-- [ ] A third and fourth job wait; a fifth gets `job.busy`.
+- [ ] With both workers busy, four more jobs wait and the next one gets
+      `job.busy`.
 - [ ] A worker's connection refuses a write.
 
 ## Open questions

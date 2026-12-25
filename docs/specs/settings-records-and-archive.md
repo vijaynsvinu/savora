@@ -160,6 +160,11 @@ in", and open old records (Later).
   checksum match between the live rows and the archive file, and the uploaded
   copy is in the cloud backup. If any check fails, the live rows stay, the
   owner gets a notification and the job tries again the next night.
+- **(Later) The archive worker writes only the new archive file,** never the
+  live database; the main process does the deletes. Rows that stay live but
+  point into an archived year (a customer's points row, a stock movement's
+  source) keep the id as plain text, with no foreign key into archived years,
+  and show "archived" when opened.
 - **(Later) Deleting** runs in batches of 5,000 rows at night, and then SQLite's
   incremental vacuum gives the disk space back in small steps, so the shop
   never stops.

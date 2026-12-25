@@ -10,9 +10,10 @@ tables need few indexes.
 
 - **Keys first.** Every `@id` and `@@unique` is already an index; don't add a
   second one that starts with the same columns.
-- **Day columns, not time columns.** Tables filtered by date keep a
-  `businessDay` text column (`2026-12-24`, the branch's business day with its
-  cut-off) and index that, so a day filter never scans by timestamp.
+- **Day columns, not time columns.** Tables filtered by date keep the
+  business day as text (`2026-12-24`, with the branch's cut-off): `businessDay`
+  on `Bill` and `StockMovement`, and the `date` that `Expense` and `Attendance`
+  already have. A day filter uses that index, never a timestamp scan.
 - **Small tables get no extra index.** Menu, staff, tables, stations, roles and
   settings hold a few hundred rows at most per shop; a full read takes
   microseconds. Only their unique keys stay.
@@ -49,12 +50,12 @@ pull request that changes those tables.
 | `OrderLine`           | `orderId`                                          | Loading one bill                                                               |
 | `Bill`                | `branchId, businessDay`; unique `branchId, billNo` | Bills today, day close, cash book, cashier report; Ctrl K by exact bill number |
 | `Payment`             | `billId`                                           | One bill's payments (days come through `Bill`)                                 |
-| `Kot`                 | `branchId, status`                                 | Kitchen lanes                                                                  |
+| `Kot`                 | `stationId, lane`                                  | Kitchen lanes for a station                                                    |
 | `KotLine`             | `kotId`                                            | Loading one ticket                                                             |
-| `Customer`            | unique `businessId, phone`; `phoneLast4`           | Phone lookup at billing; Ctrl K by last 4 digits                               |
+| `Customer`            | unique `phone`; `phoneLast4`                       | Phone lookup at billing; Ctrl K by last 4 digits                               |
 | `StockMovement`       | `materialId, businessDay`                          | Stock on a past date, consumption                                              |
-| `Expense`             | `branchId, businessDay`                            | Expenses list, cash book, P and L                                              |
-| `Attendance`          | unique `staffId, businessDay`                      | Day and month attendance                                                       |
-| `Shift`               | `branchId, status`                                 | The open shift                                                                 |
+| `Expense`             | `branchId, date`                                   | Expenses list, cash book, P and L                                              |
+| `Attendance`          | unique `staffId, date`                             | Day and month attendance                                                       |
+| `Shift`               | none (a few rows a day)                            | The open shift is the branch's row with no `closedAt`                          |
 | The four total tables | the unique key only                                | `readTotals` (decision 111)                                                    |
 | `ReportTotalsDirty`   | the unique key only                                | Days to rebuild                                                                |
