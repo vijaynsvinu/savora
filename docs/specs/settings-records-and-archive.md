@@ -65,7 +65,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   autonumber
-  participant JOB as Yearly job (night, after 1 April)
+  participant JOB as Yearly job (night, after the financial year's first month starts)
   participant W as Worker thread
   participant F as savora-archive-2018-19.db (new)
   participant DB as Live SQLite (main process)
@@ -167,7 +167,10 @@ in", and open old records (Later).
   source) keep the id as plain text, with no foreign key into archived years,
   and show "archived" when opened.
 - **(Later) Deleting** runs in batches of 5,000 rows at night, and then SQLite's
-  incremental vacuum gives the disk space back in small steps, so the shop
+  incremental vacuum gives the disk space back in small steps (this needs
+  `PRAGMA auto_vacuum = INCREMENTAL`, set in `db.ts` by 10.5 while databases
+  are small; on an existing database it takes effect after one full VACUUM,
+  run once during an update), so the shop
   never stops.
 - **(Later) Read only on one device.** The switch is the owner's device only.
   The server enforces it: archive routes open the file in read-only mode on a

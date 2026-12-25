@@ -216,6 +216,10 @@ Both new. Sent to the branch, to devices whose person has `report.view`.
   to 17 August that is 4 month rows and 46 day rows instead of 168. A
   range never mixes in a day that is marked for a rebuild without saying so:
   the answer carries `staleDays`, and the screen shows "Totals as of".
+  A past day with no day row (its shift is still open, or catch-up has not run)
+  is never left out: it is worked out from its bills in a worker, like today,
+  and listed in `staleDays` too. Every filled day writes a row, even a zero one,
+  so a missing row always means "not filled yet".
 - **Groupings the totals do not hold** (cashier, table, one bill): read raw
   rows in a worker, within the 7-year window.
 - **First release.** A one-time backfill fills every past day, in the worker,

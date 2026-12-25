@@ -275,12 +275,16 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      hold, such as by cashier, and the bills behind a row, read raw rows in a
      worker thread.
 113. **Totals are filled once a day, and always rebuilt, never added to.** At
-     day close a worker rebuilds that day's rows and its month's row. If a day
-     is not closed by the cut-off hour, the server fills it then; when the
-     server starts, it fills any days that were missed while it was off. A
-     rebuild deletes the day's rows and works them out again from the bills,
-     so running it twice gives the same answer. A refund or change on a bill
-     of an earlier day, or a fixed attendance row, marks that day for a rebuild, which runs a few seconds
+     day close a worker rebuilds that day's rows and its month's row. A bill
+     keeps its shift's business day, so a day is filled when its last shift
+     closes; at the cut-off hour the server fills any earlier day whose shifts
+     are closed but which has no rows, and when it starts, any days missed while
+     it was off. A day whose shift is still open is not filled; it is read live
+     until then. Every filled day gets a row, even with no sales, so a missing
+     row always means "not filled yet". A rebuild deletes the day's rows and
+     works them out again from the bills, so running it twice gives the same
+     answer. A refund or change on a bill of an earlier day, or a fixed
+     attendance row, marks that day for a rebuild, which runs a few seconds
      later with its month. Totals are not updated on every bill, to keep
      writes off the billing path. When the feature first ships, one backfill
      fills every past day.
@@ -318,6 +322,11 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      backup and the server checks the copy is there; only then are those rows
      deleted from the live database, in small batches so billing never waits,
      and the freed disk space is taken back with SQLite's incremental vacuum.
+     That needs `PRAGMA auto_vacuum = INCREMENTAL`, which only works when set
+     before the tables are filled (or after one full VACUUM), so item 10.5 sets
+     it in `db.ts` now, while each shop's database is still small, and
+     `incremental_vacuum` joins the PRAGMA lines as an allowed exception to
+     "ORM only".
      If any check fails, nothing is deleted and the owner is told. Summary rows
      are never moved. Every run is written to the audit log. The owner alone
      gets "View old records": pick a range (a missing file is fetched from the
@@ -374,14 +383,17 @@ Vijay's answers on the other spots that could block the one server thread.
      it (`menu.changed`, `dish.availability` for that branch, a tax rate
      change). Then 60 devices reloading after a menu change cost one build,
      not 60.
-124. **Ctrl K search uses indexes.** A bill is found by an exact match on
-     `branchId` + bill number: typed digits are made into the full bill number
-     in the branch's format for this financial year and then each earlier
-     year in the window (bill numbers restart every April), and a typed full number is matched as it is.
-     There is no starts-with match, because Prisma turns that into `LIKE`,
-     which SQLite does not serve from an ordinary index. A customer is found
-     by the last 4 digits of their phone through a `phoneLast4` column. Search
-     never reads every bill.
+124. **Ctrl K search uses indexes.** A bill keeps its counting number
+     (`billSeq`) and its financial year beside the printed bill number, because
+     a format can have no year part or a date part and can change over time.
+     Typed digits (or the digits at the end of a typed full number) are looked
+     up by `branchId` + `billSeq`, an exact match, and every hit in the window
+     is listed with its date and full number. The no-repeat rule is the unique
+     key `branchId` + `financialYear` + bill number. There is no starts-with
+     match, because Prisma turns that into `LIKE`, which SQLite does not serve
+     from an ordinary index. A customer is found by the last 4 digits of their
+     phone through a `phoneLast4` column, or by the whole phone. Search never
+     reads every bill.
 125. **As few indexes as possible.** Each index makes writes slower and the
      file bigger, so a table gets only the indexes its real filters need:
      unique keys, day columns (`businessDay`, since a day is the smallest

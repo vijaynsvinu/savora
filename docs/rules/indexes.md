@@ -41,27 +41,29 @@ tables need few indexes.
 | `BranchItem`                             | `unavailableUntil`                        | The one-minute sold-out job                  |
 | Menu tables (`MenuItem`, `ItemVariant`…) | the link columns used to load one dish    | Small tables; review the rest when next used |
 
-Indexes on the menu tables that only serve a rare check (for example
-`MenuItem.stationId` and `MenuItem.taxRateId`) can be dropped in the next
-pull request that changes those tables.
+Indexes on small tables that this rule would not add can be dropped in the
+next pull request that changes those tables: `MenuItem.stationId`,
+`MenuItem.taxRateId`, `Staff (branchId, status)`, `Station (branchId)` and
+`Category (parentId)`. `Translation (entity, entityId)` repeats the start of
+its unique key, so it adds nothing.
 
 ## Tables still to build
 
-| Table                               | Indexes beyond keys                                                  | Used by                                                                                              |
-| ----------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `Order`                             | `branchId, status`                                                   | Open and held bills, table status                                                                    |
-| `OrderLine`                         | `orderId`                                                            | Loading one bill                                                                                     |
-| `OrderLineAddon`, `OrderLineChoice` | `lineId`                                                             | Loading one bill's add-ons and combo choices                                                         |
-| `Bill`                              | `branchId, businessDay`; unique `branchId, billNo`; unique `orderId` | Bills today, day close, cash book, cashier report; Ctrl K by exact bill number; the bill of an order |
-| `Payment`                           | `billId`                                                             | One bill's payments (days come through `Bill`)                                                       |
-| `BillDiscount`                      | `billId`                                                             | One bill's discounts                                                                                 |
-| `Kot`                               | `stationId, lane`; `orderId`                                         | Kitchen lanes for a station; the KOTs of an order                                                    |
-| `KotLine`                           | `kotId`                                                              | Loading one ticket                                                                                   |
-| `Customer`                          | unique `phone`; `phoneLast4`                                         | Phone lookup at billing; Ctrl K by last 4 digits                                                     |
-| `CustomerPoints`                    | `customerId`                                                         | A customer's points history                                                                          |
-| `StockMovement`                     | `materialId, businessDay`                                            | Stock on a past date, consumption                                                                    |
-| `Expense`                           | `branchId, date`                                                     | Expenses list, cash book, P and L                                                                    |
-| `Attendance`                        | unique `staffId, date`                                               | Day and month attendance                                                                             |
-| `Shift`                             | none (a few rows a day)                                              | The open shift is the branch's row with no `closedAt`                                                |
-| The four total tables               | the unique key only                                                  | `readTotals` (decision 111)                                                                          |
-| `ReportTotalsDirty`                 | the unique key only                                                  | Days to rebuild                                                                                      |
+| Table                               | Indexes beyond keys                                                                                      | Used by                                                                                                                            |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `Order`                             | `branchId, status`                                                                                       | Open and held bills, table status                                                                                                  |
+| `OrderLine`                         | `orderId`                                                                                                | Loading one bill                                                                                                                   |
+| `OrderLineAddon`, `OrderLineChoice` | `lineId`                                                                                                 | Loading one bill's add-ons and combo choices                                                                                       |
+| `Bill`                              | `branchId, businessDay`; unique `branchId, financialYear, billNo`; `branchId, billSeq`; unique `orderId` | Bills today, day close, cash book, cashier report; GST's no-repeat rule within a year; Ctrl K by bill number; the bill of an order |
+| `Payment`                           | `billId`                                                                                                 | One bill's payments (days come through `Bill`)                                                                                     |
+| `BillDiscount`                      | `billId`                                                                                                 | One bill's discounts                                                                                                               |
+| `Kot`                               | `stationId, lane`; `orderId`                                                                             | Kitchen lanes for a station; the KOTs of an order                                                                                  |
+| `KotLine`                           | `kotId`                                                                                                  | Loading one ticket                                                                                                                 |
+| `Customer`                          | unique `phone`; `phoneLast4`                                                                             | Phone lookup at billing; Ctrl K by last 4 digits                                                                                   |
+| `CustomerPoints`                    | `customerId`                                                                                             | A customer's points history                                                                                                        |
+| `StockMovement`                     | `materialId, businessDay`                                                                                | Stock of one material on a past date; consumption over a range is a report and reads in a worker                                   |
+| `Expense`                           | `branchId, date`                                                                                         | Expenses list, cash book, P and L                                                                                                  |
+| `Attendance`                        | unique `staffId, date`; `date`                                                                           | One person's month; everyone on one day (day screen, totals)                                                                       |
+| `Shift`                             | none (a few rows a day)                                                                                  | The open shift is the branch's row with no `closedAt`                                                                              |
+| The four total tables               | the unique key only                                                                                      | `readTotals` (decision 111)                                                                                                        |
+| `ReportTotalsDirty`                 | the unique key only                                                                                      | Days to rebuild                                                                                                                    |

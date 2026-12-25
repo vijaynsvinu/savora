@@ -42,7 +42,7 @@ One shared hook, built on the shared event types:
 function useLiveEvents(onEvent: (event: ILiveEvent) => void): { isOffline: boolean } { ... }
 ```
 
-- Applies pushed events as they arrive. On reconnect it sends the outbox, waits a random 0 to 2 seconds, then reloads the screen's data (decision 120).
+- Applies pushed events as they arrive. On reconnect it waits a random 0 to 2 seconds, sends the outbox, then reloads the screen's data, holding pushed events until the reload is applied (decision 120).
 - Screens subscribe by event type and update their state in place (a new KOT slides into the New lane, a table changes colour). **No polling, no refresh button.**
 - Show **Offline** in the header when disconnected. The user's own changes stay in a local queue and are sent on reconnect, then the screen reloads.
 - Show "who is connected" under the Live button from the presence events.

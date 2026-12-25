@@ -230,7 +230,7 @@ An order is the working cart; a bill is the final numbered invoice. A paid bill 
 | OrderLineAddon  | lineId, addonId, quantity; snapshot of name and price                                                                                                                                                                                |
 | OrderLineChoice | lineId, comboChoiceOptionId; snapshot of name and extra price (the options picked for a combo)                                                                                                                                       |
 | Kot, KotLine    | orderId, stationId, kotNo, type (new, additional, cancel), lane (new, cooking, ready, picked up), printedAt, startedAt, readyAt, pickedUpAt; links to lines, each with a done mark                                                   |
-| Bill            | orderId, branchId, billNo, businessDay, subtotal, discount, CGST, SGST, roundOff, total, status, printCount, sentOnWhatsAppAt                                                                                                        |
+| Bill            | orderId, branchId, billNo, financialYear, billSeq (the counting number), businessDay, subtotal, discount, CGST, SGST, roundOff, total, status, printCount, sentOnWhatsAppAt                                                          |
 | BillDiscount    | billId, optional lineId, type (percent, flat), value, amount, reason, approvedById                                                                                                                                                   |
 | Payment         | billId, method (cash, UPI, card), amount, tendered, reference                                                                                                                                                                        |
 | NumberSequence  | branchId, series (bill, KOT, token), financialYear or day, lastNumber; increased in the bill’s transaction                                                                                                                           |
@@ -550,6 +550,8 @@ erDiagram
         uuid orderId FK
         uuid branchId FK
         string billNo
+        string financialYear
+        int billSeq
         string businessDay
         int subtotalPaise
         int discountPaise
