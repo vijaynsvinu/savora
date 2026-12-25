@@ -151,13 +151,13 @@ first day of the month), `createdAt`, `updatedAt` and `deletedAt`, which is
 never set: a rebuild deletes and rewrites rows (decision 113), so `deletedAt` is
 not in the unique key and `readTotals` does not filter on it.
 
-| Table               | Key (unique)                              | Totals                                                                                                                                                                        |
-| ------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SalesTotal`        | branchId, grain, periodStart              | sales, taxable value, tax, discounts, round-off, bill count, guests, cancelled count and amount, cash, UPI, card, other, sales by order type (table, token, parcel, delivery) |
-| `ItemSalesTotal`    | + itemId, variantId, categoryId           | quantity, sales, discounts, bill count                                                                                                                                        |
-| `GstTotal`          | + rateBp                                  | taxable value, CGST, SGST, bill count                                                                                                                                         |
-| `AttendanceTotal`   | + staffId                                 | day: status, minutes worked, late minutes, overtime; month: present, half, leave and absent days, minutes, overtime                                                           |
-| `ReportTotalsDirty` | branchId, kind (`business` or `gst`), day | why (`late_change`, `missed`, `refresh`), markedAt; plus the usual `id`, `createdAt`, `updatedAt` and `deletedAt` (never set; a mark is removed once rebuilt)                 |
+| Table               | Key (unique)                              | Totals                                                                                                                                                                                                                                  |
+| ------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SalesTotal`        | branchId, grain, periodStart              | gstFilledAt (when the GST rows of this date were filled), sales, taxable value, tax, discounts, round-off, bill count, guests, cancelled count and amount, cash, UPI, card, other, sales by order type (table, token, parcel, delivery) |
+| `ItemSalesTotal`    | + itemId, variantId, categoryId           | quantity, sales, discounts, bill count                                                                                                                                                                                                  |
+| `GstTotal`          | + rateBp                                  | taxable value, CGST, SGST, bill count                                                                                                                                                                                                   |
+| `AttendanceTotal`   | + staffId                                 | day: status, minutes worked, late minutes, overtime; month: present, half, leave and absent days, minutes, overtime                                                                                                                     |
+| `ReportTotalsDirty` | branchId, kind (`business` or `gst`), day | why (`late_change`, `missed`, `refresh`), markedAt; plus the usual `id`, `createdAt`, `updatedAt` and `deletedAt` (never set; a mark is removed once rebuilt)                                                                           |
 
 | Table                                  | Reads or writes | What changes                                  |
 | -------------------------------------- | --------------- | --------------------------------------------- |
@@ -254,7 +254,12 @@ nothing from them, and only screens with `report.view` reload.
   is never left out: it is worked out from its bills in a worker (today itself is one
   day and is read in the main process),
   and listed in `staleDays` too. Every filled day writes a row, even a zero one,
-  so a missing row always means "not filled yet".
+  so a missing row always means "not filled yet". Only `SalesTotal` has a row
+  for every filled day, so it is the marker: the keyed tables (items, GST,
+  attendance) can have no rows on a filled day. GST days are marked filled by
+  `gstFilledAt` on the `SalesTotal` day row of the same date. The invoice dates
+  that the GST rebuild has not reached yet (today, and the day before until the
+  cut-off) are read live, not counted as stale.
   A month row is used only when every past day of that month has its day row
   and none is marked for a rebuild; otherwise that month is read from its day
   rows, and the missing days from their bills.

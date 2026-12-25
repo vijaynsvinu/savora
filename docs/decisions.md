@@ -272,7 +272,9 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      day rows, and today from live bills (today is not closed yet). Dashboards
      and reports only ask "from date A to date B", so custom date ranges work
      the same way. No report or filter works by the hour (Vijay, Dec 24), so
-     sales by hour is gone from the sales report. Groupings the totals do not
+     sales by hour is gone from the sales report. Two reads of today stay, as
+     they are not filters: the owner's today chart of sales by hour (from the
+     prototype) and "same day last week up to now", both from one day's bills. Groupings the totals do not
      hold, such as by cashier, and the bills behind a row, read raw rows in a
      worker thread.
 113. **Totals are filled once a day, and always rebuilt, never added to.** A
@@ -283,7 +285,8 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      also picks up a late shift or a bill made after day close. Until then the
      current business day is read live. When the server starts it fills any
      days missed while it was off. Every filled day gets a row, even with no
-     sales, so a missing row always means "not filled yet". A rebuild deletes
+     sales, so a missing row always means "not filled yet" (the `SalesTotal` day row is the marker, since the
+     keyed tables can have no rows on a filled day). A rebuild deletes
      the day's rows and works them out again from the bills, so running it
      twice gives the same answer. A refund or change on a bill of an earlier
      day, or a fixed attendance row, marks that day for a rebuild, which runs a
@@ -383,9 +386,11 @@ Vijay's answers on the other spots that could block the one server thread.
      connected, a device applies pushed events as they arrive. `events.since` goes away (build item 1.8). This replaces
      the catch-up answer (Live events point 3) and shortens how long events are
      kept (decision 115).
-121. **The backup check runs in its own worker.** Checking that a backup copy
-     opens reads a file of several GB, so each backup spawns a worker thread
-     for the check and ends it when the check is done. The copy itself uses
+121. **Long file jobs run in their own worker.** Checking that a backup copy
+     opens, compressing a backup and copying a year to its archive file read
+     files of several GB, so each spawns its own worker, with no 30-second
+     limit (it is ended only if it stops making progress for a minute), and
+     ends it when done. The copy itself uses
      SQLite's online backup, which works in small steps.
 122. **Payslip and bill PDFs are worker jobs,** like report exports (decision
      110), so a whole payroll run of payslips never blocks billing.

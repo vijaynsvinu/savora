@@ -148,8 +148,10 @@ in", and open old records (Later).
   dozen reads) and deletes everything below it in batches of 5,000 by `seq`
   range. It never filters on `createdAt`, which has no index, so billing never
   waits. The search assumes the clock only moves forward; a PC clock can jump,
-  so the newest 10,000 events are never deleted, whatever the clock says, and a wrong
-  clock can only keep extra events, never delete recent ones.
+  so the newest 10,000 events are never deleted, whatever the clock says. That
+  limits the damage of a wrong clock; a clock set far back for a long time can
+  still lose events beyond those 10,000, which only matters for looking into a
+  problem.
 - **The window** is the current financial year and the 7 before it, with no
   shorter option (GST asks for 72 months from the due date of the annual
   return).
@@ -197,7 +199,8 @@ in", and open old records (Later).
 
 ## Done when
 
-- [ ] Events older than 7 days are gone after the nightly job; newer ones stay.
+- [ ] Events older than 7 days and outside the newest 10,000 are gone after the
+      nightly job; the rest stay.
 - [ ] Bill lists refuse dates before the window; reports from totals do not.
 - [ ] With the year starting in January, the window and archive years follow
       it; once an archive exists the setting answers 409 `setting.locked`.

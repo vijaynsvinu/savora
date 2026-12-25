@@ -138,8 +138,10 @@ example `bill.discount` to approve a discount).
   counted once (not again as an expense).
 - **Away from the restaurant** the phone uses the tunnel address; if the main
   computer is offline it shows the last numbers with their time.
-- **Same day last week** compares up to the same time of day. This is the one
-  time-of-day read, an exception to decision 112 (no filters by the hour): it
+- **Sales by hour today** stays: it is a chart of today's live bills, not a
+  filter (decision 112).
+- **Same day last week** compares up to the same time of day. This is a
+  time-of-day read allowed by decision 112 (no filters by the hour): it
   reads that one day's bills up to the same time, through the
   `branchId, businessDay` index.
 - **Today is always live** from the bills; the dashboard's other ranges (week,

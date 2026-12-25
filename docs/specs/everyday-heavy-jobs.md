@@ -95,7 +95,8 @@ None of its own; each job keeps its route's permission.
   process (SQLite has one writer, and events leave from the process with the
   sockets).
 - **What runs here:** long reports, PDF and Excel exports, payslip and bill
-  PDFs (decision 122), backup compression and the report totals rebuild.
+  PDFs (decision 122) and the report totals rebuild. Backup compression runs
+  in its own worker like the backup check (decision 121).
 - **The backup check is the one exception to the pool:** each backup spawns its
   own worker to check the copy opens, and ends it when done (decision 121), so
   a several-GB check never waits behind a report or holds a pool slot.
@@ -104,8 +105,10 @@ None of its own; each job keeps its route's permission.
 - **Heavy reports one at a time.** A long report (over about 90 days of raw
   rows) takes one worker; a second long report waits rather than taking the
   other worker, so an export or a totals rebuild still has room.
-- **Limits.** 30 seconds per job (a totals rebuild: 30 seconds per day it
-  rebuilds), 10,000 rows per export, a memory limit per worker
+- **Limits.** 30 seconds per pool job (a totals rebuild: 30 seconds per day it
+  rebuilds); the long file jobs (backup check, backup compression, the yearly
+  archive copy) run in their own spawned worker with no time limit, ended only
+  if they make no progress for a minute (decision 121); 10,000 rows per export, a memory limit per worker
   (`resourceLimits`, about 512 MB).
 - **Read-only connection.** Each worker opens the SQLite file in read-only mode
   through the same Prisma adapter, so a bug in a job cannot write.
