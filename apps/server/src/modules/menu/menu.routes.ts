@@ -1,10 +1,10 @@
 import {
-  applyImportBodySchema,
   catalogueQuerySchema,
   copyComboBodySchema,
   MAX_IMPORT_FILE_BYTES,
   MAX_MENU_PHOTO_BYTES,
   menuExportQuerySchema,
+  menuTemplateQuerySchema,
   menuItemListQuerySchema,
   reorderCategoriesBodySchema,
   saveAddonGroupBodySchema,
@@ -103,9 +103,22 @@ export function createMenuRouter(
   });
 
   router.get('/menu/import/template', ...canManage, async (req, res) => {
-    const file = await buildImportTemplate(db, getSignedInStaff(req));
+    const { part } = menuTemplateQuerySchema.parse(req.query);
+    const { file, parts } = await buildImportTemplate(
+      db,
+      getSignedInStaff(req),
+      part,
+    );
 
-    sendWorkbook(res, 'menu-template.xlsx', file);
+    // A menu too long for one upload comes in parts
+    res.setHeader('X-Template-Parts', String(parts));
+    sendWorkbook(
+      res,
+      parts > 1
+        ? `menu-template-${part}-of-${parts}.xlsx`
+        : 'menu-template.xlsx',
+      file,
+    );
   });
 
   // The Excel file itself is the request body, as with a dish photo
@@ -134,11 +147,8 @@ export function createMenuRouter(
     ...canManage,
     async (req, res) => {
       const id = idSchema.parse(req.params.importId);
-      const { skipProblems } = applyImportBodySchema.parse(req.body);
 
-      res.json(
-        await applyImport(db, imports, getSignedInStaff(req), id, skipProblems),
-      );
+      res.json(await applyImport(db, imports, getSignedInStaff(req), id));
     },
   );
 

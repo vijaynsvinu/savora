@@ -109,3 +109,8 @@ export const menuExportQuerySchema = z.object({
 });
 
 export type TMenuExportQuery = z.infer<typeof menuExportQuerySchema>;
+
+/** Which part of the import template to download. A short menu has only part 1. */
+export const menuTemplateQuerySchema = z.object({
+  part: z.coerce.number().int().min(1).default(1),
+});

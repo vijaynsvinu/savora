@@ -233,7 +233,7 @@ Everything in the approved prototype is version 1, including tables, captain ord
 113. **Import makes a category that does not exist,** up to three levels, and the check lists it before anything is saved.
 114. **Import never guesses a new dish's food type;** the row is a problem. GST rate and station may be left empty only when there is one to pick. An empty code is made from the name.
 115. **Import only adds and changes.** A dish, size, price or translation that the sheet leaves out stays, an empty cell keeps the current value, and an empty price is a problem.
-116. **A checked sheet waits in the server's memory** for 30 minutes, one for each person, and is worked out again inside the apply transaction. If the menu changed meanwhile, it must be checked again. The file is sent as the request body, like a dish photo. (The check, the waiting sheet and the separate apply step are replaced by decision 127, built in item 2.6d.)
+116. **A checked sheet waits in the server's memory** for 30 minutes, one for each person, and is worked out again inside the apply transaction. If the menu changed meanwhile, it must be checked again. The file is sent as the request body, like a dish photo. (Decision 172 keeps these steps and changes the sections and limits.)
 
 ## Reports, summaries and old data (Dec 24, 2026)
 
@@ -379,7 +379,8 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      cloud stays a backup, never the source of truth. Look again if a shop's
      database passes about 20 GB (by our estimate a busy shop adds about 2 GB a
      year).
-127. **Menu import takes at most 500 rows in one upload, in one step**
+127. **Menu import takes at most 500 rows in one upload, in one step** (the
+     one step is replaced by decision 172)
      (Vijay, Dec 24, and again on Dec 25 when the built import was put to
      him). Every row is checked first with the shared Zod rules. If any row is
      wrong, nothing is saved and the person sees each problem by row, to fix
@@ -774,3 +775,16 @@ decisions answer the installation questions left open in decision 141, in
        certificate, or a phone moved to another server is refused.
      - **SQLite-only parts** (the adapter and WAL in `lib/db.ts`, online
        backup, vacuum, the workers' read-only connections) are replaced.
+
+## Menu import in three sections (built in 2.6d, Dec 25, 2026)
+
+172. **The import checks first and shows three sections: Ready, Warnings and
+     Errors** (Vijay). Ready and Warnings rows are imported when the person
+     presses Import; Errors rows never are, and nothing has to be ticked to
+     leave them out. This replaces the one step and the "nothing saved if any
+     row is wrong" of decision 127. The rest of 127 holds: 500 rows in one
+     upload, counted across the Dishes, Sizes and Prices sheets, and files up
+     to 1 MB. A menu too long for that downloads its template in parts.
+173. **What is a warning** (Claude's pick): a category the import will make, a
+     price that at least doubles or halves, a changed food type and a renamed
+     size. Each is something that can be meant, or can be a typing mistake.

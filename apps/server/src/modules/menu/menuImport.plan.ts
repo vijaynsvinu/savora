@@ -2,11 +2,13 @@ import {
   ALWAYS_SERVED,
   CATEGORY_PATH_SEPARATOR,
   DISH_HEADINGS,
+  IMPORT_PRICE_CHANGE_FACTOR,
   IMPORT_PROBLEMS,
+  IMPORT_WARNINGS,
+  formatMoney,
   MAX_AMOUNT_PAISE,
   MAX_CATEGORY_DEPTH,
-  MAX_IMPORT_DISH_ROWS,
-  MAX_IMPORT_OTHER_ROWS,
+  MAX_IMPORT_ROWS,
   MAX_PRICE_OVERRIDES_PER_ITEM,
   MENU_SHEET_NAMES,
   newId,
@@ -21,6 +23,9 @@ import {
   shortCodeSchema,
   SIZE_HEADINGS,
   type IImportProblem,
+  type IImportRow,
+  type IImportWarning,
+  type TImportWarningCode,
   type IStaffContext,
   type TFoodType,
   type TImportProblemCode,
@@ -48,7 +53,7 @@ const TRANSLATED_HEADINGS = Object.values(SHEET_LANGUAGES).flatMap(
 );
 
 const DISHES: IWantedSheet = {
-  maxRows: MAX_IMPORT_DISH_ROWS,
+  maxRows: MAX_IMPORT_ROWS,
   headings: [...Object.values(DISH_HEADINGS), ...TRANSLATED_HEADINGS],
 };
 
@@ -65,14 +70,14 @@ export function wantedSheet(
 
   if (is(sheetName, MENU_SHEET_NAMES.sizes)) {
     return {
-      maxRows: MAX_IMPORT_OTHER_ROWS,
+      maxRows: MAX_IMPORT_ROWS,
       headings: Object.values(SIZE_HEADINGS),
     };
   }
 
   if (is(sheetName, MENU_SHEET_NAMES.prices)) {
     return {
-      maxRows: MAX_IMPORT_OTHER_ROWS,
+      maxRows: MAX_IMPORT_ROWS,
       headings: Object.values(PRICE_HEADINGS),
     };
   }
@@ -135,11 +140,22 @@ export interface IPlannedDish {
   prices: IPlannedPrice[];
   translations: IPlannedTranslation[];
   /** What the audit row keeps of the dish as it was. */
-  before: object | null;
+  before: {
+    code: string;
+    name: string;
+    description: string | null;
+    categoryId: string;
+    foodType: string;
+    taxRateId: string;
+    stationId: string;
+    variants: IPlannedSize[];
+  } | null;
 }
 
 export interface IImportPlan {
   dishes: IPlannedDish[];
+  ready: IImportRow[];
+  warnings: IImportWarning[];
   unchanged: number;
   skipped: number;
   /** Paths of the categories to make, parents before children. */
@@ -847,6 +863,69 @@ export function isChanged(dish: IPlannedDish): boolean {
   );
 }
 
+// ---- Warnings ----
+
+/** True when a price at least doubles or halves. */
+const isBigChange = (before: number, after: number) =>
+  before !== after &&
+  (after >= before * IMPORT_PRICE_CHANGE_FACTOR ||
+    after * IMPORT_PRICE_CHANGE_FACTOR <= before);
+
+/** What the person should look at on a dish that is going to be imported. */
+function warningsOf(
+  dish: IPlannedDish,
+): { code: TImportWarningCode; value: string }[] {
+  const found: { code: TImportWarningCode; value: string }[] = [];
+  const stored = new Map(dish.before?.variants.map((v) => [v.id, v]));
+  const change = (before: number, after: number) =>
+    `${formatMoney(before)} to ${formatMoney(after)}`;
+
+  if (dish.newCategory) {
+    found.push({
+      code: 'new_category',
+      value: dish.newCategory.join(CATEGORY_PATH_SEPARATOR),
+    });
+  }
+
+  if (dish.before && dish.before.foodType !== dish.data.foodType) {
+    const word = (type: string) => SHEET_FOOD_TYPES[type as TFoodType];
+
+    found.push({
+      code: 'food_type_change',
+      value: `${word(dish.before.foodType)} to ${word(dish.data.foodType)}`,
+    });
+  }
+
+  for (const size of dish.changedSizes) {
+    const old = stored.get(size.id)!;
+
+    if (old.name !== size.name) {
+      found.push({
+        code: 'size_renamed',
+        value: `${old.name} to ${size.name}`,
+      });
+    }
+
+    if (isBigChange(old.pricePaise, size.pricePaise)) {
+      found.push({
+        code: 'price_change',
+        value: change(old.pricePaise, size.pricePaise),
+      });
+    }
+  }
+
+  for (const price of dish.prices) {
+    if (price.before !== null && isBigChange(price.before, price.pricePaise)) {
+      found.push({
+        code: 'price_change',
+        value: change(price.before, price.pricePaise),
+      });
+    }
+  }
+
+  return found;
+}
+
 // ---- The whole sheet ----
 
 /** Works out what the sheets would change, and what is wrong with them. */
@@ -938,6 +1017,8 @@ export async function planImport(
 
   const byCode = new Map(current.items.map((item) => [item.code, item]));
   const dishes: IPlannedDish[] = [];
+  const ready: IImportRow[] = [];
+  const warnings: IImportWarning[] = [];
   const newCategories = new Map<string, string[]>();
   let unchanged = 0;
   let skipped = 0;
@@ -1005,6 +1086,25 @@ export async function planImport(
         }
 
         dishes.push(dish);
+
+        const line: IImportRow = {
+          sheet: row.sheet,
+          row: row.row,
+          item: dish.data.name.slice(0, 100),
+          action: dish.isNew ? 'new' : 'update',
+        };
+        const found = warningsOf(dish);
+
+        if (found.length === 0) ready.push(line);
+
+        for (const { code: warning, value } of found) {
+          warnings.push({
+            ...line,
+            code: warning,
+            message: IMPORT_WARNINGS[warning].replace('{value}', () => value),
+          });
+        }
+
         continue;
       }
     }
@@ -1033,6 +1133,8 @@ export async function planImport(
 
   return {
     dishes,
+    ready,
+    warnings,
     unchanged,
     skipped,
     newCategories: [...newCategories.values()].filter((path) => !exists(path)),

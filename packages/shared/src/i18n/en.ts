@@ -54,8 +54,6 @@ export const en = {
     'This check is too old or was replaced. Upload the sheet again.',
   'errors.import.stale':
     'The menu changed since the sheet was checked. Check it again.',
-  'errors.import.has_problems':
-    'Some rows have a problem. Fix them, or leave those dishes out.',
   'errors.dish.unavailable':
     'This dish is sold out right now. Pick another, or ask the kitchen.',
   'errors.dish.not_served_now': 'This dish is not served at this time.',

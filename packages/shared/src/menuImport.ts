@@ -1,19 +1,15 @@
-import { z } from 'zod';
+// Importing a filled menu sheet (docs/specs/menu-import-export.md): the check's answer in three
+// sections (ready, warnings, errors) and what can be said about a row.
 
-// Importing a filled menu sheet (docs/specs/menu-import-export.md): the check's answer, the apply
-// step's body, and what can be wrong with a row.
-
-export const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
-/** The most dishes one sheet may hold. */
-export const MAX_IMPORT_DISH_ROWS = 2000;
-/** The most rows on the Sizes or Prices sheet. */
-export const MAX_IMPORT_OTHER_ROWS = 10_000;
+export const MAX_IMPORT_FILE_BYTES = 1024 * 1024;
+/** The most filled rows in one upload, counted across the Dishes, Sizes and Prices sheets. */
+export const MAX_IMPORT_ROWS = 500;
 /** How long a checked sheet waits to be imported. */
 export const IMPORT_CHECK_MINUTES = 30;
 
 /**
- * What can be wrong with a row, in plain words. A screen translates by the code; `{value}` is what
- * the cell says.
+ * The errors: what keeps a row out, in plain words. A screen translates by the code; `{value}` is
+ * what the cell says.
  */
 export const IMPORT_PROBLEMS = {
   unreadable_cell: 'A cell holds a date or an error. Type it again as text.',
@@ -62,27 +58,55 @@ export interface IImportProblem {
   message: string;
 }
 
+/** The warnings: the dish is imported, but the person should look at this first. */
+export const IMPORT_WARNINGS = {
+  new_category: 'A new category "{value}" will be made.',
+  price_change:
+    'A price changes from {value}. Check it is not a typing mistake.',
+  food_type_change: 'The food type changes from {value}.',
+  size_renamed: 'The size is renamed from {value}.',
+} as const;
+
+export type TImportWarningCode = keyof typeof IMPORT_WARNINGS;
+
+/** A price that doubles or halves is worth a second look. */
+export const IMPORT_PRICE_CHANGE_FACTOR = 2;
+
+export type TImportAction = 'new' | 'update';
+
+/** A dish that will be imported as it is. */
+export interface IImportRow {
+  sheet: string;
+  row: number;
+  item: string;
+  action: TImportAction;
+}
+
+/** Something to look at on a dish that will still be imported. */
+export interface IImportWarning extends IImportRow {
+  code: TImportWarningCode;
+  message: string;
+}
+
 export interface IImportCheck {
   importId: string;
+  /** Dishes that will be added, those with a warning included. */
   newCount: number;
+  /** Dishes that will be changed, those with a warning included. */
   updateCount: number;
   unchangedCount: number;
-  /** Dishes left out because of a problem. */
-  skippedCount: number;
+  /** Dishes left out because of an error. */
+  errorCount: number;
   /** Categories the import will make, as paths. */
   newCategories: string[];
-  problems: IImportProblem[];
+  ready: IImportRow[];
+  warnings: IImportWarning[];
+  errors: IImportProblem[];
 }
 
 export interface IImportResult {
   created: number;
   updated: number;
+  /** Dishes left out because of an error. */
   skipped: number;
 }
-
-export const applyImportBodySchema = z.object({
-  /** Import the good rows and leave out the dishes with a problem. */
-  skipProblems: z.boolean(),
-});
-
-export type TApplyImportBody = z.infer<typeof applyImportBodySchema>;
