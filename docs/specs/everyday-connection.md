@@ -113,6 +113,7 @@ interface IHello {
   version: string;
   minAppVersion: string; // oldest phone app it accepts (decision 162)
   features: string[]; // what this server can do (decision 162)
+  maintenance: boolean; // an update or restore is running: stay paused
 }
 
 interface IPairingQr {

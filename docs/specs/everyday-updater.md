@@ -105,6 +105,8 @@ sequenceDiagram
     UPD->>NEW: Stop
     UPD->>UPD: Swap back, restore snapshot (no migrate on the old version)
     UPD->>SRV: Start, health check
+    UPD->>SRV: POST /internal/update/rolled-back
+    SRV-)RT: system.updated { old version }
     UPD->>CL: POST update-result { ok: false, step, error }
   else Passes
     UPD->>NEW: POST /internal/update/finish
@@ -133,14 +135,15 @@ Internal routes between the updater and the server, only on the internal port
 shared secret from `secrets.json` in the header `X-Updater-Secret`; anything
 else gets 404:
 
-| Method | Path                         | Answer                                                                                                                                               |
-| ------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/internal/update/readiness` | `{ safe, reasons[] }`; reasons: `day_open`, `open_bills`, `kots_waiting`, `backup_running`, `restore_running`, `heavy_job_running`, `outside_window` |
-| POST   | `/internal/update/prepare`   | stops taking changes, sends `system.maintenance`, then takes the snapshot, returns `{ snapshotId }`                                                  |
-| POST   | `/internal/update/cancel`    | takes changes again (nothing was swapped) and sends `system.updated` with the version still running                                                  |
-| POST   | `/internal/update/selftest`  | the database opens, the migration count matches the build, settings read, a write in a transaction that is rolled back, the certificate loads        |
-| POST   | `/internal/update/finish`    | sends `system.updated`, writes the audit row and the notification                                                                                    |
-| POST   | `/internal/update/check`     | the server asks the updater to check now (the updater listens on `127.0.0.1:3001`)                                                                   |
+| Method | Path                           | Answer                                                                                                                                               |
+| ------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/internal/update/readiness`   | `{ safe, reasons[] }`; reasons: `day_open`, `open_bills`, `kots_waiting`, `backup_running`, `restore_running`, `heavy_job_running`, `outside_window` |
+| POST   | `/internal/update/prepare`     | stops taking changes, sends `system.maintenance`, then takes the snapshot, returns `{ snapshotId }`                                                  |
+| POST   | `/internal/update/cancel`      | takes changes again (nothing was swapped) and sends `system.updated` with the version still running                                                  |
+| POST   | `/internal/update/selftest`    | the database opens, the migration count matches the build, settings read, a write in a transaction that is rolled back, the certificate loads        |
+| POST   | `/internal/update/rolled-back` | takes changes again, sends `system.updated` with the old version, writes the audit row and the "failed" notification                                 |
+| POST   | `/internal/update/finish`      | sends `system.updated`, writes the audit row and the notification                                                                                    |
+| POST   | `/internal/update/check`       | the server asks the updater to check now (the updater listens on `127.0.0.1:3001`)                                                                   |
 
 ```ts
 installBodySchema = z.object({
@@ -223,13 +226,19 @@ plus the package size, plus 1 GB. Otherwise the update stops before changing
 anything and the owner is told to free space.
 
 **Devices always get an end.** `finish`, `cancel` and the end of a rollback
-(sent by the old version once it is healthy) all send `system.updated` with the
-version now running, so devices leave the pause, send their outbox and reload.
+(`rolled-back`, called once the old version is healthy) all send
+`system.updated` with the version now running, so devices leave the pause, send
+their outbox and reload. A device that was not connected at that moment is not
+left behind: on every connect it asks `GET /api/v1/hello`, whose
+`maintenance` flag (held in memory, no database) says whether to stay paused.
 
 **The snapshot** uses the backups service (SQLite's online backup, decision
 129's worker for the check) and goes to the local backup folder first. The update carries on as soon as that
 copy is checked; the cloud copy uploads in the background, so slow or missing
-internet never holds billing. If it fails, the owner sees "Cloud copy late". The last 3 update snapshots are kept
+internet never holds billing. An upload cut off by the restart is picked up
+when the server starts again: what is still to be sent is listed in a file in
+the data folder, not in the database, so a restored snapshot does not lose it.
+If it fails, the owner sees "Cloud copy late". The last 3 update snapshots are kept
 besides the normal backups.
 
 **The swap.**
@@ -291,7 +300,9 @@ that computer (the channel's version, a stepping stone or the version before a
 bad one): version, file checksum, the time and whether it is paused. The updater needs both, a
 statement under 7 days old, a version higher than the one installed, and
 `requiresFrom` satisfied or a stepping stone first. The cloud's key cannot
-sign code.
+sign code. When the cloud marks a version bad and offers the one before it,
+the updater never installs that older version by itself: the owner is told
+and taps Go back, with the same rules (not past `noGoBack`).
 
 **Versions** follow semver: `1.4.0`. Release notes are plain words for the
 owner, in English first (translations come with i18n).
