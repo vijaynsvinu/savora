@@ -1,12 +1,12 @@
 # Savora cloud
 
-| Key        | Value                                                                                                                                       |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Module     | Deployment (feature plan, Architecture and Deployment); Settings items 12 to 14                                                             |
-| Build plan | C1 `feature/cloud-base-and-installs`, C2 `feature/cloud-tunnels`, C3 `feature/cloud-releases-and-health`, C4 `feature/cloud-backup-storage` |
-| Screens    | None in the restaurant app. A small admin page for Vijay (shops, install codes, releases, rollout, health) and the download page            |
-| Depends on | [Installation](everyday-installation.md), [Updater](everyday-updater.md), [Backups](settings-backups.md)                                    |
-| Status     | Not built                                                                                                                                   |
+| Key        | Value                                                                                                                                                                                             |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Deployment (feature plan, Architecture and Deployment); Settings items 12 to 14                                                                                                                   |
+| Build plan | 10.0 `feature/cloud-link` (the main computer's side), C1 `feature/cloud-base-and-installs`, C2 `feature/cloud-tunnels`, C3 `feature/cloud-releases-and-health`, C4 `feature/cloud-backup-storage` |
+| Screens    | None in the restaurant app. A small admin page for Vijay (shops, install codes, releases, rollout, health) and the download page                                                                  |
+| Depends on | [Installation](everyday-installation.md), [Updater](everyday-updater.md), [Backups](settings-backups.md)                                                                                          |
+| Status     | Not built                                                                                                                                                                                         |
 
 ## What it does
 

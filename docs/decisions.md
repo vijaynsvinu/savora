@@ -420,7 +420,9 @@ Vijay's answers on the other spots that could block the one server thread.
      copy instead reads that year's rows and writes them into the new file in
      batches, because online backup copies the whole database.
 130. **Payslip and bill PDFs are worker jobs,** like report exports (decision
-     118), so a whole payroll run of payslips never blocks billing.
+     118), so a whole payroll run of payslips never blocks billing. Until the
+     worker pool is built (9.2b), 6.4 and 8.5 make their PDFs on the main
+     thread, so a long payroll run can slow billing in between.
 131. **The menu catalogue is built once and kept in memory,** one copy per
      branch, order type and language, and cleared on any change that alters
      it (`menu.changed`, `dish.availability` for that branch, a tax rate

@@ -1,12 +1,12 @@
 # Search and commands (Ctrl K) and list search
 
-| Key        | Value                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------- |
-| Module     | Everyday screens (feature plan, item 6); decisions.md rule 1                          |
-| Build plan | W1 (command search), W0 (the list heading search part)                                |
-| Screens    | Search and commands `common-search`; the search icon on every long list's heading row |
-| Depends on | Every module's list routes                                                            |
-| Status     | Not built                                                                             |
+| Key        | Value                                                                                     |
+| ---------- | ----------------------------------------------------------------------------------------- |
+| Module     | Everyday screens (feature plan, item 6); decisions.md rule 1                              |
+| Build plan | 4.11 `feature/search` (the route), W1 (command search), W0 (the list heading search part) |
+| Screens    | Search and commands `common-search`; the search icon on every long list's heading row     |
+| Depends on | Every module's list routes                                                                |
+| Status     | Not built                                                                                 |
 
 ## What it does
 
