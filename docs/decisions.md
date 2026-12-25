@@ -508,6 +508,7 @@ installation talk.
      announces itself as `savora.local` on the Wi-Fi, so a phone can find it
      by name when the internet is down. Reserving the address in the router at
      installation is not decided: Vijay will discuss installation separately.
+     (Answered Dec 25 by decision 151: no reservation is needed.)
 
 ## Focus mode (Dec 25, 2026)
 
@@ -528,3 +529,205 @@ installation talk.
      leaves the browser's full screen, never focus mode. A device can
      be set to start in focus mode, so a kitchen screen opens straight into it.
      Spec: [Focus mode](specs/everyday-focus-mode.md).
+
+## Installation and updates (Dec 25, 2026)
+
+Vijay asked that nobody has to set anything up by hand at the shop, that the
+first install comes by email, and that later versions arrive on their own. He
+chose a native Windows install plus Docker on Linux ("Native + docker"). These
+decisions answer the installation questions left open in decision 141, in
+[Connecting](specs/everyday-connection.md) and in
+[Focus mode](specs/everyday-focus-mode.md). Specs:
+[Installation](specs/everyday-installation.md),
+[Savora cloud](specs/everyday-savora-cloud.md),
+[Updater](specs/everyday-updater.md),
+[Counter app](specs/everyday-counter-app.md),
+[Phone and counter app updates](specs/everyday-app-updates.md).
+
+143. **No setup by hand at the shop** (Vijay). Every step that used to need a
+     visit is done by the installer, the box image or the Savora cloud: no
+     router settings, no terminal commands, no `.env` file to fill, no
+     Cloudflare sign-in, no browser certificate warning and no kiosk setting.
+     The owner opens an email, runs one installer (or plugs in a box we supply),
+     says yes to Windows' own admin prompt, and finishes the first-run setup on
+     the phone or at the counter.
+144. **The first install comes as an email with a download link and a one-time
+     install code, not a zip attachment** (Vijay agreed). Mail services limit
+     attachments to about 25 MB, the server package is a few hundred MB, and
+     mail scanners often block zip files that hold an installer. The email holds
+     the link to a small installer, the install code, the link to the phone app
+     on the Play Store and a support contact. The **install code** ties the
+     install to the shop's account in the Savora cloud, which is how the tunnel
+     and the backups get set up with nobody typing anything else. It is
+     different from the **setup code** of decision 56, which the main computer
+     makes at each start for the first-run setup.
+145. **One code, two packagings** (Vijay: "Native + docker"). The same server
+     build, with the same version number and from the same release, ships as a
+     native Windows install for a shop's own Windows PC, and as a Docker image
+     for Linux boxes. Docker on Windows is not used: it needs Docker Desktop,
+     WSL2 and virtualisation switched on in the BIOS, starts only after someone
+     signs in, often fails with nobody on site, and cannot easily see the shop's
+     Wi-Fi address that the phones need (feature plan, Deployment).
+146. **On Windows the server runs as a Windows service with Node and SQLite
+     bundled inside.** A small signed installer downloads the full package,
+     checks its signature and checksum, and installs the server as a service
+     that starts at boot with nobody signed in. It also adds the firewall rule
+     for the shop's network, keeps the PC from sleeping, announces
+     `savora.local`, installs cloudflared and the updater as two more
+     services, installs the counter app (decision 153) and opens the first-run
+     setup.
+     Details are in [Installation](specs/everyday-installation.md).
+147. **On Linux the containers use host networking.** The app container runs
+     with `network_mode: host`, so the server sees the box's real Wi-Fi address
+     (for `/devices/me` and the pairing QR) and can announce `savora.local`. On
+     both platforms the server listens on three ports: HTTPS on port 3443 for
+     the shop's network (decision 140); plain HTTP on `127.0.0.1:3000`, only for
+     cloudflared on the same machine (the public address); and plain HTTP on
+     `127.0.0.1:3002`, the internal port for the health check, the updater and
+     the setup code for the counter app on the same PC, which the tunnel never
+     forwards to. Keeping the internal routes on their own port matters because
+     a request through the tunnel also arrives from `127.0.0.1`, so the address
+     alone can't tell them apart. The wrong-try limits trust only the loopback
+     address as the proxy (`TRUST_PROXY=loopback`), and the Compose file's fixed
+     `172.28.0.0/24` network goes away.
+148. **Boxes we supply ship ready.** A mini PC we send carries one disk image:
+     Linux, Docker, the Savora server, the updater and cloudflared. Before it ships, an install code for the shop (valid 90 days) is put on that
+     box's own disk, so on its first start with internet it claims itself and
+     gets its tunnel. Every secret is made on that first
+     start (machine id, sign-in token key, server id, certificate), never baked
+     into the image, so two boxes from the same image never share a key. With a
+     screen attached the box shows the setup QR; with no screen, the owner opens
+     the setup link from the email on the phone.
+149. **The Savora cloud is a new part of the system, run by us.** It keeps the
+     shops' accounts and install codes, sends the install email, makes each
+     shop's Cloudflare tunnel, publishes releases and decides which shop gets
+     which version, takes the health report each main computer sends, and stores
+     the encrypted backups. It never holds bills, customers or staff data in
+     readable form: backups are encrypted on the main computer before they
+     leave. The restaurant keeps working with the cloud down; only remote access
+     setup, updates and cloud backups wait. Spec:
+     [Savora cloud](specs/everyday-savora-cloud.md).
+150. **The tunnel is made by the Savora cloud through Cloudflare's API, under
+     our Cloudflare account and our domain.** At activation the cloud creates a
+     named tunnel for the shop, points a hostname at it and sends the main
+     computer only that tunnel's token. The hostname is one level under our
+     domain with a random short name (like `k7m2qx.<our domain>`), never the
+     shop's name, so addresses can't be guessed, and one level keeps it under
+     Cloudflare's free certificate for the domain. The owner never sees
+     Cloudflare. This replaces the "sign in to Cloudflare, pick the domain"
+     steps on the remote access card; a shop's own domain is Later.
+151. **No IP reservation in the router** (answers decision 141). The main
+     computer announces itself as `savora.local` on the Wi-Fi, reports its
+     current address in the cloud health check, and gives it to approved phones
+     in `GET /devices/me` (decision 141), so a new address after a router
+     restart repairs itself.
+152. **The certificate is pinned by its key, not by a name or an address, and
+     travels with the backups.** The local certificate's key is what the phone
+     (decision 140) and the counter app check, so a changed IP or the
+     `savora.local` name never breaks it. The certificate, its key and
+     `server.id` are part of every backup (encrypted with the rest), so a
+     restore on a new computer keeps every phone and counter paired.
+153. **Counter PCs use a small Savora desktop app (Tauri), not a browser.** It
+     loads the web app from the main computer through a small connection inside
+     the app that accepts only the pinned key, picks the local or Cloudflare
+     address with the same rules as the phone (decision 135), starts when
+     Windows starts, and opens straight into focus mode for screens that use it
+     (decision 142). This settles the browser certificate warning and the kiosk
+     auto-start in one go. A PC that drives a kitchen TV or a token screen uses
+     the same app, paired as that kind of device. The owner can still open the
+     Cloudflare address in any browser. Spec:
+     [Counter app](specs/everyday-counter-app.md).
+154. **Considered and not chosen: a public certificate for each shop under our
+     domain** (the way Plex does it). It would need no special handling in the
+     apps, but the phone has to look the name up on the internet first, so with
+     the internet down the shop's own Wi-Fi would stop working unless every app
+     kept a fallback. The pinned certificate (decision 140) works with no
+     internet, so it stays.
+155. **Windows downloads are code-signed.** Windows warns about an installer
+     from an unknown publisher and SmartScreen may block it, which a shop owner
+     would read as a virus. So the installer, the server package, the updater
+     and the counter app are signed with a code-signing certificate bought
+     before shops install it themselves (a yearly cost; the key has to live on a
+     hardware token or a cloud signing service). The release file has its own
+     signature (decision 165), and the counter app's own updater has its own key
+     (decision 163).
+156. **One release pipeline makes every package.** A version tag on `main` makes
+     CI build, from the same commit, the Docker image, the signed Windows
+     package and the counter app, upload them, and publish a signed release file
+     (version, file addresses, checksums, the oldest phone app it accepts,
+     notes) to the Savora cloud on the trial channel. Moving a release to every
+     shop is a separate step (decision 164).
+157. **A small updater runs beside the server, not inside it.** It is our own
+     (not Watchtower), because it must ask the server whether it is safe, take
+     the backup, run the migrations and roll back. On Windows it is a second
+     Windows service; on Linux it is a small container with access to Docker. It
+     checks the release file once a night and when the owner taps "Check now".
+     This answers the "updater container or Watchtower" question in
+     [Updates](specs/settings-updates-and-remote-access.md). Spec:
+     [Updater](specs/everyday-updater.md).
+158. **An update runs only when it is safe, never in the middle of service.**
+     All of these must hold: the business day is closed (or past its cut-off,
+     decision D12), no bill is open or held, no KOT is waiting, no restore,
+     backup or heavy job is running, and the time is inside the branch's update
+     window (11:30 PM to 6 AM by default, a branch setting). The owner can also
+     tap **Update now**; with open bills it warns that billing pauses for about
+     3 minutes. If it is never safe, the update waits and the owner is reminded;
+     nothing is forced.
+159. **Every update follows the same steps, and undoes itself on any failure.**
+     (1) Download in the background and check the checksum and the signature.
+     (2) Stop taking changes and tell every device to pause
+     (`system.maintenance`). (3) Take a database snapshot on the computer; its cloud copy uploads in the
+     background. (4) Swap: on Windows the new
+     version goes into its own folder and the service points at it; on Linux the
+     new image tag is pulled and the container recreated. (5) Run the
+     migrations, then the health check and a short self-test. (6) Tell devices
+     to reload (`system.updated`). If any step from (4) fails, the updater
+     switches back to the previous folder or image, restores the snapshot,
+     starts the old version and tells the owner. The server refuses changes from step (2) until the update or the rollback is
+     done, so nothing saved can be lost. A version that failed, or that the owner
+     went back from, is not installed again by itself.
+160. **Migrations add first and remove a version later, so going back never
+     needs old data back.** A release may add tables and columns, but a column
+     or table that the previous version reads is removed only in a later
+     release. So the previous version runs on the new database, and a later "Go
+     back to the previous version" swaps only the program and keeps every bill
+     written since. The snapshot is restored only when the update itself fails,
+     before anyone has written to the new version.
+161. **An update survives a power cut.** The updater writes each step to a small
+     state file before it starts it. On the next start it reads the file and
+     either finishes the update or rolls it back, and never leaves two versions
+     half in place. The UPS (feature plan, Power) makes this rare.
+162. **Phones update on their own, and the server accepts one app version
+     back.** Small JavaScript changes reach phones through Expo's over-the-air
+     updates; changes to native code go through the Play Store.
+     `GET /api/v1/hello` also returns the oldest app version the server accepts;
+     an older phone shows "Update the Savora app" with the Play Store button.
+     The server keeps the previous app version working for one release, and a
+     phone that is newer than the server hides what the server can't do yet, so
+     the night the main computer updates nobody is locked out.
+163. **The counter app is a thin shell and updates itself rarely.** Because it
+     loads the web app from the main computer, the screens always match the
+     server's version and update with it. Only the shell (window, pinned
+     connection, start-up) updates, through Tauri's built-in updater with its
+     own signing key, at start or after day close, never with a bill open on it.
+164. **Releases roll out in stages.** Each release goes first to the trial
+     channel (a few shops Vijay picks), then to every shop, in steps by
+     percentage if he wants. From the cloud he can pause a release, mark a
+     version bad (shops on it are offered the fix or the version before), and
+     mark a release as a stepping stone that older shops must pass through
+     first.
+165. **The release file is signed and can't be replayed.** The updater accepts a release file only with a valid signature from CI's
+     release key, with a version higher than the one installed (unless the owner
+     chose to go back), and with a statement under 7 days old that the cloud
+     signs with its own key. The cloud can say a release is still current, but
+     cannot sign code. A stale or tampered file is refused and the owner is told
+     when it last checked.
+166. **Reinstalling or moving to a new computer keeps the shop's data and
+     pairings.** The installer finds an existing data folder and keeps it. On a
+     new computer, a new install code for the same shop offers to restore the
+     latest cloud backup (with the certificate and `server.id`, decision 152);
+     the cloud then moves the tunnel to the new computer and stops the old one.
+167. **Uninstalling keeps the data unless the owner asks otherwise.** The
+     uninstaller takes a last backup, removes the program, services and firewall
+     rule, and leaves the data folder unless the owner ticks "Also delete all
+     Savora data", which warns twice.

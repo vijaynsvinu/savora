@@ -1,6 +1,6 @@
 # Savora
 
-Savora is a local-first restaurant management app for an Indian restaurant (a food hotel, no rooms yet): counter and table billing with GST, menu, kitchen tickets (KOT), inventory, staff and payroll, expenses and reports. One Linux mini PC at the restaurant runs the server and keeps the data in SQLite. Staff use the web app or the phone app over the restaurant Wi-Fi with no internet needed; the owner reaches it from anywhere through a Cloudflare Tunnel. It is built for several branches and 9 languages, starting with one branch.
+Savora is a local-first restaurant management app for an Indian restaurant (a food hotel, no rooms yet): counter and table billing with GST, menu, kitchen tickets (KOT), inventory, staff and payroll, expenses and reports. One main computer at the restaurant runs the server and keeps the data in SQLite: a Linux mini PC we supply (Docker) or the shop's own Windows PC (native, as Windows services). Staff use the web app or the phone app over the restaurant Wi-Fi with no internet needed; the owner reaches it from anywhere through a Cloudflare Tunnel. It is built for several branches and 9 languages, starting with one branch.
 
 ## Read these first
 
@@ -22,7 +22,7 @@ pnpm workspaces with Turborepo. Node and pnpm versions are pinned (`.nvmrc`, `pa
 - `packages/api-client`: typed API client on top of `@savora/shared`.
 - `packages/tokens`: the design system in code: colours, type, spacing, corners, borders, shadow, icons, motion and breakpoints (`tokens.css` for web, TS objects for mobile). Use these, never hard-coded values.
 - `packages/config`: shared tsconfig and ESLint settings.
-- `docker/`: Dockerfile and compose file (app plus cloudflared).
+- `docker/`: Dockerfile and compose file (app plus cloudflared; host networking and the updater come in 10.2, decision 147).
 
 ## Build order
 
@@ -44,6 +44,7 @@ pnpm workspaces with Turborepo. Node and pnpm versions are pinned (`.nvmrc`, `pa
 - [docs/rules/](docs/rules/README.md): the rules that cross features, with real numbers: worked bill examples (GST, discounts, combos, round-off, split payment), status lifecycles, who can do what, clash and failure rules, the live event catalogue, full-day walkthroughs and Indian billing rules (GSTIN, FSSAI, bill numbers). Each rule has an id; use it in the test's name.
 - **Keep the one server thread free:** decisions 117 to 133 in `docs/decisions.md` (worker threads for heavy jobs, report totals for date ranges, reload on reconnect instead of event replay, as few indexes as possible per [docs/rules/indexes.md](docs/rules/indexes.md)).
 - **Phones pick the local or Cloudflare address while the logo shows:** decisions 134 to 141 in `docs/decisions.md` and `docs/specs/everyday-connection.md` (one connection manager, a light `/api/v1/hello` check, local HTTPS with the server's own pinned certificate, anyone in the branch may connect remotely).
+- **Installing and updating with nobody at the shop:** decisions 143 to 167 in `docs/decisions.md` and the specs `everyday-installation.md`, `everyday-savora-cloud.md`, `everyday-updater.md`, `everyday-counter-app.md` and `everyday-app-updates.md` (an emailed install code, Windows native and Linux Docker from one release, the Savora cloud for tunnels and releases, the three server ports, updates only when the shop is closed with a snapshot first and rollback, migrations that add first and remove a version later).
 - [docs/glossary.md](docs/glossary.md): what each word means (KOT, token, parcel, captain, service style) and its name in code.
 - `packages/shared`: `src/rules/` (lifecycles, default roles, rule settings with defaults) and `src/schemas/` (stored record shapes and money limits). Use them; never write a second copy.
 - `@savora/shared/fixtures`: the sample restaurant (menu, tables, staff, three days of bills) for the seed and for tests.

@@ -1,12 +1,12 @@
 # Connecting in the shop or from outside
 
-| Key        | Value                                                                                                                                          |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Module     | Everyday screens (feature plan, item 7); Deployment                                                                                            |
-| Build plan | 1.9 `feature/connection-check` (server), M0 (the phone's connection manager)                                                                   |
-| Screens    | App logo (splash), "In shop" or "Remote" marker in the header, offline banner `common-ph-offline`                                              |
-| Depends on | [Device pairing](everyday-device-pairing.md), [Live updates](everyday-live-updates.md), [Remote access](settings-updates-and-remote-access.md) |
-| Status     | Not built                                                                                                                                      |
+| Key        | Value                                                                                                                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Everyday screens (feature plan, item 7); Deployment                                                                                                                                      |
+| Build plan | 1.9 `feature/connection-check` (server), M0 (the phone's connection manager)                                                                                                             |
+| Screens    | App logo (splash), "In shop" or "Remote" marker in the header, offline banner `common-ph-offline`                                                                                        |
+| Depends on | [Device pairing](everyday-device-pairing.md), [Live updates](everyday-live-updates.md), [Remote access](settings-updates-and-remote-access.md), [Installation](everyday-installation.md) |
+| Status     | Not built                                                                                                                                                                                |
 
 ## What it does
 
@@ -104,13 +104,16 @@ sequenceDiagram
 
 | Method | Path          | Permission                     | Body | Answer                         |
 | ------ | ------------- | ------------------------------ | ---- | ------------------------------ |
-| GET    | `/hello`      | none (no sign-in, no database) | none | `{ serverId, version }`        |
+| GET    | `/hello`      | none (no sign-in, no database) | none | `IHello`                       |
 | GET    | `/devices/me` | device secret (built in 1.5)   | none | `IDevice`, now with `localUrl` |
 
 ```ts
 interface IHello {
   serverId: string; // the server.id setting, read once at start
   version: string;
+  minAppVersion: string; // oldest phone app it accepts (decision 162)
+  features: string[]; // what this server can do (decision 162)
+  maintenance: boolean; // an update or restore is running: stay paused
 }
 
 interface IPairingQr {
@@ -164,16 +167,27 @@ decide who gets in and what they may do.
   too; if it is ever lost, phones say "Pair this phone again".
 - **The server must know its own Wi-Fi address** for `/devices/me` and to
   announce `savora.local`. Inside Docker it sees only the container's address,
-  so the app container runs with host networking in the Compose file (or the
-  address is given in `docker/.env`; see open questions).
+  so the app container runs with host networking (decision 147); the Windows
+  install runs natively and sees it directly (decision 146).
+- **Which port answers what** (decision 147): HTTPS on 3443 for the shop
+  network, `127.0.0.1:3000` only for cloudflared, and the internal port
+  `127.0.0.1:3002` for the health check and the updater, which the tunnel
+  never reaches.
+- **No address is reserved in the router** (decision 151): the self-repair
+  below, `savora.local` and the address in the cloud health check cover a
+  changed address.
 - **savora.local** is the fallback when the saved IP fails and the internet is
   down too: the phone looks the name up on the Wi-Fi (mDNS), checks the server
   id and saves the address it found.
 - **Retry while Remote on Wi-Fi:** every 45 seconds, only while the app is in
   front; on mobile data there is no local retry.
-- **Web counters** open the local address in a browser and do not switch; the
-  owner on the web uses the Cloudflare address. Only the phone app has the
-  connection manager.
+- **Counter PCs** use the Savora counter app (decision 153), which picks the
+  address with the same rules as the phone, inside its pinned connection
+  ([Counter app](everyday-counter-app.md)). The owner on any browser uses the
+  Cloudflare address.
+- **`/hello` also carries the oldest app version the server accepts and the
+  server's features** (decision 162), read while the logo shows
+  ([Phone and counter app updates](everyday-app-updates.md)).
 - **Times:** the 500 ms, 1.5 s and 45 s figures are constants in the mobile
   app, not settings.
 
@@ -199,10 +213,9 @@ decide who gets in and what they may do.
 
 ## Open questions
 
-- **Fixing the mini PC's address at installation** (reserving it in the
-  router): Vijay will discuss installation separately (Dec 25, 2026).
-- **Host networking or a set address:** host networking lets the server see
-  its Wi-Fi address and announce `savora.local`; part of the installation talk.
-- **Web counters in a browser:** a browser warns about a certificate no
-  authority signed, so a counter PC either trusts the shop's certificate once
-  at setup or keeps using plain http on the Wi-Fi. Which one?
+- **Fixing the mini PC's address at installation:** answered by decision 151
+  (no reservation; `savora.local`, the cloud health check and the self-repair).
+- **Host networking or a set address:** answered by decision 147 (host
+  networking on Linux; Windows runs natively).
+- **Web counters in a browser:** answered by decision 153 (the Savora counter
+  app, with the pinned key, no browser warning).
