@@ -159,6 +159,21 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [ ] 10.9 `feature/counter-app`
   - Added Dec 25, 2026 (decisions 143 to 167). Build 10.2 and 10.6 to 10.9, with C1 to C3, before the first shop installs Savora.
 
+**Decided, built later** (so nothing is forgotten). Each line is built with the item named; its pull request follows the decision.
+
+| What                                                                                                       | Decision   | Built with                              |
+| ---------------------------------------------------------------------------------------------------------- | ---------- | --------------------------------------- |
+| Focus mode: billing, tables, owner today, kitchen and token screens ([spec](specs/everyday-focus-mode.md)) | 142        | W3, W4, W7; on Android M0               |
+| Bill search by number: `billSeq` and the GST financial year on `Bill`, with their keys                     | 132        | 4.6                                     |
+| Customer search by the last 4 digits: `phoneLast4`                                                         | 132        | 4.4                                     |
+| Ctrl K search screen over those indexes                                                                    | 132        | W1                                      |
+| Worker threads for heavy jobs; the menu export, built in 2.6 on the main thread, moves into one            | 118        | 9.2b                                    |
+| Payslip and bill PDFs as worker jobs                                                                       | 130        | 9.2b, then 6.4 and 8.5                  |
+| Report totals, and refreshing them                                                                         | 119 to 122 | 9.2c, 9.2d                              |
+| A device's half of reconnecting: wait 0 to 2 s, send the outbox, reload, hold pushes meanwhile             | 128        | W0 and M0                               |
+| Old indexes on small menu and staff tables are dropped when those tables next change                       | 133        | the next pull request that changes them |
+| Yearly archive files and "View old records"                                                                | 125        | after version 1                         |
+
 **Web phases**
 
 - [ ] W0 App shell
