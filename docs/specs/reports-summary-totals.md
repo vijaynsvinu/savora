@@ -114,7 +114,7 @@ sequenceDiagram
     SUM-->>UI: 403 auth.forbidden or 400 report.range_too_long
   end
   SUM->>DB: AuditLog (who, which days)
-  SUM-->>UI: 202 { jobId, days }
+  SUM-->>UI: 202 { jobId, dayCount }
   loop Each day, in order
     SUM->>W: buildDay
     W-->>SUM: Day rows
@@ -201,6 +201,10 @@ Both new. Sent to the branch, to devices whose person has `report.view`.
   the business day a shift opens on, and every bill of that shift keeps it,
   even one made after the cut-off. So day close and the totals always count
   the same bills.
+- **A late shift on a filled day.** A shift opened after the day's last
+  close but before the cut-off belongs to that same day, which already has
+  rows, so opening it marks the day for a rebuild, and the day is filled again
+  when that shift closes.
 - **When it fills.** At the close of the business day's last shift. At the
   cut-off hour, an earlier day whose shifts are all closed but which has no
   rows yet is filled; a day whose shift is still open waits for that close.
@@ -220,6 +224,9 @@ Both new. Sent to the branch, to devices whose person has `report.view`.
   is never left out: it is worked out from its bills in a worker, like today,
   and listed in `staleDays` too. Every filled day writes a row, even a zero one,
   so a missing row always means "not filled yet".
+  A month row is used only when every past day of that month has its day row
+  and none is marked for a rebuild; otherwise that month is read from its day
+  rows, and the missing days from their bills.
 - **Groupings the totals do not hold** (cashier, table, one bill): read raw
   rows in a worker, within the 7-year window.
 - **First release.** A one-time backfill fills every past day, in the worker,
@@ -247,8 +254,9 @@ Both new. Sent to the branch, to devices whose person has `report.view`.
 - [ ] Filling the same day twice gives the same rows.
 - [ ] A refund on an old bill marks that day, and its day and month rows are
       right a few seconds later.
-- [ ] A day not closed by the cut-off hour is filled; days missed while the
-      server was off are filled on start.
+- [ ] At the cut-off hour, a day whose shifts are all closed but which has no
+      rows is filled; a day with an open shift is read live; days missed while
+      the server was off are filled on start.
 - [ ] `readTotals` for any range equals the raw-bill sum for that range,
       including today and ranges that start or end mid-month.
 - [ ] A bill after midnight and before the branch's cut-off counts on the day

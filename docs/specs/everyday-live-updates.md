@@ -159,8 +159,9 @@ phone, payroll or settings never reach these devices.
   reconnect (decision 120).
 - **No stale reload:** the device rejoins the room before it asks for the
   reload and holds every event pushed while the reload runs, then applies them
-  in seq order on top of the reload. A payload is the new state, so applying an
-  event the reload already holds changes nothing, and a change made while the
+  in seq order on top of the reload. Every handler upserts by the record's id (a
+  `kot.created` for a ticket the reload already shows replaces it, never adds a
+  second), so applying an event the reload already holds changes nothing, and a change made while the
   reload ran is never lost.
 - **The payload is the new state** the screens need (the whole bill with
   totals), so screens update without asking again.
@@ -180,7 +181,8 @@ phone, payroll or settings never reach these devices.
 - [x] Catch-up and presence (tests in PR #11).
 - [ ] The shared client hook applies events as they arrive, and on every
       reconnect (and on `system.restored`) waits a random 0 to 2 seconds, sends
-      its outbox, then reloads its screen's data, with no event replay.
+      its outbox, then reloads its screen's data, with no event replay; an
+      event the reload already holds never shows a record twice.
 - [ ] The outbox keeps offline changes in order, survives an app restart on
       phones, and stops on a 409 to ask the person.
 - [ ] A `token_screen` or `kiosk` device never receives `bill.*`,

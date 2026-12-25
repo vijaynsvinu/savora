@@ -326,7 +326,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      before the tables are filled (or after one full VACUUM), so item 10.5 sets
      it in `db.ts` now, while each shop's database is still small, and
      `incremental_vacuum` joins the PRAGMA lines as an allowed exception to
-     "ORM only".
+     "ORM only", kept in one helper in `db.ts` that the archive job calls.
      If any check fails, nothing is deleted and the owner is told. Summary rows
      are never moved. Every run is written to the audit log. The owner alone
      gets "View old records": pick a range (a missing file is fetched from the
@@ -384,7 +384,8 @@ Vijay's answers on the other spots that could block the one server thread.
      change). Then 60 devices reloading after a menu change cost one build,
      not 60.
 124. **Ctrl K search uses indexes.** A bill keeps its counting number
-     (`billSeq`) and its financial year beside the printed bill number, because
+     (`billSeq`) and its GST financial year (always April to March, whatever
+     the owner's year setting) beside the printed bill number, because
      a format can have no year part or a date part and can change over time.
      Typed digits (or the digits at the end of a typed full number) are looked
      up by `branchId` + `billSeq`, an exact match, and every hit in the window

@@ -111,7 +111,7 @@ sequenceDiagram
 The token screen is an approved device of kind `token_screen` (see
 [Device pairing](everyday-device-pairing.md)). Nobody signs in on it, so the
 board route accepts that device's secret on its own, with no staff token.
-A `token_screen` device may use exactly three things: this route, the
+A `token_screen` device may use exactly two things: this route and the
 Socket.IO room `branch:<id>:tokens` (only token events, see
 [Live updates](everyday-live-updates.md)); on reconnect it reloads the board
 from the same route. Everything else
