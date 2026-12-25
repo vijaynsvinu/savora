@@ -101,12 +101,17 @@ None of its own; each job keeps its route's permission.
   check, backup compression and the yearly archive copy (decision 121, no
   30-second limit), and a bill PDF when both pool workers stay busy for more
   than 2 seconds. Each spawns its worker and ends it when done, so it never
-  waits behind a report or holds a pool slot.
+  waits behind a report or holds a pool slot. At most one bill PDF worker runs
+  at a time.
 - **Pool of 2.** One report and one export can run side by side; a third job
   waits. Queue length 4, then `job.busy`.
 - **Bills first.** A bill PDF for a customer at the counter goes to the front
   of the queue and is never refused with `job.busy`; if both workers stay busy
-  for more than 2 seconds it is made in a short-lived worker of its own. Only
+  for more than 2 seconds it is made in a short-lived worker of its own. There
+  is only one such extra worker: while it is busy, further bill PDFs wait in
+  front of everything else and go to it, or to the first pool slot that frees,
+  in turn. A bill PDF takes well under a second, so a rush of 8 waits a few
+  seconds at most, and memory never goes past 3 workers (about 1.5 GB). Only
   reports, exports and payslip runs can wait or be refused.
 - **Heavy reports one at a time.** A long report (over about 90 days of raw
   rows) takes one worker; a second long report waits rather than taking the
@@ -114,8 +119,14 @@ None of its own; each job keeps its route's permission.
 - **Limits.** 30 seconds per pool job (a totals rebuild: 30 seconds per day it
   rebuilds); the long file jobs (backup check, backup compression, the yearly
   archive copy) run in their own spawned worker with no time limit, ended only
-  if they make no progress for a minute (decision 121); 10,000 rows per export, a memory limit per worker
-  (`resourceLimits`, about 512 MB).
+  if they make no progress for a minute (decision 121); a memory limit per
+  worker (`resourceLimits`, about 512 MB).
+- **Exports stream.** An Excel or CSV export reads its rows in pages of 1,000
+  and writes each page to the temp file before reading the next, so memory
+  stays flat. Up to 200,000 rows per Excel export (a busy year of bill-wise
+  rows at 500 bills a day), and up to 10,000 rows per PDF. An export may run 30
+  seconds for each 10,000 rows it writes. A bigger export asks for a shorter
+  date range.
 - **Read-only connection.** Each worker opens the SQLite file in read-only mode
   through the same Prisma adapter, so a bug in a job cannot write.
 - **Plain data only** crosses between threads (no Prisma objects, no

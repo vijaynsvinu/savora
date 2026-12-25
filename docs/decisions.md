@@ -249,7 +249,9 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      connection and never writes the live database (only temp files or a new
      archive file); it sends its result back and the main
      process saves anything that has to be saved. Guards: 30 seconds at most
-     per job, exports up to 10,000 rows, one heavy report at a time with a
+     per job (exports: 30 seconds per 10,000 rows, streamed to the temp file
+     in pages, up to 200,000 rows in Excel and 10,000 in a PDF), one heavy
+     report at a time with a
      short queue behind it, and a job that fails or runs out of memory ends
      that job only, never the server. Sized for the target PC (i7, 8 GB, 512
      GB): about 2 GB in use at the busiest, so 2 workers leave plenty of room.
@@ -382,8 +384,9 @@ Vijay's answers on the other spots that could block the one server thread.
      could freeze the server for seconds. So on every reconnect (and on
      `system.restored`) a device waits a random 0 to 2 seconds so the devices
      don't all write and ask at once, sends its waiting outbox changes in
-     order (an item refused with 409 waits for the person), and then reloads,
-     whatever the outbox result its screen's data from the normal routes. That
+     order (an item refused with 409 waits for the person), and then,
+     whatever the outbox result, reloads its screen's data from the normal
+     routes. That
      reload stays light: the cached menu (decision 123), open and held bills,
      tables, today's numbers. The device rejoins the room before it reloads
      and holds the events pushed during the reload, then applies them in seq

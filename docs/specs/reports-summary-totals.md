@@ -294,12 +294,26 @@ all history does not push thousands of messages to every device.
   never counted twice. Days before the branch's first business day (its first
   bill) and days after today count as zero, never stale and never sent to a
   worker.
+- **A `cutoff` mark still makes a past day stale for reading.** Once the
+  business day has ended, a day that still has its `cutoff` mark (the cut-off
+  rebuild has not run yet, for example after a power cut) holds only the
+  day-close fill, which can miss bills made after the close. So `readTotals`
+  treats it like any other marked day: it skips that day's month row, works
+  the day out from its bills and lists it in `staleDays`. Only the day close
+  line and `daysToRefreshCount` leave `cutoff` marks out.
 - **Groupings the totals do not hold** (cashier, table, one bill): read raw
   rows in a worker, within the records window (this financial year and the 7
   before).
 - **First release.** A one-time backfill fills every past day from the
-  branch's first bill, in the worker,
-  with progress like a refresh.
+  branch's first bill, in the worker, newest day first, with progress like a
+  refresh.
+- **While the first backfill runs, reports do not read years of raw bills.**
+  `readTotals` works out from bills only when a range has 31 or fewer unfilled
+  past days. For a longer range it answers with the days already filled plus
+  `building: { filledDays, totalDays }`, and the screen shows "Report totals
+  are being built (120 of 900 days)" instead of totals that leave days out.
+  Because the newest days fill first, this month and last month are right
+  within minutes. After the backfill ends this limit no longer applies.
 - **Only days not yet archived can be refreshed.** That is the records window
   plus any year still waiting for its GST limit. Once a year is archived its
   bills are no longer in the live database, so a rebuild would turn its kept
