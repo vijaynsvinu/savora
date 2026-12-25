@@ -30,16 +30,16 @@ tables need few indexes.
 
 ## Tables that are already built
 
-| Table                                    | Indexes beyond keys                       | Used by                                      |
-| ---------------------------------------- | ----------------------------------------- | -------------------------------------------- |
-| `Event`                                  | none once decision 120 is built           | Pruning finds its cut-off by `seq`, the key  |
-| `AuditLog`                               | `branchId, createdAt`; `entity, entityId` | Activity log pages; one record's history     |
-| `Notification`                           | `branchId, staffId, readAt`               | A person's unread list                       |
-| `Device`                                 | `branchId, status`                        | Devices list and approval                    |
-| `SyncOutbox`                             | `syncedAt`                                | The later branch sync                        |
-| `ClientRequest`                          | `branchId, createdAt`                     | Clean-up of old resend records               |
-| `BranchItem`                             | `unavailableUntil`                        | The one-minute sold-out job                  |
-| Menu tables (`MenuItem`, `ItemVariant`…) | the link columns used to load one dish    | Small tables; review the rest when next used |
+| Table                                    | Indexes beyond keys                                        | Used by                                      |
+| ---------------------------------------- | ---------------------------------------------------------- | -------------------------------------------- |
+| `Event`                                  | none once decision 120 is built; 1.8 drops `branchId, seq` | Pruning finds its cut-off by `seq`, the key  |
+| `AuditLog`                               | `branchId, createdAt`; `entity, entityId`                  | Activity log pages; one record's history     |
+| `Notification`                           | `branchId, staffId, readAt`                                | A person's unread list                       |
+| `Device`                                 | `branchId, status`                                         | Devices list and approval                    |
+| `SyncOutbox`                             | `syncedAt`                                                 | The later branch sync                        |
+| `ClientRequest`                          | `branchId, createdAt`                                      | Clean-up of old resend records               |
+| `BranchItem`                             | `unavailableUntil`                                         | The one-minute sold-out job                  |
+| Menu tables (`MenuItem`, `ItemVariant`…) | the link columns used to load one dish                     | Small tables; review the rest when next used |
 
 Indexes on small tables that this rule would not add can be dropped in the
 next pull request that changes those tables: `MenuItem.stationId`,

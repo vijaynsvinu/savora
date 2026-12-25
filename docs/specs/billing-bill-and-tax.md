@@ -99,7 +99,7 @@ sequenceDiagram
   NUM->>DB: NumberSequence for that period: lastNumber + 1 (one statement)
   NUM-->>SVC: 18343
   SVC->>SVC: formatBillNumber(format, businessDate, 18343) = MN/26-27/18343
-  SVC->>DB: Bill (billNo, subtotal, discount, CGST, SGST, roundOff, total)
+  SVC->>DB: Bill (billNo, financialYear (GST, April to March), billSeq, businessDay, invoiceDate, subtotal, discount, CGST, SGST, roundOff, total)
   SVC->>DB: BillDiscount.billId set, Order.status = billed
   SVC->>DB: Stock deduction and customer points (their own specs)
   SVC-->>PAY: IBill

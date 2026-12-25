@@ -71,7 +71,7 @@ sequenceDiagram
   end
   W->>W: Read that day's paid and cancelled bills, lines, payments, attendance
   W-->>SUM: Day rows for sales, items and attendance (GST rows come from the cut-off rebuild by invoice date)
-  SUM->>DB: Transaction: delete the day's rows, insert the new ones, rebuild the month's rows from its day rows, clear the mark only if it is not newer than the worker's read
+  SUM->>DB: Transaction: delete the day's rows, insert the new ones, rebuild the month's rows from its day rows, swap the `missed` mark for `cutoff_pending` (if not newer than the worker's read)
   SUM-)RT: After commit: totals.updated
   RT-)O: Dashboards reload the range they show
 ```
@@ -234,14 +234,22 @@ all history does not push thousands of messages to every device.
   the change has committed.
 - **Marking is an upsert that always sets `markedAt` to now** (and `why`), so
   marking a day that is already marked moves its time forward.
+- **`cutoff_pending` is not a problem to show.** It only reminds the server
+  to rebuild the day at the cut-off (or on start after a power cut), so the
+  day close line and `daysToRefreshCount` leave it out: after a good close
+  the line says "Report totals up to date".
+- **A late change rebuilds GST too.** The rebuild that runs a few seconds
+  after a late change also rebuilds the GST rows of the bill's invoice date
+  and clears its `gst` mark with the same check.
 - **A mark is cleared only if it is older than the rebuild's read.** The
   rebuild notes when its worker started reading; at commit it removes the mark
   only if `markedAt` is not later than that. A refund that lands while the
   worker reads keeps its mark, and the day is rebuilt again.
 - **GST rows rebuild by invoice date.** A changed bill marks both its business
   day and its invoice date (`kind` `gst`). The cut-off rebuild of business day
-  D also rebuilds the GST rows of invoice date D, which is complete by then. A
-  business-day rebuild never writes GST rows.
+  D also rebuilds the GST rows of invoice date D, which is complete by then.
+  The day-close fill writes no GST rows, because that invoice date can still
+  get bills.
 - **A refresh by hand covers GST too.** For each day it rebuilds the business
   day's rows and the GST rows of the same invoice date, and removes both kinds
   of mark with the same "not newer than the read" check, so the day close

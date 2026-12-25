@@ -51,8 +51,8 @@ sequenceDiagram
   UI->>UI: Screens match on the device (menu of screens the person may open)
   UI->>API: q=18342 (after 200 ms without typing)
   API->>SVC: search(staff, q)
-  SVC->>DB: Bills by number, MenuItem by name or code, Staff by name or code, DiningTable by label, RawMaterial by name, only what the person may see
-  SVC-->>UI: ISearchResults (up to 5 per group)
+  SVC->>DB: Bills by billSeq (exact, branchId + billSeq index), Customers by phoneLast4 or whole phone, MenuItem by name or code, Staff by name or code, DiningTable by label, RawMaterial by name, only what the person may see
+  SVC-->>UI: ISearchResults (up to 5 per group; bills up to 8, one per financial year in the window)
   P->>UI: Enter
   UI->>UI: Opens the bill
 ```
@@ -102,7 +102,7 @@ for a cook without `staff.view`).
 - **Only indexed matches** (decision 124): a bill is found by its counting
   number (`billSeq`, the digits typed, or the digits at the end of a typed full
   number), an exact match through the `branchId, billSeq` index; every hit in
-  the records window (this financial year and the 7 before) is listed with its date and full number. A customer by the
+  the records window (this financial year and the 7 before) is listed with its date and full number (at most 8, one per year). A customer by the
   last 4 digits of the phone (`phoneLast4`) or the whole phone; names in the
   small tables (dishes, staff, tables, materials) as they are. No starts-with
   or middle match on bill or phone numbers, since SQLite would read every row

@@ -144,7 +144,7 @@ sequenceDiagram
   else Dish is outside its serving times
     SVC-->>UI: 409 dish.not_served_now
   end
-  SVC->>SVC: Snapshot name, unit price for this order type, tax rate
+  SVC->>SVC: Snapshot name, categoryId, unit price for this order type, tax rate
   SVC->>SVC: calculateBillTotals from packages/shared
   SVC->>DB: Transaction: OrderLine (+ OrderLineAddon, OrderLineChoice), AuditLog, Event
   SVC-->>UI: 201 IOrder with new totals

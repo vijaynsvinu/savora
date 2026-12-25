@@ -322,7 +322,8 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      (April by default, Vijay, Dec 24), which locks once the first archive file
      exists. GST bill numbers keep April to March whatever it says (D9).
      Bill lists and other screens that read raw rows do not reach past the
-     window. Summary rows are kept forever in the live database, so dashboards
+     window, except a year that has left it but waits for the GST limit before
+     it is archived: its rows stay listable until its archive file exists. Summary rows are kept forever in the live database, so dashboards
      and year-on-year reports still cover every year.
 117. **(Later) A year that leaves the window becomes one read-only archive
      file,** such as `savora-archive-2018-19.db`, with the same tables. Nothing
