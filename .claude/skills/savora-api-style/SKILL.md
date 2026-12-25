@@ -123,7 +123,7 @@ A phone can lose the answer to a request the server saved, and send it again. De
 
 ## 7. Prisma and SQLite
 
-- One client, made by `createDb` in `src/lib/db.ts` and passed down as `db`. Only services and `lib/` use it.
+- One client, made by `createDb` in `src/lib/db.ts` and passed down as `db`. Only services and `lib/` use it. Inside `runInTransaction` use `tx` only: `db` does not see the change there, and a write on it waits until the transaction times out (decision 176).
 - `select` only the fields you return. Keep a `const xSelect = { ... } as const` when several functions share it.
 - `findUnique` for `@id`/`@unique`, `findFirst` when you also filter `deletedAt` or `branchId`.
 - **ORM only.** No raw SQL in app code; the PRAGMA lines in `db.ts`, its one-time full VACUUM and incremental vacuum helper (decision 125) and the health check's `SELECT 1` are the only exceptions. No SQLite JSON functions: JSON is stored as text (`JSON.stringify`) and read back with the shared Zod schema.

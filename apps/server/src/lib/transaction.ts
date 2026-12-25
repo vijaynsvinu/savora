@@ -1,5 +1,4 @@
 import type { Prisma } from '../generated/prisma/client';
-import { clearCatalogueCache } from './catalogueCache';
 import type { TDb } from './db';
 import { logger } from './logger';
 
@@ -10,6 +9,8 @@ const afterCommitCallbacks = new WeakMap<TTx, (() => void)[]>();
 /**
  * Runs `work` in one database transaction. Callbacks added with `afterCommit` run only once it has
  * committed, so a device never hears about a change that was rolled back.
+ * Inside `work`, use `tx` only: a read on `db` does not see the change, and a write on `db` waits
+ * for it and fails.
  */
 export async function runInTransaction<T>(
   db: TDb,
@@ -19,23 +20,14 @@ export async function runInTransaction<T>(
 ): Promise<T> {
   const callbacks: (() => void)[] = [];
 
-  let result: T;
+  const result = await db.$transaction(
+    async (tx) => {
+      afterCommitCallbacks.set(tx, callbacks);
 
-  try {
-    result = await db.$transaction(
-      async (tx) => {
-        afterCommitCallbacks.set(tx, callbacks);
-
-        return work(tx);
-      },
-      timeoutMs ? { timeout: timeoutMs, maxWait: timeoutMs } : undefined,
-    );
-  } catch (error) {
-    // Reads share the connection, so a catalogue built meanwhile may hold rows now rolled back
-    clearCatalogueCache();
-
-    throw error;
-  }
+      return work(tx);
+    },
+    timeoutMs ? { timeout: timeoutMs, maxWait: timeoutMs } : undefined,
+  );
 
   for (const callback of callbacks) {
     // The data is already saved, so a failing callback must not turn this into an error answer

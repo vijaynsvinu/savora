@@ -1,35 +1,14 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
-
 import { PrismaClient } from '../generated/prisma/client';
 import { logger } from './logger';
+import { SqliteAdapter } from './sqliteAdapter';
 
 export type TDb = PrismaClient;
 
-/** How many values one statement may carry in the SQLite that better-sqlite3 brings. */
-const MAX_BIND_VALUES = 32_766;
-
 /** A query slower than this is logged, so a missing index shows up (decision 133). */
 const SLOW_QUERY_MS = 50;
-
-/**
- * Tells Prisma that limit. Left alone it takes SQLite to allow 999, the limit of very old versions,
- * and then fails to read more rows than that together with their sizes (a big menu).
- */
-class SqliteAdapter extends PrismaBetterSqlite3 {
-  override async connect() {
-    const adapter = await super.connect();
-
-    adapter.getConnectionInfo = () => ({
-      maxBindValues: MAX_BIND_VALUES,
-      supportsRelationJoins: false,
-    });
-
-    return adapter;
-  }
-}
 
 /** The file path inside a SQLite URL like `file:./data/savora.db`. */
 function getFilePath(databaseUrl: string): string {
@@ -38,7 +17,7 @@ function getFilePath(databaseUrl: string): string {
 
 /**
  * Opens the database and sets it up for one writer with many readers.
- * These PRAGMA lines and `SqliteAdapter` above are the only SQLite-specific code in the app.
+ * These PRAGMA lines and `sqliteAdapter.ts` are the only SQLite-specific code in the app.
  * Everything else goes through Prisma.
  */
 export async function createDb(
@@ -48,7 +27,7 @@ export async function createDb(
   mkdirSync(dirname(getFilePath(databaseUrl)), { recursive: true });
 
   const db = new PrismaClient({
-    adapter: new SqliteAdapter({ url: databaseUrl }),
+    adapter: new SqliteAdapter(databaseUrl),
     log: [{ emit: 'event', level: 'query' }],
   });
 

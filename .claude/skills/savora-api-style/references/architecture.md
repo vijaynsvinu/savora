@@ -41,22 +41,22 @@ A throw anywhere skips straight to `errorHandler`, which is why no step needs it
 
 ## 3. The lib/ helpers
 
-| File                                           | Use it for                                                                                                 |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `db.ts`                                        | `createDb(url)` and the `TDb` type. WAL, busy timeout. The only SQLite-specific code                       |
-| `AppError.ts`                                  | `new AppError(status, code, message, details?)` for every expected failure                                 |
-| `errorHandler.ts`                              | `errorHandler` and `notFoundHandler`, mounted in `app.ts`. Nothing else turns errors into answers          |
-| `transaction.ts`                               | `runInTransaction(db, (tx) => ...)`, `TTx`, `afterCommit(tx, fn)` for work after the commit                |
-| `audit.ts`                                     | `writeAuditLog(tx, { branchId, entity, entityId, action, userId, reason, before, after })`                 |
-| `events.ts`                                    | `saveAndEmitEvent(tx, { branchId, type, entity, entityId, payload, userId, deviceId })`                    |
-| `numbering.ts`                                 | `takeNextNumber(tx, { branchId, series, periodKey })`, `getPeriodKey`, `peekNextNumber`                    |
-| `clientRequests.ts`                            | `runOnce(db, { id, branchId, kind, body }, (tx) => ...)` for safe resends of device-made request ids       |
-| `auth.ts`                                      | `createAuthenticateStaff` (built in `api.ts` as `requireStaff`), `getSignedInStaff(req)`, `IRouteAuth`     |
-| `deviceAuth.ts`                                | `createRequireDevice` (built in `api.ts`), `getRequestDevice(req)`, `findDeviceBySecret`, the socket check |
-| `permissions.ts`                               | `requirePermission(...keys)`                                                                               |
-| `jwt.ts`, `passwords.ts`, `deviceSecret.ts`    | Sign-in tokens, scrypt hashes, device secrets and pairing codes. Only auth and devices use them            |
-| `realtime.ts`                                  | Socket.IO rooms per branch and device, `disconnectDevice`                                                  |
-| `logger.ts`, `requestLogger.ts`, `shutdown.ts` | Log lines (quiet in tests), one line per request, a safe stop                                              |
+| File                                           | Use it for                                                                                                                                                    |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db.ts`                                        | `createDb(url)` and the `TDb` type. WAL, busy timeout. With `sqliteAdapter.ts` (reads on their own connection, writes in turn), the only SQLite-specific code |
+| `AppError.ts`                                  | `new AppError(status, code, message, details?)` for every expected failure                                                                                    |
+| `errorHandler.ts`                              | `errorHandler` and `notFoundHandler`, mounted in `app.ts`. Nothing else turns errors into answers                                                             |
+| `transaction.ts`                               | `runInTransaction(db, (tx) => ...)`, `TTx`, `afterCommit(tx, fn)` for work after the commit                                                                   |
+| `audit.ts`                                     | `writeAuditLog(tx, { branchId, entity, entityId, action, userId, reason, before, after })`                                                                    |
+| `events.ts`                                    | `saveAndEmitEvent(tx, { branchId, type, entity, entityId, payload, userId, deviceId })`                                                                       |
+| `numbering.ts`                                 | `takeNextNumber(tx, { branchId, series, periodKey })`, `getPeriodKey`, `peekNextNumber`                                                                       |
+| `clientRequests.ts`                            | `runOnce(db, { id, branchId, kind, body }, (tx) => ...)` for safe resends of device-made request ids                                                          |
+| `auth.ts`                                      | `createAuthenticateStaff` (built in `api.ts` as `requireStaff`), `getSignedInStaff(req)`, `IRouteAuth`                                                        |
+| `deviceAuth.ts`                                | `createRequireDevice` (built in `api.ts`), `getRequestDevice(req)`, `findDeviceBySecret`, the socket check                                                    |
+| `permissions.ts`                               | `requirePermission(...keys)`                                                                                                                                  |
+| `jwt.ts`, `passwords.ts`, `deviceSecret.ts`    | Sign-in tokens, scrypt hashes, device secrets and pairing codes. Only auth and devices use them                                                               |
+| `realtime.ts`                                  | Socket.IO rooms per branch and device, `disconnectDevice`                                                                                                     |
+| `logger.ts`, `requestLogger.ts`, `shutdown.ts` | Log lines (quiet in tests), one line per request, a safe stop                                                                                                 |
 
 Live events: see `savora-project-rules/references/realtime-events.md` and `docs/rules/live-events.md` for the event names and payloads.
 
