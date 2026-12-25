@@ -36,7 +36,8 @@ export const IMPORT_PROBLEMS = {
   code_needed:
     'A dish called "{value}" exists already. Type its code to change it.',
   unknown_code: 'No dish on the Dishes sheet has the code "{value}".',
-  repeated_name: 'The dish "{value}" is on more than one row without a code.',
+  repeated_name:
+    'The dish "{value}" is on another row too. Give it a code or remove one.',
   too_many_prices: 'A dish can have {value} branch and order type prices.',
   missing_size: 'The size is empty.',
   unknown_size: 'The dish has no size called "{value}".',

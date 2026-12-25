@@ -68,7 +68,7 @@ export interface IReadSheet {
 // uploaded file never reaches the library: the few parts import needs are unpacked here, with caps,
 // and packed again into a clean zip.
 const MAX_UNPACKED_BYTES = 60 * 1024 * 1024;
-/** A real menu file has a few dozen parts. */
+/** The parts import reads. A real menu file has a few dozen. */
 const MAX_PARTS = 500;
 const WANTED_PARTS =
   /^(_rels\/\.rels|xl\/(workbook|sharedStrings|styles)\.xml|xl\/_rels\/workbook\.xml\.rels|xl\/worksheets\/sheet\d+\.xml)$/;
@@ -83,7 +83,6 @@ const IGNORED_SHEET_NODES = [
   'extLst',
   'headerFooter',
   'hyperlinks',
-  'mergeCells',
   'pageMargins',
   'pageSetup',
   'picture',
@@ -154,14 +153,16 @@ function readParts(file: Buffer): Map<string, Buffer> {
       .toString('utf8', at + 46, at + 46 + nameLength)
       .replace(/^\//, '');
 
-    count += 1;
     packedTotal += packed;
 
-    if (count > MAX_PARTS) throw tooBig();
     // Entries that share the same bytes would have them unpacked over and over
     if (packedTotal > file.length || local + 30 > file.length) throw notExcel();
 
     if (WANTED_PARTS.test(name)) {
+      count += 1;
+
+      if (count > MAX_PARTS) throw tooBig();
+
       const start =
         local +
         30 +
@@ -244,20 +245,94 @@ function toCleanWorkbook(file: Buffer): Buffer {
   return packParts(parts);
 }
 
+/** The most a real Excel cell holds. */
+const MAX_TEXT = 32_767;
+const MAX_MERGES = 20_000;
+
+type TMergedSheet = ExcelJS.Worksheet & { mergedRefs?: string[] };
+
+// The library writes a merged range out cell by cell as it loads, however large the range claims
+// to be. It keeps the list instead, and the ranges are applied below to the cells that are read.
+const sheetPrototype = Object.getPrototypeOf(
+  new ExcelJS.Workbook().addWorksheet('any'),
+) as {
+  _parseMergeCells(this: TMergedSheet, model: { mergeCells?: string[] }): void;
+};
+
+sheetPrototype._parseMergeCells = function keep(model) {
+  this.mergedRefs = model.mergeCells;
+};
+
+/** The rows of one column that are merged, and the cell they take their words from. */
+interface IMerge {
+  top: number;
+  bottom: number;
+  left: number;
+}
+
+const RANGE = /^([A-Z]{1,3})(\d+):([A-Z]{1,3})(\d+)$/;
+
+const columnNumber = (letters: string) =>
+  [...letters].reduce((sum, letter) => sum * 26 + letter.charCodeAt(0) - 64, 0);
+
+/** The merged ranges over each column that is read, from the top down. */
+function findMerges(refs: string[], columns: number[]): Map<number, IMerge[]> {
+  if (refs.length > MAX_MERGES) throw tooBig();
+
+  const merges = new Map<number, IMerge[]>(columns.map((c) => [c, []]));
+
+  for (const ref of refs) {
+    const found = RANGE.exec(ref);
+
+    if (!found) continue;
+
+    const left = columnNumber(found[1]!);
+    const right = columnNumber(found[3]!);
+
+    for (const column of columns) {
+      if (column < left || column > right) continue;
+
+      merges
+        .get(column)!
+        .push({ top: Number(found[2]), bottom: Number(found[4]), left });
+    }
+  }
+
+  for (const list of merges.values()) list.sort((a, b) => a.top - b.top);
+
+  return merges;
+}
+
+/** Styled text as its words. Many cells may share one, so it is put together only once. */
+const joined = new WeakMap<object, string>();
+
+function toWords(richText: ExcelJS.RichText[]): string {
+  let words = joined.get(richText);
+
+  if (words === undefined) {
+    words = richText.map((part) => part.text).join('');
+    joined.set(richText, words);
+  }
+
+  return words;
+}
+
 function toReadCell(cell: ExcelJS.Cell): IReadCell {
   let value = cell.value as unknown;
 
   // A formula counts as what it worked out to, styled text as its words
   if (value && typeof value === 'object' && !(value instanceof Date)) {
     if ('richText' in value) {
-      const { richText } = value as ExcelJS.CellRichTextValue;
-
-      value = richText.map((part) => part.text).join('');
+      value = toWords((value as ExcelJS.CellRichTextValue).richText);
     } else if ('formula' in value || 'sharedFormula' in value) {
       value = (value as { result?: unknown }).result ?? null;
     }
   }
 
+  // Longer than Excel allows: not copied around, one cell at a time, by what follows
+  const isTooLong = typeof value === 'string' && value.length > MAX_TEXT;
+
+  if (isTooLong) value = undefined;
   if (typeof value === 'string') value = value.trim() || null;
   if (typeof value === 'boolean') value = String(value);
 
@@ -267,7 +342,7 @@ function toReadCell(cell: ExcelJS.Cell): IReadCell {
   return {
     value: isPlain ? (value as string | number | null) : null,
     isPercent: (cell.numFmt ?? '').includes('%'),
-    isUnreadable: !isPlain && value !== undefined,
+    isUnreadable: isTooLong || (!isPlain && value !== undefined),
   };
 }
 
@@ -302,26 +377,49 @@ export async function readWorkbook(
 
     if (!wanted) return [];
 
-    const left = new Set(wanted.headings.map((h) => h.toLowerCase()));
-    const columns: number[] = [];
-    const headings: string[] = [];
+    const asked = new Set(wanted.headings.map((h) => h.toLowerCase()));
+    const found = new Map<string, { column: number; heading: string }>();
 
+    // One column for each heading, the last one of that name
     sheet.getRow(1).eachCell((cell, column) => {
       const heading = String(toReadCell(cell).value ?? '');
+      const key = heading.toLowerCase();
 
-      // Each heading once, so a sheet cannot make us read thousands of columns
-      if (left.delete(heading.toLowerCase())) {
-        columns.push(column);
-        headings.push(heading);
-      }
+      if (asked.has(key)) found.set(key, { column, heading });
     });
+
+    const columns = [...found.values()].map((c) => c.column);
+    const headings = [...found.values()].map((c) => c.heading);
+    const merges = findMerges(
+      (sheet as TMergedSheet).mergedRefs ?? [],
+      columns,
+    );
+    const passed = new Map<number, number>();
+
+    /** The cell that holds what shows at this place. */
+    const cellAt = (row: ExcelJS.Row, number: number, column: number) => {
+      const list = merges.get(column)!;
+      let next = passed.get(column) ?? 0;
+
+      while (next < list.length && list[next]!.bottom < number) next += 1;
+
+      passed.set(column, next);
+
+      const merge = list[next];
+
+      return merge && merge.top <= number
+        ? sheet.getRow(merge.top).getCell(merge.left)
+        : row.getCell(column);
+    };
 
     const rows: IReadSheet['rows'] = [];
 
     sheet.eachRow((row, number) => {
       if (number === 1) return;
 
-      const cells = columns.map((column) => toReadCell(row.getCell(column)));
+      const cells = columns.map((column) =>
+        toReadCell(cellAt(row, number, column)),
+      );
 
       if (cells.every((c) => c.value === null && !c.isUnreadable)) return;
 

@@ -792,7 +792,8 @@ describe('what is refused at the door', () => {
     const file = await tampered('xl/workbook.xml', (xml) => xml, false);
     const zip = await JSZip.loadAsync(file);
 
-    for (let i = 0; i < 500; i += 1) zip.file(`extra/${i}`, 'x');
+    for (let i = 0; i < 500; i += 1)
+      zip.file(`xl/worksheets/sheet${i + 10}.xml`, 'x');
 
     const many = await zip.generateAsync({ type: 'nodebuffer' });
 
@@ -815,5 +816,71 @@ describe('what is refused at the door', () => {
     for (let i = 2; i < 40; i += 1) dishes.addRow(['', '', '', '', '', i]);
 
     expect(await check(own)).toMatchObject({ newCount: 1, problems: [] });
+  });
+
+  it('reads a merged cell as the cell it is merged into', async () => {
+    const book = await template();
+    const prices = book.getWorksheet('Prices')!;
+    const from = prices.rowCount + 1;
+
+    prices.addRow(['IDL', 'Regular', 'Main', 'Table', 44]);
+    prices.addRow(['IDL', 'Regular', '', 'Parcel', 46]);
+    prices.mergeCells(from, 3, from + 1, 3);
+
+    const result = await check(book);
+
+    expect(result.problems).toEqual([]);
+    await json(await apply(result.importId));
+
+    const rows = await testDb.db.priceOverride.findMany({
+      where: { deletedAt: null, pricePaise: { in: [4400, 4600] } },
+    });
+
+    expect(rows.map((r) => r.branchId)).toEqual([branchId, branchId]);
+  });
+
+  it('flags a name listed with a code and again without one', async () => {
+    const book = await template();
+    const dishes = book.getWorksheet('Dishes')!;
+
+    dishes.addRow(newRow({ 0: 'UP', 1: 'Upma' }));
+    dishes.addRow(newRow({ 1: 'upma' }));
+
+    const result = await check(book);
+
+    expect(result.problems.map((p) => p.code)).toEqual(['repeated_name']);
+    expect(result).toMatchObject({ newCount: 1, skippedCount: 1 });
+  });
+
+  it('reads a lone sheet as the dishes, whatever it is called', async () => {
+    const own = new ExcelJS.Workbook();
+    const sheet = own.addWorksheet('Prices');
+
+    sheet.addRow(['Name', 'Category', 'Price', 'Food type', 'GST %']);
+    sheet.addRow(['Upma', 'Tiffin', 40, 'Veg', 5]);
+
+    expect(await check(own)).toMatchObject({ newCount: 1, problems: [] });
+  });
+
+  it('takes the last of two columns with one heading', async () => {
+    const own = new ExcelJS.Workbook();
+    const sheet = own.addWorksheet('Dishes');
+
+    sheet.addRow(['Code', 'Name', 'Category', 'Price', 'Price']);
+    sheet.addRow(['IDL', 'Idli', 'Tiffin', 40, 99]);
+
+    expect(await check(own)).toMatchObject({ updateCount: 1 });
+  });
+
+  it('does not read text longer than a cell can hold', async () => {
+    const own = new ExcelJS.Workbook();
+    const sheet = own.addWorksheet('Dishes');
+
+    sheet.addRow(['Name', 'Category', 'Price', 'Food type', 'GST %']);
+    sheet.addRow(['x'.repeat(40_000), 'Tiffin', 40, 'Veg', 5]);
+
+    const result = await check(own);
+
+    expect(result.problems.map((p) => p.code)).toContain('unreadable_cell');
   });
 });

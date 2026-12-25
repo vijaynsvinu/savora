@@ -145,8 +145,10 @@ ignored.
 
 **What the file may hold.** The uploaded file is never opened by the Excel
 library as it is. The server unpacks only the parts it reads (the workbook,
-the sheets, their text and number formats), up to 60 MB and 500 parts, and
-hands the library a clean copy of those. Merged cells, validations, column
+the sheets, their text and number formats), up to 60 MB and 500 such parts, and
+hands the library a clean copy of those. A merged cell reads as its first
+cell does (up to 20,000 merged ranges a sheet), and text longer than the
+32,767 characters Excel allows is not read. Validations, column
 settings, links, pictures and named ranges are passed over, so a range that
 claims millions of cells costs nothing.
 
@@ -171,7 +173,7 @@ branch. A changed cell that fits two things, or none, is a problem row.
 never guessed, because a wrong veg mark matters. GST % and Station may be empty
 when there is only one to pick. An empty code is made from the name; if a dish of
 that name exists, the row is a problem instead (a second upload would add it
-again, and so is a name on two rows without a code). It is served all day. A dish
+again, and so is a row without a code whose name is on another row). It is served all day. A dish
 holds at most 200 branch and order type prices, as in the item editor.
 
 **A category that does not exist is made** (decision 113), up to three levels.
@@ -219,7 +221,7 @@ interface IImportResult {
 | `import.not_excel`       | 400    | The body is not an .xlsx file                      |
 | `import.missing_columns` | 400    | No Name, Category or Price heading                 |
 | `import.too_many_rows`   | 400    | Over 2000 rows of dishes, or 10000 sizes or prices |
-| `import.too_big`         | 413    | Over 60 MB unpacked, or over 500 parts             |
+| `import.too_big`         | 413    | Over 60 MB unpacked, 500 parts or 20,000 merges    |
 | `validation.failed`      | 413    | The file is over 5 MB                              |
 | `import.has_problems`    | 409    | Problems, and `skipProblems` is false              |
 | `import.stale`           | 409    | The menu changed since the check                   |

@@ -47,6 +47,11 @@ const TRANSLATED_HEADINGS = Object.values(SHEET_LANGUAGES).flatMap(
   ],
 );
 
+const DISHES: IWantedSheet = {
+  maxRows: MAX_IMPORT_DISH_ROWS,
+  headings: [...Object.values(DISH_HEADINGS), ...TRANSLATED_HEADINGS],
+};
+
 /** Which sheets are read, and what of them: the dishes, their sizes and prices. */
 export function wantedSheet(
   sheetName: string,
@@ -54,6 +59,9 @@ export function wantedSheet(
 ): IWantedSheet | null {
   const is = (a: string, b: string) =>
     a.trim().toLowerCase() === b.toLowerCase();
+
+  // The only sheet of a file holds the dishes, whatever it is called
+  if (allNames.length === 1) return DISHES;
 
   if (is(sheetName, MENU_SHEET_NAMES.sizes)) {
     return {
@@ -75,12 +83,7 @@ export function wantedSheet(
     ? is(sheetName, MENU_SHEET_NAMES.dishes)
     : sheetName === allNames[0];
 
-  return isDishes
-    ? {
-        maxRows: MAX_IMPORT_DISH_ROWS,
-        headings: [...Object.values(DISH_HEADINGS), ...TRANSLATED_HEADINGS],
-      }
-    : null;
+  return isDishes ? DISHES : null;
 }
 
 export interface IPlannedSize {
@@ -162,7 +165,6 @@ const EMPTY: IReadCell = {
 
 const lower = (text: string) => text.trim().toLowerCase();
 
-/** The columns import reads. What is in any other column does not matter. */
 function toRows(sheet: IReadSheet | undefined): ISheetRow[] {
   if (!sheet) return [];
 
@@ -853,9 +855,11 @@ export async function planImport(
   actor: IStaffContext,
   sheets: IReadSheet[],
 ): Promise<IImportPlan> {
-  const dishRows = toRows(findDishesSheet(sheets));
+  const dishSheet = findDishesSheet(sheets);
+  const dishRows = toRows(dishSheet);
+  // A lone sheet called Sizes or Prices is the dishes, and is not read a second time
   const named = (name: string) =>
-    sheets.find((s) => lower(s.name) === lower(name));
+    sheets.find((s) => s !== dishSheet && lower(s.name) === lower(name));
   const sizeRows = toRows(named(MENU_SHEET_NAMES.sizes));
   const priceRows = toRows(named(MENU_SHEET_NAMES.prices));
   const current = await readCurrent(tx, actor);
@@ -875,9 +879,11 @@ export async function planImport(
       problems.push({
         sheet: row.sheet,
         row: row.row,
-        item: labels.get(row) ?? '',
+        item: (labels.get(row) ?? '').slice(0, 100),
         code,
-        message: IMPORT_PROBLEMS[code].replace('{value}', () => value),
+        message: IMPORT_PROBLEMS[code].replace('{value}', () =>
+          value.slice(0, 100),
+        ),
       });
     },
   };
@@ -916,8 +922,6 @@ export async function planImport(
   const nameCounts = new Map<string, number>();
 
   for (const row of dishRows) {
-    if (codeOf(row)) continue;
-
     const name = lower(text(row, DISH_HEADINGS.name) ?? '');
 
     nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
