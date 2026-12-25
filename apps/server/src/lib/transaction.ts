@@ -13,14 +13,19 @@ const afterCommitCallbacks = new WeakMap<TTx, (() => void)[]>();
 export async function runInTransaction<T>(
   db: TDb,
   work: (tx: TTx) => Promise<T>,
+  /** For a long job like an import. Prisma's own limit is 5 seconds. */
+  timeoutMs?: number,
 ): Promise<T> {
   const callbacks: (() => void)[] = [];
 
-  const result = await db.$transaction(async (tx) => {
-    afterCommitCallbacks.set(tx, callbacks);
+  const result = await db.$transaction(
+    async (tx) => {
+      afterCommitCallbacks.set(tx, callbacks);
 
-    return work(tx);
-  });
+      return work(tx);
+    },
+    timeoutMs ? { timeout: timeoutMs, maxWait: timeoutMs } : undefined,
+  );
 
   for (const callback of callbacks) {
     // The data is already saved, so a failing callback must not turn this into an error answer

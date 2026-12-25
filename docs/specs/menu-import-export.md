@@ -6,7 +6,7 @@
 | Build plan | 2.6 `feature/menu-export`, 2.6b `feature/menu-import`, 2.6c `feature/menu-sample`                                          |
 | Screens    | Import and export cards in `menu-combo-editor`, Import from Excel and Export on `menu-items`, setup step in `common-setup` |
 | Depends on | [Menu items](menu-items-and-categories.md), [Add-ons and prices](menu-addons-and-prices.md)                                |
-| Status     | Export and template built (2.6). Import (2.6b) and sample menus (2.6c) are not built                                       |
+| Status     | Export, template (2.6) and import (2.6b) built. Sample menus (2.6c) are not built                                          |
 
 ## What it does
 
@@ -40,8 +40,9 @@ flowchart TD
 1. Menu, **Import from Excel**.
 2. **Download** the template (it holds the current menu, so it also works for
    bulk price changes).
-3. Upload the filled sheet. The app checks it and shows counts and each
-   problem by row: "Row 14, Paneer 65: the price is empty."
+3. Upload the filled sheet. The app checks it and shows counts, the categories
+   it will make, and each problem by sheet and row: "Row 14, Paneer 65: the price
+   is empty."
 4. **Skip the 2 rows** or fix the sheet and upload again.
 5. **Import 62 items.** Billing updates on every device.
 6. **Export** gives the menu as an Excel file, with sheets for items,
@@ -56,17 +57,17 @@ sequenceDiagram
   participant UI as Import (menu-combo-editor)
   participant API as /api/v1/menu/import
   participant SVC as menuImport.service
-  participant XL as Excel library (D8)
+  participant XL as lib/excel (exceljs)
   participant DB as SQLite (Prisma)
   participant RT as Socket.IO
   participant O as Counters and captain phones
   P->>UI: Uploads menu-december.xlsx
-  UI->>API: POST /menu/import/check (file)
+  UI->>API: POST /menu/import/check (the file as the body)
   API->>SVC: checkImport(staff, file)
   SVC->>XL: Read rows
-  SVC->>DB: Read categories, stations, tax rates, codes
-  SVC->>SVC: Match each row by code: new, update or problem
-  SVC->>DB: Save the checked plan for 30 minutes (importId)
+  SVC->>DB: Read the menu, categories, stations, tax rates, branches
+  SVC->>SVC: Match each row by code: new, update, unchanged or problem
+  SVC->>SVC: Keep the sheet in memory for 30 minutes (importId)
   SVC-->>UI: IImportCheck (counts, problems by row, importId)
   P->>UI: Skip the 2 rows, Import 62 items
   UI->>API: POST /menu/import/:importId/apply (skipProblems true)
@@ -74,7 +75,7 @@ sequenceDiagram
   alt Menu changed since the check
     SVC-->>UI: 409 import.stale, check again
   end
-  SVC->>DB: Transaction: categories, items, variants, prices, AuditLog (one row with counts), Event
+  SVC->>DB: Transaction: work the changes out again, then write categories, dishes,<br/>sizes, prices, translations, one AuditLog row and the Event
   SVC-->>UI: 200 IImportResult
   SVC-)RT: After commit: menu.changed (reload the catalogue)
   RT-)O: The whole catalogue reloads
@@ -135,15 +136,52 @@ order type prices" ticked.
 - Removed dishes, serving times, photos, hidden and sold-out marks are not in
   the file.
 
-## Reading a sheet back (2.6b)
+## Reading a sheet back
 
-Two categories can have the same path (a name may hold `>`), two GST rates the
-same percent, and a dish shared by the branches can name another branch's
-station. So a cell that still says what the export would write for that dish
-**leaves the field alone**. Only a changed cell is looked up: by path for a
+**Which rows.** The sheet named Dishes, or else the first sheet, so a person's
+own list works. It needs the headings Name, Category and Price. Sizes and Prices
+are read when they are there. Other sheets, and columns it does not know, are
+ignored.
+
+**What the file may hold.** The uploaded file is never opened by the Excel
+library as it is. The server unpacks only the parts it reads (the workbook,
+the sheets, their text and number formats), up to 60 MB and 500 such parts, and
+hands the library a clean copy of those. A merged cell reads as its first
+cell does (up to 20,000 merged ranges a sheet), and text longer than the
+32,767 characters Excel allows is not read. Validations, column
+settings, links, pictures and named ranges are passed over, so a range that
+claims millions of cells costs nothing.
+
+**An unchanged cell leaves the field alone** (decision 112), so an untouched
+template changes nothing. Two categories can have the same path (a name may hold
+`>`), two GST rates the same percent, and a dish shared by the branches can name
+another branch's station. Only a changed cell is looked up: by path for a
 category, by percent for a GST rate, and among the stations of the person's own
-branch. A changed cell that fits two things, or none, is a problem row (an
-unknown category is the open question below).
+branch. A changed cell that fits two things, or none, is a problem row.
+
+**A dish that is on the menu** (matched by code):
+
+- An empty Name, Category, Food type, GST %, Station or Description keeps what it
+  has. A sheet cannot clear a description. An empty Price is a problem.
+- The Size and Price on the Dishes row are the size shown first. A size name it
+  already has makes that size the one shown first; a new name renames the first.
+- Sizes are matched by name. A new name adds a size. A size left out stays.
+- Prices and translations are added or changed. One left out stays.
+- Serving times, photo, add-on groups, hidden and sold-out marks are not touched.
+
+**A new dish** needs a name, category, food type and price. The food type is
+never guessed, because a wrong veg mark matters. GST % and Station may be empty
+when there is only one to pick. An empty code is made from the name; if a dish of
+that name exists, the row is a problem instead (a second upload would add it
+again, and so is a row without a code whose name is on another row). It is served all day. A dish
+holds at most 200 branch and order type prices, as in the item editor.
+
+**A category that does not exist is made** (decision 113), up to three levels.
+The check lists them first.
+
+**Problems.** A problem on any of a dish's rows leaves the whole dish out. Each
+has the sheet, the row, a code (`IMPORT_PROBLEMS` in `packages/shared`) and
+plain words.
 
 ## API
 
@@ -151,7 +189,7 @@ unknown category is the open question below).
 | ------ | ------------------------------ | ------------- | ------------------------------------------------------ | --------------- |
 | GET    | `/menu/export`                 | `menu.view`   | query: `variants`, `prices` (on), `translations` (off) | Excel file      |
 | GET    | `/menu/import/template`        | `menu.manage` | none                                                   | Excel file      |
-| POST   | `/menu/import/check`           | `menu.manage` | Excel file (multipart, up to 5 MB)                     | `IImportCheck`  |
+| POST   | `/menu/import/check`           | `menu.manage` | the .xlsx file itself as the body, up to 5 MB          | `IImportCheck`  |
 | POST   | `/menu/import/:importId/apply` | `menu.manage` | `{ skipProblems: boolean }`                            | `IImportResult` |
 | POST   | `/menu/sample`                 | `menu.manage` | `{ template: 'south_indian' }` (others later)          | `IImportResult` |
 
@@ -160,7 +198,16 @@ interface IImportCheck {
   importId: string;
   newCount: number;
   updateCount: number;
-  problems: { row: number; item: string; message: string }[]; // plain words
+  unchangedCount: number;
+  skippedCount: number; // dishes left out because of a problem
+  newCategories: string[]; // paths
+  problems: {
+    sheet: string;
+    row: number;
+    item: string;
+    code: string; // TImportProblemCode
+    message: string;
+  }[];
 }
 interface IImportResult {
   created: number;
@@ -169,20 +216,31 @@ interface IImportResult {
 }
 ```
 
+| Error                    | Status | When                                               |
+| ------------------------ | ------ | -------------------------------------------------- |
+| `import.not_excel`       | 400    | The body is not an .xlsx file                      |
+| `import.missing_columns` | 400    | No Name, Category or Price heading                 |
+| `import.too_many_rows`   | 400    | Over 2000 rows of dishes, or 10000 sizes or prices |
+| `import.too_big`         | 413    | Over 60 MB unpacked, 500 parts or 20,000 merges    |
+| `validation.failed`      | 413    | The file is over 5 MB                              |
+| `import.has_problems`    | 409    | Problems, and `skipProblems` is false              |
+| `import.stale`           | 409    | The menu changed since the check                   |
+| `import.expired`         | 404    | Over 30 minutes, another person, or a newer upload |
+
 ## Data
 
 | Table                           | Reads or writes | What changes                  |
 | ------------------------------- | --------------- | ----------------------------- |
 | Category, MenuItem, ItemVariant | writes          | Created and updated by code   |
 | PriceOverride, Translation      | writes          | From their columns            |
-| Station, TaxRate                | reads           | Names in the sheet must match |
+| Station, TaxRate, Branch        | reads           | Names in the sheet must match |
 | AuditLog, Event, SyncOutbox     | writes          | One audit row per import      |
 
 ## Live events
 
-| Event                | Sent when            | Screens that update     |
-| -------------------- | -------------------- | ----------------------- |
-| `menu.changed` (new) | An import is applied | Every catalogue reloads |
+| Event          | Sent when                                                         | Screens that update     |
+| -------------- | ----------------------------------------------------------------- | ----------------------- |
+| `menu.changed` | An import changed something (`kind: 'catalogue'`, one per branch) | Every catalogue reloads |
 
 ## Permissions
 
@@ -197,7 +255,13 @@ holds every branch's prices, which `menu.view` can already read on a dish.
   paise with `parseRupeesToPaise`; anything else is a problem row.
 - **GST rate** is written as a percent (5) and matched to a tax rate.
 - **All or nothing:** the apply step is one transaction.
-- **Big files** over 5 MB or 2000 rows are refused with a plain message.
+- **Big files** over 5 MB or 2000 rows are refused with a plain message. The
+  2000 counts every dish on the sheet, those already on the menu too.
+- **One waiting sheet a person.** A new upload replaces it, and a restart of the
+  server forgets it.
+- **Asking to apply twice** gives the first answer again and writes once.
+- **A branch manager** changes the prices of their own branch only (decision 94);
+  a changed price for another branch is a problem row.
 - **Combos** are not imported in V1 (made in the combo editor), but are
   exported.
 
@@ -207,10 +271,13 @@ holds every branch's prices, which `menu.view` can already read on a dish.
 - [x] The template needs `menu.manage` and the export `menu.view`.
 - [x] The export's ticks leave out or add their sheets and columns.
 - [x] A code like 007 stays text, and a name starting with `=` is not a formula.
-- [ ] Check finds empty prices, unknown stations, unknown categories (offered
+- [x] Check finds empty prices, unknown stations, unknown categories (offered
       as new), repeated codes, and bad GST rates, each with its row.
-- [ ] Apply creates and updates the right counts in one transaction.
-- [ ] A menu changed between check and apply gives 409 `import.stale`.
+- [x] Apply creates and updates the right counts in one transaction.
+- [x] A menu changed between check and apply gives 409 `import.stale`.
+- [x] An untouched template or export changes nothing.
+- [x] A branch manager cannot change another branch's prices.
+- [x] Applying twice writes once.
 - [x] Export opens in Excel with items, variants, add-ons and prices (checked
       by hand in Excel; the tests read the file back with the library).
 
@@ -219,5 +286,4 @@ holds every branch's prices, which `menu.view` can already read on a dish.
 - **The Excel library:** settled, exceljs (decision 109).
 - **Sample menus (2.6c):** the prototype's setup screen offers one, a South
   Indian menu of 48 items, so only `south_indian` is planned for V1.
-- **Unknown category in the sheet (2.6b):** create it (this spec) or a problem
-  row?
+- **Unknown category in the sheet:** settled, it is made (decision 113).

@@ -432,6 +432,7 @@ export interface IMenuPhotoResult {
 
 /** What `menu.changed` carries: which categories or items changed, so a screen asks for them again. */
 export interface IMenuChangedPayload {
-  kind: 'category' | 'item' | 'addon_group';
+  /** `catalogue`: much changed at once (an import), so ask for all of it again. */
+  kind: 'category' | 'item' | 'addon_group' | 'catalogue';
   ids: string[];
 }

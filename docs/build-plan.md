@@ -75,7 +75,7 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [x] 2.5 `feature/menu-combos`
 - [x] 2.5b `feature/menu-serving-times`
 - [x] 2.6 `feature/menu-export`
-- [ ] 2.6b `feature/menu-import`
+- [x] 2.6b `feature/menu-import`
 - [ ] 2.6c `feature/menu-sample`
 
 **Phase 3: tables, stations and printers (configuration)**
