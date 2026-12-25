@@ -32,7 +32,7 @@ flowchart TD
   d0 -->|4xx with a code| er1["Error: the translated text for errors.code, and what to do"]
   d0 -->|No answer, connection lost| off1["Main computer not reachable bar, changes wait, N waiting"]
   off1 --> d1{"Back?"}
-  d1 -->|Yes| cu1["App: Sends waiting changes, catches up, the bar goes"]
+  d1 -->|Yes| cu1["App: Sends waiting changes, reloads the screen, the bar goes"]
   cu1 --> ok1
   d0 -->|500| er2["Error: Something went wrong on the main computer. Your bills are safe. Try again."]
 ```
@@ -90,7 +90,7 @@ None.
 - [ ] Shared parts exist for the six states on web and phone, using tokens and
       i18n keys only.
 - [ ] Every error code in `ERROR_CODES` has an English string.
-- [ ] The offline bar shows the waiting count and clears after catch-up.
+- [ ] The offline bar shows the waiting count and clears after the reload.
 
 ## Open questions
 

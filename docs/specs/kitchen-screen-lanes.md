@@ -177,7 +177,7 @@ Cancelled).
 - **Two cooks tap the same ticket:** moves apply in arrival order; a move that
   is no longer the next lane gets 409 and the screen shows the current lane.
 - **Offline kitchen screen:** shows Offline; taps wait in its outbox and send
-  in order on reconnect, then `events.since` runs. Printed KOTs keep the
+  in order on reconnect, then the screen reloads its tickets. Printed KOTs keep the
   kitchen going meanwhile.
 
 ## Done when

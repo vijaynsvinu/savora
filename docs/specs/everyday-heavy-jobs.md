@@ -1,19 +1,19 @@
 # Heavy jobs in worker threads
 
-| Key        | Value                                                                        |
-| ---------- | ---------------------------------------------------------------------------- |
-| Module     | Everyday (server), used by reports, exports, backups and report totals       |
-| Build plan | 9.2b `feature/report-workers`                                                |
-| Screens    | None of its own; report pages show "Waiting for another report" while queued |
-| Depends on | [Live updates](everyday-live-updates.md)                                     |
-| Status     | Not built                                                                    |
+| Key        | Value                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| Module     | Everyday (server), used by reports, exports, payslip and bill PDFs, backups and report totals |
+| Build plan | 9.2b `feature/report-workers`                                                                 |
+| Screens    | None of its own; report pages show "Waiting for another report" while queued                  |
+| Depends on | [Live updates](everyday-live-updates.md)                                                      |
+| Status     | Not built                                                                                     |
 
 ## What it does
 
 Keeps long work off the one thread that runs billing, the kitchen screen and
-every phone. Big reports, PDF and Excel exports, backup
+every phone. Big reports, PDF and Excel exports, payslip and bill PDFs, backup
 compression and the rebuild of report totals run in a small pool of worker
-threads with their own read-only database connection. Decisions 109 and 110.
+threads with their own read-only database connection. Decisions 109, 110, 121 and 122.
 
 ## User flow
 
@@ -93,6 +93,11 @@ None of its own; each job keeps its route's permission.
 - **One process writes.** The API, Socket.IO and every write stay in the main
   process (SQLite has one writer, and events leave from the process with the
   sockets).
+- **What runs here:** long reports, PDF and Excel exports, payslip and bill
+  PDFs (decision 122), backup compression and the report totals rebuild.
+- **The backup check is the one exception to the pool:** each backup spawns its
+  own worker to check the copy opens, and ends it when done (decision 121), so
+  a several-GB check never waits behind a report or holds a pool slot.
 - **Pool of 2.** One report and one export can run side by side; a third job
   waits. Queue length 4, then `job.busy`.
 - **Heavy reports one at a time.** A long report (over about 90 days of raw

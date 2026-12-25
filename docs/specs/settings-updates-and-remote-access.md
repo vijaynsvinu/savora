@@ -72,7 +72,7 @@ sequenceDiagram
   alt Health check fails
     UPD->>UPD: Start the old image again and restore the backup
   end
-  UPD-->>O: Server back, devices reconnect and catch up
+  UPD-->>O: Server back, devices reconnect and reload their screens
 ```
 
 ## API

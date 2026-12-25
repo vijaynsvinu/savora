@@ -61,6 +61,8 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [x] 1.6 `feature/audit-and-numbering`
 - [x] 1.7 `feature/settings-and-setup`
   - Settings, business and tax rates, first-run setup are built. The service style and the opening cash of a shift come with their own features.
+- [ ] 1.8 `feature/reconnect-refresh`
+  - Added Dec 25, 2026 (decision 120). Build it before billing (Phase 4).
 
 **Phase 2: menu**
 
@@ -185,15 +187,16 @@ Folder layout and the pattern for a module are in the `savora-project-rules` ski
 
 ### Phase 1: foundation
 
-| #   | Branch                        | What                                                                                                                                                                     | Size |
-| --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
-| 1.1 | `feature/db-core-schema`      | Prisma schema for Business, Branch, TaxRate, Station, Setting, Event, SyncOutbox, AuditLog, NumberSequence, Device, Notification. First migration, `lib/db.ts` with WAL. | M    |
-| 1.2 | `feature/server-base`         | `AppError`, `errorHandler`, request logging, the shared error body, `/api/v1` mounting, graceful shutdown.                                                               | S    |
-| 1.3 | `feature/live-events`         | `saveAndEmitEvent`, Socket.IO rooms per branch, `events.since` catch-up, presence (who is connected).                                                                    | M    |
-| 1.4 | `feature/auth-schema-and-pin` | Staff, UserAccount, Role, RolePermission tables. PIN and password sign-in, short-lived JWT with permissions, three-wrong-PINs lock for 5 minutes.                        | M    |
-| 1.5 | `feature/device-pairing`      | Device approval flow, device tokens, pairing QR payload (local and tunnel addresses), block a lost device. `requirePermission` middleware.                               | M    |
-| 1.6 | `feature/audit-and-numbering` | `writeAuditLog`, bill, KOT and token numbering (financial year and daily series), tested for gaps and races.                                                             | S    |
-| 1.7 | `feature/settings-and-setup`  | Settings API (business, branch, tax rates, service style, token options), first-run setup endpoints, the owner account, start-of-shift opening cash.                     | M    |
+| #   | Branch                        | What                                                                                                                                                                                                                                                                                | Size |
+| --- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 1.1 | `feature/db-core-schema`      | Prisma schema for Business, Branch, TaxRate, Station, Setting, Event, SyncOutbox, AuditLog, NumberSequence, Device, Notification. First migration, `lib/db.ts` with WAL.                                                                                                            | M    |
+| 1.2 | `feature/server-base`         | `AppError`, `errorHandler`, request logging, the shared error body, `/api/v1` mounting, graceful shutdown.                                                                                                                                                                          | S    |
+| 1.3 | `feature/live-events`         | `saveAndEmitEvent`, Socket.IO rooms per branch, `events.since` catch-up, presence (who is connected).                                                                                                                                                                               | M    |
+| 1.4 | `feature/auth-schema-and-pin` | Staff, UserAccount, Role, RolePermission tables. PIN and password sign-in, short-lived JWT with permissions, three-wrong-PINs lock for 5 minutes.                                                                                                                                   | M    |
+| 1.5 | `feature/device-pairing`      | Device approval flow, device tokens, pairing QR payload (local and tunnel addresses), block a lost device. `requirePermission` middleware.                                                                                                                                          | M    |
+| 1.6 | `feature/audit-and-numbering` | `writeAuditLog`, bill, KOT and token numbering (financial year and daily series), tested for gaps and races.                                                                                                                                                                        | S    |
+| 1.7 | `feature/settings-and-setup`  | Settings API (business, branch, tax rates, service style, token options), first-run setup endpoints, the owner account, start-of-shift opening cash.                                                                                                                                | M    |
+| 1.8 | `feature/reconnect-refresh`   | Remove `events.since`: a device that reconnects sends its outbox, waits a random 0 to 2 s, then reloads its screen's data (decision 120). The menu catalogue is cached per branch, order type and language and cleared on change (decision 123). Event pruning keeps 7 days (10.4). | S    |
 
 **Spike inside 1.1:** check how Prisma 7 on SQLite handles enum-like columns and CHECK constraints, and write down the result in `docs/decisions.md`.
 
@@ -291,7 +294,7 @@ Folder layout and the pattern for a module are in the `savora-project-rules` ski
 | 10.1 | `feature/backups`            | Daily local backup, copy to cloud storage, one-click restore, a backup before every update.                                                                                                                                                                             | M    |
 | 10.2 | `feature/updates-and-tunnel` | Check and install updates, Cloudflare Tunnel setup, Docker image and Compose hardening, USB printer passthrough.                                                                                                                                                        | M    |
 | 10.3 | `feature/server-hardening`   | Rate limits, CORS list, input size limits, a full read of the security checklist, load test of live events with many devices.                                                                                                                                           | M    |
-| 10.4 | `feature/event-pruning`      | A nightly job removes live events older than 30 days in small batches; a device away longer reloads its screens. Spec: [Keeping records](specs/settings-records-and-archive.md).                                                                                        | S    |
+| 10.4 | `feature/event-pruning`      | A nightly job removes live events older than 7 days in small batches (only kept to look into problems, decision 115); no device reads them back, so no reload rule is needed here. Spec: [Keeping records](specs/settings-records-and-archive.md).                      | S    |
 | 10.5 | `feature/records-window`     | The live database keeps the current financial year and the 7 before it: bill lists and raw-row filters stop there (400 `range.outside_window`). "Financial year starts in" owner setting (April by default), locked once an archive exists. Summaries are kept forever. | S    |
 
 **Later (not version 1), written down now:** `feature/old-records-archive`. Each year that leaves the 7-year window becomes one read-only SQLite file: copied in a worker, checked (row counts and checksums), uploaded with the cloud backup and checked again, and only then deleted from the live database in small batches, with an incremental vacuum after. The owner's "View old records" opens the files read only on their own device (decision 117). The first year to archive comes about 8 years after a shop starts.
@@ -324,7 +327,7 @@ Starts when the server finish line is reached (or earlier, see section 7). The l
 | M2    | Kitchen on a phone, ready alerts, notifications.                                                                                   | 2                     |
 | M3    | Owner's day, sold-out items, add expense, stock (market buy from a bill photo, wastage, evening count, low-stock list).            | 4                     |
 | M4    | Staff: check-in with selfie, my attendance, leave, payslips, manager approvals.                                                    | 3                     |
-| M5    | Hardening: reconnect and catch-up tests, update channel, build and release setup.                                                  | 2                     |
+| M5    | Hardening: reconnect and reload tests, update channel, build and release setup.                                                    | 2                     |
 
 The phone view of any screen that is already approved must not change.
 

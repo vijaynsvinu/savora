@@ -82,13 +82,11 @@ sequenceDiagram
   TX-->>SVC: Committed
   EV-)RT: After commit: emit event to branch room
   RT-)B: event (seq, type, payload, createdAt)
-  B->>B: Apply in place, remember lastSeq
+  B->>B: Apply in place
   Note over B,RT: B drops off and comes back
-  B->>RT: events.since(lastSeq)
-  RT-->>B: events, hasMore, latestSeq
-  alt hasMore, or lastSeq above latestSeq
-    B->>API: Reload the screen's data
-  end
+  B->>API: Send its waiting outbox changes first, in order
+  B->>B: Wait a random 0 to 2 seconds (60 devices don't reload at once)
+  B->>API: Reload the screen's data (decision 120), no event replay
 ```
 
 ### Device outbox (offline changes)
@@ -119,7 +117,7 @@ Socket.IO messages (built, in `packages/shared/src/events.ts`):
 | Message        | Direction        | Body                                                   |
 | -------------- | ---------------- | ------------------------------------------------------ |
 | `event`        | server to device | `ILiveEvent` (seq, branchId, type, payload, createdAt) |
-| `events.since` | device to server | last seq; answer `IEventsSinceReply`                   |
+| `events.since` | device to server | Built in PR #11; removed by 1.8 (decision 120)         |
 | `presence`     | server to device | `IPresenceClient[]` (who is connected)                 |
 
 ## Data
@@ -143,10 +141,10 @@ and, for staff screens, a staff token are checked.
 
 Devices with no staff sign in get a narrow stream, never the branch room:
 
-| Device kind    | Room                 | Events it gets                                                                                       | `events.since`    |
+| Device kind    | Room                 | Events it gets                                                                                       | On reconnect      |
 | -------------- | -------------------- | ---------------------------------------------------------------------------------------------------- | ----------------- |
-| `token_screen` | `branch:<id>:tokens` | `kot.created`, `kot.status` and `token.called` for token orders, with only the token number and lane | Only those events |
-| `kiosk`        | `branch:<id>:kiosk`  | `staff.checkin`, `staff.checkout`, `staff.changed` with only name, staff code and in or out          | Only those events |
+| `token_screen` | `branch:<id>:tokens` | `kot.created`, `kot.status` and `token.called` for token orders, with only the token number and lane | Reloads its board |
+| `kiosk`        | `branch:<id>:kiosk`  | `staff.checkin`, `staff.checkout`, `staff.changed` with only name, staff code and in or out          | Reloads its list  |
 
 The server builds these small payloads itself; a full bill, a customer's
 phone, payroll or settings never reach these devices.
@@ -154,8 +152,9 @@ phone, payroll or settings never reach these devices.
 ## Rules and edge cases
 
 - Built rules (decisions.md, live events): after-commit sending, a rolled-back
-  change sends nothing, seq counts across branches, catch-up answer shape,
-  presence not saved, fixed client kinds.
+  change sends nothing, seq counts across branches, presence not saved, fixed
+  client kinds. The catch-up answer is replaced by a reload on every
+  reconnect (decision 120).
 - **The payload is the new state** the screens need (the whole bill with
   totals), so screens update without asking again.
 - **Arrival order:** the server applies changes in the order they arrive;
@@ -172,13 +171,14 @@ phone, payroll or settings never reach these devices.
 
 - [x] Events saved in the transaction and sent after commit (tests in PR #11).
 - [x] Catch-up and presence (tests in PR #11).
-- [ ] The shared client hook applies events in seq order and reloads on
-      `hasMore` or a restored server.
+- [ ] The shared client hook applies events as they arrive, and on every
+      reconnect (and on `system.restored`) sends its outbox, then reloads its
+      screen's data after a random 0 to 2 second wait, with no event replay.
 - [ ] The outbox keeps offline changes in order, survives an app restart on
       phones, and stops on a 409 to ask the person.
 - [ ] A `token_screen` or `kiosk` device never receives `bill.*`,
-      `payment.taken`, `payroll.changed` or customer data, and its catch-up
-      holds only its own events.
+      `payment.taken`, `payroll.changed` or customer data, and its reload
+      holds only its own data.
 - [ ] A test with many devices shows every device gets each event within a
       second (10.3 load test).
 

@@ -231,6 +231,10 @@ or remove a combo, or to remove a dish or size a combo uses (see the
 
 ## Rules and edge cases
 
+- **The catalogue is cached** in memory, one copy per branch, order type and
+  language, and cleared on any change that alters it (`menu.changed`,
+  `dish.availability` for that branch, a tax rate change). Many devices
+  reloading at once cost one build (decision 123).
 - **Every item has at least one variant;** an item with no sizes has one named
   "Regular", so prices, recipes and bill lines always point to a variant.
 - **Short codes are unique** across the business (case does not matter), so

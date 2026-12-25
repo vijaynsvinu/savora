@@ -11,7 +11,7 @@
 ## What it does
 
 Keeps the shop's database small without losing anything the law or the owner
-needs. Live events older than 30 days are removed. The live database keeps the
+needs. Live events older than 7 days are removed. The live database keeps the
 current financial year and the 7 before it, as a sliding window; screens that
 read raw rows stop at the window, while report totals cover every year. Later, a
 year that leaves the window becomes one read-only archive file, which only the
@@ -55,13 +55,8 @@ sequenceDiagram
   autonumber
   participant JOB as Nightly job (main process)
   participant DB as SQLite (Prisma)
-  participant D as A device back after 40 days
-  participant API as events.since
-  JOB->>DB: Delete Event rows older than 30 days, 5,000 at a time
-  D->>API: events.since(lastSeq)
-  API->>DB: Is lastSeq older than the oldest kept event?
-  API-->>D: { events: [], hasMore: true, latestSeq }
-  D->>D: Reloads its screens fresh (as for hasMore today)
+  JOB->>DB: Delete Event rows older than 7 days by seq, 5,000 at a time
+  Note over JOB,DB: No device reads old events: a device that reconnects reloads its screens (decision 120)
 ```
 
 ### Moving a year to its archive file (Later, once a year)
@@ -126,7 +121,7 @@ the window.
 
 | Table or file                      | Reads or writes         | What changes                                                                |
 | ---------------------------------- | ----------------------- | --------------------------------------------------------------------------- |
-| Event                              | writes                  | Rows older than 30 days removed                                             |
+| Event                              | writes                  | Rows older than 7 days removed                                              |
 | Setting `records.yearStartMonth`   | writes                  | 1 to 12, 4 (April) by default; locked once an archive file exists           |
 | Raw rows (bills, lines, payments)  | writes (Later)          | A year that leaves the window is deleted, only after the checks pass        |
 | `savora-archive-<year>.db` (Later) | written once, then read | That financial year's rows, same tables, schema version kept inside         |
@@ -144,10 +139,10 @@ in", and open old records (Later).
 
 ## Rules and edge cases
 
-- **Events kept 30 days.** A fixed rule, not a setting. `SyncOutbox` is never
-  pruned this way. Deleting runs in small batches so billing never waits.
-- **A device away longer than 30 days** gets `hasMore: true` with no events and
-  reloads, which the client hook already does.
+- **Events kept 7 days.** A fixed rule, not a setting, only to look into a
+  problem afterwards; no device reads old events (decision 120). `SyncOutbox`
+  is never pruned this way. Deleting runs in small batches so billing never
+  waits.
 - **The window** is the current financial year and the 7 before it, with no
   shorter option (GST asks for 72 months from the due date of the annual
   return).
@@ -176,8 +171,7 @@ in", and open old records (Later).
 
 ## Done when
 
-- [ ] Events older than 30 days are gone after the nightly job; newer ones stay.
-- [ ] A device whose last seq is older than the oldest kept event reloads.
+- [ ] Events older than 7 days are gone after the nightly job; newer ones stay.
 - [ ] Bill lists refuse dates before the window; reports from totals do not.
 - [ ] With the year starting in January, the window and archive years follow
       it; once an archive exists the setting answers 409 `setting.locked`.

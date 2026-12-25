@@ -56,7 +56,7 @@ sequenceDiagram
   participant SVC as orders.service
   participant DB as SQLite (Prisma)
   participant RT as Socket.IO
-  UI->>API: On open, and after a catch-up with hasMore
+  UI->>API: On open, and after every reconnect
   API->>SVC: listOpenOrders(staff)
   SVC->>DB: Orders of the branch with status open or held, not deleted
   SVC-->>UI: IOrderSummary[] with totals
@@ -149,7 +149,7 @@ The strip also listens to the events in [New bill](billing-new-bill.md),
   arrival order; a counter whose open bill is paid elsewhere shows "This bill
   was paid on Counter 2" and locks the panel.
 - **Offline counter:** the strip keeps its last state and shows Offline. On
-  reconnect it asks `events.since`; if `hasMore` is true it reloads the list.
+  reconnect it reloads the list (decision 120).
 - **Day close** refuses while bills are open or held (see
   [Day close](billing-shift-and-day-close.md)).
 

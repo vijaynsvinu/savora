@@ -129,8 +129,7 @@ sequenceDiagram
       API-->>Q: The existing order id, the phone asks the captain to add the dishes there
     end
   end
-  UI->>RT: events.since(lastSeq)
-  RT-->>UI: Missed events, or hasMore, then reload tables and bills
+  UI->>API: After the outbox is empty: reload tables and bills (no event replay)
 ```
 
 ## API
@@ -232,8 +231,8 @@ turns free).
 - [ ] A send makes lines and KOTs in one transaction.
 - [ ] The same `sendId` twice saves once and answers the same result.
 - [ ] A sold-out dish refuses the whole send with the dish named.
-- [ ] Seats and sends queued offline go in order after reconnect, then
-      `events.since` runs.
+- [ ] Seats and sends queued offline go in order after reconnect, then the
+      phone reloads tables and bills.
 - [ ] A queued seat for a table seated meanwhile gets 409 with the existing
       order, and nothing is saved twice.
 - [ ] `/send` and `/send-to-kitchen` make KOTs through the same service

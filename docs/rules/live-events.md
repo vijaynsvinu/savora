@@ -11,10 +11,11 @@ where they name an event, this page uses the same name and the same senders.
   change, then sent to the branch's Socket.IO room after the commit
   (`saveAndEmitEvent`, built). A change that rolls back sends nothing.
 - Devices receive `ILiveEvent { seq, branchId, type, payload, createdAt }`.
-  `seq` always goes up. A device that reconnects sends `events.since` with the
-  last `seq` it saw.
-- Events are kept for 30 days (decision 115). A device whose last `seq` is
-  older than that gets `hasMore: true` with no events and reloads its screens.
+  `seq` always goes up. A device that reconnects sends its waiting outbox
+  changes, then reloads its screen's data; it never replays missed events
+  (decision 120).
+- Events are kept for 7 days (decision 115), only to look into problems; no
+  device reads them back.
 - **The payload is the new state** the screens need, so a screen updates in
   place without asking again. Ids are UUIDs, money is paise, times are UTC.
 - A payload never holds a secret (PIN, password, token), another branch's

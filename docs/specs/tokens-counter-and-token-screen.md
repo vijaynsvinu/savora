@@ -112,8 +112,9 @@ The token screen is an approved device of kind `token_screen` (see
 [Device pairing](everyday-device-pairing.md)). Nobody signs in on it, so the
 board route accepts that device's secret on its own, with no staff token.
 A `token_screen` device may use exactly three things: this route, the
-Socket.IO room `branch:<id>:tokens`, and `events.since` on that room (only
-token events, see [Live updates](everyday-live-updates.md)). Everything else
+Socket.IO room `branch:<id>:tokens` (only token events, see
+[Live updates](everyday-live-updates.md)); on reconnect it reloads the board
+from the same route. Everything else
 answers 403. Staff screens reach the same route with `kot.view`.
 
 ```ts
@@ -158,8 +159,8 @@ interface ITokenBoard {
   or when picked up, whichever comes first.
 - **Screen off:** when the token screen setting is off, the menu hides it and
   the board route still works (for the kitchen).
-- **Offline TV:** shows its last board with a small Offline mark, and catches
-  up with `events.since`.
+- **Offline TV:** shows its last board with a small Offline mark, and reloads
+  the board when it reconnects.
 
 ## Done when
 
@@ -170,7 +171,8 @@ interface ITokenBoard {
 - [ ] A two-station token is ready only when both KOTs are ready.
 - [ ] Call token sends `token.called`; ready tokens drop after 10 minutes.
 - [ ] A `token_screen` device with no staff token reads the board, joins the
-      token room, catches up there, and gets 403 on any other route or room.
+      token room, reloads the board on reconnect, and gets 403 on any other
+      route or room.
 
 ## Open questions
 

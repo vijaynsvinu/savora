@@ -57,7 +57,7 @@ Everything in the approved prototype is version 1, including tables, captain ord
 
 1. **After-commit sending.** Prisma has no "after commit" hook, so `runInTransaction` (in `lib/transaction.ts`) collects callbacks and runs them once the transaction commits. `saveAndEmitEvent` uses it. A change that rolls back saves no event and sends nothing. A callback that fails is logged and does not fail the request, because the data is already saved.
 2. **Event numbers.** `Event.seq` counts up across all branches, so one branch sees gaps in its own numbers. That is fine: a device only asks for "everything after the last number I saw".
-3. **Catch-up answer.** `events.since` answers `{ events, hasMore, latestSeq }`. A device reloads its screen data when `hasMore` is true, or when its last number is higher than `latestSeq` (the server was restored from an older backup).
+3. **(Replaced by decision 120: a device reloads on every reconnect.) Catch-up answer.** `events.since` answers `{ events, hasMore, latestSeq }`. A device reloads its screen data when `hasMore` is true, or when its last number is higher than `latestSeq` (the server was restored from an older backup).
 4. **Who is connected is not saved.** The list is sent as a `presence` message to the branch whenever a device joins or leaves.
 5. **(Replaced in 1.5, see Devices below.) Temporary socket sign-in.** Device and staff sign-in come in 1.4 and 1.5. Until then `lib/devSocketAuth.ts` trusts the branch id a device sends, and it **refuses every connection when `NODE_ENV` is `production`**. No module sends events yet, so nothing is exposed. 1.5 replaces it and deletes the file.
 6. **Kinds of connected screen** are a fixed list in `packages/shared` (`CLIENT_KINDS`: counter, kitchen, captain, owner, token_screen, kiosk), so a typo cannot hide a device from the "who is connected" list. A new kind of screen adds a value there.
@@ -293,10 +293,10 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      their own branch; the owner any range, including a full rebuild. Every
      refresh is written to the audit log. It only rereads bills, so it can
      never change a bill.
-115. **Live events are kept for 30 days.** The `Event` table only lets devices
-     catch up, and it grows fastest. A nightly job removes older rows; a
-     device that was away longer reloads its screens fresh, as it already does
-     when `hasMore` is true.
+115. **Live events are kept for 7 days.** Since no device replays events
+     (decision 120), the `Event` table is only needed to number each push as
+     it goes out and to look into a problem afterwards. A nightly job removes
+     older rows in small batches.
 116. **The live database keeps the current financial year and the 7 before
      it, as a sliding window.** Vijay first said 5 years. GST law asks for
      records to be kept for 72 months from the due date of that year's annual
@@ -342,3 +342,43 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      is quick, so it runs in the main process, with no worker, batches, saved
      check or undo (Vijay, Dec 24). This replaces the check-then-apply steps
      and the skip of problem rows in the import spec.
+
+## Keeping the server from freezing (Dec 25, 2026)
+
+Vijay's answers on the other spots that could block the one server thread.
+
+120. **A device that reconnects reloads; it never replays missed events.**
+     Replaying hundreds of events to each of 60 devices after a Wi-Fi drop
+     could freeze the server for seconds. So on every reconnect (and on
+     `system.restored`) a device first sends its waiting outbox changes in
+     order, waits a random 0 to 2 seconds so the devices don't all ask at
+     once, and then reloads its screen's data from the normal routes. That
+     reload stays light: the cached menu (decision 123), open and held bills,
+     tables, today's numbers. While connected, a device applies pushed events
+     as they arrive. `events.since` goes away (build item 1.8). This replaces
+     the catch-up answer (Live events point 3) and shortens how long events are
+     kept (decision 115).
+121. **The backup check runs in its own worker.** Checking that a backup copy
+     opens reads a file of several GB, so each backup spawns a worker thread
+     for the check and ends it when the check is done. The copy itself uses
+     SQLite's online backup, which works in small steps.
+122. **Payslip and bill PDFs are worker jobs,** like report exports (decision
+     110), so a whole payroll run of payslips never blocks billing.
+123. **The menu catalogue is built once and kept in memory,** one copy per
+     branch, order type and language, and cleared on any change that alters
+     it (`menu.changed`, `dish.availability` for that branch, a tax rate
+     change). Then 60 devices reloading after a menu change cost one build,
+     not 60.
+124. **Ctrl K search uses indexes.** Typed digits become the full bill number
+     in the branch's format and are found through the bill number's unique
+     index (a full bill number matches from its start), and a customer is found by
+     the last 4 digits of their phone through a `phoneLast4` column. Search
+     never matches the middle of a number across 7 years of rows.
+125. **As few indexes as possible.** Each index makes writes slower and the
+     file bigger, so a table gets only the indexes its real filters need:
+     unique keys, day columns (`businessDay`, since a day is the smallest
+     filter) and the few lookups the specs list. Small tables (menu, staff,
+     tables, settings) get none beyond their keys. The list per table is in
+     [rules/indexes.md](rules/indexes.md). A query slower than 50 ms is logged
+     as a warning (timed in the server, nothing stored), so a missing index
+     shows up in the logs.

@@ -136,7 +136,12 @@ restoring an edited backup.
 ## Rules and edge cases
 
 - **Consistent copy:** use SQLite's online backup (through better-sqlite3)
-  in the server process; never copy the file while it is being written (WAL).
+  in the server process, which copies in small steps; never copy the file
+  while it is being written (WAL).
+- **The check runs in its own worker:** each backup spawns a worker thread to
+  open and check the copy, and ends it when the check is done (decision 121),
+  so a several-GB check never freezes billing. Compression runs in a worker
+  too ([Heavy jobs](everyday-heavy-jobs.md)).
 - **Photos and logos** go with the backup.
 - **Backup password:** the backup is encrypted with it; without it a locked
   backup can't be restored (the screen says to keep it safe).

@@ -97,7 +97,14 @@ for a cook without `staff.view`).
 - **List search** matches what that list shows, case and accents ignored;
   "No one matches" with a way to clear.
 - **Phone numbers** match on their last digits but show only the last 4.
-- **Speed:** results in under 300 ms on the mini PC for a year of bills.
+- **Speed:** results in under 300 ms on the mini PC across the 7-year window.
+- **Only indexed matches** (decision 124): typed digits are turned into the full bill
+  number with the branch's format (prefix, this financial year, digits) and
+  found through the bill number index, and a typed full bill number matches
+  from its start; a customer by the last 4 digits of the phone
+  (`phoneLast4`), and names in the small tables (dishes, staff, tables,
+  materials) as they are. Search never matches the middle of a number across
+  every bill.
 
 ## Done when
 
