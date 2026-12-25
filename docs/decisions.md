@@ -310,8 +310,11 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
 116. **The live database keeps the current financial year and the 7 before
      it, as a sliding window.** Vijay first said 5 years. GST law asks for
      records to be kept for 72 months from the due date of that year's annual
-     return, about 7 years from the oldest bill, so 7 it is, with no shorter
-     option. Years follow the owner's "Financial year starts in" setting
+     return (31 December after the GST year ends), up to about 7.75 years from
+     the oldest bill, so 7 it is, with no shorter option. Whatever the start
+     month, a year is archived only once every bill in it is past that GST
+     limit; with an April start that is the year leaving the window, with
+     another start month the archive waits a few months longer. Years follow the owner's "Financial year starts in" setting
      (April by default, Vijay, Dec 24), which locks once the first archive file
      exists. GST bill numbers keep April to March whatever it says (D9).
      Bill lists and other screens that read raw rows do not reach past the
@@ -389,7 +392,7 @@ Vijay's answers on the other spots that could block the one server thread.
 123. **The menu catalogue is built once and kept in memory,** one copy per
      branch, order type and language, and cleared on any change that alters
      it (`menu.changed`, `dish.availability` for that branch, a tax rate
-     change). Then 60 devices reloading after a menu change cost one build,
+     change, a `setting.changed` for a setting it shows). Then 60 devices reloading after a menu change cost one build,
      not 60.
 124. **Ctrl K search uses indexes.** A bill keeps its counting number
      (`billSeq`) and its GST financial year (always April to March, whatever

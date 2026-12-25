@@ -85,7 +85,7 @@ sequenceDiagram
 | ------ | -------------------------- | ------------- | ---------------------------------------------------------- | --------------- |
 | GET    | `/menu/export?format=xlsx` | `menu.view`   | none                                                       | Excel file      |
 | GET    | `/menu/import/template`    | `menu.manage` | none                                                       | Excel file      |
-| POST   | `/menu/import`             | `menu.manage` | Excel file (multipart, up to 5 MB, at most 500 rows)       | `IImportResult` |
+| POST   | `/menu/import`             | `menu.manage` | Excel file (multipart, up to 1 MB, at most 500 rows)       | `IImportResult` |
 | POST   | `/menu/sample`             | `menu.manage` | `{ template: 'south_indian' \| 'north_indian' \| 'cafe' }` | `IImportResult` |
 
 ```ts
@@ -129,7 +129,9 @@ interface IImportResult {
 - **GST rate** is written as a percent (5) and matched to a tax rate.
 - **At most 500 rows** in one upload (decision 119), so the check and the save
   are quick and run in the main process, with no worker, batches or undo. A
-  bigger menu goes in as several uploads. Files over 5 MB are refused too.
+  bigger menu goes in as several uploads. Files over 1 MB are refused at the door, and the sheet is read with a
+  streaming reader that stops at row 501, so a huge file never blocks the
+  server.
 - **Check first, then all or nothing:** every row is checked with the shared
   Zod rules before anything is written. If any row is wrong, nothing is saved
   and every problem comes back by row. A good upload is saved in one

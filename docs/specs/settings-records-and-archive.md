@@ -147,14 +147,18 @@ in", and open old records (Later).
   newer than 7 days with a binary search on `seq` (the primary key, a few
   dozen reads) and deletes everything below it in batches of 5,000 by `seq`
   range. It never filters on `createdAt`, which has no index, so billing never
-  waits.
+  waits. The search assumes the clock only moves forward; a PC clock can jump,
+  so the cut-off is never above the newest seq minus 100,000, and a wrong
+  clock can only keep extra events, never delete recent ones.
 - **The window** is the current financial year and the 7 before it, with no
   shorter option (GST asks for 72 months from the due date of the annual
   return).
 - **Financial year starts in** is an owner setting, April by default. It
   locks once the first archive file exists, because changing it then would
   split years that are already archived. It does not change GST bill numbers,
-  which always restart in April (D9).
+  which always restart in April (D9), and a year is archived only once every
+  bill in it is past the GST limit (72 months from 31 December after its GST
+  year ends), so a start month other than April only makes the archive wait.
 - **Summary rows are kept forever**, so dashboards and year-on-year reports
   cover every year without the archive.
 - **(Later) Nothing is deleted until three checks pass:** row counts and a

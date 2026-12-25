@@ -70,7 +70,7 @@ sequenceDiagram
     SUM->>SUM: Leave the day marked; it is tried again a minute later and at the cut-off hour
   end
   W->>W: Read that day's paid and cancelled bills, lines, payments, attendance
-  W-->>SUM: Day rows for sales, items, GST, attendance
+  W-->>SUM: Day rows for sales, items and attendance (GST rows come from the cut-off rebuild by invoice date)
   SUM->>DB: Transaction: delete the day's rows, insert the new ones, rebuild the month's rows from its day rows, clear the mark only if it is not newer than the worker's read
   SUM-)RT: After commit: totals.updated
   RT-)O: Dashboards reload the range they show
@@ -90,7 +90,8 @@ sequenceDiagram
   API->>SVC: salesReport(staff, query)
   SVC->>RNG: Totals for from to to
   RNG->>RNG: Split: whole months, edge days, today
-  RNG->>DB: Month rows + day rows + today's live bills
+  RNG->>DB: Month rows + day rows, and today's live bills (one day, read here)
+  RNG->>RNG: Past days with no row yet: worked out from their bills in a worker
   RNG-->>SVC: Summed totals (BigInt paise)
   SVC-->>UI: ISalesReport
 ```
@@ -224,6 +225,8 @@ nothing from them, and only screens with `report.view` reload.
   attendance row added or fixed for an earlier day, marks
   that day in `ReportTotalsDirty`; the rebuild runs a few seconds later, after
   the change has committed.
+- **Marking is an upsert that always sets `markedAt` to now** (and `why`), so
+  marking a day that is already marked moves its time forward.
 - **A mark is cleared only if it is older than the rebuild's read.** The
   rebuild notes when its worker started reading; at commit it removes the mark
   only if `markedAt` is not later than that. A refund that lands while the
@@ -243,8 +246,9 @@ nothing from them, and only screens with `report.view` reload.
   to 17 August that is 4 month rows and 46 day rows instead of 168. A
   range never mixes in a day that is marked for a rebuild without saying so:
   the answer carries `staleDays`, and the screen shows "Totals as of".
-  A past day with no day row (its shift is still open, or catch-up has not run)
-  is never left out: it is worked out from its bills in a worker, like today,
+  A past day with no day row (the server was off and catch-up has not run)
+  is never left out: it is worked out from its bills in a worker (today itself is one
+  day and is read in the main process),
   and listed in `staleDays` too. Every filled day writes a row, even a zero one,
   so a missing row always means "not filled yet".
   A month row is used only when every past day of that month has its day row
@@ -288,6 +292,8 @@ nothing from them, and only screens with `report.view` reload.
 - [ ] A manager cannot refresh more than 366 days or another branch; the owner
       can rebuild all history; each refresh writes an audit row.
 - [ ] A refresh never touches an archived day's totals.
+- [ ] A refund that commits while a rebuild of its day is reading keeps the
+      day marked, and the day is rebuilt again.
 - [ ] A dish moved to another category keeps its earlier sales under the old
       category.
 - [ ] Billing answers stay under 50 ms while a full rebuild runs.
