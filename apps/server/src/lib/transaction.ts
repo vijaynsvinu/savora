@@ -6,11 +6,14 @@ export type TTx = Prisma.TransactionClient;
 
 const afterCommitCallbacks = new WeakMap<TTx, (() => void)[]>();
 
+/** How long a change waits for the one before it. Prisma's own 2 seconds is short beside an import. */
+const MAX_WAIT_MS = 10_000;
+
 /**
  * Runs `work` in one database transaction. Callbacks added with `afterCommit` run only once it has
  * committed, so a device never hears about a change that was rolled back.
  * Inside `work`, use `tx` only: a read on `db` does not see the change, and a write on `db` waits
- * for it and fails.
+ * for the change to end, so it times out and rolls back while that write is saved on its own.
  */
 export async function runInTransaction<T>(
   db: TDb,
@@ -26,7 +29,9 @@ export async function runInTransaction<T>(
 
       return work(tx);
     },
-    timeoutMs ? { timeout: timeoutMs, maxWait: timeoutMs } : undefined,
+    timeoutMs
+      ? { timeout: timeoutMs, maxWait: timeoutMs }
+      : { maxWait: MAX_WAIT_MS },
   );
 
   for (const callback of callbacks) {

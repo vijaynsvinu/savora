@@ -815,6 +815,7 @@ decisions answer the installation questions left open in decision 141, in
      as saved. Now a read outside a transaction goes to a second connection
      that cannot write, so it never waits and sees only saved data. A write
      outside a transaction waits behind the open one. Inside a transaction, use
-     the transaction: a write on the plain client waits for the transaction
-     and makes it time out. The extra connection and its `PRAGMA query_only`
+     the transaction: a write on the plain client waits for it, so the
+     transaction times out and rolls back while that write is saved alone. A
+     queued transaction waits up to 10 seconds. The extra connection and its `PRAGMA query_only`
      live in `lib/sqliteAdapter.ts`.

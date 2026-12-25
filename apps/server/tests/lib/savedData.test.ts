@@ -83,6 +83,19 @@ describe('while a change is being saved', () => {
     expect(await names()).toEqual(['Someone else']);
   });
 
+  it('a change queued for longer than 2 seconds still goes through', async () => {
+    const end = await openChange((tx) => addBusiness(tx, 'First'));
+    const second = runInTransaction(testDb.db, (tx) =>
+      addBusiness(tx, 'Second'),
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await end(true);
+    await second;
+
+    expect(await names()).toEqual(['First', 'Second']);
+  }, 15_000);
+
   it('other changes queue, and each is saved or not on its own', async () => {
     const end = await openChange((tx) => addBusiness(tx, 'First'));
     const second = runInTransaction(testDb.db, (tx) =>

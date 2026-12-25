@@ -34,7 +34,9 @@ export async function createDb(
   // Only the statement is logged, never its values, which can be phone numbers or password hashes
   db.$on('query', ({ duration, query }) => {
     if (duration > slowQueryMs) {
-      logger.warn(`Slow query (${duration} ms): ${query}`);
+      logger.warn(
+        `Slow query (${duration} ms, counting any wait for another change): ${query}`,
+      );
     }
   });
 

@@ -79,8 +79,23 @@ export class SqliteAdapter extends PrismaBetterSqlite3 {
         const commit = tx.commit.bind(tx);
         const rollback = tx.rollback.bind(tx);
 
-        tx.commit = () => commit().finally(release);
-        tx.rollback = () => rollback().finally(release);
+        // A COMMIT that failed can leave SQLite inside the transaction, and everything after it
+        // would then join it unsaved. So end it before the next one is let in
+        const end = async (finish: () => Promise<void>) => {
+          try {
+            await finish();
+          } finally {
+            const { client } = writer as unknown as {
+              client: { inTransaction: boolean; exec: (sql: string) => void };
+            };
+
+            if (client.inTransaction) client.exec('ROLLBACK');
+            release();
+          }
+        };
+
+        tx.commit = () => end(commit);
+        tx.rollback = () => end(rollback);
 
         return tx;
       } catch (error) {
