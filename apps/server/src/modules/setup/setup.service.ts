@@ -4,6 +4,7 @@ import {
   DEFAULT_TAX_SETUP,
   newId,
   numberingSettingSchema,
+  taxSetupSchema,
   type ISetupStatus,
   type TPeopleStepBody,
   type TRestaurantStepBody,
@@ -238,6 +239,14 @@ export async function saveTaxStep(
 ): Promise<ISetupStatus> {
   return runInTransaction(db, async (tx) => {
     const branch = await requireBranch(tx);
+    const before = await tx.setting.findFirst({
+      where: { branchId: branch.id, key: 'tax.setup', deletedAt: null },
+      select: { value: true },
+    });
+    // Nothing saved yet counts as registered, which is what the sample menu takes it for
+    const was =
+      taxSetupSchema.safeParse(safeJson(before?.value)).data ??
+      DEFAULT_TAX_SETUP;
 
     await writeSetting(tx, branch.id, 'tax.setup', {
       ...DEFAULT_TAX_SETUP,
@@ -261,7 +270,9 @@ export async function saveTaxStep(
       await tx.taxRate.create({ data: { name: 'GST 5%', rateBp: 500 } });
     }
 
-    await moveMenuToScheme(tx, registered);
+    if (registered !== (was.gstScheme === 'regular')) {
+      await moveMenuToScheme(tx, registered);
+    }
 
     await writeAuditLog(tx, {
       branchId: branch.id,

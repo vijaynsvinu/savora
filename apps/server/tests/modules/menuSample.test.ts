@@ -212,6 +212,33 @@ describe('the sample menu in first-run setup', () => {
     expect((await loadedDishes())[0]!.taxRate.rateBp).toBe(0);
   });
 
+  it('leaves a dish’s own rate alone when the scheme is saved unchanged', async () => {
+    await setUpShop();
+    await json(await step('menu', sample));
+
+    const zero = await testDb.db.taxRate.create({
+      data: { name: 'No GST', rateBp: 0 },
+    });
+
+    await testDb.db.menuItem.updateMany({
+      where: { code: 'IDL' },
+      data: { taxRateId: zero.id },
+    });
+    await json(
+      await step('tax', {
+        tax: {
+          gstScheme: 'regular',
+          priceMode: 'inclusive',
+          roundOff: 'none',
+        },
+      }),
+    );
+
+    expect(
+      (await loadedDishes()).find((d) => d.code === 'IDL')!.taxRate.rateBp,
+    ).toBe(0);
+  });
+
   it('writes nothing when saved again, with one audit row', async () => {
     await setUpShop();
     await json(await step('menu', sample));
