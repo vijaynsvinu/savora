@@ -387,10 +387,10 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      the sheet and upload again. A good upload is saved in one transaction
      (all or nothing), with one `menu.changed` event and one audit row. At
      this size the import is quick, so it runs in the main process, with no
-     worker, batches, waiting sheet or undo. This replaces the check-then-apply
-     steps, the skip of problem rows and the 2000-row limit of item 2.6b
-     (decision 116). Decisions 112 to 115 still hold. Item 2.6d builds it;
-     until then the import works as item 2.6b left it.
+     worker, batches, waiting sheet or undo. It replaced the 2000-row limit of item 2.6b.
+     (Its one step, "nothing saved", "no waiting sheet" and dropping the
+     check-then-apply steps are all replaced by decision 172.) Decisions 112 to
+     115 still hold.
 
 ## Keeping the server from freezing (Dec 25, 2026)
 

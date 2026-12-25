@@ -412,13 +412,13 @@ describe('importing a filled sheet', () => {
       item: 'New dish',
       message: 'There is no single station called "Bar".',
     });
-    expect(result).toMatchObject({ newCount: 1, errorCount: 9 });
+    expect(result).toMatchObject({ newCount: 1, errorCount: 10 });
     expect(result.ready).toMatchObject([{ item: 'Good one', action: 'new' }]);
     expect(result.warnings).toEqual([]);
     expect(await json<IImportResult>(await apply(result.importId))).toEqual({
       created: 1,
       updated: 0,
-      skipped: 9,
+      skipped: 10,
     });
     expect((await getDish('VDA')).variants[0]!.pricePaise).toBe(5000);
   });
@@ -728,8 +728,8 @@ describe('what is refused at the door', () => {
     ).toEqual([413, 'import.too_big']);
   });
 
-  it('refuses a file over 5 MB', async () => {
-    expect((await send(Buffer.alloc(5 * 1024 * 1024 + 1))).status).toBe(413);
+  it('refuses a file over 1 MB', async () => {
+    expect((await send(Buffer.alloc(1024 * 1024 + 1))).status).toBe(413);
   });
 
   it('needs menu.manage', async () => {
@@ -917,6 +917,28 @@ describe('what is refused at the door', () => {
       skipped: 0,
     });
     expect((await getDish('IDL')).foodType).toBe('egg');
+  });
+
+  it('counts rows left out, and warns about a new price far from the old', async () => {
+    const book = await template();
+    const prices = book.getWorksheet('Prices')!;
+    const row = prices.rowCount + 1;
+
+    book.getWorksheet('Sizes')!.addRow(['ILD', 'Half', 20]);
+    prices.addRow(['IDL', 'Regular', 'Main', 'Parcel', 450]);
+
+    const result = await check(book);
+
+    expect(result).toMatchObject({ errorCount: 1, updateCount: 1 });
+    expect(result.warnings).toMatchObject([
+      { sheet: 'Prices', row, code: 'price_change' },
+    ]);
+    expect(result.warnings[0]!.message).toContain('Parcel, Main, size Regular');
+    expect(await json<IImportResult>(await apply(result.importId))).toEqual({
+      created: 0,
+      updated: 1,
+      skipped: 1,
+    });
   });
 
   it('splits the template of a long menu into parts that fit one upload', async () => {

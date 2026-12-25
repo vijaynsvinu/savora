@@ -481,6 +481,9 @@ export async function exportMenu(
   return writeWorkbook(sheets);
 }
 
+/** Rows left free in each part, for dishes the person adds. */
+const SPARE_ROWS = 50;
+
 /**
  * Splits the dishes so that each part can be uploaded on its own: a dish stays with its sizes and
  * prices, and a part has at most as many rows as one upload takes.
@@ -495,7 +498,7 @@ function toParts(dishes: TDish[], prices: Map<string, IPrice[]>): TDish[][] {
       1 + dish.others.length,
     );
 
-    if (rows + own > MAX_IMPORT_ROWS && parts.at(-1)!.length > 0) {
+    if (rows + own > MAX_IMPORT_ROWS - SPARE_ROWS && parts.at(-1)!.length > 0) {
       parts.push([]);
       rows = 0;
     }

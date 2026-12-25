@@ -47,7 +47,8 @@ export const en = {
   'errors.menu.combo_in_combo': 'A combo cannot be put inside a combo.',
   'errors.import.not_excel': 'This is not an Excel file (.xlsx).',
   'errors.import.too_big': 'This file holds too much to import.',
-  'errors.import.too_many_rows': 'The sheet has too many rows.',
+  'errors.import.too_many_rows':
+    'One upload takes at most 500 rows, counted across Dishes, Sizes and Prices.',
   'errors.import.missing_columns':
     'The sheet needs columns headed Name, Category and Price.',
   'errors.import.expired':

@@ -41,7 +41,9 @@ flowchart TD
 2. **Download** the template (it holds the current menu, so it also works for
    bulk price changes). A menu over 500 rows comes as several parts of up to
    500 rows, each with its dishes' sizes and prices, and each part is uploaded
-   on its own.
+   on its own. A part leaves 50 rows free for new dishes. Download all the parts
+   before uploading any, as a change to the menu can move a dish to another part.
+   The export is for reading and keeping; over 500 rows it is too long to upload.
 3. Upload the filled sheet, at most 500 rows.
 4. The app shows three sections:
    - **Ready:** dishes that will be added or changed as they are.
@@ -103,11 +105,11 @@ sequenceDiagram
   participant DB as SQLite (Prisma)
   participant XL as lib/excel (exceljs)
   P->>UI: Ticks what to include, taps Download
-  UI->>API: GET /menu/export?variants&prices&translations (or /menu/import/template)
-  API->>SVC: exportMenu(staff, ticks) or buildImportTemplate(staff)
+  UI->>API: GET /menu/export?variants&prices&translations (or /menu/import/template?part=)
+  API->>SVC: exportMenu(staff, ticks) or buildImportTemplate(staff, part)
   SVC->>DB: One transaction: categories, dishes, sizes, prices, add-ons, combos
   SVC->>XL: writeWorkbook(sheets)
-  API-->>UI: menu.xlsx or menu-template.xlsx
+  API-->>UI: menu.xlsx or menu-template.xlsx (with X-Template-Parts)
 ```
 
 ## The sheets
@@ -308,7 +310,8 @@ holds every branch's prices, which `menu.view` can already read on a dish.
       was.
 - [x] A menu changed between check and apply gives 409 `import.stale`.
 - [x] A menu over 500 rows downloads as parts that each upload on their own.
-- [x] An untouched template or export changes nothing.
+- [x] An untouched template changes nothing, and so does an untouched export of
+      up to 500 rows.
 - [x] A branch manager cannot change another branch's prices.
 - [x] Export opens in Excel with items, variants, add-ons and prices (checked
       by hand in Excel; the tests read the file back with the library).
