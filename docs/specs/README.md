@@ -153,7 +153,7 @@ Every event the specs use. "Built" ones are already in `LIVE_EVENT_TYPES`.
 | `notification.created`, `notification.read`            | New          | [Notifications](everyday-notifications.md)                                                                                          |
 | `printer.alert`                                        | New          | [Printing](everyday-printing.md)                                                                                                    |
 | `system.maintenance`, `system.restored`                | New          | [Backups](settings-backups.md), [Updates](settings-updates-and-remote-access.md)                                                    |
-| `totals.progress`, `totals.updated`                    | New          | [Report totals](reports-summary-totals.md)                                                                                          |
+| `totals.updated`                                       | New          | [Report totals](reports-summary-totals.md)                                                                                          |
 
 ## Default roles (proposal)
 

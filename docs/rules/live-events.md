@@ -126,11 +126,12 @@ The kiosk gets only name, staff code and in or out, on its own narrow stream.
 | `printer.alert`        | New    | A printer fails or falls back to the backup             | `{ printerName, stationName \| null, kotNo \| null, message }` | Counter banner, notifications                       |
 | `system.maintenance`   | New    | A restore or update is about to start                   | `{ reason, startsAt }`                                         | Every device shows "Back in a moment"               |
 | `system.restored`      | New    | The server is back after a restore                      | `{ restoredAt }`                                               | Every device reloads its data                       |
-| `totals.progress`      | New    | A day of a report totals refresh is done                | `{ jobId, done, total }`                                       | Report totals card and day close show the progress  |
 | `totals.updated`       | New    | Report totals are filled or refreshed                   | `{ from, to, failedDays }`                                     | Dashboards, owner today, open reports reload        |
 
 ## Not saved as events
 
 - **Who is connected** (`presence`) is sent whenever a device joins or leaves,
   but never saved, because it is only true right now.
+- **Report totals progress** (`totals.progress`) goes only to the socket of the
+  person who started the refresh, and is never saved.
 - **Pop-up settings** stay on each device.

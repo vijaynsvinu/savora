@@ -44,14 +44,16 @@ tables need few indexes.
 Indexes on small tables that this rule would not add can be dropped in the
 next pull request that changes those tables: `MenuItem.stationId`,
 `MenuItem.taxRateId`, `Staff (branchId, status)`, `Station (branchId)` and
-`Category (parentId)`. `Translation (entity, entityId)` repeats the start of
-its unique key, so it adds nothing.
+`Category (parentId)`, `MenuItem (code)` and `(categoryId)`. `Translation
+(entity, entityId)` repeats the start of its unique key, so it adds nothing.
+`PairingCode (branchId, expiresAt)` stays: it serves the clean-up of expired
+pairing codes.
 
 ## Tables still to build
 
 | Table                               | Indexes beyond keys                                                                                                               | Used by                                                                                                                                                                    |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Order`                             | `branchId, status`; `customerId`                                                                                                  | Open and held bills, table status; a customer's visits and usual dish                                                                                                      |
+| `Order`                             | `branchId, status`; `customerId`; `shiftId`                                                                                       | Open and held bills, table status; a customer's visits and usual dish; a shift's summary and close                                                                         |
 | `OrderLine`                         | `orderId`                                                                                                                         | Loading one bill                                                                                                                                                           |
 | `OrderLineAddon`, `OrderLineChoice` | `lineId`                                                                                                                          | Loading one bill's add-ons and combo choices                                                                                                                               |
 | `Bill`                              | `branchId, businessDay`; `branchId, invoiceDate`; unique `branchId, financialYear, billNo`; `branchId, billSeq`; unique `orderId` | Bills today, day close, cash book, cashier report; the GST report's bill range and counts; GST's no-repeat rule within a year; Ctrl K by bill number; the bill of an order |

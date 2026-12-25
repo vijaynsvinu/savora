@@ -11,8 +11,8 @@
 ## What it does
 
 Keeps long work off the one thread that runs billing, the kitchen screen and
-every phone. Big reports, PDF and Excel exports, payslip and bill PDFs, backup
-compression and the rebuild of report totals run in a small pool of worker
+every phone. Big reports, PDF and Excel exports, payslip and bill PDFs and the
+rebuild of report totals run in a small pool of worker
 threads with their own read-only database connection. Decisions 109, 110, 121 and 122.
 
 ## User flow
@@ -53,7 +53,7 @@ sequenceDiagram
   API->>SVC: salesReport(staff, query)
   SVC->>POOL: run('salesByCashier', args, { timeoutMs: 30000 })
   alt Queue full
-    POOL-->>UI: 503 job.busy
+    POOL-->>UI: 503 job.busy (stop)
   end
   POOL->>W: Message: job name and plain arguments
   W->>DB: Reads only (WAL lets it read while the main process writes)

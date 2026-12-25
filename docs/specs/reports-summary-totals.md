@@ -120,7 +120,7 @@ sequenceDiagram
     SUM->>W: buildDay (waits for a free slot if the pool is busy; never counted as failed for that)
     W-->>SUM: Day rows
     SUM->>DB: Transaction: replace the day's rows and its GST rows by invoice date, then the month's; remove both kinds of mark if not newer than the read
-    SUM-)RT: totals.progress { jobId, done, total }
+    SUM-)RT: totals.progress { jobId, done, total } to the person who asked only, not saved
   end
   SUM-)RT: totals.updated { from, to }
 ```
@@ -171,14 +171,17 @@ Salary is not summed here: payroll runs are already one row per month.
 
 ## Live events
 
-| Event             | Sent when                     | Payload                              |
-| ----------------- | ----------------------------- | ------------------------------------ |
-| `totals.progress` | Each day of a refresh is done | `{ jobId, done, total }`             |
-| `totals.updated`  | A fill or a refresh ends      | `{ from, to, failedDays: string[] }` |
+| Event            | Sent when                | Payload                              |
+| ---------------- | ------------------------ | ------------------------------------ |
+| `totals.updated` | A fill or a refresh ends | `{ from, to, failedDays: string[] }` |
 
-Both new. Sent to the branch room like every event; the payloads carry only
+New. Sent to the branch room like every event; the payloads carry only
 job ids, counts and dates, never a total, so a kitchen or captain device learns
 nothing from them, and only screens with `report.view` reload.
+
+`totals.progress` is not an event: like `presence`, it is sent only to the
+socket of the person who started the refresh and never saved, so a rebuild of
+all history does not push thousands of messages to every device.
 
 ## Permissions
 
@@ -219,7 +222,9 @@ nothing from them, and only screens with `report.view` reload.
   quick first fill), and again at the cut-off hour, when the day is over: the
   server rebuilds the day that just ended whether or not it was closed, which
   also picks up anything made after day close. When the server starts, missed
-  days are filled oldest first. A shift left open past the cut-off gets the
+  days are filled oldest first, both kinds: the business-day rows and the GST
+  rows of each missed invoice date. A shift that closes after the cut-off
+  marks every business day its bills fall on. A shift left open past the cut-off gets the
   owner a notification; its later bills already take the new business day.
 - **Late changes.** A refund, cancel or edit on a bill of an earlier day, or an
   attendance row added or fixed for an earlier day, marks
@@ -259,7 +264,8 @@ nothing from them, and only screens with `report.view` reload.
   attendance) can have no rows on a filled day. GST days are marked filled by
   `gstFilledAt` on the `SalesTotal` day row of the same date. The invoice dates
   that the GST rebuild has not reached yet (today, and the day before until the
-  cut-off) are read live, not counted as stale.
+  cut-off) are read live, not counted as stale; any earlier date whose
+  `gstFilledAt` is still empty is stale and read from its bills.
   A month row is used only when every past day of that month has its day row
   and none is marked for a rebuild; otherwise that month is read from its day
   rows, and the missing days from their bills.

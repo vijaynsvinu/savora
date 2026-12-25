@@ -244,7 +244,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      at a time, and live events leave from the process that holds the sockets,
      so every write stays in this one process.
 110. **Heavy reads run in a pool of 2 worker threads** (`worker_threads`):
-     long reports, PDF and Excel exports, backup compression and
+     long reports, PDF and Excel exports and
      the rebuild of report totals. Each worker has its own read-only database
      connection and never writes the live database (only temp files or a new
      archive file); it sends its result back and the main
@@ -391,7 +391,9 @@ Vijay's answers on the other spots that could block the one server thread.
      files of several GB, so each spawns its own worker, with no 30-second
      limit (it is ended only if it stops making progress for a minute), and
      ends it when done. The copy itself uses
-     SQLite's online backup, which works in small steps.
+     SQLite's online backup, which works in small steps; the yearly archive
+     copy instead reads that year's rows and writes them into the new file in
+     batches, because online backup copies the whole database.
 122. **Payslip and bill PDFs are worker jobs,** like report exports (decision
      110), so a whole payroll run of payslips never blocks billing.
 123. **The menu catalogue is built once and kept in memory,** one copy per

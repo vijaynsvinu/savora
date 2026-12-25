@@ -78,13 +78,15 @@ sequenceDiagram
   JOB->>W: Count and checksum the same rows in the live database (read-only, in the worker)
   W-->>JOB: Live counts and checksums; the main process only compares
   alt Any count or checksum differs
-    JOB->>O: Notification: archive check failed, nothing deleted
+    JOB->>O: Notification: archive check failed, nothing deleted (stop)
+  else Counts and checksums match
+    JOB->>B: Upload the file with the backup
+    JOB->>B: Check the uploaded copy (size and checksum)
   end
-  JOB->>B: Upload the file with the backup
-  JOB->>B: Check the uploaded copy (size and checksum)
   alt Upload missing or different
-    JOB->>O: Notification: archive upload failed, nothing deleted
+    JOB->>O: Notification: archive upload failed, nothing deleted (stop)
   end
+  Note over JOB,DB: Only when every check above passed
   JOB->>DB: Delete that year's raw rows, 5,000 at a time, AuditLog row
   JOB->>DB: Incremental vacuum to take back the disk space
 ```
@@ -174,7 +176,8 @@ in", and open old records (Later).
   and show "archived" when opened.
 - **(Later) Stock keeps its opening balance.** Before a year's stock
   movements are deleted, one `opening` movement per material and branch is
-  written at the start of the window with the balance at that moment, so
+  written at the start of the window whose quantity is the sum of the
+  movements being deleted (the balance as of the window start, not today's), so
   stock balances and stock on a past date still add up.
 - **(Later) Year labels:** a year that starts in January is labelled by its
   calendar year (`2019`); any other start month gives the two years it spans

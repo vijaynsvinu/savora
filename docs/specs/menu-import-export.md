@@ -68,12 +68,12 @@ sequenceDiagram
   API->>SVC: importMenu(staff, file)
   SVC->>XL: Read rows
   alt More than 500 rows
-    SVC-->>UI: 400 import.too_many_rows
+    SVC-->>UI: 400 import.too_many_rows (stop)
   end
   SVC->>DB: Read categories, stations, tax rates, codes
   SVC->>SVC: Check every row with the shared Zod rules, match each by code: new or update
   alt Any row wrong
-    SVC-->>UI: 400 import.rows_invalid with every problem by row, nothing saved
+    SVC-->>UI: 400 import.rows_invalid with every problem by row, nothing saved (stop)
   end
   SVC->>DB: One transaction: categories, items, variants, prices, one AuditLog row with counts, one Event
   SVC-->>UI: 200 IImportResult
