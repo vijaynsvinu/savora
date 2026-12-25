@@ -6,6 +6,9 @@ export const logger = {
   info(message: string): void {
     if (!isQuiet) console.info(message);
   },
+  warn(message: string): void {
+    if (!isQuiet) console.warn(message);
+  },
   error(message: string, error?: unknown): void {
     if (!isQuiet) console.error(message, error);
   },

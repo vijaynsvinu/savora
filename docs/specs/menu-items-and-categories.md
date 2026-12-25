@@ -232,12 +232,12 @@ or remove a combo, or to remove a dish or size a combo uses (see the
 ## Rules and edge cases
 
 - **The catalogue is cached** in memory, one copy per branch, order type and
-  language, and cleared on any change that alters it (`menu.changed`,
-  `dish.availability` for that branch, a tax rate change, and a
-  `setting.changed` for a setting the catalogue shows). A sold-out end time is
-  checked again each time the cached copy is served, so a dish whose sold-out
-  time has passed shows as available at once. Many devices reloading at once
-  cost one build (decision 131).
+  language (decision 131). Saving a `menu.changed` or `dish.availability`
+  event drops that branch's copies once the change is committed. Nothing in the
+  catalogue comes from a tax rate or a setting, so those leave it alone; a
+  change that adds one must drop the copy too. A copy also ends when its first
+  sold-out dish is due back. Devices that ask while it is being built share
+  that build, so many reloading at once cost one.
 - **Every item has at least one variant;** an item with no sizes has one named
   "Regular", so prices, recipes and bill lines always point to a variant.
 - **Short codes are unique** across the business (case does not matter), so

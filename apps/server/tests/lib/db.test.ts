@@ -1,5 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { createDb } from '../../src/lib/db';
+import { logger } from '../../src/lib/logger';
 import { createTestDb, type ITestDb } from '../helpers/testDb';
 
 let testDb: ITestDb;
@@ -207,5 +209,24 @@ describe('links from the ER diagram', () => {
     });
 
     expect(rate.rateBp).toBe(500);
+  });
+});
+
+describe('slow queries', () => {
+  it('are logged without their values', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    const testDb = await createTestDb();
+    // Every query is slower than -1 ms
+    const db = await createDb(testDb.url, -1);
+
+    await db.business.findMany({ where: { name: 'Secret Hotel' } });
+    await db.$disconnect();
+    await testDb.cleanup();
+
+    const lines = warn.mock.calls.map((call) => String(call[0])).join('\n');
+
+    expect(lines).toContain('Slow query');
+    expect(lines).not.toContain('Secret Hotel');
+    warn.mockRestore();
   });
 });

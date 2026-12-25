@@ -1,15 +1,12 @@
 import {
-  buildErrorBody,
-  eventsSinceRequestSchema,
   SOCKET_EVENTS,
   type IPresenceClient,
   type TClientKind,
-  type TEventsSinceAck,
 } from '@savora/shared';
 import type { Server, Socket } from 'socket.io';
 
 import type { TDb } from './db';
-import { getEventsSince, type TEventEmitter } from './events';
+import type { TEventEmitter } from './events';
 import { logger } from './logger';
 import { createPresenceSender, type IPresenceTimes } from './presence';
 
@@ -84,7 +81,7 @@ async function readPresence(
   });
 }
 
-/** Sets up the live connection: a room per branch, catch-up after a drop, and who is connected. */
+/** Sets up the live connection: a room per branch and who is connected. */
 export function registerRealtime({
   io,
   db,
@@ -105,39 +102,6 @@ export function registerRealtime({
   });
   // Counts connections, not the clock, which can step back after a time sync
   let connectionNo = 0;
-
-  function handleEventsSince(socket: Socket): void {
-    socket.on(
-      SOCKET_EVENTS.eventsSince,
-      async (lastSeq: unknown, reply: unknown) => {
-        if (typeof reply !== 'function') return;
-
-        const ack = reply as (answer: TEventsSinceAck) => void;
-        const parsed = eventsSinceRequestSchema.safeParse(lastSeq);
-
-        if (!parsed.success) {
-          ack(
-            buildErrorBody(
-              'validation.failed',
-              'The last event number must be a whole number, 0 or more.',
-            ),
-          );
-
-          return;
-        }
-
-        // A handler of a socket message has no error handler above it, so it answers for itself
-        try {
-          const identity = socket.data.identity as ISocketIdentity;
-
-          ack(await getEventsSince(db, identity.branchId, parsed.data));
-        } catch (error) {
-          logger.error('events.since failed.', error);
-          ack(buildErrorBody('server.internal', 'Something went wrong.'));
-        }
-      },
-    );
-  }
 
   // A device blocked while it was connecting was not yet in its room to be cut, so look again
   async function dropIfBlocked(
@@ -176,7 +140,6 @@ export function registerRealtime({
       void socket.join(getDeviceRoom(identity.deviceId));
       void dropIfBlocked(socket, identity.deviceId);
     }
-    handleEventsSince(socket);
 
     socket.on('disconnect', () => presence.changed(identity.branchId));
 

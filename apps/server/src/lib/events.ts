@@ -1,11 +1,6 @@
-import {
-  EVENTS_SINCE_PAGE_SIZE,
-  type IEventsSinceReply,
-  type ILiveEvent,
-  type TLiveEventType,
-} from '@savora/shared';
+import type { ILiveEvent, TLiveEventType } from '@savora/shared';
 
-import type { TDb } from './db';
+import { clearCatalogueCache } from './catalogueCache';
 import { afterCommit, type TTx } from './transaction';
 
 export type TEventEmitter = (branchId: string, event: ILiveEvent) => void;
@@ -59,30 +54,12 @@ export async function saveAndEmitEvent(
   });
   const event = toLiveEvent(row);
 
+  // These two change what the billing catalogue says. Dropped before anyone hears of the change
+  if (input.type === 'menu.changed' || input.type === 'dish.availability') {
+    afterCommit(tx, () => clearCatalogueCache(input.branchId));
+  }
+
   afterCommit(tx, () => emitToBranch(input.branchId, event));
 
   return event;
-}
-
-/** Every event of a branch after `lastSeq`, oldest first, up to one page. */
-export async function getEventsSince(
-  db: TDb,
-  branchId: string,
-  lastSeq: number,
-): Promise<IEventsSinceReply> {
-  // One transaction, so an event saved in between cannot show up in one answer and not the other
-  const [rows, latest] = await db.$transaction([
-    db.event.findMany({
-      where: { branchId, seq: { gt: lastSeq } },
-      orderBy: { seq: 'asc' },
-      take: EVENTS_SINCE_PAGE_SIZE + 1,
-    }),
-    db.event.aggregate({ where: { branchId }, _max: { seq: true } }),
-  ]);
-
-  return {
-    events: rows.slice(0, EVENTS_SINCE_PAGE_SIZE).map(toLiveEvent),
-    hasMore: rows.length > EVENTS_SINCE_PAGE_SIZE,
-    latestSeq: latest._max.seq ?? 0,
-  };
 }

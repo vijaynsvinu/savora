@@ -9,7 +9,7 @@ Screens update by themselves, like a chat app. When something changes (a new kit
 1. saves it as a **numbered event**, in the same step as the change itself,
 2. then sends it to every connected screen of **that branch only**.
 
-A screen that lost its connection (Wi-Fi dropped) asks "what did I miss after event number 120?" and gets the answer in order. If it missed too much, it reloads its data instead.
+A screen that lost its connection (Wi-Fi dropped) does not ask for what it missed. When it is back it waits a random 0 to 2 seconds, sends its own waiting changes, and loads its screen again (decision 128). That half is part of the web and phone apps.
 
 The server also keeps a list of **who is connected** (counters, kitchen screen, captain phones, owner phone, token screen, check-in kiosk), for the small list under the Live button.
 
@@ -45,7 +45,6 @@ That is the live list working: it changes about a second after someone joins or 
 - if sending fails, the change is still saved and the problem is logged
 - two changes at the same moment get different, rising numbers
 - an event reaches every screen of its branch and **no screen of another branch**
-- catching up: only the events after your number, oldest first, one page at a time (1000), "there is more" when the gap is bigger, and a clear error for a wrong number
 - who is connected updates on joining and leaving, and never shows another branch's screens
 - 20 devices connecting at once give far fewer lists than 20, each device shows once, and nothing is sent while the server shuts down (`realtime.test.ts`, `presence.test.ts`)
 - a connection with no secret, an unknown secret, a waiting device or a blocked device is refused, and a branch sent by the screen opens nothing

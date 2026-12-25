@@ -1,4 +1,4 @@
-import { EVENTS_SINCE_PAGE_SIZE, type ILiveEvent } from '@savora/shared';
+import type { ILiveEvent, IMenuCatalogue } from '@savora/shared';
 import {
   afterAll,
   afterEach,
@@ -9,11 +9,8 @@ import {
   vi,
 } from 'vitest';
 
-import {
-  getEventsSince,
-  saveAndEmitEvent,
-  setEventEmitter,
-} from '../../src/lib/events';
+import { readCachedCatalogue } from '../../src/lib/catalogueCache';
+import { saveAndEmitEvent, setEventEmitter } from '../../src/lib/events';
 import { logger } from '../../src/lib/logger';
 import { runInTransaction } from '../../src/lib/transaction';
 import { createTestDb, type ITestDb } from '../helpers/testDb';
@@ -55,6 +52,38 @@ function buildInput(branchId: string, entityId = 'bill-1') {
     payload: { total: 25700 },
   };
 }
+
+describe('the kept catalogue', () => {
+  async function keptVersion(branchId: string, version: number) {
+    const catalogue = await readCachedCatalogue(branchId, 'k', async () => ({
+      catalogue: { version } as IMenuCatalogue,
+      expiresAt: null,
+    }));
+
+    return catalogue.version;
+  }
+
+  it('is dropped by a menu change that is saved, and kept by one that is rolled back', async () => {
+    const branchId = await createBranch();
+    const change = {
+      ...buildInput(branchId),
+      type: 'menu.changed' as const,
+      entity: 'item',
+    };
+
+    await keptVersion(branchId, 1);
+    await expect(
+      runInTransaction(testDb.db, async (tx) => {
+        await saveAndEmitEvent(tx, change);
+        throw new Error('rolled back');
+      }),
+    ).rejects.toThrow('rolled back');
+    expect(await keptVersion(branchId, 2)).toBe(1);
+
+    await runInTransaction(testDb.db, (tx) => saveAndEmitEvent(tx, change));
+    expect(await keptVersion(branchId, 3)).toBe(3);
+  });
+});
 
 describe('saveAndEmitEvent', () => {
   it('saves the event and sends it to the branch after the commit', async () => {
@@ -125,62 +154,5 @@ describe('saveAndEmitEvent', () => {
     ]);
 
     expect(first.seq).not.toBe(second.seq);
-  });
-});
-
-describe('getEventsSince', () => {
-  it('returns only later events of that branch, oldest first', async () => {
-    const branchId = await createBranch();
-    const otherBranchId = await createBranch();
-    const saved: ILiveEvent[] = [];
-
-    for (const entityId of ['one', 'two', 'three']) {
-      saved.push(
-        await runInTransaction(testDb.db, (tx) =>
-          saveAndEmitEvent(tx, buildInput(branchId, entityId)),
-        ),
-      );
-    }
-    await runInTransaction(testDb.db, (tx) =>
-      saveAndEmitEvent(tx, buildInput(otherBranchId, 'elsewhere')),
-    );
-
-    const reply = await getEventsSince(testDb.db, branchId, saved[0]!.seq);
-
-    expect(reply.events.map((event) => event.seq)).toEqual([
-      saved[1]!.seq,
-      saved[2]!.seq,
-    ]);
-    expect(reply.hasMore).toBe(false);
-    expect(reply.latestSeq).toBe(saved[2]!.seq);
-  });
-
-  it('says there is more when the gap is longer than one page', async () => {
-    const branchId = await createBranch();
-
-    await testDb.db.event.createMany({
-      data: Array.from({ length: EVENTS_SINCE_PAGE_SIZE + 5 }, (_, index) => ({
-        branchId,
-        type: 'bill.created',
-        entity: 'bill',
-        entityId: String(index),
-        payload: '{}',
-      })),
-    });
-
-    const reply = await getEventsSince(testDb.db, branchId, 0);
-
-    expect(reply.events).toHaveLength(EVENTS_SINCE_PAGE_SIZE);
-    expect(reply.hasMore).toBe(true);
-  });
-
-  it('gives latestSeq 0 for a branch with no events', async () => {
-    const branchId = await createBranch();
-
-    expect(await getEventsSince(testDb.db, branchId, 0)).toEqual({
-      events: [],
-      hasMore: false,
-      latestSeq: 0,
-    });
   });
 });

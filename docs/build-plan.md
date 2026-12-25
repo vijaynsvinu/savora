@@ -64,8 +64,8 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [x] 1.6 `feature/audit-and-numbering`
 - [x] 1.7 `feature/settings-and-setup`
   - Settings, business and tax rates, first-run setup are built. The service style and the opening cash of a shift come with their own features.
-- [ ] 1.8 `feature/reconnect-refresh`
-  - Added Dec 25, 2026 (decision 128). Build it before billing (Phase 4).
+- [x] 1.8 `feature/reconnect-refresh`
+  - The server half. A device's half of reconnecting is built with W0 and M0.
 - [ ] 1.9 `feature/connection-check`
   - Added Dec 25, 2026 (decisions 134 to 141). Build it before M0. Also takes the three ports of decision 147 and the app version fields in `/hello` (decision 162).
 - [ ] 1.10 `feature/device-focus-mode`
@@ -180,7 +180,6 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 | Report totals, and refreshing them                                                                                                                                   | 119 to 122 | 9.2c, 9.2d                              |
 | A device's half of reconnecting: wait 0 to 2 s, send the outbox, reload, hold pushes meanwhile                                                                       | 128        | W0 and M0                               |
 | Old indexes on small menu and staff tables are dropped when those tables next change                                                                                 | 133        | the next pull request that changes them |
-| Slow-query warning: any query slower than 50 ms is logged                                                                                                            | 133        | 1.8                                     |
 | Yearly archive files and "View old records"                                                                                                                          | 125        | after version 1                         |
 | Token screens and check-in kiosks get their own narrow live stream, not the branch room, before either kind pairs in a shop ([spec](specs/everyday-live-updates.md)) |            | 4.10 (token screen), 8.3 (kiosk)        |
 

@@ -8,6 +8,10 @@ import {
   type TPriceOverride,
 } from '@savora/shared';
 
+import {
+  readCachedCatalogue,
+  type IBuiltCatalogue,
+} from '../../lib/catalogueCache';
 import type { TDb } from '../../lib/db';
 import { readAddonGroups } from './addonGroups.service';
 import { readCombos } from './combos.service';
@@ -22,7 +26,7 @@ import {
  * The whole menu in one answer, for billing and captain phones. A name is in the asked language,
  * and English where that language is missing. Prices follow the price rules for this branch and order
  * type, and a dish hidden in this branch is left out, as is a combo that is not on sale. Sold-out
- * marks are this branch's.
+ * marks are this branch's. The answer is kept in memory until the menu changes.
  */
 export async function getCatalogue(
   db: TDb,
@@ -30,6 +34,17 @@ export async function getCatalogue(
   orderType: TOrderType,
   language: TMenuLanguage,
 ): Promise<IMenuCatalogue> {
+  return readCachedCatalogue(branchId, `${orderType}:${language}`, () =>
+    buildCatalogue(db, branchId, orderType, language),
+  );
+}
+
+async function buildCatalogue(
+  db: TDb,
+  branchId: string,
+  orderType: TOrderType,
+  language: TMenuLanguage,
+): Promise<IBuiltCatalogue> {
   // The number is read first: if a change lands while the rest is read, the data is newer than
   // the number, so a screen that compares numbers fetches once too often, never too seldom
   const lastEvent = await db.event.aggregate({
@@ -121,6 +136,10 @@ export async function getCatalogue(
       )
       .map((row) => [row.itemId, row.unavailableUntil]),
   );
+  // The copy is good until the first of these dishes comes back
+  const returns = [...soldOut.values()].flatMap((until) =>
+    until ? [until.getTime()] : [],
+  );
   const onSale = await readCombos(db, true);
   const comboIds = new Set(onSale.map((combo) => combo.id));
   // A combo is listed only with what is in it, so the two always agree
@@ -190,7 +209,7 @@ export async function getCatalogue(
     ...stateOf(dish.itemId),
   });
 
-  return {
+  const catalogue: IMenuCatalogue = {
     orderType,
     language,
     categories: categories.map((row) => ({
@@ -244,5 +263,10 @@ export async function getCatalogue(
       };
     }),
     version: lastEvent._max.seq ?? 0,
+  };
+
+  return {
+    catalogue,
+    expiresAt: returns.length ? Math.min(...returns) : null,
   };
 }

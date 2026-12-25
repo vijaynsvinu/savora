@@ -42,7 +42,7 @@ function notFound(): AppError {
 /**
  * Tells every screen of every branch which menu parts changed, so they ask for them again. The menu
  * is one for the business and a price can be set for another branch, so each branch gets its own
- * event (its own number, for catching up after a dropped connection).
+ * event, which drops its kept catalogue and reaches its screens.
  */
 export async function announceMenuChanged(
   tx: TTx,
