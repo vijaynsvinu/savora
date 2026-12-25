@@ -11,8 +11,8 @@
 ## What it does
 
 A new shop gets Savora running with nobody setting anything up by hand (decision
-135). The owner gets an email with a download link and a one-time install code
-(decision 136); on the shop's own Windows PC they run one installer, and a mini
+143). The owner gets an email with a download link and a one-time install code
+(decision 144); on the shop's own Windows PC they run one installer, and a mini
 PC we supply arrives ready and only needs power and the Wi-Fi cable or password.
 Either way the main computer gets its tunnel, its certificate and its backups
 set up by itself, and the owner finishes the first-run setup on the phone or at
@@ -46,7 +46,7 @@ flowchart TD
   d3 -->|Yes| d4{"Savora data already on this PC, or a backup in the cloud for this shop?"}
   d4 -->|Data on this PC| r1["App: Keeps it (reinstall or repair)"]
   d4 -->|Cloud backup, new PC| r2{"Restore the latest backup?"}
-  r2 -->|Yes| r3["App: Will restore after install (decision 158)"]
+  r2 -->|Yes| r3["App: Will restore after install (decision 166)"]
   r2 -->|No, start fresh| f1
   d4 -->|Neither| f1["App: Downloads the full package for the shop's channel"]
   r1 --> f1
@@ -150,7 +150,7 @@ sequenceDiagram
     CL-->>INS: 409 install.code_used, 410 install.code_expired, 404 install.code_unknown
   end
   CL-->>INS: shopId, boxId, channel, release file (signed)
-  INS->>INS: Checks the release file signature (decision 157)
+  INS->>INS: Checks the release file signature (decision 165)
   INS->>REL: Downloads the Windows package (resumable)
   INS->>INS: Checks SHA-256 and the Authenticode signature
   INS->>WIN: Files to Program Files\Savora\versions\x.y.z, data to ProgramData\Savora
@@ -209,12 +209,12 @@ interface ISetupQr {
   setupCode: string; // decision 56, valid until the server restarts
 }
 
-// The release file the installer and the updater read (decision 157).
+// The release file the installer and the updater read (decision 165).
 interface IReleaseFile {
   version: string; // 1.4.0
   channel: 'trial' | 'stable';
   issuedAt: string; // UTC; refused if older than 7 days
-  minAppVersion: string; // oldest phone app the server accepts (decision 154)
+  minAppVersion: string; // oldest phone app the server accepts (decision 162)
   steppingStone: boolean; // older shops must install this one first
   requiresFrom: string | null; // lowest installed version that may jump to this one
   notes: { en: string }; // plain-words notes for set-updates
@@ -234,7 +234,7 @@ interface IReleaseFile {
 | -------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------- |
 | Setting                                | writes          | `server.id`, `install.boxId`, `install.shopId`, `install.platform` (`windows` or `docker`), `install.channel` |
 | `secrets.json` in the data folder      | writes          | JWT key, box private key, tunnel token, updater shared secret; readable by the service account only           |
-| Certificate and key in the data folder | writes          | Made at first start (decision 132), backed up (decision 144)                                                  |
+| Certificate and key in the data folder | writes          | Made at first start (decision 140), backed up (decision 152)                                                  |
 | AuditLog                               | writes          | Installed, reinstalled, restored on install                                                                   |
 
 ## Live events
@@ -245,7 +245,7 @@ None: no device is paired yet.
 
 The installer needs Windows admin rights once. `/setup/local-code` is served
 only on the internal port `127.0.0.1:3002`, which the tunnel never forwards to
-(decision 139), and only before setup is finished; `/setup/qr` answers only
+(decision 147), and only before setup is finished; `/setup/qr` answers only
 before setup is finished. After setup both answer 409 `setup.done`, like every
 setup route.
 
@@ -270,7 +270,7 @@ setup route.
   version in `.nvmrc`), the server build, `better-sqlite3` built for that Node
   on Windows x64, the Prisma schema engine for migrations, and the built web
   app. A `current.json` names the version in use. The last two versions are kept
-  (decision 151).
+  (decision 159).
 - Data: `C:\ProgramData\Savora\data\` (database, photos, certificate,
   `secrets.json`), `C:\ProgramData\Savora\backups\`,
   `C:\ProgramData\Savora\logs\` (kept 30 days).
@@ -314,7 +314,7 @@ or sees one. They live in `secrets.json` in the data folder (Windows: readable
 only by the server service account, the updater and admins; Linux: mode 600,
 owned by the container user), never in the database and never in the repo. The
 tunnel token is not in backups: a restore on a new computer gets a new token
-(decision 158).
+(decision 166).
 
 **Install code.** One-time, 8 characters in two groups of four from an alphabet
 without look-alike letters (no 0, O, 1, I, L), valid 14 days, can be issued
@@ -326,18 +326,18 @@ the code and download the package. A box we supply works on the Wi-Fi without
 internet from its first start; remote access, cloud backups and updates start
 when the internet comes.
 
-**Repair, reinstall and move** (decision 158). An existing data folder is always
+**Repair, reinstall and move** (decision 166). An existing data folder is always
 kept. A new PC with the same shop's code offers to restore the latest cloud
 backup, including the certificate and `server.id`, so phones and counters stay
 paired; the cloud moves the tunnel to the new computer and turns the old one's
 token off.
 
-**Uninstall** (decision 159). From Windows' Apps list: a last backup, then the
+**Uninstall** (decision 167). From Windows' Apps list: a last backup, then the
 program, services, firewall rule and counter app go; the data folder stays
 unless "Also delete all Savora data" is ticked, which warns twice. The cloud is
 told, which stops the tunnel after 7 days unless the shop installs again.
 
-**Antivirus.** Signed files (decision 147) are rarely flagged. If one is, the
+**Antivirus.** Signed files (decision 155) are rarely flagged. If one is, the
 installer's message names the file and the support contact; we send false
 positives to the antivirus maker.
 

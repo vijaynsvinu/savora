@@ -13,7 +13,7 @@
 Keeps long work off the one thread that runs billing, the kitchen screen and
 every phone. Big reports, PDF and Excel exports, payslip and bill PDFs and the
 rebuild of report totals run in a small pool of worker
-threads with their own read-only database connection. Decisions 109, 110, 121 and 122.
+threads with their own read-only database connection. Decisions 117, 118, 129 and 130.
 
 ## User flow
 
@@ -95,10 +95,10 @@ None of its own; each job keeps its route's permission.
   process (SQLite has one writer, and events leave from the process with the
   sockets).
 - **What runs here:** long reports, PDF and Excel exports, payslip and bill
-  PDFs (decision 122) and the report totals rebuild. Backup compression runs
-  in its own worker like the backup check (decision 121).
+  PDFs (decision 130) and the report totals rebuild. Backup compression runs
+  in its own worker like the backup check (decision 129).
 - **Jobs that run in a worker of their own, outside the pool:** the backup
-  check, backup compression and the yearly archive copy (decision 121, no
+  check, backup compression and the yearly archive copy (decision 129, no
   30-second limit), and a bill PDF when both pool workers stay busy for more
   than 500 ms. Each spawns its worker and ends it when done, so it never
   waits behind a report or holds a pool slot. At most one bill PDF worker runs
@@ -130,7 +130,7 @@ None of its own; each job keeps its route's permission.
 - **Limits.** 30 seconds per pool job (an export: 30 seconds per 10,000 rows it
   writes; a totals rebuild: 30 seconds per day it rebuilds); the long file jobs (backup check, backup compression, the yearly
   archive copy) run in their own spawned worker with no time limit, ended only
-  if they make no progress for a minute (decision 121); a memory limit per
+  if they make no progress for a minute (decision 129); a memory limit per
   worker (`resourceLimits`, about 512 MB).
 - **Exports stream.** An Excel or CSV export reads its rows in pages of 1,000
   and writes each page to the temp file before reading the next, so memory

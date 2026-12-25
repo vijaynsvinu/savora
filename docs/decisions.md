@@ -56,8 +56,8 @@ Everything in the approved prototype is version 1, including tables, captain ord
 ## Live events (found while building 1.3)
 
 1. **After-commit sending.** Prisma has no "after commit" hook, so `runInTransaction` (in `lib/transaction.ts`) collects callbacks and runs them once the transaction commits. `saveAndEmitEvent` uses it. A change that rolls back saves no event and sends nothing. A callback that fails is logged and does not fail the request, because the data is already saved.
-2. **Event numbers.** `Event.seq` counts up across all branches, so one branch sees gaps in its own numbers. That is fine: a device only asks for "everything after the last number I saw". (Since decision 120 a device reloads on reconnect and asks for no numbers.)
-3. **(Replaced by decision 120: a device reloads on every reconnect.) Catch-up answer.** `events.since` answers `{ events, hasMore, latestSeq }`. A device reloads its screen data when `hasMore` is true, or when its last number is higher than `latestSeq` (the server was restored from an older backup).
+2. **Event numbers.** `Event.seq` counts up across all branches, so one branch sees gaps in its own numbers. That is fine: a device only asks for "everything after the last number I saw". (Since decision 128 a device reloads on reconnect and asks for no numbers.)
+3. **(Replaced by decision 128: a device reloads on every reconnect.) Catch-up answer.** `events.since` answers `{ events, hasMore, latestSeq }`. A device reloads its screen data when `hasMore` is true, or when its last number is higher than `latestSeq` (the server was restored from an older backup).
 4. **Who is connected is not saved.** The list is sent as a `presence` message to the branch whenever a device joins or leaves.
 5. **(Replaced in 1.5, see Devices below.) Temporary socket sign-in.** Device and staff sign-in come in 1.4 and 1.5. Until then `lib/devSocketAuth.ts` trusts the branch id a device sends, and it **refuses every connection when `NODE_ENV` is `production`**. No module sends events yet, so nothing is exposed. 1.5 replaces it and deletes the file.
 6. **Kinds of connected screen** are a fixed list in `packages/shared` (`CLIENT_KINDS`: counter, kitchen, captain, owner, token_screen, kiosk), so a typo cannot hide a device from the "who is connected" list. A new kind of screen adds a value there.
@@ -234,7 +234,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
 [Heavy jobs in worker threads](specs/everyday-heavy-jobs.md) and
 [Keeping records and old years](specs/settings-records-and-archive.md).
 
-109. **One Node process handles every request, socket and write.** Express and
+117. **One Node process handles every request, socket and write.** Express and
      Socket.IO share one HTTP server and one thread. That is enough for a shop,
      because each request is short and waiting on the network or the disk does
      not block the thread. What blocks it is long synchronous work: a big loop,
@@ -243,7 +243,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      billing, the kitchen screen and every phone wait. SQLite allows one writer
      at a time, and live events leave from the process that holds the sockets,
      so every write stays in this one process.
-110. **Heavy reads run in a pool of 2 worker threads** (`worker_threads`):
+118. **Heavy reads run in a pool of 2 worker threads** (`worker_threads`):
      long reports, PDF and Excel exports and
      the rebuild of report totals. Each worker has its own read-only database
      connection and never writes the live database (only temp files or a new
@@ -258,7 +258,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      GB): at worst about 3 GB in use (the main process plus the 2 pool workers,
      one bill PDF worker and one file job, 512 MB each), so the 8 GB leaves
      plenty of room.
-111. **Report totals are kept in summary tables, one table per subject,** not
+119. **Report totals are kept in summary tables, one table per subject,** not
      one per dashboard: sales totals, item sales, GST by rate, and staff
      attendance. Every row has `branchId`, `grain` (`day` or `month`) and
      `periodStart`, then the totals; the unique key is `branchId` + `grain` +
@@ -272,7 +272,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      Why it pays, for a busy shop of 500 bills a day with about 5 lines each:
      a year is 182,500 bills and about 912,000 lines, against 365 day rows for
      the totals and about 36,500 item-day rows.
-112. **One server function reads any date range, and a day is the smallest
+120. **One server function reads any date range, and a day is the smallest
      time step.** Whole months come from month rows, the days at each end from
      day rows, and today from live bills (today is not closed yet). Dashboards
      and reports only ask "from date A to date B", so custom date ranges work
@@ -282,7 +282,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      prototype) and "same day last week up to now", both from one day's bills. Groupings the totals do not
      hold, such as by cashier, and the bills behind a row, read raw rows in a
      worker thread.
-113. **Totals are filled once a day, and always rebuilt, never added to.** A
+121. **Totals are filled once a day, and always rebuilt, never added to.** A
      bill's business day comes from the clock (before the branch's cut-off it
      is the day before) and is saved on the bill. Day close of the last open
      shift gives the day a first fill, and at the cut-off hour, when the day is
@@ -300,7 +300,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      `financialYear` come from the invoice date, never the business day.
      Totals are not updated on every bill, to keep writes off the billing path.
      When the feature first ships, one backfill fills every past day.
-114. **"Refresh report totals" for the times numbers look off.** The day close
+122. **"Refresh report totals" for the times numbers look off.** The day close
      screen shows "Report totals up to date" or "2 days need refreshing" with
      Refresh now; a "Report totals" card in Reports settings shows the last
      day filled and the days marked for a rebuild, and refreshes one day or a
@@ -311,12 +311,12 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      refresh is written to the audit log. It only rereads bills, so it can
      never change a bill, and it only covers days not yet archived, so
      archived years keep their totals.
-115. **Live events are kept for 7 days** (first planned as 30; Vijay agreed
+123. **Live events are kept for 7 days** (first planned as 30; Vijay agreed
      to 7 on Dec 25 once devices stopped replaying events). Since no device replays events
-     (decision 120), the `Event` table is only needed to number each push as
+     (decision 128), the `Event` table is only needed to number each push as
      it goes out and to look into a problem afterwards. A nightly job removes
      older rows in small batches.
-116. **The live database keeps the current financial year and the 7 before
+124. **The live database keeps the current financial year and the 7 before
      it, as a sliding window.** Vijay first said 5 years. GST law asks for
      records to be kept for 72 months from the due date of that year's annual
      return (31 December after the GST year ends), up to about 7.75 years from
@@ -332,7 +332,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      window, except a year that has left it but waits for the GST limit before
      it is archived: its rows stay listable until its archive file exists. Summary rows are kept forever in the live database, so dashboards
      and year-on-year reports still cover every year.
-117. **(Later) A year that leaves the window becomes one read-only archive
+125. **(Later) A year that leaves the window becomes one read-only archive
      file,** such as `savora-archive-2018-19.db`, with the same tables. Nothing
      is lost on the way: on the first night of the month after a year becomes eligible, a worker copies that year's
      rows into the new file; the server checks the row count of every table
@@ -364,14 +364,14 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      years open both and add the results; bill lists do not. The first year to
      archive comes about 8 years after a shop starts, so this is built much
      later but written down now.
-118. **Not now: moving old data to a cloud server.** Splitting hot data on the
+126. **Not now: moving old data to a cloud server.** Splitting hot data on the
      mini PC from cold data in the cloud would break offline use for old bills
      (a refund or reprint fails when the internet is down), make reports join
      two sources, and add a second server to keep in step and pay for. The
      cloud stays a backup, never the source of truth. Look again if a shop's
      database passes about 20 GB (by our estimate a busy shop adds about 2 GB a
      year).
-119. **Menu import takes at most 500 rows in one upload.** Every row is checked
+127. **Menu import takes at most 500 rows in one upload.** Every row is checked
      first with the shared Zod rules. If any row is wrong, nothing is saved and
      the person sees each problem by row, to fix the sheet and upload again. A
      good upload is saved in one transaction (all or nothing), with one
@@ -384,7 +384,7 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
 
 Vijay's answers on the other spots that could block the one server thread.
 
-120. **A device that reconnects reloads; it never replays missed events.**
+128. **A device that reconnects reloads; it never replays missed events.**
      Replaying hundreds of events to each of 60 devices after a Wi-Fi drop
      could freeze the server for seconds. So on every reconnect (and on
      `system.restored`) a device waits a random 0 to 2 seconds so the devices
@@ -392,14 +392,14 @@ Vijay's answers on the other spots that could block the one server thread.
      order (an item refused with 409 waits for the person), and then,
      whatever the outbox result, reloads its screen's data from the normal
      routes. That
-     reload stays light: the cached menu (decision 123), open and held bills,
+     reload stays light: the cached menu (decision 131), open and held bills,
      tables, today's numbers. The device rejoins the room before it reloads
      and holds the events pushed during the reload, then applies them in seq
      order on top of it, so a change made meanwhile is never lost. While
      connected, a device applies pushed events as they arrive. `events.since` goes away (build item 1.8). This replaces
      the catch-up answer (Live events point 3) and shortens how long events are
-     kept (decision 115).
-121. **Long file jobs run in their own worker.** Checking that a backup copy
+     kept (decision 123).
+129. **Long file jobs run in their own worker.** Checking that a backup copy
      opens, compressing a backup and copying a year to its archive file read
      files of several GB, so each spawns its own worker, with no 30-second
      limit (it is ended only if it stops making progress for a minute), and
@@ -407,14 +407,14 @@ Vijay's answers on the other spots that could block the one server thread.
      SQLite's online backup, which works in small steps; the yearly archive
      copy instead reads that year's rows and writes them into the new file in
      batches, because online backup copies the whole database.
-122. **Payslip and bill PDFs are worker jobs,** like report exports (decision
-     110), so a whole payroll run of payslips never blocks billing.
-123. **The menu catalogue is built once and kept in memory,** one copy per
+130. **Payslip and bill PDFs are worker jobs,** like report exports (decision
+     118), so a whole payroll run of payslips never blocks billing.
+131. **The menu catalogue is built once and kept in memory,** one copy per
      branch, order type and language, and cleared on any change that alters
      it (`menu.changed`, `dish.availability` for that branch, a tax rate
      change, a `setting.changed` for a setting it shows). Then 60 devices reloading after a menu change cost one build,
      not 60.
-124. **Ctrl K search uses indexes.** A bill keeps its counting number
+132. **Ctrl K search uses indexes.** A bill keeps its counting number
      (`billSeq`) and its GST financial year (always April to March, whatever
      the owner's year setting) beside the printed bill number, because
      a format can have no year part or a date part and can change over time.
@@ -427,7 +427,7 @@ Vijay's answers on the other spots that could block the one server thread.
      from an ordinary index. A customer is found by the last 4 digits of their
      phone through a `phoneLast4` column, or by the whole phone. Search never
      reads every bill.
-125. **As few indexes as possible.** Each index makes writes slower and the
+133. **As few indexes as possible.** Each index makes writes slower and the
      file bigger, so a table gets only the indexes its real filters need:
      unique keys, day columns (`businessDay`, since a day is the smallest
      filter) and the few lookups the specs list. Small tables (menu, staff,
@@ -444,52 +444,52 @@ while the logo shows, anyone in the branch connecting remotely, and local
 HTTPS. How the mini PC's address is fixed at installation is left for the
 installation talk.
 
-126. **Pairing saves both addresses and who the server is.** The pairing QR
+134. **Pairing saves both addresses and who the server is.** The pairing QR
      holds the local address (`https://` with the mini PC's Wi-Fi address),
      the Cloudflare address, the server id (a UUID made at first start and
      kept in the `server.id` setting) and the fingerprint of the server's own
-     certificate (decision 131). The phone keeps all four in secure storage.
+     certificate (decision 139). The phone keeps all four in secure storage.
      The server id lets the phone tell its own shop's server from any other
      machine at the same address, such as a router on someone's home Wi-Fi.
-127. **The address is chosen once, while the app logo shows.** Expo's splash
+135. **The address is chosen once, while the app logo shows.** Expo's splash
      screen stays up until the choice is made, for 1.5 seconds at most. With
      no Wi-Fi (or wired network) the phone goes straight to the Cloudflare
      address and makes no local check. On Wi-Fi it checks the local and the
      Cloudflare address at the same time: if the local one answers within
      500 ms with the right server id, it is used; if not, whichever answered
      is used; if neither answers by 1.5 seconds the app opens offline and keeps
-     its changes waiting (decision 120). Checking both together means a local
+     its changes waiting (decision 128). Checking both together means a local
      check that hangs on the wrong Wi-Fi costs nothing. The chosen address is
      set once in one connection manager, and the API client and the socket
      both take it from there, so no screen knows or cares which one is in use.
-128. **The phone's check is a light route of its own,** `GET /api/v1/hello`:
+136. **The phone's check is a light route of its own,** `GET /api/v1/hello`:
      no sign-in, no database call, it answers the server id and version in a
      few milliseconds. `/health` stays as it is for Docker and the updater,
      because it has to prove the database answers (Vijay left the choice of
      route to Claude).
-129. **After the logo, switching happens in the background.** When the
+137. **After the logo, switching happens in the background.** When the
      phone joins or leaves a network (Expo's NetInfo), or its socket drops,
      it runs the same check again. While it uses the Cloudflare address on
      Wi-Fi, it tries the local address again every 45 seconds, so walking into
      the shop moves it back. A switch closes the socket, opens it on the new
-     address, then does what any reconnect does (decision 120: outbox, then
+     address, then does what any reconnect does (decision 128: outbox, then
      reload). The screen changes only once the new address has answered, so
      nobody waits on a check.
-130. **The header shows which way the phone is connected:** a small "In shop"
+138. **The header shows which way the phone is connected:** a small "In shop"
      or "Remote" marker, so staff know why things feel slower away from the
      shop.
-131. **Anyone who belongs to the branch may connect remotely** (Vijay). There
+139. **Anyone who belongs to the branch may connect remotely** (Vijay). There
      is no per-role limit on the Cloudflare address: an approved device and a
      staff PIN are still needed, and permissions decide what each person can
      do, wherever they are.
-132. **Local connections use HTTPS with the server's own certificate.** The
+140. **Local connections use HTTPS with the server's own certificate.** The
      server makes a certificate at first start and keeps it in the data
      volume; the QR carries the fingerprint of its public key, and the phone
      accepts that one key on the local address and nothing else. Plain http on
      the shop Wi-Fi could be read by anyone else on it, and Android blocks it by
      default, so `usesCleartextTraffic` is no longer needed. The Cloudflare
      address keeps its normal certificate.
-133. **A changed local address repairs itself.** The router can give the mini
+141. **A changed local address repairs itself.** The router can give the mini
      PC a new address after a restart. Then the local check fails, but the
      Cloudflare one answers; the phone asks `GET /devices/me` over Cloudflare,
      which carries the server's current local address, saves it and moves back
@@ -497,11 +497,11 @@ installation talk.
      announces itself as `savora.local` on the Wi-Fi, so a phone can find it
      by name when the internet is down. Reserving the address in the router at
      installation is not decided: Vijay will discuss installation separately.
-     (Answered Dec 25 by decision 143: no reservation is needed.)
+     (Answered Dec 25 by decision 151: no reservation is needed.)
 
 ## Focus mode (Dec 25, 2026)
 
-134. **Focus mode gives a few screens the whole display, and leaves without a
+142. **Focus mode gives a few screens the whole display, and leaves without a
      reload** (Vijay agreed, Dec 25). It hides the side menu, the header and
      the browser's own bars; the screen itself, its data and the live
      connection stay mounted, so entering and leaving is instant and nothing
@@ -524,7 +524,7 @@ installation talk.
 Vijay asked that nobody has to set anything up by hand at the shop, that the
 first install comes by email, and that later versions arrive on their own. He
 chose a native Windows install plus Docker on Linux ("Native + docker"). These
-decisions answer the installation questions left open in decision 133, in
+decisions answer the installation questions left open in decision 141, in
 [Connecting](specs/everyday-connection.md) and in
 [Focus mode](specs/everyday-focus-mode.md). Specs:
 [Installation](specs/everyday-installation.md),
@@ -533,14 +533,14 @@ decisions answer the installation questions left open in decision 133, in
 [Counter app](specs/everyday-counter-app.md),
 [Phone and counter app updates](specs/everyday-app-updates.md).
 
-135. **No setup by hand at the shop** (Vijay). Every step that used to need a
+143. **No setup by hand at the shop** (Vijay). Every step that used to need a
      visit is done by the installer, the box image or the Savora cloud: no
      router settings, no terminal commands, no `.env` file to fill, no
      Cloudflare sign-in, no browser certificate warning and no kiosk setting.
      The owner opens an email, runs one installer (or plugs in a box we supply),
      says yes to Windows' own admin prompt, and finishes the first-run setup on
      the phone or at the counter.
-136. **The first install comes as an email with a download link and a one-time
+144. **The first install comes as an email with a download link and a one-time
      install code, not a zip attachment** (Vijay agreed). Mail services limit
      attachments to about 25 MB, the server package is a few hundred MB, and
      mail scanners often block zip files that hold an installer. The email holds
@@ -550,27 +550,27 @@ decisions answer the installation questions left open in decision 133, in
      and the backups get set up with nobody typing anything else. It is
      different from the **setup code** of decision 56, which the main computer
      makes at each start for the first-run setup.
-137. **One code, two packagings** (Vijay: "Native + docker"). The same server
+145. **One code, two packagings** (Vijay: "Native + docker"). The same server
      build, with the same version number and from the same release, ships as a
      native Windows install for a shop's own Windows PC, and as a Docker image
      for Linux boxes. Docker on Windows is not used: it needs Docker Desktop,
      WSL2 and virtualisation switched on in the BIOS, starts only after someone
      signs in, often fails with nobody on site, and cannot easily see the shop's
      Wi-Fi address that the phones need (feature plan, Deployment).
-138. **On Windows the server runs as a Windows service with Node and SQLite
+146. **On Windows the server runs as a Windows service with Node and SQLite
      bundled inside.** A small signed installer downloads the full package,
      checks its signature and checksum, and installs the server as a service
      that starts at boot with nobody signed in. It also adds the firewall rule
      for the shop's network, keeps the PC from sleeping, announces
      `savora.local`, installs cloudflared and the updater as two more
-     services, installs the counter app (decision 145) and opens the first-run
+     services, installs the counter app (decision 153) and opens the first-run
      setup.
      Details are in [Installation](specs/everyday-installation.md).
-139. **On Linux the containers use host networking.** The app container runs
+147. **On Linux the containers use host networking.** The app container runs
      with `network_mode: host`, so the server sees the box's real Wi-Fi address
      (for `/devices/me` and the pairing QR) and can announce `savora.local`. On
      both platforms the server listens on three ports: HTTPS on port 3443 for
-     the shop's network (decision 132); plain HTTP on `127.0.0.1:3000`, only for
+     the shop's network (decision 140); plain HTTP on `127.0.0.1:3000`, only for
      cloudflared on the same machine (the public address); and plain HTTP on
      `127.0.0.1:3002`, the internal port for the health check, the updater and
      the setup code for the counter app on the same PC, which the tunnel never
@@ -579,7 +579,7 @@ decisions answer the installation questions left open in decision 133, in
      alone can't tell them apart. The wrong-try limits trust only the loopback
      address as the proxy (`TRUST_PROXY=loopback`), and the Compose file's fixed
      `172.28.0.0/24` network goes away.
-140. **Boxes we supply ship ready.** A mini PC we send carries one disk image:
+148. **Boxes we supply ship ready.** A mini PC we send carries one disk image:
      Linux, Docker, the Savora server, the updater and cloudflared. Before it
      ships it is linked to the shop's account, so on its first start with
      internet it gets its tunnel by itself. Every secret is made on that first
@@ -587,7 +587,7 @@ decisions answer the installation questions left open in decision 133, in
      into the image, so two boxes from the same image never share a key. With a
      screen attached the box shows the setup QR; with no screen, the owner opens
      the setup link from the email on the phone.
-141. **The Savora cloud is a new part of the system, run by us.** It keeps the
+149. **The Savora cloud is a new part of the system, run by us.** It keeps the
      shops' accounts and install codes, sends the install email, makes each
      shop's Cloudflare tunnel, publishes releases and decides which shop gets
      which version, takes the health report each main computer sends, and stores
@@ -596,7 +596,7 @@ decisions answer the installation questions left open in decision 133, in
      leave. The restaurant keeps working with the cloud down; only remote access
      setup, updates and cloud backups wait. Spec:
      [Savora cloud](specs/everyday-savora-cloud.md).
-142. **The tunnel is made by the Savora cloud through Cloudflare's API, under
+150. **The tunnel is made by the Savora cloud through Cloudflare's API, under
      our Cloudflare account and our domain.** At activation the cloud creates a
      named tunnel for the shop, points a hostname at it and sends the main
      computer only that tunnel's token. The hostname is one level under our
@@ -605,48 +605,48 @@ decisions answer the installation questions left open in decision 133, in
      Cloudflare's free certificate for the domain. The owner never sees
      Cloudflare. This replaces the "sign in to Cloudflare, pick the domain"
      steps on the remote access card; a shop's own domain is Later.
-143. **No IP reservation in the router** (answers decision 133). The main
+151. **No IP reservation in the router** (answers decision 141). The main
      computer announces itself as `savora.local` on the Wi-Fi, reports its
      current address in the cloud health check, and gives it to approved phones
-     in `GET /devices/me` (decision 133), so a new address after a router
+     in `GET /devices/me` (decision 141), so a new address after a router
      restart repairs itself.
-144. **The certificate is pinned by its key, not by a name or an address, and
+152. **The certificate is pinned by its key, not by a name or an address, and
      travels with the backups.** The local certificate's key is what the phone
-     (decision 132) and the counter app check, so a changed IP or the
+     (decision 140) and the counter app check, so a changed IP or the
      `savora.local` name never breaks it. The certificate, its key and
      `server.id` are part of every backup (encrypted with the rest), so a
      restore on a new computer keeps every phone and counter paired.
-145. **Counter PCs use a small Savora desktop app (Tauri), not a browser.** It
+153. **Counter PCs use a small Savora desktop app (Tauri), not a browser.** It
      loads the web app from the main computer through a small connection inside
      the app that accepts only the pinned key, picks the local or Cloudflare
-     address with the same rules as the phone (decision 127), starts when
+     address with the same rules as the phone (decision 135), starts when
      Windows starts, and opens straight into focus mode for screens that use it
-     (decision 134). This settles the browser certificate warning and the kiosk
+     (decision 142). This settles the browser certificate warning and the kiosk
      auto-start in one go. A PC that drives a kitchen TV or a token screen uses
      the same app, paired as that kind of device. The owner can still open the
      Cloudflare address in any browser. Spec:
      [Counter app](specs/everyday-counter-app.md).
-146. **Considered and not chosen: a public certificate for each shop under our
+154. **Considered and not chosen: a public certificate for each shop under our
      domain** (the way Plex does it). It would need no special handling in the
      apps, but the phone has to look the name up on the internet first, so with
      the internet down the shop's own Wi-Fi would stop working unless every app
-     kept a fallback. The pinned certificate (decision 132) works with no
+     kept a fallback. The pinned certificate (decision 140) works with no
      internet, so it stays.
-147. **Windows downloads are code-signed.** Windows warns about an installer
+155. **Windows downloads are code-signed.** Windows warns about an installer
      from an unknown publisher and SmartScreen may block it, which a shop owner
      would read as a virus. So the installer, the server package, the updater
      and the counter app are signed with a code-signing certificate bought
      before shops install it themselves (a yearly cost; the key has to live on a
      hardware token or a cloud signing service). The release file has its own
-     signature (decision 157), and the counter app's own updater has its own key
-     (decision 155).
-148. **One release pipeline makes every package.** A version tag on `main` makes
+     signature (decision 165), and the counter app's own updater has its own key
+     (decision 163).
+156. **One release pipeline makes every package.** A version tag on `main` makes
      CI build, from the same commit, the Docker image, the signed Windows
      package and the counter app, upload them, and publish a signed release file
      (version, file addresses, checksums, the oldest phone app it accepts,
      notes) to the Savora cloud on the trial channel. Moving a release to every
-     shop is a separate step (decision 156).
-149. **A small updater runs beside the server, not inside it.** It is our own
+     shop is a separate step (decision 164).
+157. **A small updater runs beside the server, not inside it.** It is our own
      (not Watchtower), because it must ask the server whether it is safe, take
      the backup, run the migrations and roll back. On Windows it is a second
      Windows service; on Linux it is a small container with access to Docker. It
@@ -654,7 +654,7 @@ decisions answer the installation questions left open in decision 133, in
      This answers the "updater container or Watchtower" question in
      [Updates](specs/settings-updates-and-remote-access.md). Spec:
      [Updater](specs/everyday-updater.md).
-150. **An update runs only when it is safe, never in the middle of service.**
+158. **An update runs only when it is safe, never in the middle of service.**
      All of these must hold: the business day is closed (or past its cut-off,
      decision D12), no bill is open or held, no KOT is waiting, no restore,
      backup or heavy job is running, and the time is inside the branch's update
@@ -662,7 +662,7 @@ decisions answer the installation questions left open in decision 133, in
      tap **Update now**; with open bills it warns that billing pauses for about
      3 minutes. If it is never safe, the update waits and the owner is reminded;
      nothing is forced.
-151. **Every update follows the same steps, and undoes itself on any failure.**
+159. **Every update follows the same steps, and undoes itself on any failure.**
      (1) Download in the background and check the checksum and the signature.
      (2) Take a database snapshot, locally and to the cloud. (3) Tell every
      device to pause (`system.maintenance`). (4) Swap: on Windows the new
@@ -673,18 +673,18 @@ decisions answer the installation questions left open in decision 133, in
      switches back to the previous folder or image, restores the snapshot,
      starts the old version and tells the owner. Devices stay paused the whole
      time, so nothing is written to a half-updated server.
-152. **Migrations add first and remove a version later, so going back never
+160. **Migrations add first and remove a version later, so going back never
      needs old data back.** A release may add tables and columns, but a column
      or table that the previous version reads is removed only in a later
      release. So the previous version runs on the new database, and a later "Go
      back to the previous version" swaps only the program and keeps every bill
      written since. The snapshot is restored only when the update itself fails,
      before anyone has written to the new version.
-153. **An update survives a power cut.** The updater writes each step to a small
+161. **An update survives a power cut.** The updater writes each step to a small
      state file before it starts it. On the next start it reads the file and
      either finishes the update or rolls it back, and never leaves two versions
      half in place. The UPS (feature plan, Power) makes this rare.
-154. **Phones update on their own, and the server accepts one app version
+162. **Phones update on their own, and the server accepts one app version
      back.** Small JavaScript changes reach phones through Expo's over-the-air
      updates; changes to native code go through the Play Store.
      `GET /api/v1/hello` also returns the oldest app version the server accepts;
@@ -692,28 +692,28 @@ decisions answer the installation questions left open in decision 133, in
      The server keeps the previous app version working for one release, and a
      phone that is newer than the server hides what the server can't do yet, so
      the night the main computer updates nobody is locked out.
-155. **The counter app is a thin shell and updates itself rarely.** Because it
+163. **The counter app is a thin shell and updates itself rarely.** Because it
      loads the web app from the main computer, the screens always match the
      server's version and update with it. Only the shell (window, pinned
      connection, start-up) updates, through Tauri's built-in updater with its
      own signing key, at start or after day close, never with a bill open on it.
-156. **Releases roll out in stages.** Each release goes first to the trial
+164. **Releases roll out in stages.** Each release goes first to the trial
      channel (a few shops Vijay picks), then to every shop, in steps by
      percentage if he wants. From the cloud he can pause a release, mark a
      version bad (shops on it are offered the fix or the version before), and
      mark a release as a stepping stone that older shops must pass through
      first.
-157. **The release file is signed and can't be replayed.** The updater accepts a
+165. **The release file is signed and can't be replayed.** The updater accepts a
      release file only with a valid signature from the key built into it, with a
      version higher than the one installed (unless the owner chose to go back),
      and issued within the last 7 days. A stale or tampered file is refused and
      the owner is told when it last checked.
-158. **Reinstalling or moving to a new computer keeps the shop's data and
+166. **Reinstalling or moving to a new computer keeps the shop's data and
      pairings.** The installer finds an existing data folder and keeps it. On a
      new computer, a new install code for the same shop offers to restore the
-     latest cloud backup (with the certificate and `server.id`, decision 144);
+     latest cloud backup (with the certificate and `server.id`, decision 152);
      the cloud then moves the tunnel to the new computer and stops the old one.
-159. **Uninstalling keeps the data unless the owner asks otherwise.** The
+167. **Uninstalling keeps the data unless the owner asks otherwise.** The
      uninstaller takes a last backup, removes the program, services and firewall
      rule, and leaves the data folder unless the owner ticks "Also delete all
      Savora data", which warns twice.

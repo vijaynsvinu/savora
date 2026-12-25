@@ -18,8 +18,8 @@ version. A backup is always taken first, and a failed update undoes itself.
 
 **Remote access:** a Cloudflare Tunnel gives the branch a web address that works
 from anywhere, with no router changes. The Savora cloud makes it at installation
-(decision 142), so the owner never sees Cloudflare. Anyone who belongs to the
-branch may use it from an approved device (decision 131); phones and the counter
+(decision 150), so the owner never sees Cloudflare. Anyone who belongs to the
+branch may use it from an approved device (decision 139); phones and the counter
 app pick it on their own when the shop's local address does not answer
 ([Connecting in the shop or from outside](everyday-connection.md)). The card
 shows whether it is connected, tests it from outside, restarts it, and can ask
@@ -47,7 +47,7 @@ flowchart TD
   u1 --> g1["Owner: Go back to the previous version"]
   g1 --> g2{"Offered for this release?"}
   g2 -->|No| g3["App: Not possible for this version, says why"]
-  g2 -->|Yes| g4["App: Confirm; swaps only the program, keeps the data (decision 152)"]
+  g2 -->|Yes| g4["App: Confirm; swaps only the program, keeps the data (decision 160)"]
   r0[["Remote access card (set-backups)"]] --> r1{"Status?"}
   r1 -->|Connected| r2["App: Address, up since 6:02 AM, last check, devices using it"]
   r1 -->|Not connected yet| r3["App: Keeps asking the cloud; says if there is no internet"]
@@ -153,24 +153,24 @@ access card. **Go back** and **Set up again** are owner only.
 
 ## Rules and edge cases
 
-- **Only when safe** (decision 150): day closed, no open bills or waiting KOTs,
+- **Only when safe** (decision 158): day closed, no open bills or waiting KOTs,
   inside the window (11:30 PM to 6 AM by default, a branch setting), unless the
   owner taps Update now.
-- **Backup first, always**, and a failed update undoes itself (decision 151).
+- **Backup first, always**, and a failed update undoes itself (decision 159).
 - **Migrations** run once, by the updater, before the new version listens.
-- **Keep the last version** so going back is possible (decision 152).
+- **Keep the last version** so going back is possible (decision 160).
 - **Phones** update through Expo's over-the-air updates and the Play Store; the
   counter app through its own updater
   ([Phone and counter app updates](everyday-app-updates.md)).
 - **The tunnel token** is in `secrets.json` in the data folder, never shown on
-  screen and never in a backup (decision 158).
+  screen and never in a backup (decision 166).
 - **The tunnel serves only the public port** `127.0.0.1:3000`, including
-  `/api/v1/hello` (decision 128); the internal port is never reachable through
-  it (decision 139).
+  `/api/v1/hello` (decision 136); the internal port is never reachable through
+  it (decision 147).
 - **Offline internet:** the update check and the tunnel fail quietly; the screen
   shows when it last checked, and the shop keeps working on the Wi-Fi.
 - **The remote access card no longer has Cloudflare sign-in steps** (decision
-  142); a shop's own domain is Later.
+  150); a shop's own domain is Later.
 
 ## Done when
 
@@ -185,9 +185,9 @@ access card. **Go back** and **Set up again** are owner only.
 
 ## Open questions
 
-- **How the app updates itself from inside Docker:** answered by decision 149
+- **How the app updates itself from inside Docker:** answered by decision 157
   (our own updater, a small container with access to Docker).
-- **Setting up the tunnel from a screen:** answered by decision 142 (the Savora
+- **Setting up the tunnel from a screen:** answered by decision 150 (the Savora
   cloud makes it at installation; no Cloudflare step for the owner).
 - **GHCR packages start private:** still open, see
   [Updater](everyday-updater.md) (which registry, public or with a pull key).

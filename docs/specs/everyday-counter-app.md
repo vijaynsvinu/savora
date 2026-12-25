@@ -11,7 +11,7 @@
 ## What it does
 
 Counter PCs, and PCs that drive a kitchen TV or a token screen, run a small
-Savora desktop app instead of a browser (decision 145). It shows the same web
+Savora desktop app instead of a browser (decision 153). It shows the same web
 app, loaded from the main computer, but connects only to the shop's pinned
 certificate, picks the local or Cloudflare address like the phone, starts when
 Windows starts and opens straight into focus mode where the screen uses it. That
@@ -36,7 +36,7 @@ flowchart TD
   d3 -->|No| p0
   d3 -->|Yes| c0
   p1 --> c0
-  d0 -->|Yes| c0["App: Checks the local and Cloudflare address (decision 127)"]
+  d0 -->|Yes| c0["App: Checks the local and Cloudflare address (decision 135)"]
   c0 --> d4{"Which answered?"}
   d4 -->|Local| c1["App: Loads the web app from the local address, pinned key"]
   d4 -->|Cloudflare only| c2["App: Loads from Cloudflare, header shows Remote"]
@@ -118,15 +118,15 @@ device.
 
 ## Permissions
 
-Paired and approved like any device (decision 131 for remote use). Setting
+Paired and approved like any device (decision 139 for remote use). Setting
 **Start in focus mode** needs `device.manage` (as in
 [Focus mode](everyday-focus-mode.md)). Leaving a locked focus screen needs a
-manager's PIN (decision 134).
+manager's PIN (decision 142).
 
 ## Rules and edge cases
 
 - **The web app comes from the main computer, not from inside the app.** So the
-  screens always match the server's version and update with it (decision 155);
+  screens always match the server's version and update with it (decision 163);
   the app holds only the window, the pinned connection and the start-up.
 - **Only the pinned key on the local address.** The pinned connection is a small
   proxy in the app's Rust side on `127.0.0.1` with a random port, and it answers
@@ -135,17 +135,17 @@ manager's PIN (decision 134).
   address. Loading the page straight from the local https address was set aside,
   because WebView2 would show the certificate warning; this is proven first in
   10.9 (see open questions).
-- **Same address rules as the phone** (decision 127): local first, Cloudflare if
+- **Same address rules as the phone** (decision 135): local first, Cloudflare if
   local doesn't answer in 500 ms, retry local every 45 seconds while Remote on
   the shop network, and the `/devices/me` repair after an address change
-  (decision 133).
+  (decision 141).
 - **Start-up:** a per-user start-up entry made by the installer; on the server's
   own PC it starts after the server service. If the app crashes or the WebView
   stops, it restarts within 5 seconds; after 5 crashes in 10 minutes it shows
   the error and Try again.
 - **Kiosk:** for a device set to start in focus mode, the window is full screen
   with no title bar, Alt+F4 and the Windows key are caught while in focus mode,
-  and leaving needs a manager's PIN on the locked screens (decision 134).
+  and leaving needs a manager's PIN on the locked screens (decision 142).
   Windows' own Ctrl+Alt+Del always works.
 - **Sleep and screen saver:** the app keeps the display on while a focus screen
   is open (kitchen and token screens).

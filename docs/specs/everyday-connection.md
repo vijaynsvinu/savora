@@ -15,7 +15,7 @@ shop Wi-Fi and the Cloudflare address that works from anywhere. While the app
 logo shows, the phone picks the one that answers, the shop's own server first,
 so in the shop it is fast and still works when the internet is down, and away
 from the shop it works through Cloudflare. Nobody picks anything and nobody
-waits (decisions 126 to 133).
+waits (decisions 134 to 141).
 
 ## User flow
 
@@ -111,8 +111,8 @@ sequenceDiagram
 interface IHello {
   serverId: string; // the server.id setting, read once at start
   version: string;
-  minAppVersion: string; // oldest phone app it accepts (decision 154)
-  features: string[]; // what this server can do (decision 154)
+  minAppVersion: string; // oldest phone app it accepts (decision 162)
+  features: string[]; // what this server can do (decision 162)
 }
 
 interface IPairingQr {
@@ -139,12 +139,12 @@ never in the database or the repo.
 
 ## Live events
 
-None. A switch of address is a reconnect, which follows decision 120.
+None. A switch of address is a reconnect, which follows decision 128.
 
 ## Permissions
 
 None of its own. Anyone who belongs to the branch may connect through the
-Cloudflare address (decision 131); the approved device and the staff PIN still
+Cloudflare address (decision 139); the approved device and the staff PIN still
 decide who gets in and what they may do.
 
 ## Rules and edge cases
@@ -166,13 +166,13 @@ decide who gets in and what they may do.
   too; if it is ever lost, phones say "Pair this phone again".
 - **The server must know its own Wi-Fi address** for `/devices/me` and to
   announce `savora.local`. Inside Docker it sees only the container's address,
-  so the app container runs with host networking (decision 139); the Windows
-  install runs natively and sees it directly (decision 138).
-- **Which port answers what** (decision 139): HTTPS on 3443 for the shop
+  so the app container runs with host networking (decision 147); the Windows
+  install runs natively and sees it directly (decision 146).
+- **Which port answers what** (decision 147): HTTPS on 3443 for the shop
   network, `127.0.0.1:3000` only for cloudflared, and the internal port
   `127.0.0.1:3002` for the health check and the updater, which the tunnel
   never reaches.
-- **No address is reserved in the router** (decision 143): the self-repair
+- **No address is reserved in the router** (decision 151): the self-repair
   below, `savora.local` and the address in the cloud health check cover a
   changed address.
 - **savora.local** is the fallback when the saved IP fails and the internet is
@@ -180,12 +180,12 @@ decide who gets in and what they may do.
   id and saves the address it found.
 - **Retry while Remote on Wi-Fi:** every 45 seconds, only while the app is in
   front; on mobile data there is no local retry.
-- **Counter PCs** use the Savora counter app (decision 145), which picks the
+- **Counter PCs** use the Savora counter app (decision 153), which picks the
   address with the same rules as the phone, inside its pinned connection
   ([Counter app](everyday-counter-app.md)). The owner on any browser uses the
   Cloudflare address.
 - **`/hello` also carries the oldest app version the server accepts and the
-  server's features** (decision 154), read while the logo shows
+  server's features** (decision 162), read while the logo shows
   ([Phone and counter app updates](everyday-app-updates.md)).
 - **Times:** the 500 ms, 1.5 s and 45 s figures are constants in the mobile
   app, not settings.
@@ -212,9 +212,9 @@ decide who gets in and what they may do.
 
 ## Open questions
 
-- **Fixing the mini PC's address at installation:** answered by decision 143
+- **Fixing the mini PC's address at installation:** answered by decision 151
   (no reservation; `savora.local`, the cloud health check and the self-repair).
-- **Host networking or a set address:** answered by decision 139 (host
+- **Host networking or a set address:** answered by decision 147 (host
   networking on Linux; Windows runs natively).
-- **Web counters in a browser:** answered by decision 145 (the Savora counter
+- **Web counters in a browser:** answered by decision 153 (the Savora counter
   app, with the pinned key, no browser warning).

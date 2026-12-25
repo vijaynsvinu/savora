@@ -132,12 +132,12 @@ valid, because the token carries the device id and the server checks it.
   board; a `kiosk` only lists names and punches attendance.
 - **This replaces `lib/devSocketAuth.ts`** (decisions.md, live events 5): the
   socket checks the device secret, then the file is deleted.
-- **HTTPS on the restaurant Wi-Fi too** (decision 132): the local address is
+- **HTTPS on the restaurant Wi-Fi too** (decision 140): the local address is
   `https://` with the server's own certificate, and the phone accepts only the
   key whose fingerprint came in the QR. No `usesCleartextTraffic`. Which
   address a phone uses is in
   [Connecting in the shop or from outside](everyday-connection.md).
-- **Counter PCs pair through the counter app** (decision 145), with platform
+- **Counter PCs pair through the counter app** (decision 153), with platform
   `desktop`. A PC can't scan a QR, so the app finds the main computer as
   `savora.local` on the Wi-Fi (or the owner types its address), checks the
   server id and the certificate key against `/api/v1/hello` and the pinning
@@ -151,7 +151,7 @@ valid, because the token carries the device id and the server checks it.
   computer's browser starts unapproved, for the counter app on the server's own
   PC.
 - **Pairings survive a move to a new computer** because the certificate, its key
-  and `server.id` are in every backup (decision 144); a restore on a new
+  and `server.id` are in every backup (decision 152); a restore on a new
   computer keeps every device paired.
 
 ## Done when
@@ -164,7 +164,7 @@ valid, because the token carries the device id and the server checks it.
 - [x] `devSocketAuth.ts` is removed.
 - [ ] The Devices screen and the pairing screens (web W1, phone M0).
 - [ ] The QR adds the server id and the certificate fingerprint, and the local
-      address is `https://` (1.9, decision 126).
+      address is `https://` (1.9, decision 134).
 
 ## Open questions
 

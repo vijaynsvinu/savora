@@ -26,11 +26,11 @@ await saveAndEmitEvent(tx, {
 - The payload is the **new state the screens need** (the updated bill with totals), not just an id, so clients update in place without refetching.
 - Event types and payload types are defined once in `packages/shared`, used by the server and the clients.
 
-## Reconnect: reload, never replay (decision 120)
+## Reconnect: reload, never replay (decision 128)
 
 A device that reconnects (or gets `system.restored`) waits a random 0 to 2 seconds, sends its waiting outbox changes in order (a 409 item waits for the person, settled after the reload), then rejoins its room, holds pushed events, reloads its screen's data from the normal routes and applies the held events in seq order on top. It never replays missed events. `events.since` (`getEventsSince` in `lib/events.ts`) still exists until build item 1.8 `feature/reconnect-refresh` removes it; don't build new screens on it.
 
-Events are kept 7 days, only to look into problems (decision 115); a nightly job deletes older ones.
+Events are kept 7 days, only to look into problems (decision 123); a nightly job deletes older ones.
 
 Send events from a service with `runInTransaction(db, (tx) => { ...; await saveAndEmitEvent(tx, {...}) })`. Never emit on the socket directly.
 
@@ -42,7 +42,7 @@ One shared hook, built on the shared event types:
 function useLiveEvents(onEvent: (event: ILiveEvent) => void): { isOffline: boolean } { ... }
 ```
 
-- Applies pushed events as they arrive. On reconnect it waits a random 0 to 2 seconds, sends the outbox, then reloads the screen's data, holding pushed events until the reload is applied (decision 120).
+- Applies pushed events as they arrive. On reconnect it waits a random 0 to 2 seconds, sends the outbox, then reloads the screen's data, holding pushed events until the reload is applied (decision 128).
 - Screens subscribe by event type and update their state in place (a new KOT slides into the New lane, a table changes colour). **No polling, no refresh button.**
 - Show **Offline** in the header when disconnected. The user's own changes stay in a local queue and are sent on reconnect, then the screen reloads.
 - Show "who is connected" under the Live button from the presence events.

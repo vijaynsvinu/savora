@@ -11,7 +11,7 @@
 ## What it does
 
 Phones and counter PCs keep up with the main computer by themselves (decisions
-154 to 156). Small changes to the phone app arrive through Expo's over-the-air
+162 to 164). Small changes to the phone app arrive through Expo's over-the-air
 updates, bigger ones through the Play Store, and the counter app's thin shell
 through its own updater. The server says which is the oldest app version it
 accepts and keeps one version back working, so on the night the main computer
@@ -77,7 +77,7 @@ sequenceDiagram
 interface IHello {
   serverId: string;
   version: string; // 1.4.0
-  minAppVersion: string; // from the release file (decision 154)
+  minAppVersion: string; // from the release file (decision 162)
   features: string[]; // like ['customer_points', 'combos'], what this server can do
 }
 ```
@@ -94,14 +94,14 @@ learns at once that the server moved on.
 
 ## Permissions
 
-None: `/hello` is open by design (decision 128) and says only the server id, the
+None: `/hello` is open by design (decision 136) and says only the server id, the
 version and these two lists.
 
 ## Rules and edge cases
 
 - **One version back.** The server's API keeps the fields and routes the
   previous app version uses for one release; they are removed a release later
-  (like decision 152 for the database).
+  (like decision 160 for the database).
 - **A newer phone than server** is normal: the Play Store can update a phone in
   the day and the main computer at night. The app reads `features` and hides
   what is missing, rather than failing.
@@ -115,7 +115,7 @@ version and these two lists.
 - **Never mid-order:** an over-the-air update applies only at the next cold
   start; an offline captain's outbox is kept across the update.
 - **The counter app** updates its shell through Tauri's updater (its own signing
-  key, decision 155), checked at start and after day close, never with a bill
+  key, decision 163), checked at start and after day close, never with a bill
   open on it; its screens come from the server.
 - **No internet on a phone:** no update check; the app keeps working on the shop
   Wi-Fi as long as it is not older than `minAppVersion`.

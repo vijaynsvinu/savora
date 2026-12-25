@@ -11,7 +11,7 @@
 ## What it does
 
 New versions reach every shop on their own, only when it is safe, and undo
-themselves if anything goes wrong (decisions 148 to 153, 156 and 157). One
+themselves if anything goes wrong (decisions 156 to 161, 164 and 165). One
 release pipeline builds the Docker image and the signed Windows package from the
 same commit; a small updater beside the server checks each night, waits until
 the shop is closed, backs up, swaps the version, runs the migrations and checks
@@ -108,7 +108,7 @@ sequenceDiagram
   else Passes
     UPD->>NEW: POST /internal/update/finish
     NEW-)RT: system.updated { version }
-    RT-)O: Devices reconnect, send their outbox, reload (decision 120)
+    RT-)O: Devices reconnect, send their outbox, reload (decision 128)
     UPD->>CL: POST update-result { ok: true }
   end
   UPD->>UPD: State file: idle
@@ -124,11 +124,11 @@ Server routes the owner uses (under `/api/v1`), changed from
 | GET    | `/updates`          | `settings.manage` | none                | `IUpdateStatus`            |
 | POST   | `/updates/check`    | `settings.manage` | none                | `202` (the updater checks) |
 | POST   | `/updates/install`  | `settings.manage` | `installBodySchema` | `202 { at }`               |
-| POST   | `/updates/rollback` | owner only        | `{ version }`       | `202` (decision 152)       |
+| POST   | `/updates/rollback` | owner only        | `{ version }`       | `202` (decision 160)       |
 | GET    | `/updates/history`  | `settings.manage` | none                | `IUpdateHistoryRow[]`      |
 
 Internal routes between the updater and the server, only on the internal port
-`127.0.0.1:3002`, which the tunnel never forwards to (decision 139), with the
+`127.0.0.1:3002`, which the tunnel never forwards to (decision 147), with the
 shared secret from `secrets.json` in the header `X-Updater-Secret`; anything
 else gets 404:
 
@@ -167,7 +167,7 @@ interface IUpdateStatus {
 | Setting                           | writes          | `updates` (auto install, window, reminders), last check, scheduled time |
 | Notification                      | writes          | Update ready, installed, failed, waiting 3 nights                       |
 | AuditLog                          | writes          | Install asked, installed, rolled back, gone back                        |
-| `update-state.json` (data folder) | writes          | The updater's step, from, to, snapshot id, started at (decision 153)    |
+| `update-state.json` (data folder) | writes          | The updater's step, from, to, snapshot id, started at (decision 161)    |
 | `versions/` (Windows) or images   | writes          | The new version beside the old one; the last two are kept               |
 
 ```ts
@@ -195,7 +195,7 @@ only**, because it changes what every device runs.
 
 ## Rules and edge cases
 
-**When an update may run** (decision 150).
+**When an update may run** (decision 158).
 
 - All of: the business day is closed or past its cut-off (D12), no open or held
   bill, no KOT waiting in New or Cooking, no backup, restore, archive or heavy
@@ -213,14 +213,14 @@ only**, because it changes what every device runs.
 2 MB/s on Windows so the shop's internet isn't filled. Only the release this box
 is meant to get (channel, rollout percentage, stepping stone). The checksum
 (Windows) or the image digest (Linux) must match the release file; the Windows
-package must also carry our Authenticode signature (decision 147).
+package must also carry our Authenticode signature (decision 155).
 
 **Disk space.** Before the snapshot: free space at least twice the database,
 plus the package size, plus 1 GB. Otherwise the update stops before changing
 anything and the owner is told to free space.
 
 **The snapshot** uses the backups service (SQLite's online backup, decision
-121's worker for the check) and goes to the local backup folder and to the
+129's worker for the check) and goes to the local backup folder and to the
 cloud. If the cloud copy fails, the update still runs with the local snapshot,
 and the owner sees "Cloud copy late". The last 3 update snapshots are kept
 besides the normal backups.
@@ -244,7 +244,7 @@ besides the normal backups.
 
 **Migrations** run once, by the updater, before the new server starts listening
 (on Linux the container's start command keeps running `prisma migrate deploy`,
-which does nothing when they are done). They follow decision 152: add first,
+which does nothing when they are done). They follow decision 160: add first,
 remove a version later. A release that must remove something the previous
 version reads is marked `requiresFrom` so going back past it is not offered.
 
@@ -252,24 +252,24 @@ version reads is marked `requiresFrom` so going back past it is not offered.
 (the database answers) and `/internal/update/selftest`. Devices stay paused
 until then, so no one writes to a version that might be rolled back.
 
-**Rolling back** (decision 151). Stop the new version, swap back to the previous
+**Rolling back** (decision 159). Stop the new version, swap back to the previous
 folder or digest, restore the snapshot over the database (the migrations are
 undone with it), and start the old version without running migrations. If the
 old version doesn't come up either, the updater keeps trying every minute and
 the owner is told to call support; the snapshot and both versions stay on disk.
 
-**Going back later** (decision 152). "Go back to 1.3.2" on Updates swaps only
+**Going back later** (decision 160). "Go back to 1.3.2" on Updates swaps only
 the program, keeps the data, and runs the same health check. It is offered only
 for the previous version and only when the release did not set `requiresFrom`
 above it.
 
-**Power cut or crash during an update** (decision 153). The state file says
+**Power cut or crash during an update** (decision 161). The state file says
 where it stopped: before `swapping`, the update is dropped and the old version
 starts; during `swapping` or `migrating`, the updater rolls back; after
 `finishing`, it finishes. The server refuses to start while the state file says
 an update is half done, and the updater sorts it out first.
 
-**Release file** (decision 157). Ed25519 signature with our release key (built
+**Release file** (decision 165). Ed25519 signature with our release key (built
 into the updater; the private key is in CI and needs Vijay's approval to use), a
 version higher than the one installed, `issuedAt` within 7 days (the cloud
 re-signs each channel's file daily), `requiresFrom` satisfied, or a stepping
@@ -280,7 +280,7 @@ owner, in English first (translations come with i18n).
 
 **Devices during an update.** The pause screen says "Updating Savora, about 3
 minutes. Your orders wait on this phone." Captains keep taking orders offline
-(decision 120). After `system.updated` every device reconnects at a random 0 to
+(decision 128). After `system.updated` every device reconnects at a random 0 to
 2 seconds, sends its outbox and reloads.
 
 **No internet.** The check fails quietly, Updates shows when it last checked,

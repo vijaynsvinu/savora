@@ -149,7 +149,7 @@ The strip also listens to the events in [New bill](billing-new-bill.md),
   arrival order; a counter whose open bill is paid elsewhere shows "This bill
   was paid on Counter 2" and locks the panel.
 - **Offline counter:** the strip keeps its last state and shows Offline. On
-  reconnect it reloads the list (decision 120).
+  reconnect it reloads the list (decision 128).
 - **Day close** refuses while bills are open or held (see
   [Day close](billing-shift-and-day-close.md)).
 

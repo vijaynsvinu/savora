@@ -17,7 +17,7 @@ the counter, and a menu from a template, an Excel sheet or a sample menu.
 Answers save as you go, so it can be closed and finished later.
 
 Setup starts where the install ends ([Installation](everyday-installation.md),
-decisions 135 to 140): on a Windows PC the counter app opens on step 1 with the
+decisions 143 to 148): on a Windows PC the counter app opens on step 1 with the
 setup code already filled in; on a box we supply, a screen attached to it shows
 a QR, or the owner opens the setup link from the welcome email on the phone.
 Nobody types an address or a code by hand unless they choose to.
@@ -132,10 +132,10 @@ which steps are saved.
 
 ## Rules and edge cases
 
-- **Three ways in, one setup** (decisions 135 and 140). The counter app on the
+- **Three ways in, one setup** (decisions 143 and 148). The counter app on the
   server's own PC reads the setup code from `GET /setup/local-code` on the
   internal port, which the tunnel and the shop network never reach (decision
-  139). A box's screen shows `GET /setup/qr` as a QR (local address, server id,
+  147). A box's screen shows `GET /setup/qr` as a QR (local address, server id,
   certificate fingerprint, setup code) for the Savora phone app to scan. With no
   screen, the email's setup link gives the phone the same details through the
   Savora cloud, with a one-time setup token the box registered there; the box
@@ -149,7 +149,7 @@ which steps are saved.
   finished, and the screen then shows only the Savora logo and the local
   address.
 - **Restoring instead of a fresh setup:** an install that restored a cloud
-  backup (decision 158) has a business already, so setup is skipped and the
+  backup (decision 166) has a business already, so setup is skipped and the
   owner signs in.
 - **Saves as you go:** closing the browser keeps finished steps.
 - **The setup routes close for good** once finished, so nobody on the Wi-Fi

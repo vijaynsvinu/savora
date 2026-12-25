@@ -28,11 +28,11 @@ Savora is a local-first restaurant management app for a food hotel (no accommoda
 ## Architecture
 
 - **Stack:** React (web), React Native with Expo (mobile), Express with Socket.IO for live updates (API), SQLite through Prisma on each branch PC, with Postgres for a future central server.
-- **Hosting:** the main computer at each branch is either a small Linux mini PC we supply, running the app, the updater and cloudflared with Docker Compose, or the shop's own Windows PC, running the same server natively as Windows services (decisions 137 to 140). Either way it sits on a UPS with the router and bill printer, and nobody sets anything up by hand at the shop (decision 135).
+- **Hosting:** the main computer at each branch is either a small Linux mini PC we supply, running the app, the updater and cloudflared with Docker Compose, or the shop's own Windows PC, running the same server natively as Windows services (decisions 145 to 148). Either way it sits on a UPS with the router and bill printer, and nobody sets anything up by hand at the shop (decision 143).
 - **Local access:** devices on the restaurant Wi-Fi talk to the PC directly, with no internet needed.
-- **Remote access:** a Cloudflare Tunnel on the PC gives the owner a web address from anywhere, with no static IP or router changes. The Savora cloud makes it at installation through Cloudflare's API, under our domain, so the owner never sees Cloudflare (decision 142). It works only while the PC is on and online.
-- **Savora cloud:** a small service we run holds the shops' accounts and install codes, makes the tunnels, publishes releases, takes each main computer's health report and stores the encrypted backups (decision 141). The restaurant keeps working without it.
-- **Counter PCs:** a small Savora desktop app (Tauri) that loads the web app from the main computer with the pinned certificate and starts in focus mode (decision 145).
+- **Remote access:** a Cloudflare Tunnel on the PC gives the owner a web address from anywhere, with no static IP or router changes. The Savora cloud makes it at installation through Cloudflare's API, under our domain, so the owner never sees Cloudflare (decision 150). It works only while the PC is on and online.
+- **Savora cloud:** a small service we run holds the shops' accounts and install codes, makes the tunnels, publishes releases, takes each main computer's health report and stores the encrypted backups (decision 149). The restaurant keeps working without it.
+- **Counter PCs:** a small Savora desktop app (Tauri) that loads the web app from the main computer with the pinned certificate and starts in focus mode (decision 153).
 - **Backups:** a daily local backup, plus an encrypted copy of the SQLite file to the Savora cloud every few minutes.
 - **Open question:** none for version 1. A standby cloud VPS for long outages comes later.
 
@@ -139,8 +139,8 @@ Savora is a local-first restaurant management app for a food hotel (no accommoda
 10. **\[V1\] Devices:** approve each phone or tablet before it connects, and block a lost one.
 11. **\[V1\] Theme and colours:** light or dark, and one theme colour from which every accent shade is worked out.
 12. **\[V1\] Backups:** daily local backup, an encrypted copy in the Savora cloud, and one-click restore.
-13. **\[V1\] Remote access:** the Savora cloud makes the Cloudflare Tunnel at installation; the card shows its status, tests it from outside, restarts it and sets it up again (decision 142).
-14. **\[V1\] Updates:** new versions install themselves at night when the shop is closed, with a backup first and an automatic rollback if anything fails; the owner can update now or go back to the previous version. Phones and the counter app keep up on their own (decisions 148 to 157).
+13. **\[V1\] Remote access:** the Savora cloud makes the Cloudflare Tunnel at installation; the card shows its status, tests it from outside, restarts it and sets it up again (decision 150).
+14. **\[V1\] Updates:** new versions install themselves at night when the shop is closed, with a backup first and an automatic rollback if anything fails; the owner can update now or go back to the previous version. Phones and the counter app keep up on their own (decisions 156 to 165).
 15. **\[Later\] Branches:** add branches, pick a main branch, sync menus and prices down, and send sales and stock up for combined reports.
 16. **\[V1\] Records window:** the main computer keeps the current financial year and the 7 before it (for GST), with the year's first month an owner setting (April by default); a day is the smallest step for any report or filter; live events are kept 7 days, and a device that reconnects reloads its screens instead of replaying them. Each branch sets the hour its business day ends (4 AM by default).
 17. **\[Later\] View old records:** each year that leaves the window becomes one read-only archive file, kept with the cloud backup and deleted from the main computer only after it is checked, which only the owner can open, read only, on their own device.
@@ -158,7 +158,7 @@ Screens that every module uses, all in the approved prototype.
 7. **\[V1\] Phone pairing:** scan the QR code from Settings, confirm, then sign in.
 8. **\[V1\] Offline on phones:** when the Wi-Fi drops, captains keep taking orders, which wait on the phone and go to the kitchen once the connection is back.
 9. **\[V1\] Empty, loading and error states:** each says why and offers the next step.
-10. **\[V1\] Install and first start:** an email with a download link and a one-time install code; one Windows installer, or a box we supply that is ready when plugged in; the first-run setup opens by itself on the counter or the phone (decisions 135 to 140, 158, 159).
+10. **\[V1\] Install and first start:** an email with a download link and a one-time install code; one Windows installer, or a box we supply that is ready when plugged in; the first-run setup opens by itself on the counter or the phone (decisions 143 to 148, 166, 167).
 
 ## Multi-branch design
 
@@ -220,7 +220,7 @@ Every item has at least one variant (“Regular” when it has no sizes), so pri
 
 ### Billing
 
-An order is the working cart; a bill is the final numbered invoice. A paid bill is never edited or deleted (the only delete is the checked move of a year older than the records window (this financial year and the 7 before) to its archive file, decision 117): a mistake is cancelled (keeping its number and a reason) and a new bill is issued, so GST invoice numbers stay unique and in order within each financial year.
+An order is the working cart; a bill is the final numbered invoice. A paid bill is never edited or deleted (the only delete is the checked move of a year older than the records window (this financial year and the 7 before) to its archive file, decision 125): a mistake is cancelled (keeping its number and a reason) and a new bill is issued, so GST invoice numbers stay unique and in order within each financial year.
 
 | Table           | Key fields                                                                                                                                                                                                                                  |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -940,26 +940,26 @@ One pnpm monorepo with Turborepo, the savora repository, so web, mobile and serv
 
 - **Server layout:** src/modules/ has one folder per module (menu, billing, kitchen, inventory, staff, expenses, reports, settings), each with routes, a service and schemas. src/lib/ holds the database, auth, audit log, numbering and stock posting, beside printing, backup jobs and prisma/.
 - **REST under /api/v1:** for example /orders, /bills/:id/cancel, /purchases, /stock/counts, /payroll-runs, /reports/sales.
-- **Realtime with Socket.IO:** every change is saved as a numbered event and pushed to every connected device within a second, covering bills, KOTs, tables, payments, sold out dishes, check-ins, expenses, settings and printer alerts. A device that reconnects sends its waiting changes, then reloads its screen (decision 120).
+- **Realtime with Socket.IO:** every change is saved as a numbered event and pushed to every connected device within a second, covering bills, KOTs, tables, payments, sold out dishes, check-ins, expenses, settings and printer alerts. A device that reconnects sends its waiting changes, then reloads its screen (decision 128).
 - **Auth in two layers:** an approved device token, then a staff PIN or password that gives a short-lived JWT with the role’s permissions.
-- **Pairing:** Settings shows a QR code with the local and tunnel addresses, the server id and the certificate fingerprint; at each start, while the logo shows, the mobile app checks both at once and uses the local address if it answers within 500 ms, the tunnel otherwise (decisions 126 to 133, spec everyday-connection.md).
-- **Expo notes:** the local address is https with the server's own certificate, pinned by the fingerprint from pairing (no usesCleartextTraffic); the tunnel keeps its normal certificate. Use expo-camera (QR), expo-image-picker (selfies, bill photos), expo-secure-store (device token) and EAS Update (app fixes without a Play Store release, on a channel that follows the shop's trial or stable channel). `/hello` tells the app the oldest app version the server accepts (decision 154).
+- **Pairing:** Settings shows a QR code with the local and tunnel addresses, the server id and the certificate fingerprint; at each start, while the logo shows, the mobile app checks both at once and uses the local address if it answers within 500 ms, the tunnel otherwise (decisions 134 to 141, spec everyday-connection.md).
+- **Expo notes:** the local address is https with the server's own certificate, pinned by the fingerprint from pairing (no usesCleartextTraffic); the tunnel keeps its normal certificate. Use expo-camera (QR), expo-image-picker (selfies, bill photos), expo-secure-store (device token) and EAS Update (app fixes without a Play Store release, on a channel that follows the shop's trial or stable channel). `/hello` tells the app the oldest app version the server accepts (decision 162).
 - **Tooling:** Node 24 and pnpm 10 pinned in the repo, TypeScript 6, ESLint and Prettier run before each commit, and CI that lints, type checks and builds every pull request. The server checks its settings with Zod and stops on a missing or wrong one.
 
 ## Deployment and power
 
-Version 1 runs on one main computer per branch, protected by a UPS and a frequent cloud backup. It is either a Linux mini PC we supply (Docker) or the shop's own Windows PC (native), with the same code and the same releases (decisions 135 to 159; specs [Installation](specs/everyday-installation.md), [Savora cloud](specs/everyday-savora-cloud.md), [Updater](specs/everyday-updater.md), [Counter app](specs/everyday-counter-app.md), [Phone and counter app updates](specs/everyday-app-updates.md)).
+Version 1 runs on one main computer per branch, protected by a UPS and a frequent cloud backup. It is either a Linux mini PC we supply (Docker) or the shop's own Windows PC (native), with the same code and the same releases (decisions 143 to 167; specs [Installation](specs/everyday-installation.md), [Savora cloud](specs/everyday-savora-cloud.md), [Updater](specs/everyday-updater.md), [Counter app](specs/everyday-counter-app.md), [Phone and counter app updates](specs/everyday-app-updates.md)).
 
-- **No setup by hand at the shop** (decision 135). The owner gets an email with a download link and a one-time install code (decision 136); the installer or the box image does the rest.
-- **Why native on Windows, not Docker:** Docker Desktop on Windows needs WSL2 and virtualization, uses more RAM, starts only after a user logs in, often fails with nobody on site, can't pass USB printers into containers easily, and can't see the shop's Wi-Fi address. So Windows gets a signed installer that runs the server (Node and SQLite bundled) as a Windows service, adds the firewall rule, keeps the PC awake, announces `savora.local`, and installs cloudflared, the updater and the counter app (decision 138).
-- **Linux boxes:** Docker Engine starts on boot and USB printers pass through. The boxes we supply ship with one disk image (Linux, Docker, the server, the updater and cloudflared), linked to the shop's account, and make their own secrets on first start (decision 140). Compose services: the app (server plus web build, SQLite in `/var/lib/savora`), the updater and cloudflared, with host networking (decision 139).
-- **Ports:** HTTPS on 3443 for the shop's network, `127.0.0.1:3000` only for cloudflared, and the internal port `127.0.0.1:3002` for the health check and the updater (decision 139).
-- **No router settings:** no IP reservation; `savora.local`, the cloud health check and the phones' self-repair cover a changed address (decision 143).
-- **Updates:** one release pipeline builds the Docker image and the signed Windows package from one tag and publishes a signed release file to the Savora cloud (decision 148). A small updater beside the server checks each night, installs only when the shop is closed, takes a snapshot first, swaps the version, migrates, checks, and rolls back on any failure (decisions 149 to 153). Releases go to trial shops first (decision 156).
+- **No setup by hand at the shop** (decision 143). The owner gets an email with a download link and a one-time install code (decision 144); the installer or the box image does the rest.
+- **Why native on Windows, not Docker:** Docker Desktop on Windows needs WSL2 and virtualization, uses more RAM, starts only after a user logs in, often fails with nobody on site, can't pass USB printers into containers easily, and can't see the shop's Wi-Fi address. So Windows gets a signed installer that runs the server (Node and SQLite bundled) as a Windows service, adds the firewall rule, keeps the PC awake, announces `savora.local`, and installs cloudflared, the updater and the counter app (decision 146).
+- **Linux boxes:** Docker Engine starts on boot and USB printers pass through. The boxes we supply ship with one disk image (Linux, Docker, the server, the updater and cloudflared), linked to the shop's account, and make their own secrets on first start (decision 148). Compose services: the app (server plus web build, SQLite in `/var/lib/savora`), the updater and cloudflared, with host networking (decision 147).
+- **Ports:** HTTPS on 3443 for the shop's network, `127.0.0.1:3000` only for cloudflared, and the internal port `127.0.0.1:3002` for the health check and the updater (decision 147).
+- **No router settings:** no IP reservation; `savora.local`, the cloud health check and the phones' self-repair cover a changed address (decision 151).
+- **Updates:** one release pipeline builds the Docker image and the signed Windows package from one tag and publishes a signed release file to the Savora cloud (decision 156). A small updater beside the server checks each night, installs only when the shop is closed, takes a snapshot first, swaps the version, migrates, checks, and rolls back on any failure (decisions 157 to 161). Releases go to trial shops first (decision 164).
 - **PC settings:** no sleep on mains power, set by the installer; Windows Update's active hours cover service hours.
-- **Power:** a UPS for the main computer, router and bill printer keeps billing running through most cuts; an update survives a cut (decision 153).
-- **Cloud backup:** the SQLite file, photos and the server's certificate are copied every few minutes, encrypted, to the Savora cloud (decisions 141 and 144).
-- **Code signing:** the Windows downloads are signed, so Windows doesn't warn about them (decision 147).
+- **Power:** a UPS for the main computer, router and bill printer keeps billing running through most cuts; an update survives a cut (decision 161).
+- **Cloud backup:** the SQLite file, photos and the server's certificate are copied every few minutes, encrypted, to the Savora cloud (decisions 149 and 152).
+- **Code signing:** the Windows downloads are signed, so Windows doesn't warn about them (decision 155).
 - **\[Later\] Standby cloud VPS:** runs the same Docker image and restores the latest backup when the shop PC is offline. Read-only by default, with billing switched on manually during a long outage, so sales never need syncing in two directions.
 
 ## Next steps

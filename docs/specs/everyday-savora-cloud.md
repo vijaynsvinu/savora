@@ -11,10 +11,10 @@
 ## What it does
 
 A small service that we run, beside the shops' main computers, so nothing has to
-be set up by hand at a shop (decision 141). It keeps each shop's account and
+be set up by hand at a shop (decision 149). It keeps each shop's account and
 install codes, sends the welcome email, makes the shop's Cloudflare tunnel
-through Cloudflare's API (decision 142), publishes releases and decides which
-shop gets which version (decision 156), takes the health report each main
+through Cloudflare's API (decision 150), publishes releases and decides which
+shop gets which version (decision 164), takes the health report each main
 computer sends, and stores the encrypted backups. It never holds bills,
 customers or staff data in a form it can read, and the restaurant keeps working
 while it is down.
@@ -168,14 +168,14 @@ only, with two-step sign-in, and every admin action is written to `AdminAudit`.
 - **Our Cloudflare API token** is scoped to tunnels and to DNS for our one zone,
   and lives only in the cloud's settings. A box only ever gets its own tunnel
   token.
-- **Hostnames** are one level under our domain (decision 142), random, 6
+- **Hostnames** are one level under our domain (decision 150), random, 6
   characters, never reused after a shop closes.
 - **A shop that closes or stops paying:** Vijay pauses it; the cloud stops
   releases and new backups, and after 30 days deletes the tunnel and its DNS
   name. The shop's own data stays on its computer.
 - **Rotate the tunnel:** "Set up again" on the remote access card, or a command
   from the admin page, makes a new token and stops the old one.
-- **Moving to a new computer** (decision 158): a new install code for the same
+- **Moving to a new computer** (decision 166): a new install code for the same
   shop claims a new box; the old box is marked replaced and its tunnel token is
   turned off.
 - **Backups are encrypted on the box** before upload (see
@@ -188,7 +188,7 @@ only, with two-step sign-in, and every admin action is written to `AdminAudit`.
 - **Rate limits:** wrong install codes 5 an hour per address; health reports at
   most one a minute per box.
 - **Email:** sent through a transactional email service from our domain, with
-  SPF and DKIM set, and no attachments (decision 136).
+  SPF and DKIM set, and no attachments (decision 144).
 - **Download page** detects the system: Windows gets `SavoraSetup-<code>.exe`
   with the code in its name; others see the box offer and the Linux script for
   helpers.

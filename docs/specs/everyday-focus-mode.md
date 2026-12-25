@@ -13,7 +13,7 @@
 A few screens can take the whole display: the side menu, the header and the
 browser's bars go away, and a small button in a corner brings the normal app
 back at once. Nothing reloads, because only the layout around the screen
-changes (decision 134). The kitchen screen and the token screen lock their exit
+changes (decision 142). The kitchen screen and the token screen lock their exit
 behind a manager's PIN, so cooks and customers stay on the one screen.
 
 ## User flow
@@ -110,11 +110,11 @@ and the device applies it the next time it opens.
 - **Layout only.** Focus mode is a state of the app layout; the screen
   component, its data, its draft bill and its socket stay mounted, so
   entering and leaving never reloads or loses anything.
-- **Only these five screens** (decision 134) show the **Focus** button.
+- **Only these five screens** (decision 142) show the **Focus** button.
   Settings, reports, staff and stock never do.
 - **Browsers need a tap before full screen.** A device that starts in focus
   mode opens in the focus layout at once; real full screen follows the first
-  tap. The Savora counter app (decision 145) needs no tap: a counter, kitchen
+  tap. The Savora counter app (decision 153) needs no tap: a counter, kitchen
   screen or token screen PC set to start in focus mode opens full screen with
   no window bars when Windows starts ([Counter app](everyday-counter-app.md)).
 - **Esc on a locked screen** leaves the browser's full screen (the browser
@@ -123,7 +123,7 @@ and the device applies it the next time it opens.
 - **The bill panel stays in view** on billing in focus mode, as in the normal
   layout; the extra room goes to the dish list.
 - **Offline and alerts still show:** the offline bar, printer alerts and the
-  "In shop" or "Remote" marker (decision 130) sit in a slim strip at the top
+  "In shop" or "Remote" marker (decision 138) sit in a slim strip at the top
   while in focus mode, so nothing important is hidden.
 - **Phones:** the phone app uses the same rule on Android tablets and phones
   (status and navigation bars hidden, swiping from the edge shows them for a
@@ -147,7 +147,7 @@ and the device applies it the next time it opens.
 
 ## Open questions
 
-- **Auto-start on a kiosk or TV:** answered by decision 145. A PC that drives
+- **Auto-start on a kiosk or TV:** answered by decision 153. A PC that drives
   a kitchen TV or token screen runs the Savora counter app, which starts with
   Windows and opens full screen in focus mode with no one touching it. An
   Android TV is not in V1 ([Counter app](everyday-counter-app.md)).

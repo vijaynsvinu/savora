@@ -16,7 +16,7 @@ then fix whichever is wrong in the same pull request.
 | [A full day](day-walkthroughs.md)               | Opening, a breakfast token rush, a lunch rush with captains, dinner and day close, as end-to-end test scenarios                                                                 | Server tests from Phase 4, browser tests from W3               |
 | [Indian billing rules](indian-billing.md)       | GST rate, what a tax invoice shows, bill numbers, FSSAI number, composition, service charge, with sources                                                                       | Bill printing (6.1, 6.4) and numbering (1.6)                   |
 | [The sample restaurant](sample-restaurant.md)   | The menu, tables, staff and three closed days of bills that the seed and tests use                                                                                              | `packages/shared/src/fixtures/sampleRestaurant.ts`             |
-| [Database indexes](indexes.md)                  | The few indexes each table needs, and why no more (decision 125)                                                                                                                | Each table's Prisma schema; the slow-query warning in the logs |
+| [Database indexes](indexes.md)                  | The few indexes each table needs, and why no more (decision 133)                                                                                                                | Each table's Prisma schema; the slow-query warning in the logs |
 
 Words used on these pages are in the [glossary](../glossary.md).
 

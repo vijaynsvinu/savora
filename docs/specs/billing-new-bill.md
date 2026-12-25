@@ -266,7 +266,7 @@ Every payload is the whole `IOrder`, so screens replace the bill in place.
 
 ## Rules and edge cases
 
-- **Focus mode** (decision 134): the counter can take the whole display, with
+- **Focus mode** (decision 142): the counter can take the whole display, with
   the bill panel still in view; Exit or Esc brings the menu back with the bill
   as it was. See [Focus mode](everyday-focus-mode.md).
 - **Prices:** the unit price is the branch and order-type `PriceOverride` if

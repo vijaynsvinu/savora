@@ -15,7 +15,7 @@ needs. Live events older than 7 days are removed. The live database keeps the
 current financial year and the 7 before it, as a sliding window; screens that
 read raw rows stop at the window, while report totals cover every year. Later, a
 year that leaves the window becomes one read-only archive file, which only the
-owner can open. Decisions 115 to 118.
+owner can open. Decisions 123 to 126.
 
 ## User flow
 
@@ -57,7 +57,7 @@ sequenceDiagram
   participant DB as SQLite (Prisma)
   JOB->>DB: Find the cut-off seq: a binary search on seq (the key), reading createdAt at each probe
   JOB->>DB: Delete rows with seq below the cut-off, 5,000 at a time by seq range
-  Note over JOB,DB: No device reads old events: a device that reconnects reloads its screens (decision 120)
+  Note over JOB,DB: No device reads old events: a device that reconnects reloads its screens (decision 128)
 ```
 
 ### Moving a year to its archive file (Later, checked monthly)
@@ -147,7 +147,7 @@ in", and open old records (Later).
 ## Rules and edge cases
 
 - **Events kept 7 days.** A fixed rule, not a setting, only to look into a
-  problem afterwards; no device reads old events (decision 120). `SyncOutbox`
+  problem afterwards; no device reads old events (decision 128). `SyncOutbox`
   is never pruned this way. Seq only goes up, so the job finds the first event
   newer than 7 days with a binary search on `seq` (the primary key, a few
   dozen reads) and deletes everything below it in batches of 5,000 by `seq`
@@ -214,7 +214,7 @@ in", and open old records (Later).
   nothing).
 - **(Later) Reports across live and archived years** open both and add the
   results; bill lists show one source at a time.
-- **Not done:** moving old data to a cloud server (decision 118).
+- **Not done:** moving old data to a cloud server (decision 126).
 
 ## Done when
 

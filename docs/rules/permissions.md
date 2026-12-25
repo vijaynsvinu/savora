@@ -62,8 +62,8 @@ confirmed yet.
 | `data.archive`      | ✓     |         |         |         |      |        |
 
 `report.refresh` and `data.archive` are new keys, added to `PERMISSIONS` by the pull
-requests that build them: `report.refresh` by 9.2d (decision 114),
-`data.archive` by 10.5 for the financial year setting (decision 116).
+requests that build them: `report.refresh` by 9.2d (decision 122),
+`data.archive` by 10.5 for the financial year setting (decision 124).
 
 The helper has no permissions: checking in and out at the kiosk needs only
 their own PIN.
