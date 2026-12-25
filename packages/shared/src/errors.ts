@@ -37,7 +37,6 @@ export const ERROR_CODES = [
   'import.missing_columns',
   'import.expired',
   'import.stale',
-  'import.has_problems',
   'dish.unavailable',
   'dish.not_served_now',
   'tax_rate.in_use',

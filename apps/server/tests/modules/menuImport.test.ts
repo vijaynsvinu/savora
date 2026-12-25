@@ -99,8 +99,8 @@ const check = async (book: ExcelJS.Workbook, as = tokens.boss) =>
     await call('POST', '/menu/import/check', await toFile(book), as),
   );
 
-const apply = (importId: string, skipProblems = false, as = tokens.boss) =>
-  call('POST', `/menu/import/${importId}/apply`, { skipProblems }, as);
+const apply = (importId: string, as = tokens.boss) =>
+  call('POST', `/menu/import/${importId}/apply`, undefined, as);
 
 /** The row of a dish on the Dishes sheet, by its code. */
 function rowOf(book: ExcelJS.Workbook, code: string): ExcelJS.Row {
@@ -247,9 +247,9 @@ describe('a sheet that was not touched', () => {
       newCount: 0,
       updateCount: 0,
       unchangedCount: 2,
-      skippedCount: 0,
+      errorCount: 0,
       newCategories: [],
-      problems: [],
+      errors: [],
     });
     expect(await json<IImportResult>(await apply(result.importId))).toEqual({
       created: 0,
@@ -264,7 +264,7 @@ describe('a sheet that was not touched', () => {
       await template('/menu/export?translations=true'),
     );
 
-    expect(result).toMatchObject({ unchangedCount: 2, problems: [] });
+    expect(result).toMatchObject({ unchangedCount: 2, errors: [] });
   });
 });
 
@@ -295,7 +295,7 @@ describe('importing a filled sheet', () => {
       updateCount: 1,
       unchangedCount: 1,
       newCategories: ['Tiffin > Dosa', 'Drinks', 'Drinks > Hot'],
-      problems: [],
+      errors: [],
     });
     expect(await json<IImportResult>(await apply(result.importId))).toEqual({
       created: 2,
@@ -355,7 +355,7 @@ describe('importing a filled sheet', () => {
 
     const result = await check(book);
 
-    expect(result).toMatchObject({ newCount: 2, problems: [] });
+    expect(result).toMatchObject({ newCount: 2, errors: [] });
     await json(await apply(result.importId));
     expect((await getDish('UPM')).variants[0]!.pricePaise).toBe(4200);
   });
@@ -376,7 +376,7 @@ describe('importing a filled sheet', () => {
     expect((await getDish('IDL')).translations).toHaveLength(2);
   });
 
-  it('names each problem with its sheet and row, and imports the rest if asked', async () => {
+  it('names each error with its sheet and row, and imports the other rows', async () => {
     const book = await template();
     const dishes = book.getWorksheet('Dishes')!;
 
@@ -393,7 +393,7 @@ describe('importing a filled sheet', () => {
     book.getWorksheet('Sizes')!.addRow(['ZZZ', 'Half', 10]);
 
     const result = await check(book);
-    const codes = result.problems.map((p) => [p.sheet, p.row, p.code]);
+    const codes = result.errors.map((p) => [p.sheet, p.row, p.code]);
 
     expect(codes).toEqual([
       ['Dishes', 3, 'missing_price'],
@@ -408,18 +408,18 @@ describe('importing a filled sheet', () => {
       ['Dishes', 11, 'code_needed'],
       ['Sizes', 3, 'unknown_code'],
     ]);
-    expect(result.problems[1]).toMatchObject({
+    expect(result.errors[1]).toMatchObject({
       item: 'New dish',
       message: 'There is no single station called "Bar".',
     });
-    expect(result).toMatchObject({ newCount: 1, skippedCount: 9 });
-    expect(await errorOf(await apply(result.importId))).toEqual([
-      409,
-      'import.has_problems',
-    ]);
-    expect(
-      await json<IImportResult>(await apply(result.importId, true)),
-    ).toEqual({ created: 1, updated: 0, skipped: 9 });
+    expect(result).toMatchObject({ newCount: 1, errorCount: 10 });
+    expect(result.ready).toMatchObject([{ item: 'Good one', action: 'new' }]);
+    expect(result.warnings).toEqual([]);
+    expect(await json<IImportResult>(await apply(result.importId))).toEqual({
+      created: 1,
+      updated: 0,
+      skipped: 10,
+    });
     expect((await getDish('VDA')).variants[0]!.pricePaise).toBe(5000);
   });
 
@@ -432,8 +432,8 @@ describe('importing a filled sheet', () => {
 
     const result = await check(book);
 
-    expect(result.problems).toMatchObject([{ row: 4, code: 'invalid' }]);
-    expect(result.problems[0]!.message).toMatch(/^The name: /);
+    expect(result.errors).toMatchObject([{ row: 4, code: 'invalid' }]);
+    expect(result.errors[0]!.message).toMatch(/^The name: /);
   });
 
   it('does not mind what is in columns and sheets it does not read', async () => {
@@ -451,7 +451,7 @@ describe('importing a filled sheet', () => {
 
     expect(await check(book)).toMatchObject({
       unchangedCount: 2,
-      problems: [],
+      errors: [],
     });
   });
 
@@ -464,11 +464,11 @@ describe('importing a filled sheet', () => {
 
     const result = await check(book);
 
-    expect(result.problems.map((p) => p.code)).toEqual([
+    expect(result.errors.map((p) => p.code)).toEqual([
       'repeated_name',
       'repeated_name',
     ]);
-    expect(result).toMatchObject({ newCount: 0, skippedCount: 2 });
+    expect(result).toMatchObject({ newCount: 0, errorCount: 2 });
   });
 
   it('copes with a category whose name holds the path sign', async () => {
@@ -509,7 +509,7 @@ describe('importing a filled sheet', () => {
 
     const result = await check(book);
 
-    expect(result.problems.map((p) => p.code)).toEqual(['too_many_prices']);
+    expect(result.errors.map((p) => p.code)).toEqual(['too_many_prices']);
   });
 
   it('keeps old and new translations in the audit row', async () => {
@@ -540,9 +540,9 @@ describe('importing a filled sheet', () => {
 
     const result = await check(book, tokens.manager);
 
-    expect(result.problems.map((p) => p.code)).toEqual(['not_your_branch']);
-    expect(result).toMatchObject({ updateCount: 1, skippedCount: 1 });
-    await json(await apply(result.importId, true, tokens.manager));
+    expect(result.errors.map((p) => p.code)).toEqual(['not_your_branch']);
+    expect(result).toMatchObject({ updateCount: 1, errorCount: 1 });
+    await json(await apply(result.importId, tokens.manager));
     expect((await getDish('IDL')).overrides).toEqual([]);
     expect((await getDish('VDA')).overrides).toHaveLength(1);
   });
@@ -570,8 +570,8 @@ describe('importing a filled sheet', () => {
 
     const result = await check(book);
 
-    expect(result.problems.map((p) => p.code)).toEqual(['combo_code']);
-    await json(await apply(result.importId, true));
+    expect(result.errors.map((p) => p.code)).toEqual(['combo_code']);
+    await json(await apply(result.importId));
     expect(
       (
         await json<{ foodType: string }>(
@@ -649,9 +649,10 @@ describe('the apply step', () => {
   it('belongs to the person who checked, and to their last sheet only', async () => {
     const first = await checkedPriceChange();
 
-    expect(
-      await errorOf(await apply(first.importId, false, tokens.manager)),
-    ).toEqual([404, 'import.expired']);
+    expect(await errorOf(await apply(first.importId, tokens.manager))).toEqual([
+      404,
+      'import.expired',
+    ]);
 
     await checkedPriceChange();
 
@@ -679,13 +680,17 @@ describe('what is refused at the door', () => {
       'import.missing_columns',
     ]);
 
-    const long = await template();
+    // 500 rows is the limit for the whole upload: 2 dishes and 1 size are there already
+    const full = await template();
 
-    for (let i = 0; i < 1999; i += 1) {
-      long.getWorksheet('Dishes')!.addRow(newRow({ 0: `L${i}` }));
+    for (let i = 0; i < 497; i += 1) {
+      full.getWorksheet('Dishes')!.addRow(newRow({ 0: `L${i}` }));
     }
 
-    expect(await errorOf(await send(await toFile(long)))).toEqual([
+    expect((await send(await toFile(full))).status).toBe(200);
+
+    full.getWorksheet('Sizes')!.addRow(['L0', 'Half', 10]);
+    expect(await errorOf(await send(await toFile(full)))).toEqual([
       400,
       'import.too_many_rows',
     ]);
@@ -723,8 +728,8 @@ describe('what is refused at the door', () => {
     ).toEqual([413, 'import.too_big']);
   });
 
-  it('refuses a file over 5 MB', async () => {
-    expect((await send(Buffer.alloc(5 * 1024 * 1024 + 1))).status).toBe(413);
+  it('refuses a file over 1 MB', async () => {
+    expect((await send(Buffer.alloc(1024 * 1024 + 1))).status).toBe(413);
   });
 
   it('needs menu.manage', async () => {
@@ -732,7 +737,7 @@ describe('what is refused at the door', () => {
 
     expect((await send(file, tokens.viewer)).status).toBe(403);
     expect((await send(file, '')).status).toBe(401);
-    expect((await apply(newId(), false, tokens.viewer)).status).toBe(403);
+    expect((await apply(newId(), tokens.viewer)).status).toBe(403);
   });
 
   /** The template as a file, with one part's XML changed by hand. */
@@ -757,7 +762,7 @@ describe('what is refused at the door', () => {
   const unchanged = async (file: Buffer) =>
     expect(
       await json<IImportCheck>(await call('POST', '/menu/import/check', file)),
-    ).toMatchObject({ unchangedCount: 2, newCount: 0, problems: [] });
+    ).toMatchObject({ unchangedCount: 2, newCount: 0, errors: [] });
 
   it('does not spell out the huge ranges a file may claim', async () => {
     await unchanged(
@@ -815,7 +820,7 @@ describe('what is refused at the door', () => {
     // Numbered ahead of the dishes to come: nothing import reads
     for (let i = 2; i < 40; i += 1) dishes.addRow(['', '', '', '', '', i]);
 
-    expect(await check(own)).toMatchObject({ newCount: 1, problems: [] });
+    expect(await check(own)).toMatchObject({ newCount: 1, errors: [] });
   });
 
   it('reads a merged cell as the cell it is merged into', async () => {
@@ -829,7 +834,7 @@ describe('what is refused at the door', () => {
 
     const result = await check(book);
 
-    expect(result.problems).toEqual([]);
+    expect(result.errors).toEqual([]);
     await json(await apply(result.importId));
 
     const rows = await testDb.db.priceOverride.findMany({
@@ -848,8 +853,8 @@ describe('what is refused at the door', () => {
 
     const result = await check(book);
 
-    expect(result.problems.map((p) => p.code)).toEqual(['repeated_name']);
-    expect(result).toMatchObject({ newCount: 1, skippedCount: 1 });
+    expect(result.errors.map((p) => p.code)).toEqual(['repeated_name']);
+    expect(result).toMatchObject({ newCount: 1, errorCount: 1 });
   });
 
   it('reads a lone sheet as the dishes, whatever it is called', async () => {
@@ -859,7 +864,7 @@ describe('what is refused at the door', () => {
     sheet.addRow(['Name', 'Category', 'Price', 'Food type', 'GST %']);
     sheet.addRow(['Upma', 'Tiffin', 40, 'Veg', 5]);
 
-    expect(await check(own)).toMatchObject({ newCount: 1, problems: [] });
+    expect(await check(own)).toMatchObject({ newCount: 1, errors: [] });
   });
 
   it('takes the last of two columns with one heading', async () => {
@@ -881,6 +886,109 @@ describe('what is refused at the door', () => {
 
     const result = await check(own);
 
-    expect(result.problems.map((p) => p.code)).toContain('unreadable_cell');
+    expect(result.errors.map((p) => p.code)).toContain('unreadable_cell');
+  });
+
+  it('puts a row to look at under warnings, and still imports it', async () => {
+    const book = await template();
+    const dishes = book.getWorksheet('Dishes')!;
+
+    // Idli: more than double the price, no longer veg, and its size renamed
+    rowOf(book, 'IDL').getCell(4).value = 'Egg';
+    rowOf(book, 'IDL').getCell(7).value = 'Plate';
+    rowOf(book, 'IDL').getCell(8).value = 90;
+    dishes.addRow(newRow({ 0: 'ST', 1: 'Soup', 2: 'Starterz' }));
+    dishes.addRow(newRow({ 0: 'OK', 1: 'Plain' }));
+
+    const result = await check(book);
+
+    expect(result.ready).toMatchObject([{ item: 'Plain', action: 'new' }]);
+    expect(result.warnings.map((w) => [w.item, w.code])).toEqual([
+      ['Idli', 'food_type_change'],
+      ['Idli', 'size_renamed'],
+      ['Idli', 'price_change'],
+      ['Soup', 'new_category'],
+    ]);
+    expect(result.warnings[2]!.message).toContain('₹40.00 to ₹90.00');
+    expect(result).toMatchObject({ newCount: 2, updateCount: 1, errors: [] });
+    expect(await json<IImportResult>(await apply(result.importId))).toEqual({
+      created: 2,
+      updated: 1,
+      skipped: 0,
+    });
+    expect((await getDish('IDL')).foodType).toBe('egg');
+  });
+
+  it('counts rows left out, and warns about a new price far from the old', async () => {
+    const book = await template();
+    const prices = book.getWorksheet('Prices')!;
+    const row = prices.rowCount + 1;
+
+    book.getWorksheet('Sizes')!.addRow(['ILD', 'Half', 20]);
+    prices.addRow(['IDL', 'Regular', 'Main', 'Parcel', 450]);
+
+    const result = await check(book);
+
+    expect(result).toMatchObject({ errorCount: 1, updateCount: 1 });
+    expect(result.warnings).toMatchObject([
+      { sheet: 'Prices', row, code: 'price_change' },
+    ]);
+    expect(result.warnings[0]!.message).toContain('Parcel, Main, size Regular');
+    expect(await json<IImportResult>(await apply(result.importId))).toEqual({
+      created: 0,
+      updated: 1,
+      skipped: 1,
+    });
+
+    // A new price is held against what is charged today, not the size's own
+    const again = await template();
+    const sheet = again.getWorksheet('Prices')!;
+
+    sheet.addRow(['IDL', 'Regular', 'All branches', 'Parcel', 400]);
+    sheet.addRow(['IDL', 'Regular', 'Main', 'Table', 400]);
+
+    expect((await check(again)).warnings).toMatchObject([
+      { sheet: 'Prices', code: 'price_change' },
+      { sheet: 'Prices', code: 'price_change' },
+    ]);
+  });
+
+  it('splits the template of a long menu into parts that fit one upload', async () => {
+    const add = async (from: number) => {
+      const own = new ExcelJS.Workbook();
+      const sheet = own.addWorksheet('Dishes');
+
+      sheet.addRow(['Code', 'Name', 'Category', 'Price', 'Food type', 'GST %']);
+
+      for (let i = from; i < from + 400; i += 1) {
+        sheet.addRow([`P${i}`, `Dish ${i}`, 'Tiffin', 10, 'Veg', 5]);
+      }
+
+      await json(await apply((await check(own)).importId));
+    };
+
+    await add(0);
+    await add(400);
+
+    const counts = [];
+
+    for (const part of [1, 2]) {
+      const response = await call('GET', `/menu/import/template?part=${part}`);
+
+      expect(response.headers.get('x-template-parts')).toBe('2');
+
+      const file = Buffer.from(await response.arrayBuffer());
+      const result = await json<IImportCheck>(
+        await call('POST', '/menu/import/check', file),
+      );
+
+      expect(result).toMatchObject({ newCount: 0, updateCount: 0, errors: [] });
+      counts.push(result.unchangedCount);
+    }
+
+    expect(counts[0]! + counts[1]!).toBe(802);
+    expect((await call('GET', '/menu/import/template?part=3')).status).toBe(
+      400,
+    );
   });
 });

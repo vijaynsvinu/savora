@@ -67,7 +67,7 @@ export interface IReadSheet {
 // parts in the same file, and the library spells out every cell of any range it meets. So the
 // uploaded file never reaches the library: the few parts import needs are unpacked here, with caps,
 // and packed again into a clean zip.
-const MAX_UNPACKED_BYTES = 60 * 1024 * 1024;
+const MAX_UNPACKED_BYTES = 10 * 1024 * 1024;
 /** The parts import reads. A real menu file has a few dozen. */
 const MAX_PARTS = 500;
 const WANTED_PARTS =

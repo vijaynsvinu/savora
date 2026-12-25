@@ -81,7 +81,7 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [x] 2.5b `feature/menu-serving-times`
 - [x] 2.6 `feature/menu-export`
 - [x] 2.6b `feature/menu-import`
-- [ ] 2.6d `feature/menu-import-one-step`
+- [x] 2.6d `feature/menu-import-review`
 - [ ] 2.6c `feature/menu-sample`
 
 **Phase 3: tables, stations and printers (configuration)**
@@ -240,19 +240,19 @@ Folder layout and the pattern for a module are in the `savora-project-rules` ski
 
 ### Phase 2: menu
 
-| #    | Branch                         | What                                                                                                                                         | Size |
-| ---- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 2.1  | `feature/menu-schema`          | Category, MenuItem, ItemVariant (every item has at least "Regular"), Translation, TaxRate links.                                             | M    |
-| 2.2  | `feature/menu-items-api`       | Categories and items CRUD, kitchen station link, translations, the catalogue.                                                                | M    |
-| 2.2b | `feature/menu-photos`          | Photo upload (the picture as the request body, made smaller, served under `/media`).                                                         | S    |
-| 2.3  | `feature/menu-addons-prices`   | Add-on groups, add-ons, price overrides by branch and order type, branch overrides.                                                          | M    |
-| 2.4  | `feature/menu-availability`    | Sold out until a time, end of day or turned back on, time-limited items, live `dish.availability`.                                           | S    |
-| 2.5  | `feature/menu-combos`          | Combo parts and choice groups with extra charges.                                                                                            | M    |
-| 2.5b | `feature/menu-serving-times`   | Dishes and combos shown only at certain times and days.                                                                                      | S    |
-| 2.6  | `feature/menu-export`          | Excel library, the menu export and the import template.                                                                                      | S    |
-| 2.6b | `feature/menu-import`          | Excel import: check the sheet, then apply it.                                                                                                | M    |
-| 2.6d | `feature/menu-import-one-step` | Change the import to decision 127: one step, 500 rows, 1 MB, nothing saved if any row is wrong, and the template in parts for a longer menu. | M    |
-| 2.6c | `feature/menu-sample`          | A sample South Indian menu for first-run setup.                                                                                              | S    |
+| #    | Branch                       | What                                                                                                                                                                   | Size |
+| ---- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 2.1  | `feature/menu-schema`        | Category, MenuItem, ItemVariant (every item has at least "Regular"), Translation, TaxRate links.                                                                       | M    |
+| 2.2  | `feature/menu-items-api`     | Categories and items CRUD, kitchen station link, translations, the catalogue.                                                                                          | M    |
+| 2.2b | `feature/menu-photos`        | Photo upload (the picture as the request body, made smaller, served under `/media`).                                                                                   | S    |
+| 2.3  | `feature/menu-addons-prices` | Add-on groups, add-ons, price overrides by branch and order type, branch overrides.                                                                                    | M    |
+| 2.4  | `feature/menu-availability`  | Sold out until a time, end of day or turned back on, time-limited items, live `dish.availability`.                                                                     | S    |
+| 2.5  | `feature/menu-combos`        | Combo parts and choice groups with extra charges.                                                                                                                      | M    |
+| 2.5b | `feature/menu-serving-times` | Dishes and combos shown only at certain times and days.                                                                                                                | S    |
+| 2.6  | `feature/menu-export`        | Excel library, the menu export and the import template.                                                                                                                | S    |
+| 2.6b | `feature/menu-import`        | Excel import: check the sheet, then apply it.                                                                                                                          | M    |
+| 2.6d | `feature/menu-import-review` | The check shows Ready, Warnings and Errors, only Ready and Warnings are imported, 500 rows and 1 MB, and the template in parts for a longer menu (decisions 172, 173). | M    |
+| 2.6c | `feature/menu-sample`        | A sample South Indian menu for first-run setup.                                                                                                                        | S    |
 
 ### Phase 3: tables, stations and printers (configuration)
 

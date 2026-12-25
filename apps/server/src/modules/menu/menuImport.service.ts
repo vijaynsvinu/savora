@@ -1,6 +1,7 @@
 import {
   CATEGORY_PATH_SEPARATOR,
   IMPORT_CHECK_MINUTES,
+  MAX_IMPORT_ROWS,
   newId,
   type IImportCheck,
   type IImportResult,
@@ -25,7 +26,7 @@ import { TRANSLATION_ENTITY } from './translations';
 // A sheet is first checked, which changes nothing, and then applied. The checked sheet waits in
 // memory: a restart only means uploading it again.
 
-/** A 2000-dish import writes many thousands of rows. */
+/** A full sheet writes a few thousand rows. */
 const APPLY_TIMEOUT_MS = 120_000;
 
 interface ICheckedImport {
@@ -36,7 +37,6 @@ interface ICheckedImport {
   version: number;
   /** What the check answered, to notice that the answer would be different now. */
   summary: string;
-  problemCount: number;
   expiresAt: number;
   /** The first apply's answer, so a lost response can be asked for again. */
   applying: Promise<IImportResult> | null;
@@ -77,6 +77,7 @@ function summarise(plan: IImportPlan): string {
     plan.skipped,
     plan.newCategories,
     plan.problems,
+    plan.warnings,
   ]);
 }
 
@@ -89,6 +90,16 @@ export async function checkImport(
   now = Date.now(),
 ): Promise<IImportCheck> {
   const sheets = await readWorkbook(file, wantedSheet);
+
+  // The limit is for the whole upload, whichever sheets the rows are on
+  if (sheets.reduce((sum, s) => sum + s.rows.length, 0) > MAX_IMPORT_ROWS) {
+    throw new AppError(
+      400,
+      'import.too_many_rows',
+      `One upload takes at most ${MAX_IMPORT_ROWS} rows. Split the sheet.`,
+      { max: MAX_IMPORT_ROWS },
+    );
+  }
   const { plan, version } = await runInTransaction(
     db,
     async (tx) => ({
@@ -112,7 +123,6 @@ export async function checkImport(
     sheets,
     version,
     summary: summarise(plan),
-    problemCount: plan.problems.length,
     expiresAt: now + IMPORT_CHECK_MINUTES * 60_000,
     applying: null,
   });
@@ -122,11 +132,13 @@ export async function checkImport(
     newCount: plan.dishes.filter((d) => d.isNew).length,
     updateCount: plan.dishes.filter((d) => !d.isNew).length,
     unchangedCount: plan.unchanged,
-    skippedCount: plan.skipped,
+    errorCount: plan.skipped,
     newCategories: plan.newCategories.map((path) =>
       path.join(CATEGORY_PATH_SEPARATOR),
     ),
-    problems: plan.problems,
+    ready: plan.ready,
+    warnings: plan.warnings,
+    errors: plan.problems,
   };
 }
 
@@ -297,13 +309,12 @@ async function writeImport(
   return result;
 }
 
-/** Imports a checked sheet, all of it or nothing. */
+/** Imports the ready and warning rows of a checked sheet. Error rows are always left out. */
 export async function applyImport(
   db: TDb,
   store: TImportStore,
   actor: IStaffContext,
   importId: string,
-  skipProblems: boolean,
   now = Date.now(),
 ): Promise<IImportResult> {
   const checked = store.get(importId);
@@ -319,14 +330,6 @@ export async function applyImport(
 
   // Asked again, perhaps because the answer was lost: the same answer, nothing written twice
   if (checked.applying) return checked.applying;
-
-  if (checked.problemCount > 0 && !skipProblems) {
-    throw new AppError(
-      409,
-      'import.has_problems',
-      'Some rows have a problem. Fix them, or leave those dishes out.',
-    );
-  }
 
   checked.applying = runInTransaction(
     db,

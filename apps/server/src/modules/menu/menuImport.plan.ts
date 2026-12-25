@@ -2,15 +2,18 @@ import {
   ALWAYS_SERVED,
   CATEGORY_PATH_SEPARATOR,
   DISH_HEADINGS,
+  IMPORT_PRICE_CHANGE_FACTOR,
   IMPORT_PROBLEMS,
+  IMPORT_WARNINGS,
+  formatMoney,
   MAX_AMOUNT_PAISE,
   MAX_CATEGORY_DEPTH,
-  MAX_IMPORT_DISH_ROWS,
-  MAX_IMPORT_OTHER_ROWS,
+  MAX_IMPORT_ROWS,
   MAX_PRICE_OVERRIDES_PER_ITEM,
   MENU_SHEET_NAMES,
   newId,
   parseRupeesToPaise,
+  resolveVariantPricePaise,
   PRICE_HEADINGS,
   saveMenuItemBodySchema,
   SHEET_ALL_BRANCHES,
@@ -21,12 +24,16 @@ import {
   shortCodeSchema,
   SIZE_HEADINGS,
   type IImportProblem,
+  type IImportRow,
+  type IImportWarning,
+  type TImportWarningCode,
   type IStaffContext,
   type TFoodType,
   type TImportProblemCode,
   type TMenuLanguage,
   type TMenuTranslationField,
   type TOrderType,
+  type TPriceOverride,
 } from '@savora/shared';
 
 import { AppError } from '../../lib/AppError';
@@ -48,7 +55,7 @@ const TRANSLATED_HEADINGS = Object.values(SHEET_LANGUAGES).flatMap(
 );
 
 const DISHES: IWantedSheet = {
-  maxRows: MAX_IMPORT_DISH_ROWS,
+  maxRows: MAX_IMPORT_ROWS,
   headings: [...Object.values(DISH_HEADINGS), ...TRANSLATED_HEADINGS],
 };
 
@@ -65,14 +72,14 @@ export function wantedSheet(
 
   if (is(sheetName, MENU_SHEET_NAMES.sizes)) {
     return {
-      maxRows: MAX_IMPORT_OTHER_ROWS,
+      maxRows: MAX_IMPORT_ROWS,
       headings: Object.values(SIZE_HEADINGS),
     };
   }
 
   if (is(sheetName, MENU_SHEET_NAMES.prices)) {
     return {
-      maxRows: MAX_IMPORT_OTHER_ROWS,
+      maxRows: MAX_IMPORT_ROWS,
       headings: Object.values(PRICE_HEADINGS),
     };
   }
@@ -84,6 +91,12 @@ export function wantedSheet(
     : sheetName === allNames[0];
 
   return isDishes ? DISHES : null;
+}
+
+/** Where on the sheet something came from, to point the person at it. */
+interface ISource {
+  sheet: string;
+  row: number;
 }
 
 export interface IPlannedSize {
@@ -102,6 +115,11 @@ export interface IPlannedPrice {
   orderType: TOrderType | null;
   pricePaise: number;
   before: number | null;
+  /** What is charged now for this size and order type. */
+  compareTo: number;
+  /** Which price this is, in words. */
+  label: string;
+  source: ISource;
 }
 
 export interface IPlannedTranslation {
@@ -114,6 +132,8 @@ export interface IPlannedTranslation {
 export interface IPlannedDish {
   id: string;
   isNew: boolean;
+  /** The row each changed size was read from, by size id. */
+  sizeSources: Map<string, ISource>;
   /** `categoryId` is empty while the category is one the import still has to make. */
   data: {
     code: string;
@@ -135,11 +155,22 @@ export interface IPlannedDish {
   prices: IPlannedPrice[];
   translations: IPlannedTranslation[];
   /** What the audit row keeps of the dish as it was. */
-  before: object | null;
+  before: {
+    code: string;
+    name: string;
+    description: string | null;
+    categoryId: string;
+    foodType: string;
+    taxRateId: string;
+    stationId: string;
+    variants: IPlannedSize[];
+  } | null;
 }
 
 export interface IImportPlan {
   dishes: IPlannedDish[];
+  ready: IImportRow[];
+  warnings: IImportWarning[];
   unchanged: number;
   skipped: number;
   /** Paths of the categories to make, parents before children. */
@@ -521,7 +552,11 @@ function planBasics(context: IContext, { dish, item, code }: IDishRows) {
 }
 
 /** The dish's sizes as they will be. Sizes that the sheet leaves out stay as they are. */
-function planSizes(context: IContext, { dish, sizes, item }: IDishRows) {
+function planSizes(
+  context: IContext,
+  { dish, sizes, item }: IDishRows,
+  sources: Map<string, ISource>,
+) {
   const { add } = context;
   const all: IPlannedSize[] = (item?.variants ?? []).map((v) => ({ ...v }));
   const oldFirst = all.find((v) => v.isDefault) ?? all[0];
@@ -554,6 +589,7 @@ function planSizes(context: IContext, { dish, sizes, item }: IDishRows) {
 
   first.name = firstName;
   first.pricePaise = firstPrice ?? first.pricePaise;
+  sources.set(first.id, dish);
 
   const seen = new Set([lower(firstName)]);
 
@@ -574,8 +610,10 @@ function planSizes(context: IContext, { dish, sizes, item }: IDishRows) {
 
     const size = named(name);
 
-    if (size) size.pricePaise = price;
-    else {
+    if (size) {
+      size.pricePaise = price;
+      sources.set(size.id, row);
+    } else {
       all.push({
         id: newId(),
         name,
@@ -592,7 +630,7 @@ function planSizes(context: IContext, { dish, sizes, item }: IDishRows) {
 /** The branch and order type prices that the sheet adds or changes. */
 function planPrices(
   context: IContext,
-  { prices }: IDishRows,
+  { prices, item }: IDishRows,
   sizes: IPlannedSize[],
 ): IPlannedPrice[] {
   const { actor, current, add } = context;
@@ -669,6 +707,16 @@ function planPrices(
       continue;
     }
 
+    // What billing charges today. A size the dish does not have yet has only
+    // the price this sheet gives it.
+    const before = item?.variants.find((v) => v.id === size.id);
+    const chargedNow = resolveVariantPricePaise(
+      before ?? size,
+      current.overrides as TPriceOverride[],
+      // Empty and null match no stored price of their own, only the wider ones
+      { branchId: branchId ?? '', orderType: orderType as TOrderType },
+    );
+
     changes.push({
       id: stored?.id ?? null,
       variantId: size.id,
@@ -676,6 +724,13 @@ function planPrices(
       orderType,
       pricePaise: price,
       before: stored?.pricePaise ?? null,
+      compareTo: chargedNow,
+      label: [
+        orderType ? SHEET_ORDER_TYPES[orderType] : SHEET_ALL_ORDER_TYPES,
+        isAllBranches ? SHEET_ALL_BRANCHES : branches[0]!.name,
+        `size ${size.name}`,
+      ].join(', '),
+      source: { sheet: row.sheet, row: row.row },
     });
   }
 
@@ -765,7 +820,8 @@ function findLimitProblem(
 function planDish(context: IContext, rows: IDishRows): IPlannedDish {
   const { item } = rows;
   const { data, newCategory } = planBasics(context, rows);
-  const sizes = planSizes(context, rows);
+  const sizeSources = new Map<string, ISource>();
+  const sizes = planSizes(context, rows, sizeSources);
   const stored = new Map((item?.variants ?? []).map((v) => [v.id, v]));
   const changedSizes = sizes.filter((size) => {
     const before = stored.get(size.id);
@@ -794,6 +850,7 @@ function planDish(context: IContext, rows: IDishRows): IPlannedDish {
       (data.foodType !== item.foodType || data.stationId !== item.stationId),
     newSizes: sizes.filter((size) => !stored.has(size.id)),
     changedSizes,
+    sizeSources,
     prices: planPrices(context, rows, sizes),
     translations: planTranslations(context, rows),
     before: item
@@ -845,6 +902,76 @@ export function isChanged(dish: IPlannedDish): boolean {
     dish.prices.length > 0 ||
     dish.translations.length > 0
   );
+}
+
+// ---- Warnings ----
+
+/** True when a price at least doubles or halves. */
+const isBigChange = (before: number, after: number) =>
+  before !== after &&
+  (after >= before * IMPORT_PRICE_CHANGE_FACTOR ||
+    after * IMPORT_PRICE_CHANGE_FACTOR <= before);
+
+interface IFound {
+  code: TImportWarningCode;
+  value: string;
+  /** The row to look at, when it is not the dish's own. */
+  source?: ISource;
+}
+
+/** What the person should look at on a dish that is going to be imported. */
+function warningsOf(dish: IPlannedDish): IFound[] {
+  const found: IFound[] = [];
+  const stored = new Map(dish.before?.variants.map((v) => [v.id, v]));
+  const change = (before: number, after: number) =>
+    `${formatMoney(before)} to ${formatMoney(after)}`;
+
+  if (dish.newCategory) {
+    found.push({
+      code: 'new_category',
+      value: dish.newCategory.join(CATEGORY_PATH_SEPARATOR),
+    });
+  }
+
+  if (dish.before && dish.before.foodType !== dish.data.foodType) {
+    const word = (type: string) => SHEET_FOOD_TYPES[type as TFoodType];
+
+    found.push({
+      code: 'food_type_change',
+      value: `${word(dish.before.foodType)} to ${word(dish.data.foodType)}`,
+    });
+  }
+
+  for (const size of dish.changedSizes) {
+    const old = stored.get(size.id)!;
+
+    if (old.name !== size.name) {
+      found.push({
+        code: 'size_renamed',
+        value: `${old.name} to ${size.name}`,
+      });
+    }
+
+    if (isBigChange(old.pricePaise, size.pricePaise)) {
+      found.push({
+        code: 'price_change',
+        value: `${change(old.pricePaise, size.pricePaise)} (size ${size.name})`,
+        source: dish.sizeSources.get(size.id),
+      });
+    }
+  }
+
+  for (const price of dish.prices) {
+    if (isBigChange(price.compareTo, price.pricePaise)) {
+      found.push({
+        code: 'price_change',
+        value: `${change(price.compareTo, price.pricePaise)} (${price.label})`,
+        source: price.source,
+      });
+    }
+  }
+
+  return found;
 }
 
 // ---- The whole sheet ----
@@ -938,9 +1065,16 @@ export async function planImport(
 
   const byCode = new Map(current.items.map((item) => [item.code, item]));
   const dishes: IPlannedDish[] = [];
+  const ready: IImportRow[] = [];
+  const warnings: IImportWarning[] = [];
   const newCategories = new Map<string, string[]>();
   let unchanged = 0;
-  let skipped = 0;
+  // Sizes and prices under a code that no dish has are left out too, so they count
+  let skipped = new Set(
+    [...sizesByCode.keys(), ...pricesByCode.keys()].filter(
+      (code) => !counts.has(code),
+    ),
+  ).size;
 
   for (const row of dishRows) {
     const code = codeOf(row);
@@ -1005,6 +1139,27 @@ export async function planImport(
         }
 
         dishes.push(dish);
+
+        const line: IImportRow = {
+          sheet: row.sheet,
+          row: row.row,
+          item: dish.data.name.slice(0, 100),
+          action: dish.isNew ? 'new' : 'update',
+        };
+        const found = warningsOf(dish);
+
+        if (found.length === 0) ready.push(line);
+
+        for (const { code: warning, value, source } of found) {
+          warnings.push({
+            ...line,
+            sheet: source?.sheet ?? line.sheet,
+            row: source?.row ?? line.row,
+            code: warning,
+            message: IMPORT_WARNINGS[warning].replace('{value}', () => value),
+          });
+        }
+
         continue;
       }
     }
@@ -1033,6 +1188,8 @@ export async function planImport(
 
   return {
     dishes,
+    ready,
+    warnings,
     unchanged,
     skipped,
     newCategories: [...newCategories.values()].filter((path) => !exists(path)),

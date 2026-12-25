@@ -4,6 +4,7 @@ import {
   COMBO_HEADINGS,
   DISH_HEADINGS,
   FOOD_TYPES,
+  MAX_IMPORT_ROWS,
   MENU_SHEET_NAMES,
   PRICE_HEADINGS,
   SHEET_ALL_BRANCHES,
@@ -19,6 +20,7 @@ import {
   type TOrderType,
 } from '@savora/shared';
 
+import { AppError } from '../../lib/AppError';
 import type { TDb } from '../../lib/db';
 import { writeWorkbook, type ISheet, type ISheetColumn } from '../../lib/excel';
 import { runInTransaction, type TTx } from '../../lib/transaction';
@@ -479,24 +481,67 @@ export async function exportMenu(
   return writeWorkbook(sheets);
 }
 
+/** Rows left free in each part, for dishes the person adds. */
+const SPARE_ROWS = 50;
+
+/**
+ * Splits the dishes so that each part can be uploaded on its own: a dish stays with its sizes and
+ * prices, and a part has at most as many rows as one upload takes.
+ */
+function toParts(dishes: TDish[], prices: Map<string, IPrice[]>): TDish[][] {
+  const parts: TDish[][] = [[]];
+  let rows = 0;
+
+  for (const dish of dishes) {
+    const own = [dish.first, ...dish.others].reduce(
+      (sum, size) => sum + (prices.get(size.id)?.length ?? 0),
+      1 + dish.others.length,
+    );
+
+    if (rows + own > MAX_IMPORT_ROWS - SPARE_ROWS && parts.at(-1)!.length > 0) {
+      parts.push([]);
+      rows = 0;
+    }
+
+    parts.at(-1)!.push(dish);
+    rows += own;
+  }
+
+  return parts;
+}
+
 /** The sheet to fill in: the current menu in the columns that import reads, and a Help sheet. */
 export async function buildImportTemplate(
   db: TDb,
   actor: IStaffContext,
-): Promise<Buffer> {
-  const sheets = await runInTransaction(db, async (tx) => {
+  part: number,
+): Promise<{ file: Buffer; parts: number }> {
+  const { sheets, parts } = await runInTransaction(db, async (tx) => {
     const paths = await readCategoryPaths(tx);
-    const dishes = await readDishes(tx, paths);
+    const all = await readDishes(tx, paths);
     const branches = await readBranches(tx, actor);
     const prices = await readPrices(tx, branches);
+    const split = toParts(all, prices);
+    const dishes = split[part - 1];
 
-    return [
-      dishesSheet(dishes, null),
-      sizesSheet(dishes),
-      pricesSheet(dishes, prices, true),
-      await helpSheet(tx, actor, paths, branches),
-    ];
+    if (!dishes) {
+      throw new AppError(
+        400,
+        'validation.failed',
+        `The template has ${split.length} part(s).`,
+      );
+    }
+
+    return {
+      parts: split.length,
+      sheets: [
+        dishesSheet(dishes, null),
+        sizesSheet(dishes),
+        pricesSheet(dishes, prices, true),
+        await helpSheet(tx, actor, paths, branches),
+      ],
+    };
   });
 
-  return writeWorkbook(sheets);
+  return { file: await writeWorkbook(sheets), parts };
 }

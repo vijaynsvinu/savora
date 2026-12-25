@@ -47,15 +47,14 @@ export const en = {
   'errors.menu.combo_in_combo': 'A combo cannot be put inside a combo.',
   'errors.import.not_excel': 'This is not an Excel file (.xlsx).',
   'errors.import.too_big': 'This file holds too much to import.',
-  'errors.import.too_many_rows': 'The sheet has too many rows.',
+  'errors.import.too_many_rows':
+    'One upload takes at most 500 rows, counted across Dishes, Sizes and Prices.',
   'errors.import.missing_columns':
     'The sheet needs columns headed Name, Category and Price.',
   'errors.import.expired':
     'This check is too old or was replaced. Upload the sheet again.',
   'errors.import.stale':
     'The menu changed since the sheet was checked. Check it again.',
-  'errors.import.has_problems':
-    'Some rows have a problem. Fix them, or leave those dishes out.',
   'errors.dish.unavailable':
     'This dish is sold out right now. Pick another, or ask the kitchen.',
   'errors.dish.not_served_now': 'This dish is not served at this time.',
