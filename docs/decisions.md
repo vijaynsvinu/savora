@@ -255,7 +255,9 @@ are in the specs [Report totals](specs/reports-summary-totals.md),
      short queue behind it (report totals jobs wait in their own line and are
      never refused), and a job that fails or runs out of memory ends
      that job only, never the server. Sized for the target PC (i7, 8 GB, 512
-     GB): about 2 GB in use at the busiest, so 2 workers leave plenty of room.
+     GB): at worst about 3 GB in use (the main process plus the 2 pool workers,
+     one bill PDF worker and one file job, 512 MB each), so the 8 GB leaves
+     plenty of room.
 111. **Report totals are kept in summary tables, one table per subject,** not
      one per dashboard: sales totals, item sales, GST by rate, and staff
      attendance. Every row has `branchId`, `grain` (`day` or `month`) and

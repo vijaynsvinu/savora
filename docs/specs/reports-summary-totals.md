@@ -147,7 +147,8 @@ Every other report keeps its own route; they read through `readTotals`.
 
 All money is `BigInt` paise, quantities in thousandths. Every table has `id`,
 `branchId`, `grain` (`day` or `month`), `periodStart` (the business day, or the
-first day of the month), `createdAt`, `updatedAt` and `deletedAt`, which is
+first day of the month; for `GstTotal` the invoice date, or the first day of
+that invoice month), `createdAt`, `updatedAt` and `deletedAt`, which is
 never set: a rebuild deletes and rewrites rows (decision 113), so `deletedAt` is
 not in the unique key and `readTotals` does not filter on it.
 
@@ -308,7 +309,9 @@ all history does not push thousands of messages to every device.
   only ever read live: its own day row is never used, and the month holding
   today is read from its other days' rows plus today's live bills, so today is
   never counted twice. Days before the branch's first business day (the
-  earlier of its first bill and its first attendance row) and days after today count as zero, never stale and never sent to a
+  earlier of its first bill and its first attendance row, saved once in the
+  `reports.firstBusinessDay` setting when it is first seen, and never worked
+  out again from raw rows, so archiving old years cannot move it) and days after today count as zero, never stale and never sent to a
   worker.
 - **A `cutoff` mark still makes a past day stale for reading.** Once the
   business day has ended, a day that still has its `cutoff` mark (the cut-off

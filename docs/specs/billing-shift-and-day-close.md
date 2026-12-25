@@ -127,7 +127,7 @@ sequenceDiagram
   end
   SVC->>DB: Transaction: Shift closed (counted, float, reason, closedBy, closedAt), Notification to the owner, AuditLog, Event
   SVC-)PR: After commit: print the summary if asked
-  SVC-)SVC: After commit: fill the business day's report totals in a worker (reportTotals.service)
+  SVC-)SVC: After commit (from 9.2c and 9.2d): fill the business day's report totals in a worker (reportTotals.service)
   SVC-->>UI: 200 IShiftSummary
   SVC-)RT: After commit: shift.closed
   RT-)O: Owner today shows the day closed and the difference
@@ -250,8 +250,9 @@ is an open question: no permission key for it exists yet.
   both screens, but `Shift` has no counter or device. With two cash drawers,
   each needs its own shift.
 - **Missing columns on Shift:** the opening note, the closing reason, the
-  float left in the drawer, who checked, the note counts and `closedAt` (the
-  ERD has `closedAt`, the table list does not). Add them in 4.9?
+  float left in the drawer, who checked and the note counts. Add them in 4.9?
+  (`closedAt` is decided: the feature plan now lists it, and the open shift is
+  the one with no `closedAt`.)
 - **Business day after midnight:** decided (D12): bills and tokens belong to
   the day the shop opened, up to a cut-off hour each branch sets (4 AM by
   default). The setting itself is still to be placed in Settings.

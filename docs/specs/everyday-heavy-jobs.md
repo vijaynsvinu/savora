@@ -100,7 +100,7 @@ None of its own; each job keeps its route's permission.
 - **Jobs that run in a worker of their own, outside the pool:** the backup
   check, backup compression and the yearly archive copy (decision 121, no
   30-second limit), and a bill PDF when both pool workers stay busy for more
-  than 2 seconds. Each spawns its worker and ends it when done, so it never
+  than 500 ms. Each spawns its worker and ends it when done, so it never
   waits behind a report or holds a pool slot. At most one bill PDF worker runs
   at a time.
 - **Pool of 2.** One heavy job and one other job (a short report, an export of
@@ -113,13 +113,15 @@ None of its own; each job keeps its route's permission.
   or a refresh; it only makes it wait.
 - **Bills first.** A bill PDF for a customer at the counter goes to the front
   of the queue and is never refused with `job.busy`; if both workers stay busy
-  for more than 2 seconds it is made in a short-lived worker of its own. There
+  for more than 500 ms it is made in a short-lived worker of its own. There
   is only one such extra worker: while it is busy, further bill PDFs wait in
   front of everything else and go to it, or to the first pool slot that frees,
   in turn. A bill PDF takes well under a second, so a rush of 8 waits a few
   seconds at most. The long file jobs also have the 512 MB limit, read and
   write their files in parts, and run one after another, never side by side,
-  so at most 4 workers (about 2 GB) are up at once. Only
+  so at most 4 workers are up at once. The worst case is the main process
+  (about 1 GB at the busiest) plus 4 workers at 512 MB, about 3 GB of the 8
+  GB. Only
   reports, exports and payslip runs can wait or be refused.
 - **Heavy jobs one at a time.** A long report (over about 90 days of raw rows)
   and a big export (over 10,000 rows) are both heavy jobs, and only one heavy
