@@ -8,11 +8,12 @@ import {
 
 import { AppError } from '../../lib/AppError';
 import { writeAuditLog } from '../../lib/audit';
+import { clearCatalogueCache } from '../../lib/catalogueCache';
 import type { TDb } from '../../lib/db';
 import { safeJson } from '../../lib/safeJson';
 import { ensureMainStation } from '../../lib/stations';
 import { ensureTaxRate } from '../../lib/taxRates';
-import { runInTransaction, type TTx } from '../../lib/transaction';
+import { afterCommit, runInTransaction, type TTx } from '../../lib/transaction';
 import { announceMenuChanged } from './categories.service';
 import { SOUTH_INDIAN_MENU } from './sampleMenu.data';
 
@@ -65,6 +66,9 @@ export async function addSampleMenu(
   if ((await tx.menuItem.count({ where: { deletedAt: null } })) > 0) {
     return null;
   }
+
+  // Setup adds it without a live event, so the kept catalogue is dropped here too
+  afterCommit(tx, () => clearCatalogueCache());
 
   const taxRateId = await pickTaxRate(tx, by.branchId);
   const stationId = await ensureMainStation(tx, by.branchId);

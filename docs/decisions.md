@@ -425,8 +425,8 @@ Vijay's answers on the other spots that could block the one server thread.
      thread, so a long payroll run can slow billing in between.
 131. **The menu catalogue is built once and kept in memory,** one copy per
      branch, order type and language, and cleared on any change that alters
-     it (`menu.changed`, `dish.availability` for that branch, a tax rate
-     change, a `setting.changed` for a setting it shows). Then 60 devices reloading after a menu change cost one build,
+     it (`menu.changed`, or `dish.availability` for that branch; it shows no
+     tax rate or setting, and a change that adds one must clear it too). Then 60 devices reloading after a menu change cost one build,
      not 60.
 132. **Ctrl K search uses indexes.** A bill keeps its counting number
      (`billSeq`) and its GST financial year (always April to March, whatever

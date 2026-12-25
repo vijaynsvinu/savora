@@ -5,7 +5,6 @@ import {
   SOCKET_EVENTS,
   type IPresenceClient,
   type TClientKind,
-  type TEventsSinceAck,
 } from '@savora/shared';
 import { Server } from 'socket.io';
 import { io as connect, type Socket } from 'socket.io-client';
@@ -138,10 +137,6 @@ async function connected({
   await waitFor(client, 'connect');
 
   return client;
-}
-
-function askSince(socket: Socket, lastSeq: unknown): Promise<TEventsSinceAck> {
-  return socket.timeout(1000).emitWithAck(SOCKET_EVENTS.eventsSince, lastSeq);
 }
 
 describe('connecting', () => {
@@ -281,58 +276,6 @@ describe('live events', () => {
     expect(await kitchenGot).toMatchObject({ type: 'kot.created' });
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(received).toHaveLength(0);
-  });
-});
-
-describe('events.since', () => {
-  it('gives a device the events it missed', async () => {
-    const branchId = await createBranch();
-    const first = await runInTransaction(testDb.db, (tx) =>
-      saveAndEmitEvent(tx, {
-        branchId,
-        type: 'bill.created',
-        entity: 'bill',
-        entityId: 'b1',
-        payload: {},
-      }),
-    );
-    const second = await runInTransaction(testDb.db, (tx) =>
-      saveAndEmitEvent(tx, {
-        branchId,
-        type: 'bill.item_added',
-        entity: 'bill',
-        entityId: 'b1',
-        payload: {},
-      }),
-    );
-    const device = await connected({ branchId });
-    const reply = await askSince(device, first.seq);
-
-    expect(reply).toMatchObject({ hasMore: false, latestSeq: second.seq });
-    expect('events' in reply && reply.events.map((e) => e.seq)).toEqual([
-      second.seq,
-    ]);
-  });
-
-  it('answers a wrong last number with the shared error body', async () => {
-    const device = await connected({ branchId: branchA });
-
-    for (const bad of [-1, 1.5, 'x', null]) {
-      expect(await askSince(device, bad)).toEqual({
-        error: {
-          code: 'validation.failed',
-          message: 'The last event number must be a whole number, 0 or more.',
-        },
-      });
-    }
-  });
-
-  it('does not crash when the device sends no answer function', async () => {
-    const device = await connected({ branchId: branchA });
-
-    device.emit(SOCKET_EVENTS.eventsSince, 0);
-
-    expect(await askSince(device, 0)).toHaveProperty('events');
   });
 });
 

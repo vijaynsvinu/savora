@@ -6,7 +6,7 @@
 | Build plan | 1.3 `feature/live-events` (built), 1.3b `feature/presence-debounce` (built), W0 and M0 (the client hook and offline outbox)                           |
 | Screens    | Every screen; Live button and presence in the header; offline banner `common-ph-offline` and the "Main computer not reachable" bar in `common-states` |
 | Depends on | [Device pairing](everyday-device-pairing.md) (socket sign in)                                                                                         |
-| Status     | Server built in PR #11 (events, rooms, catch-up, presence); presence debounce (1.3b) built; client hook and offline outbox not built                  |
+| Status     | Server built (events, rooms, presence, 1.3b; no event replay since 1.8); client hook and offline outbox not built                                     |
 
 ## What it does
 
@@ -46,16 +46,13 @@ flowchart TD
   n7 --> n8
   n9["App: It shows Offline and keeps its own changes waiting"]
   n8 -->|Yes| n9
-  n10["App: When back, it sends them and gets what it missed"]
+  n10["App: When back, it waits 0 to 2 seconds and sends them"]
   n9 --> n10
-  h1{"Missed more than 1000 events, or the server was restored?"}
-  n10 --> h1
-  h2["App: Reloads the screen's data instead"]
-  h1 -->|Yes| h2
+  h2["App: Reloads the screen's data"]
+  n10 --> h2
   n11["App: Nothing to do"]
   n8 -->|No| n11
   n12(["Everyone sees the same thing within a second"])
-  h1 -->|No| n12
   h2 --> n12
   n11 --> n12
 ```
@@ -120,11 +117,10 @@ sequenceDiagram
 
 Socket.IO messages (built, in `packages/shared/src/events.ts`):
 
-| Message        | Direction        | Body                                                   |
-| -------------- | ---------------- | ------------------------------------------------------ |
-| `event`        | server to device | `ILiveEvent` (seq, branchId, type, payload, createdAt) |
-| `events.since` | device to server | Built in PR #11; removed by 1.8 (decision 128)         |
-| `presence`     | server to device | `IPresenceClient[]` (who is connected)                 |
+| Message    | Direction        | Body                                                   |
+| ---------- | ---------------- | ------------------------------------------------------ |
+| `event`    | server to device | `ILiveEvent` (seq, branchId, type, payload, createdAt) |
+| `presence` | server to device | `IPresenceClient[]` (who is connected)                 |
 
 ## Data
 
@@ -159,7 +155,7 @@ phone, payroll or settings never reach these devices.
 
 - Built rules (decisions.md, live events): after-commit sending, a rolled-back
   change sends nothing, seq counts across branches, presence not saved, fixed
-  client kinds. The catch-up answer is replaced by a reload on every
+  client kinds. There is no catch-up answer: a device reloads on every
   reconnect (decision 128).
 - **Who is connected is sent once things settle (1.3b).** Sending the
   full list on each join and leave meant between about 1,800 and 5,400 messages
@@ -202,7 +198,7 @@ phone, payroll or settings never reach these devices.
 ## Done when
 
 - [x] Events saved in the transaction and sent after commit (tests in PR #11).
-- [x] Catch-up and presence (tests in PR #11).
+- [x] Presence (tests in PR #11), and the server replays no events (1.8).
 - [x] Many joins and leaves in one branch inside a second give one `presence`
       send to the branch (fake timers), and far fewer lists than joins with real
       sockets, the last one complete. A device that connects gets the last

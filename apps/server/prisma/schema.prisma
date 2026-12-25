@@ -182,7 +182,7 @@ model Event {
   userId   String?
   user     Staff?  @relation(fields: [userId], references: [id])
 
-  @@index([branchId, seq])
+  @@index([branchId, type])
 }
 
 // One row per change a device sent with an id it made itself (decision D6), like a send to the kitchen.

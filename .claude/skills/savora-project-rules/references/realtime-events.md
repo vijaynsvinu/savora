@@ -1,6 +1,6 @@
 # Live updates (Socket.IO)
 
-Rule from the docs: **every change is saved as a numbered event, then pushed to every device within a second. A device that reconnects asks for every event after the last number it saw.** See `docs/BUILD-NOTES.md` "Live updates" for the event table (`bill.created`, `kot.status`, `payment.taken`, ...). Use exactly those names.
+Rule from the docs: **every change is saved as a numbered event, then pushed to every device within a second. A device that reconnects reloads its screen (decision 128).** See `docs/BUILD-NOTES.md` "Live updates" for the event table (`bill.created`, `kot.status`, `payment.taken`, ...). Use exactly those names.
 
 ## Server
 
@@ -28,7 +28,7 @@ await saveAndEmitEvent(tx, {
 
 ## Reconnect: reload, never replay (decision 128)
 
-A device that reconnects (or gets `system.restored`) waits a random 0 to 2 seconds, sends its waiting outbox changes in order (a 409 item waits for the person, settled after the reload), then rejoins its room, holds pushed events, reloads its screen's data from the normal routes and applies the held events in seq order on top. It never replays missed events. `events.since` (`getEventsSince` in `lib/events.ts`) still exists until build item 1.8 `feature/reconnect-refresh` removes it; don't build new screens on it.
+A device that reconnects (or gets `system.restored`) waits a random 0 to 2 seconds, sends its waiting outbox changes in order (a 409 item waits for the person, settled after the reload), then rejoins its room, holds pushed events, reloads its screen's data from the normal routes and applies the held events in seq order on top. It never replays missed events: the server has no catch-up message.
 
 Events are kept 7 days, only to look into problems (decision 123); a nightly job deletes older ones.
 
