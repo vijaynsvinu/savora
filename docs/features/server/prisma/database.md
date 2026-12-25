@@ -1,6 +1,6 @@
 # Database
 
-**Code:** `apps/server/prisma/` (schema and migrations), `src/lib/db.ts`, `src/scripts/` (sample data). **Built in:** items 1.1 and 1.4.
+**Code:** `apps/server/prisma/` (schema and migrations), `src/lib/db.ts`, `src/lib/sqliteAdapter.ts`, `src/scripts/` (sample data). **Built in:** items 1.1 and 1.4.
 
 ## What it is
 
@@ -71,7 +71,8 @@ Stop the server, delete the three files starting with `savora.db` in `apps/serve
 
 ## Good to know
 
-- **Big reads:** Prisma takes SQLite to allow 999 values in one statement, the limit of very old versions. The SQLite inside better-sqlite3 allows 32,766, and `lib/db.ts` tells Prisma so. Without it, the menu list and the catalogue failed once a menu passed about 999 dishes.
+- **Saved data only:** reads have a read-only connection of their own, so a screen never sees a change that is still being saved or was rolled back, and a write made while another change is open waits for it (`tests/lib/savedData.test.ts`, decision 176).
+- **Big reads:** Prisma takes SQLite to allow 999 values in one statement, the limit of very old versions. The SQLite inside better-sqlite3 allows 32,766, and `lib/sqliteAdapter.ts` tells Prisma so. Without it, the menu list and the catalogue failed once a menu passed about 999 dishes.
 - **Two tables are logs and are never edited:** Event and SyncOutbox. They have no `updatedAt` or `deletedAt`.
 - Deciding the exact choices each fixed column accepts is written down in [decisions.md](../../../decisions.md) (the "Database" section), including a SQLite quirk we guard against.
 - Money columns are whole paise. The menu has the first ones (prices); billing brings the rest.

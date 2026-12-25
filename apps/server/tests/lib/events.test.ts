@@ -81,20 +81,6 @@ describe('the kept catalogue', () => {
     );
     expect(await keptVersion(branchId, 3)).toBe(3);
   });
-
-  it('forgets a copy built while a change that failed was still open', async () => {
-    const branchId = await createBranch();
-
-    await expect(
-      runInTransaction(testDb.db, async () => {
-        // A screen asks in the middle of the change, and could see its unsaved rows
-        await keptVersion(branchId, 1);
-        throw new Error('rolled back');
-      }),
-    ).rejects.toThrow('rolled back');
-
-    expect(await keptVersion(branchId, 2)).toBe(2);
-  });
 });
 
 describe('saveAndEmitEvent', () => {

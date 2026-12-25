@@ -1,5 +1,4 @@
 import type { Prisma } from '../generated/prisma/client';
-import { clearCatalogueCache } from './catalogueCache';
 import type { TDb } from './db';
 import { logger } from './logger';
 
@@ -7,9 +6,14 @@ export type TTx = Prisma.TransactionClient;
 
 const afterCommitCallbacks = new WeakMap<TTx, (() => void)[]>();
 
+/** How long a change waits for the one before it. Prisma's own 2 seconds is short beside an import. */
+const MAX_WAIT_MS = 10_000;
+
 /**
  * Runs `work` in one database transaction. Callbacks added with `afterCommit` run only once it has
  * committed, so a device never hears about a change that was rolled back.
+ * Inside `work`, use `tx` only: a read on `db` does not see the change, and a write on `db` waits
+ * for the change to end, so it times out and rolls back while that write is saved on its own.
  */
 export async function runInTransaction<T>(
   db: TDb,
@@ -19,23 +23,16 @@ export async function runInTransaction<T>(
 ): Promise<T> {
   const callbacks: (() => void)[] = [];
 
-  let result: T;
+  const result = await db.$transaction(
+    async (tx) => {
+      afterCommitCallbacks.set(tx, callbacks);
 
-  try {
-    result = await db.$transaction(
-      async (tx) => {
-        afterCommitCallbacks.set(tx, callbacks);
-
-        return work(tx);
-      },
-      timeoutMs ? { timeout: timeoutMs, maxWait: timeoutMs } : undefined,
-    );
-  } catch (error) {
-    // Reads share the connection, so a catalogue built meanwhile may hold rows now rolled back
-    clearCatalogueCache();
-
-    throw error;
-  }
+      return work(tx);
+    },
+    timeoutMs
+      ? { timeout: timeoutMs, maxWait: timeoutMs }
+      : { maxWait: MAX_WAIT_MS },
+  );
 
   for (const callback of callbacks) {
     // The data is already saved, so a failing callback must not turn this into an error answer

@@ -805,3 +805,17 @@ decisions answer the installation questions left open in decision 141, in
      pick). A dish needs a station, so saving the restaurant in setup makes
      one, and a shop that starts with an empty menu can add dishes too. Other
      stations and their printers come with item 3.2.
+
+## Screens only ever get saved data (built in 1.12, Dec 25, 2026)
+
+176. **Reads have their own read-only connection, and writes wait their
+     turn** (Claude's pick of how). With one connection, a read made while a
+     transaction was open saw rows not saved yet, and a write made then joined
+     that transaction and was lost if it rolled back, although it had answered
+     as saved. Now a read outside a transaction goes to a second connection
+     that cannot write, so it never waits and sees only saved data. A write
+     outside a transaction waits behind the open one. Inside a transaction, use
+     the transaction: a write on the plain client waits for it, so the
+     transaction times out and rolls back while that write is saved alone. A
+     queued transaction waits up to 10 seconds. The extra connection and its `PRAGMA query_only`
+     live in `lib/sqliteAdapter.ts`.
