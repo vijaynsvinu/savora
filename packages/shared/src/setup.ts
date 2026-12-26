@@ -71,7 +71,8 @@ export interface ISetupStatus {
  * `POST /setup/finish`. A device sent here is approved as the owner's own: the person holding the
  * setup code is the owner. The counter app is a `counter`, a phone is an `owner`.
  */
-export const finishSetupBodySchema = z.object({
+// Strict: finishing can't be undone, so a misspelt key is refused and not dropped
+export const finishSetupBodySchema = z.strictObject({
   device: joinDeviceBodySchema
     .pick({ name: true, platform: true })
     .extend({ kind: z.enum(['owner', 'counter']) })

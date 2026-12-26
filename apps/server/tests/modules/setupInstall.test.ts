@@ -224,6 +224,22 @@ describe('the device that finishes setup', () => {
     expect(await testDb.db.device.count()).toBe(0);
   });
 
+  it('is not dropped in silence by a mistyped request, which leaves setup open', async () => {
+    const misspelt = await finish({ devices: counter });
+    const notJson = await fetch(`${shop.baseUrl}/api/v1/setup/finish`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain',
+        [SETUP_CODE_HEADER]: TEST_SETUP_CODE,
+      },
+      body: JSON.stringify({ device: counter }),
+    });
+
+    expect(misspelt.status).toBe(400);
+    expect(notJson.status).toBe(400);
+    expect((await finish({ device: counter })).status).toBe(200);
+  });
+
   it('cannot be a kitchen screen or another kind', async () => {
     const response = await finish({ device: { ...counter, kind: 'kitchen' } });
 

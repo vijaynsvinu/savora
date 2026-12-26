@@ -159,6 +159,8 @@ which steps are saved.
   pairing](everyday-device-pairing.md)). Its token is in that one answer only:
   if the answer is lost, the owner signs in with the password and pairs the
   device as usual (decision 181).
+- **A finish request that isn't understood is refused** (400): an unknown key,
+  or a body that isn't sent as JSON. Setup stays open.
 - **The internal setup routes answer only to `127.0.0.1` or `localhost`** as
   the `Host`, so a web page open on that computer can't read the code by
   pointing its own name there (decision 181).
