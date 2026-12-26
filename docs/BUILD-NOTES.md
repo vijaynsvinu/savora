@@ -73,6 +73,7 @@ The app must work like a chat app: when anyone does something on one device, eve
 | device.changed                                   | Settings, Devices                          | The Devices list and who is connected                                       |
 | menu.changed                                     | Menu                                       | Billing tiles, captain phone, menu items and categories                     |
 | printer.changed                                  | Settings                                   | Printer and station settings on other devices                               |
+| shift.opened                                     | Start of shift                             | Counters (billing unlocks), owner today                                     |
 
 The full list, with every event the specs add, what each one carries and the screens that react, is the [live event catalogue](rules/live-events.md).
 

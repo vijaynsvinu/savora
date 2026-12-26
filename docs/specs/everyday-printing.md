@@ -147,6 +147,7 @@ saveStationsBodySchema = z.object({
 | --------------- | --------------- | ------------------------------------ |
 | Printer         | writes          | Printers (the table is added in 3.2) |
 | Station         | writes          | Printer and backup printer links     |
+| Branch          | writes          | `stationVersion`                     |
 | Kot, Bill       | writes          | `printedAt`, `printCount`            |
 | Notification    | writes          | Printer offline                      |
 | AuditLog, Event | writes          | Printer and station changes          |

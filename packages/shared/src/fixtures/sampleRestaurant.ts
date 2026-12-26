@@ -1322,6 +1322,7 @@ const buildHistory = (): ISampleHistory => {
       openedAt: indiaToUtc(day.date, '07:30'),
       closedAt: indiaToUtc(day.date, '22:45'),
       openingCashPaise: day.openingCashPaise,
+      openingNote: null,
       expectedCashPaise,
       countedCashPaise: expectedCashPaise + day.countedDifferencePaise,
     });

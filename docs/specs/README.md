@@ -70,7 +70,7 @@ merged.
 | 1.7           | [Service style](settings-service-style.md)                                                                         | Not built                        |
 | 10.3a         | [Limits on wrong tries from outside](everyday-rate-limits.md)                                                      | Built (rate limits part of 10.3) |
 | 1.7           | [First-run setup](everyday-first-run-setup.md)                                                                     | Built so far (1.7c, 1.11)        |
-| 1.7, 4.9      | [Start of shift and day close](billing-shift-and-day-close.md)                                                     | Not built                        |
+| 4.1a, 4.9     | [Start of shift and day close](billing-shift-and-day-close.md)                                                     | Part built                       |
 | 1.7, W1, W8   | [Staff and kitchen rules, module switches, theme](settings-rules-modules-theme.md)                                 | Not built                        |
 | 2.1, 2.2      | [Menu items, categories and the billing catalogue](menu-items-and-categories.md)                                   | Built (2.1, 2.2). Photo: 2.2b    |
 | 2.3           | [Add-ons, prices by order type and branch](menu-addons-and-prices.md)                                              | Built (2.3)                      |
@@ -79,7 +79,7 @@ merged.
 | 2.6           | [Menu import and export](menu-import-export.md)                                                                    | Built (2.6, 2.6b, 2.6c, 2.6d)    |
 | 3.1           | [Floor plan editor](tables-floor-plan-editor.md)                                                                   | Server built (3.1)               |
 | 3.2, 6.1, 6.2 | [Printers, stations and printing](everyday-printing.md)                                                            | Printers and stations (3.2)      |
-| 4.1           | [New bill and adding dishes](billing-new-bill.md)                                                                  | Not built                        |
+| 4.1b to 4.1d  | [New bill and adding dishes](billing-new-bill.md)                                                                  | Not built                        |
 | 4.2           | [Open bills, hold and resume](billing-open-bills-and-hold.md)                                                      | Not built                        |
 | 4.3           | [Tables: floor plan, status and moving a party](tables-floor-plan-and-status.md)                                   | Not built                        |
 | 4.4           | [Customers and points](billing-customers-and-points.md)                                                            | Not built                        |
@@ -137,7 +137,8 @@ Every event the specs use. "Built" ones are already in `LIVE_EVENT_TYPES`.
 | `bill.cancelled`                                       | New          | [Bill changes](billing-bill-changes.md)                                                                                             |
 | `bill.sent`                                            | New          | [WhatsApp bill](billing-whatsapp-bill.md)                                                                                           |
 | `payment.taken`                                        | Built        | [Payment](billing-payment.md)                                                                                                       |
-| `shift.opened`, `shift.closed`                         | New          | [Start of shift and day close](billing-shift-and-day-close.md)                                                                      |
+| `shift.opened`                                         | Built        | [Start of shift and day close](billing-shift-and-day-close.md)                                                                      |
+| `shift.closed`                                         | New          | [Start of shift and day close](billing-shift-and-day-close.md)                                                                      |
 | `kot.created`, `kot.status`                            | Built        | [KOT creation](kitchen-kot-creation-and-routing.md), [Kitchen screen](kitchen-screen-lanes.md), [Kitchen alerts](kitchen-alerts.md) |
 | `token.called`                                         | New          | [Tokens](tokens-counter-and-token-screen.md)                                                                                        |
 | `table.status`, `table.seated`, `table.moved`          | Built        | [Tables](tables-floor-plan-and-status.md)                                                                                           |

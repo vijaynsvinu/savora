@@ -1,0 +1,35 @@
+@baseUrl = http://localhost:3000/api/v1
+# Needs the REST Client extension for VS Code. Click "Send Request" above a call.
+# Guide: docs/features/server/modules/shifts.md
+# Run `pnpm db:seed` and `pnpm dev` first. Send the calls from top to bottom.
+
+### 1. Asha, the cashier, signs in on the sample counter
+# The device secret and staff id are the ones docs/api/auth.http uses
+# @name asha
+POST {{baseUrl}}/auth/pin
+X-Device-Token: sample-counter-secret-for-trying-things-out-only
+Content-Type: application/json
+
+{ "staffId": "00000000-0000-4000-8000-000000000102", "pin": "1234" }
+
+### 2. Is a shift open? A fresh database answers { "shift": null }
+GET {{baseUrl}}/shifts/current
+Authorization: Bearer {{asha.response.body.$.token}}
+
+### 3. Open the shift with Rs 4,530 (453000 paise) in the drawer
+POST {{baseUrl}}/shifts
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "openingCashPaise": 453000, "note": "Counted twice" }
+
+### 4. The open shift
+GET {{baseUrl}}/shifts/current
+Authorization: Bearer {{asha.response.body.$.token}}
+
+### 5. REFUSED: a second shift, 409 shift.already_open
+POST {{baseUrl}}/shifts
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "openingCashPaise": 100000 }

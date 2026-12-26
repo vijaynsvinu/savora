@@ -946,3 +946,16 @@ decisions answer the installation questions left open in decision 141, in
      - The test print answers `ok: false` and connects to nothing until
        printing is built (6.1).
      - At most 20 printers and 20 stations in a branch.
+
+## Start of shift (built in 4.1a, Dec 26, 2026)
+
+184. **One cash drawer a branch, and opening comes early** (the first is
+     Vijay's answer; the rest are Claude's picks).
+     - Every counter shares one drawer, so a branch has one open shift.
+     - Opening a shift moved from 4.9 into 4.1a, because a new bill needs an
+       open shift. Day close stays in 4.9.
+     - There is no last float until day close exists, so the comparison with
+       it, the note it then requires and the owner's notification come with
+       4.9.
+     - `shift.opened` reaches every device of the branch, so it carries the
+       opening cash, as the event catalogue says, but never the note.

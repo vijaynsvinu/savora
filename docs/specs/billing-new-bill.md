@@ -3,7 +3,7 @@
 | Key        | Value                                                                                                                                                             |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Module     | Billing (feature plan, Module 1, items 1, 3 and 4; combos from Module 2, item 10)                                                                                 |
-| Build plan | 4.1 `feature/orders-core`                                                                                                                                         |
+| Build plan | 4.1b `feature/orders-create`, 4.1c `feature/orders-lines`, 4.1d `feature/orders-line-changes`                                                                     |
 | Screens    | Counter `f-bill`, dish picker dialogs `menu-picker` and `menu-picker-phone`, phone bill `bill-phone`                                                              |
 | Depends on | [Sign in](everyday-sign-in.md), [Start of shift](billing-shift-and-day-close.md), [Menu](menu-items-and-categories.md), [Floor plan](tables-floor-plan-editor.md) |
 | Status     | Not built                                                                                                                                                         |

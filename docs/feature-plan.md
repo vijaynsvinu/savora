@@ -193,12 +193,12 @@ SQLite with Prisma on each branch PC, written so it can move to Postgres later. 
 
 ### Core
 
-| Table    | Key fields                                                                                     |
-| -------- | ---------------------------------------------------------------------------------------------- |
-| Business | name, GSTIN, logo                                                                              |
-| Branch   | businessId, name, code, address, GSTIN, FSSAI number, isMain, layoutVersion (the floor plan's) |
-| TaxRate  | name, rate in basis points                                                                     |
-| Station  | branchId, name, printerId, backupPrinterId                                                     |
+| Table    | Key fields                                                                                                                          |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Business | name, GSTIN, logo                                                                                                                   |
+| Branch   | businessId, name, code, address, GSTIN, FSSAI number, isMain, layoutVersion (the floor plan's), stationVersion (the station list's) |
+| TaxRate  | name, rate in basis points                                                                                                          |
+| Station  | branchId, name, printerId, backupPrinterId                                                                                          |
 
 ### Menu
 
@@ -237,7 +237,7 @@ An order is the working cart; a bill is the final numbered invoice. A paid bill 
 | BillDiscount    | billId, optional lineId, type (percent, flat), value, amount, reason, approvedById                                                                                                                                                          |
 | Payment         | billId, method (cash, UPI, card), amount, tendered, reference                                                                                                                                                                               |
 | NumberSequence  | branchId, series (bill, KOT, token), financialYear or day, lastNumber; increased in the bill’s transaction                                                                                                                                  |
-| Shift           | branchId, openedBy, closedBy, openingCash, expectedCash, countedCash, closedAt                                                                                                                                                              |
+| Shift           | branchId, openedBy, closedBy, openedAt, openingCash, openingNote, expectedCash, countedCash, closedAt                                                                                                                                       |
 | AuditLog        | entity, entityId, action, userId, reason, before and after JSON                                                                                                                                                                             |
 
 ### Inventory
@@ -470,7 +470,9 @@ erDiagram
         uuid branchId FK
         uuid openedById FK
         uuid closedById FK
+        datetime openedAt
         int openingCashPaise
+        string openingNote
         int expectedCashPaise
         int countedCashPaise
         datetime closedAt

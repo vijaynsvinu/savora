@@ -20,6 +20,7 @@ export * from './money/quantity';
 export * from './money/tax';
 export * from './permissions';
 export * from './printing';
+export * from './shifts';
 export * from './rules';
 export * from './schemas';
 export * from './settings';

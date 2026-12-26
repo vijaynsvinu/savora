@@ -16,6 +16,7 @@ import { createMenuRouter } from './modules/menu/menu.routes';
 import { createPrintingRouter } from './modules/printing/printing.routes';
 import { createSettingsRouter } from './modules/settings/settings.routes';
 import { createSetupRouter } from './modules/setup/setup.routes';
+import { createShiftsRouter } from './modules/shifts/shifts.routes';
 
 interface IApiOptions {
   db: TDb;
@@ -67,6 +68,7 @@ export function createApiRouter({
   router.use(createMenuRouter(db, auth, env.MEDIA_DIR));
   router.use(createFloorPlanRouter(db, auth));
   router.use(createPrintingRouter(db, auth));
+  router.use(createShiftsRouter(db, auth));
   router.use(createSetupRouter(db, setupCode, limits));
 
   return router;

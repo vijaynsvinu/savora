@@ -114,6 +114,7 @@ model Branch {
   devices         Device[]
   pairingCodes    PairingCode[]
   notifications   Notification[]
+  shifts          Shift[]
   clientRequests  ClientRequest[]
   staff           Staff[]
   priceOverrides  PriceOverride[]
@@ -440,6 +441,8 @@ model Staff {
   notifications        Notification[]
   pairingCodes         PairingCode[]
   availabilitySwitches BranchItem[]
+  openedShifts  Shift[] @relation("ShiftOpenedBy")
+  closedShifts  Shift[] @relation("ShiftClosedBy")
 
   @@unique([branchId, staffCode])
   @@index([branchId, status])
@@ -756,4 +759,30 @@ model ItemServingTime {
   sortOrder Int      @default(0)
 
   @@unique([itemId, sortOrder])
+}
+
+// ---------------------------------------------------------------------------
+// Billing
+// ---------------------------------------------------------------------------
+
+// One cash drawer's working day. The open shift is the branch's row with no closedAt, and a branch
+// has one at a time (the service sees to it). Day close (4.9) fills in the closing columns.
+model Shift {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  branchId          String
+  branch            Branch    @relation(fields: [branchId], references: [id])
+  openedById        String
+  openedBy          Staff     @relation("ShiftOpenedBy", fields: [openedById], references: [id])
+  closedById        String?
+  closedBy          Staff?    @relation("ShiftClosedBy", fields: [closedById], references: [id])
+  openedAt          DateTime  @default(now())
+  closedAt          DateTime?
+  openingCashPaise  Int
+  openingNote       String?
+  expectedCashPaise Int?
+  countedCashPaise  Int?
 }
