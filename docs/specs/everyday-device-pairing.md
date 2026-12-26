@@ -52,7 +52,7 @@ sequenceDiagram
   participant RT as Socket.IO
   MC->>API: POST /devices/pairing-code
   API->>SVC: makePairingCode(staff)
-  SVC-->>MC: QR payload (local https address, tunnel address, server id, certificate fingerprint, one-time code, expires in 10 minutes)
+  SVC-->>MC: QR payload (local https address, tunnel address, server id, key fingerprint (decision 178), one-time code, expires in 10 minutes)
   PH->>API: POST /devices/join (code, name, platform, kind)
   API->>SVC: requestJoin(body)
   alt Code wrong, used or expired
@@ -68,7 +68,7 @@ sequenceDiagram
   SVC->>DB: Transaction: Device approved, AuditLog, Event
   SVC-)RT: device.changed
   PH->>API: GET /devices/me (polling every 3 seconds while waiting)
-  API-->>PH: approved, the phone moves on to sign in
+  API-->>PH: approved, with the current local address (IDeviceSelf.localUrl), the phone moves on to sign in
   Note over SVC,RT: Block sets status blocked and disconnects every socket of that device at once
 ```
 
@@ -78,7 +78,7 @@ sequenceDiagram
 | ------ | ---------------------------- | ------------------- | ---------------------- | -------------------------- |
 | POST   | `/devices/pairing-code`      | `device.manage`     | none                   | `IPairingCode`             |
 | POST   | `/devices/join`              | none (needs a code) | `joinDeviceBodySchema` | `201 { deviceId, secret }` |
-| GET    | `/devices/me`                | device secret       | none                   | `IDevice`                  |
+| GET    | `/devices/me`                | device secret       | none                   | `IDeviceSelf`              |
 | GET    | `/devices`                   | `device.manage`     | none                   | `IDevice[]`                |
 | POST   | `/devices/:deviceId/approve` | `device.manage`     | none                   | `IDevice`                  |
 | POST   | `/devices/:deviceId/block`   | `device.manage`     | none                   | `IDevice`                  |
@@ -93,7 +93,7 @@ joinDeviceBodySchema = z.object({
 });
 
 interface IPairingCode {
-  qr: string; // JSON: { localUrl, tunnelUrl, serverId, certFingerprint, code } (1.9 adds the last three fields)
+  qr: string; // JSON: { localUrl, tunnelUrl, serverId, certFingerprint, code }
   expiresAt: string;
 }
 ```
@@ -163,7 +163,7 @@ valid, because the token carries the device id and the server checks it.
 - [x] The secret is never stored or returned in plain form after the join.
 - [x] `devSocketAuth.ts` is removed.
 - [ ] The Devices screen and the pairing screens (web W1, phone M0).
-- [ ] The QR adds the server id and the certificate fingerprint, and the local
+- [x] The QR adds the server id and the certificate fingerprint, and the local
       address is `https://` (1.9, decision 134).
 
 ## Open questions

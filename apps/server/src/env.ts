@@ -1,13 +1,26 @@
+import { isAbsolute, relative, resolve, sep } from 'node:path';
+
 import { z } from 'zod';
 
 const fieldsSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'production', 'test'])
     .default('development'),
-  HOST: z.string().min(1).default('0.0.0.0'),
+  // The plain http port is for the Cloudflare Tunnel on this computer. Docker sets 0.0.0.0.
+  HOST: z.string().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   // The health check and, later, the updater. Always on 127.0.0.1 only, which the tunnel never uses.
   INTERNAL_PORT: z.coerce.number().int().min(1).max(65535).default(3002),
+  // Phones and counters on the shop's Wi-Fi, with the server's own certificate
+  HTTPS_HOST: z.string().min(1).default('0.0.0.0'),
+  HTTPS_PORT: z.coerce.number().int().min(1).max(65535).default(3443),
+  // Where the certificate and its key are kept. Docker sets /data/cert.
+  CERT_DIR: z.string().min(1).default('./data/cert'),
+  // false where the server can't see the shop's Wi-Fi address (Docker without host networking)
+  DETECT_LOCAL_ADDRESS: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
   DATABASE_URL: z
     .string()
     .startsWith(
@@ -50,11 +63,33 @@ const fieldsSchema = z.object({
     ),
 });
 
-// One port cannot serve both: the internal one would take it from the shop
-const envSchema = fieldsSchema.refine((env) => env.PORT !== env.INTERNAL_PORT, {
-  path: ['INTERNAL_PORT'],
-  message: 'INTERNAL_PORT must differ from PORT.',
-});
+function isInside(folder: string, parent: string): boolean {
+  const path = relative(resolve(parent), resolve(folder));
+
+  return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+}
+
+export const envSchema = fieldsSchema
+  // One port cannot serve both: the internal one would take it from the shop
+  .refine((env) => env.PORT !== env.INTERNAL_PORT, {
+    path: ['INTERNAL_PORT'],
+    message: 'INTERNAL_PORT must differ from PORT.',
+  })
+  .refine((env) => ![env.PORT, env.INTERNAL_PORT].includes(env.HTTPS_PORT), {
+    path: ['HTTPS_PORT'],
+    message: 'HTTPS_PORT must differ from PORT and INTERNAL_PORT.',
+  })
+  // Pictures and the web app are sent to anyone who asks, so the key must not be in them
+  .refine(
+    (env) =>
+      ![env.MEDIA_DIR, env.WEB_DIST_DIR].some(
+        (served) => served && isInside(env.CERT_DIR, served),
+      ),
+    {
+      path: ['CERT_DIR'],
+      message: 'CERT_DIR must not be inside MEDIA_DIR or WEB_DIST_DIR.',
+    },
+  );
 
 export type Env = z.infer<typeof envSchema>;
 

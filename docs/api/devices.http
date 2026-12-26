@@ -11,7 +11,7 @@ Content-Type: application/json
 { "username": "owner", "password": "owner-password-1" }
 
 ### 2. Make a pairing code: it works once and lasts 10 minutes
-# 201 { qr, code, expiresAt }
+# 201 { qr, code, expiresAt }. qr holds localUrl, tunnelUrl, serverId, certFingerprint and code
 # @name pairing
 POST {{baseUrl}}/devices/pairing-code
 Authorization: Bearer {{owner.response.body.$.token}}

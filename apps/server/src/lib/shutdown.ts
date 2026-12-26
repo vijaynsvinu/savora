@@ -7,7 +7,7 @@ import { logger } from './logger';
 
 interface IShutdownOptions {
   httpServer: HttpServer;
-  /** Servers without live connections, like the internal port. */
+  /** The other ports: the shop's https one and the internal one. */
   otherServers?: HttpServer[];
   io: SocketServer;
   db: TDb;

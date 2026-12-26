@@ -2,6 +2,7 @@ import {
   DEVICE_TOKEN_HEADER,
   PAIRING_CODE_MINUTES,
   type IDevice,
+  type IDeviceSelf,
   type IJoinDeviceResponse,
   type IPairingCode,
   type IPairingQrPayload,
@@ -11,15 +12,14 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import * as realtime from '../../src/lib/realtime';
-import {
-  getLocalOrigin,
-  requestJoin,
-} from '../../src/modules/devices/devices.service';
+import { requestJoin } from '../../src/modules/devices/devices.service';
 import { createBranch, createDevice, createStaff } from '../helpers/seed';
 import {
   createTestApp,
   readErrorBody,
   startTestServer,
+  TEST_FINGERPRINT,
+  TEST_SERVER_ID,
   type ITestServer,
 } from '../helpers/testApp';
 import { createTestDb, type ITestDb } from '../helpers/testDb';
@@ -29,6 +29,8 @@ let server: ITestServer;
 let branchId: string;
 let ownerToken: string;
 let counter: Awaited<ReturnType<typeof createDevice>>;
+// The Wi-Fi address the server would find, changed by tests
+let lanAddress: string | null = '192.168.1.20';
 
 async function call(
   method: string,
@@ -75,7 +77,9 @@ async function joinNewDevice(): Promise<IJoinDeviceResponse> {
 
 beforeAll(async () => {
   testDb = await createTestDb();
-  server = await startTestServer(createTestApp(testDb.db));
+  server = await startTestServer(
+    createTestApp(testDb.db, null, { lanAddress: () => lanAddress }),
+  );
   branchId = await createBranch(testDb.db);
   counter = await createDevice(testDb.db, branchId);
 
@@ -132,9 +136,21 @@ describe('making a pairing code', () => {
     expect(minutes).toBeLessThanOrEqual(PAIRING_CODE_MINUTES + 0.1);
     expect(payload.code).toBe(pairing.code);
     expect(pairing.code).toMatch(/^[A-Z2-9]{8}$/);
-    // No setting yet, so the local address is where the owner is reading this from
-    expect(payload.localUrl).toBe(server.baseUrl);
+    // No setting yet, so the local address is the one the server found
+    expect(payload.localUrl).toBe('https://192.168.1.20:3443');
     expect(payload.tunnelUrl).toBeNull();
+    expect(payload.serverId).toBe(TEST_SERVER_ID);
+    expect(payload.certFingerprint).toBe(TEST_FINGERPRINT);
+  });
+
+  it('leaves the local address out rather than naming the computer itself', async () => {
+    lanAddress = null;
+
+    // The test calls 127.0.0.1, which no phone could use
+    const payload = JSON.parse((await makeCode()).qr) as IPairingQrPayload;
+
+    expect(payload.localUrl).toBeNull();
+    lanAddress = '192.168.1.20';
   });
 
   it('uses the addresses from the settings when they are set', async () => {
@@ -149,36 +165,42 @@ describe('making a pairing code', () => {
 
     const payload = JSON.parse((await makeCode()).qr) as IPairingQrPayload;
 
-    expect(payload.localUrl).toBe('http://192.168.1.10:3000');
+    // A typed address wins, and is always reached over https on the server's own port
+    expect(payload.localUrl).toBe('https://192.168.1.10:3443');
     expect(payload.tunnelUrl).toBe('https://savora.example.com');
 
     await testDb.db.setting.deleteMany({ where: { branchId } });
   });
 });
 
-describe('the local address in the QR', () => {
-  it('keeps an address inside the restaurant and leaves out a public name', () => {
-    expect(getLocalOrigin('http://192.168.1.10:3000')).toBe(
-      'http://192.168.1.10:3000',
+describe('a device asking about itself', () => {
+  async function askAs(secret: string): Promise<IDeviceSelf> {
+    return json<IDeviceSelf>(
+      await call('GET', '/devices/me', { device: secret }),
     );
-    expect(getLocalOrigin('http://10.0.0.5')).toBe('http://10.0.0.5');
-    expect(getLocalOrigin('http://172.20.1.1:3000')).toBe(
-      'http://172.20.1.1:3000',
+  }
+
+  it('tells an approved device where the server is on the Wi-Fi now', async () => {
+    const phone = await createDevice(testDb.db, branchId);
+
+    expect((await askAs(phone.secret)).localUrl).toBe(
+      'https://192.168.1.20:3443',
     );
-    expect(getLocalOrigin('http://localhost:3000')).toBe(
-      'http://localhost:3000',
+
+    // The router gave the computer a new address
+    lanAddress = '192.168.1.57';
+    expect((await askAs(phone.secret)).localUrl).toBe(
+      'https://192.168.1.57:3443',
     );
-    expect(getLocalOrigin('http://savora-pc:3000')).toBe(
-      'http://savora-pc:3000',
-    );
-    expect(getLocalOrigin('http://savora-pc.local')).toBe(
-      'http://savora-pc.local',
-    );
-    // Through the tunnel, or a made-up outside address
-    expect(getLocalOrigin('https://savora.example.com')).toBeNull();
-    expect(getLocalOrigin('http://8.8.8.8')).toBeNull();
-    expect(getLocalOrigin('http://172.32.0.1')).toBeNull();
-    expect(getLocalOrigin('nonsense')).toBeNull();
+    lanAddress = '192.168.1.20';
+  });
+
+  it('keeps the address from a device that is not approved yet', async () => {
+    const { secret } = await joinNewDevice();
+    const waiting = await askAs(secret);
+
+    expect(waiting.status).toBe('pending');
+    expect(waiting.localUrl).toBeNull();
   });
 });
 

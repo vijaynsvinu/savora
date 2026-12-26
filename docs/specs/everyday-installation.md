@@ -278,7 +278,10 @@ setup route.
   (decision 159).
 - Data: `C:\ProgramData\Savora\data\` (database, photos, certificate,
   `secrets.json`), `C:\ProgramData\Savora\backups\`,
-  `C:\ProgramData\Savora\logs\` (kept 30 days).
+  `C:\ProgramData\Savora\logs\` (kept 30 days). The installer takes away other
+  users' read access to the data folder: it holds the certificate's key and the
+  secrets, and Windows lets every user read ProgramData by default (decision
+  178).
 - Services: `SavoraServer` (the server, through a small service wrapper such as
   WinSW), `SavoraUpdater` and `SavoraTunnel` (cloudflared). The server runs as
   its own virtual service account (`NT SERVICE\SavoraServer`) with rights only
