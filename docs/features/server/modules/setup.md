@@ -9,7 +9,7 @@ The first time the server starts on a new computer, setup gets the restaurant re
 1. **Setup code.** When the server starts and setup is not finished, it prints a line like `First-run setup is open. Setup code: AV7D3H3Y`. Every setup save must carry that code. Nobody on the Wi-Fi or the internet can set up your restaurant without seeing the screen of the main computer. The code changes every time the server starts.
 2. **Restaurant:** business name, GSTIN, address, phone, FSSAI number and the short branch code (like `MNH`). Bill numbers start with the branch code (up to 4 characters) unless the owner picked another prefix.
 3. **Tax:** regular GST, composition scheme, or not registered, and whether prices include tax. The first GST rate is made for you (5%, or 0% "No GST").
-4. **People:** the six default roles (owner, manager, cashier, captain, cook, helper) with their permissions, the owner with a username, password and PIN, and the staff with their PINs.
+4. **People:** the six default roles (owner, manager, cashier, captain, cook, helper) with their permissions, the owner with a username, password and PIN, and the staff with their PINs. It can also carry the service style (`serviceStyle`).
 5. **Finish:** needs the three steps above. It closes setup **for good**: every setup route then answers 409, even with the right code.
 
 Each step can be saved again until you finish. Saving **people** again keeps the same owner and the same staff who are still on the list (same name and role), and removes the others.
