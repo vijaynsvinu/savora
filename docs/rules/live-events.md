@@ -41,7 +41,7 @@ where they name an event, this page uses the same name and the same senders.
 | `payment.taken`     | Built  | A bill is issued and paid                          | `IPaymentTakenPayload`                                        | Bill locks everywhere, table turns free, owner today, cash book, day close, token screen (pay first) |
 | `bill.cancelled`    | New    | A paid bill or an open order is cancelled          | `{ orderId, billId \| null, billNo \| null, reason, byName }` | Bills today, owner today, cash book, day close, table colour                                         |
 | `bill.sent`         | New    | The bill is sent on WhatsApp                       | `{ billId, sentAt }`                                          | Bills today                                                                                          |
-| `shift.opened`      | New    | Start of shift                                     | `{ shiftId, openedByName, openingCashPaise }`                 | Counters (billing unlocks), owner today                                                              |
+| `shift.opened`      | Built  | Start of shift                                     | `{ shiftId, openedByName, openingCashPaise }`                 | Counters (billing unlocks), owner today                                                              |
 | `shift.closed`      | New    | Day close                                          | `{ shiftId, expectedCashPaise, countedCashPaise }`            | Counters (billing locks), owner today, cash book                                                     |
 
 ```ts

@@ -42,6 +42,7 @@ export const shiftSchema = z.object({
   openedAt: isoTime,
   closedAt: isoTime.nullable(),
   openingCashPaise: amountPaiseSchema,
+  openingNote: z.string().trim().max(300).nullable(),
   expectedCashPaise: z.number().int().nullable(),
   countedCashPaise: amountPaiseSchema.nullable(),
 });
