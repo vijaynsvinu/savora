@@ -193,7 +193,7 @@ sequenceDiagram
     SVC-->>UI: 409 line.sent
   end
   opt The quantity goes up
-    SVC->>DB: Read OrderLineChoice, ItemVariant, MenuItem, BranchItem, ComboComponent
+    SVC->>DB: Read ItemVariant, Addon, ItemAddonGroup, ComboChoiceOption, MenuItem, BranchItem, ComboComponent
     SVC-->>UI: 409 dish.unavailable or dish.not_served_now when it can't be sold
   end
   SVC->>DB: Transaction: OrderLine, Order.updatedAt, AuditLog, Event
@@ -348,8 +348,8 @@ own feeds are built.
   its note can't change (409 `line.sent`). Taking a sent dish off is a cancel
   with a reason (see [KOT creation](kitchen-kot-creation-and-routing.md),
   cancelled items).
-- **More of a line** is checked like adding the dish: the size and the combo
-  picks as sold, sold out, hidden and serving times. The line keeps its price.
+- **More of a line** is checked like adding the dish: the size, add-ons and
+  combo picks must still be offered, then sold out, hidden and serving times. The line keeps its price.
   Fewer, a new note or removing it works for a sold out dish too.
 - **Removing the last line** leaves the bill open and the table taken.
 - **One open order per table.** Opening a table that already has one opens

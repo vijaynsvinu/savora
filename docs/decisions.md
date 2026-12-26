@@ -1017,7 +1017,9 @@ decisions answer the installation questions left open in decision 141, in
      - Once any dish on a line is sent, its note can't change and its quantity
        can't go below what was sent (409 `line.sent`), because the kitchen has
        it. More can still be added to the line.
-     - More of a line is checked like adding the dish, against the size and
-       combo picks as they were sold. It keeps the price it was sold at.
+     - More of a line is checked like adding the dish: its size, add-ons and
+       combo picks must still be offered, and a pick is checked for the size it
+       was sold with. New rules on a group (a new minimum) are not applied to a
+       line already on the bill. It keeps the price it was sold at.
      - Lowering, a note or removing works also when the dish has sold out.
      - Removing the last line leaves the bill open and the table taken.

@@ -27,7 +27,13 @@ function lineSent(): AppError {
 
 /** A removed line is returned too, so that removing it again is recognised. */
 async function readLine(tx: TTx, orderId: string, lineId: string) {
-  const line = await tx.orderLine.findUnique({ where: { id: lineId } });
+  const line = await tx.orderLine.findUnique({
+    where: { id: lineId },
+    include: {
+      addons: { where: { deletedAt: null } },
+      choices: { where: { deletedAt: null } },
+    },
+  });
 
   if (!line || line.orderId !== orderId) {
     throw new AppError(
@@ -40,22 +46,60 @@ async function readLine(tx: TTx, orderId: string, lineId: string) {
   return line;
 }
 
+type TLine = Awaited<ReturnType<typeof readLine>>;
+
+function notOnMenu(): AppError {
+  return new AppError(
+    409,
+    'dish.unavailable',
+    'This dish is no longer on the menu.',
+  );
+}
+
+/** The add-ons and combo picks of a line must still be offered, as when it was added. */
+async function assertStillOffered(
+  tx: TTx,
+  itemId: string,
+  line: TLine,
+): Promise<void> {
+  const [addons, options] = await Promise.all([
+    tx.addon.count({
+      where: {
+        id: { in: line.addons.map((row) => row.addonId) },
+        deletedAt: null,
+        group: {
+          deletedAt: null,
+          items: { some: { itemId, deletedAt: null } },
+        },
+      },
+    }),
+    tx.comboChoiceOption.count({
+      where: {
+        id: { in: line.choices.map((row) => row.comboChoiceOptionId) },
+        deletedAt: null,
+        group: { deletedAt: null, comboItemId: itemId },
+      },
+    }),
+  ]);
+
+  if (addons < line.addons.length || options < line.choices.length) {
+    throw notOnMenu();
+  }
+}
+
 /**
- * More of a line is selling more dishes, so it is checked like adding one: the size, each combo pick
- * as it was sold, sold out, hidden and serving times.
+ * More of a line is selling more dishes, so it is checked like adding one: the size, the add-ons
+ * and combo picks, sold out, hidden and serving times. A pick is checked for the size it was sold
+ * with.
  */
 async function assertStillSold(
   tx: TTx,
   branchId: string,
-  line: { id: string; variantId: string },
+  line: TLine,
 ): Promise<void> {
-  const choices = await tx.orderLineChoice.findMany({
-    where: { lineId: line.id, deletedAt: null },
-    select: { variantId: true },
-  });
   const wanted = new Set([
     line.variantId,
-    ...choices.map((choice) => choice.variantId),
+    ...line.choices.map((choice) => choice.variantId),
   ]);
   const found = await tx.itemVariant.findMany({
     where: {
@@ -67,14 +111,9 @@ async function assertStillSold(
   });
   const dish = found.find((variant) => variant.id === line.variantId);
 
-  if (!dish || found.length < wanted.size) {
-    throw new AppError(
-      409,
-      'dish.unavailable',
-      'This dish is no longer on the menu.',
-    );
-  }
+  if (!dish || found.length < wanted.size) throw notOnMenu();
 
+  await assertStillOffered(tx, dish.itemId, line);
   await assertDishAvailable(
     tx,
     branchId,

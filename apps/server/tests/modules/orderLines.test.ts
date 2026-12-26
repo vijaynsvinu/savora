@@ -878,6 +878,64 @@ describe('changing and removing a line', () => {
     );
   });
 
+  it('CL-02 the last quantity set wins', async () => {
+    const { path } = await openOrder();
+    const captain = await signIn(['bill.edit']);
+
+    await change(path, { quantity: 3 }, captain);
+
+    const order = (await (
+      await change(path, { quantity: 4 })
+    ).json()) as IOrder;
+
+    expect(order.lines[0]!.quantity).toBe(4);
+  });
+
+  it.each(['the add-on is removed', 'the dish no longer offers it'])(
+    'sells no more with an add-on once %s',
+    async (how) => {
+      const group = await testDb.db.addonGroup.create({
+        data: {
+          name: 'Extras',
+          minPick: 0,
+          maxPick: 1,
+          addons: { create: [{ name: 'Extra butter', pricePaise: 1500 }] },
+          items: { create: { itemId: dosa.itemId } },
+        },
+        include: { addons: true },
+      });
+      const bill = await openBill();
+      const lineId = newId();
+      const path = `/orders/${bill.id}/lines/${lineId}`;
+
+      await added(bill.id, dosa.variantIds[0]!, {
+        lineId,
+        addons: [{ addonId: group.addons[0]!.id, quantity: 1 }],
+      });
+      expect((await change(path, { quantity: 2 })).status).toBe(200);
+
+      if (how === 'the add-on is removed') {
+        await testDb.db.addon.updateMany({ data: { deletedAt: new Date() } });
+      } else {
+        await testDb.db.itemAddonGroup.updateMany({
+          data: { deletedAt: new Date() },
+        });
+      }
+
+      expect(await errorCode(await change(path, { quantity: 3 }))).toBe(
+        'dish.unavailable',
+      );
+
+      await remove(path);
+
+      const log = await testDb.db.auditLog.findFirstOrThrow({
+        where: { action: 'order.line.remove' },
+      });
+
+      expect(JSON.stringify(log)).toContain('Extra butter');
+    },
+  );
+
   it('checks the dish a combo line was sold with, not what its option is now', async () => {
     const combo = await createDish('Breakfast', [['Regular', 12000]]);
 
