@@ -2,21 +2,23 @@ import {
   MAX_AMOUNT_PAISE,
   resolveVariantPricePaise,
   type IOrder,
-  type IOrderEvent,
   type IStaffContext,
   type TAddOrderLineBody,
   type TOrderType,
 } from '@savora/shared';
 
 import { AppError } from '../../lib/AppError';
-import { writeAuditLog } from '../../lib/audit';
 import type { TDb } from '../../lib/db';
-import { saveAndEmitEvent } from '../../lib/events';
 import { idReused } from '../../lib/ownIds';
 import { runInTransaction, type TTx } from '../../lib/transaction';
 import { assertDishAvailable } from '../menu/availability.service';
+import {
+  assertOrderOpen,
+  readBranchOrder,
+  recordLineChange,
+} from './billChange';
 import { readAddonPicks, readComboPicks, toLineName } from './linePicks';
-import { presentOrder, readOrder, toSharedOrder } from './orderReader';
+import { presentOrder } from './orderReader';
 
 /** The size being sold, with what the line copies from its dish. */
 async function findDish(tx: TTx, variantId: string) {
@@ -84,14 +86,10 @@ export async function addOrderLine(
   orderId: string,
   body: TAddOrderLineBody,
 ): Promise<{ order: IOrder; isNew: boolean }> {
-  const { branchId, staffId } = actor;
+  const { branchId } = actor;
 
   return runInTransaction(db, async (tx) => {
-    const row = await readOrder(tx, orderId);
-
-    if (!row || row.branchId !== branchId || row.deletedAt) {
-      throw new AppError(404, 'request.not_found', 'Bill not found.');
-    }
+    const row = await readBranchOrder(tx, orderId, branchId);
 
     // Before the closed and dish checks, which a resend of a saved line could now fail
     const known = await tx.orderLine.findUnique({
@@ -105,10 +103,7 @@ export async function addOrderLine(
       return { order: presentOrder(row), isNew: false };
     }
 
-    // A held bill still takes dishes (rule CL-10)
-    if (row.status === 'billed' || row.status === 'cancelled') {
-      throw new AppError(409, 'order.closed', 'This bill is already closed.');
-    }
+    assertOrderOpen(row);
 
     const variant = await findDish(tx, body.variantId);
     const { item } = variant;
@@ -150,38 +145,12 @@ export async function addOrderLine(
         choices: { create: choices.rows },
       },
     });
-    // A new child row does not touch the bill's own time
-    await tx.order.update({
-      where: { id: orderId },
-      data: { updatedAt: new Date() },
-    });
 
-    const order = presentOrder((await readOrder(tx, orderId))!);
-    const person = await tx.staff.findUniqueOrThrow({
-      where: { id: staffId },
-      select: { name: true },
-    });
-    const payload: IOrderEvent = {
-      order: toSharedOrder(order),
-      byName: person.name,
-    };
-
-    // The line only: the whole bill would copy the customer's details into every row
-    await writeAuditLog(tx, {
-      branchId,
-      entity: 'order',
-      entityId: orderId,
+    const order = await recordLineChange(tx, actor, {
+      orderId,
       action: 'order.line.add',
-      userId: staffId,
+      event: 'bill.item_added',
       after: { ...line, addons: addons.rows, choices: choices.rows },
-    });
-    await saveAndEmitEvent(tx, {
-      branchId,
-      type: 'bill.item_added',
-      entity: 'order',
-      entityId: orderId,
-      payload,
-      userId: staffId,
     });
 
     return { order, isNew: true };

@@ -144,3 +144,18 @@ Authorization: Bearer {{asha.response.body.$.token}}
 Content-Type: application/json
 
 { "lineId": "01a2b000-0000-7000-8000-000000000105", "variantId": "{{combo.response.body.$.variants[0].id}}", "quantity": 1 }
+
+### 18. 3 coffees instead of 2, with a new note: the bill is Rs 473.00
+PATCH {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000001/lines/01a2b000-0000-7000-8000-000000000102
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "quantity": 3, "note": "no sugar" }
+
+### 19. Take the combo off: the bill is Rs 347.00
+DELETE {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000001/lines/01a2b000-0000-7000-8000-000000000104
+Authorization: Bearer {{asha.response.body.$.token}}
+
+### 20. Take it off again: 200, and nothing changes
+DELETE {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000001/lines/01a2b000-0000-7000-8000-000000000104
+Authorization: Bearer {{asha.response.body.$.token}}

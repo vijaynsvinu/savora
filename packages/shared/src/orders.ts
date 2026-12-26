@@ -64,6 +64,17 @@ export const addOrderLineBodySchema = z.strictObject({
   choices: z.array(z.uuid()).max(MAX_LINE_CHOICES).default([]),
 });
 
+/** Absolute values, so sending a change again changes nothing. A null or empty note clears it. */
+export const updateOrderLineBodySchema = z
+  .strictObject({
+    quantity: dishQuantitySchema.optional(),
+    note: z.string().trim().max(200).nullable().optional(),
+  })
+  .refine((body) => body.quantity !== undefined || body.note !== undefined, {
+    message: 'Nothing to change.',
+  });
+
+export type TUpdateOrderLineBody = z.infer<typeof updateOrderLineBodySchema>;
 export type TAddOrderLineBody = z.infer<typeof addOrderLineBodySchema>;
 /** What a screen sends: add-ons and choices can be left out. */
 export type TAddOrderLineRequest = z.input<typeof addOrderLineBodySchema>;
