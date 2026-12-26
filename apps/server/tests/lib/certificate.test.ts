@@ -9,6 +9,7 @@ import {
   CERT_FILE,
   CERT_KEY_FILE,
   ensureCertificate,
+  isKeyOpenToOthers,
 } from '../../src/lib/certificate';
 
 let root: string;
@@ -107,4 +108,16 @@ describe('ensureCertificate', () => {
       expect((await stat(keyPath())).mode & 0o777).toBe(0o600);
     },
   );
+});
+
+describe('isKeyOpenToOthers', () => {
+  it('is true only when another user can reach and read the key', () => {
+    expect(isKeyOpenToOthers(0o40755, 0o100644)).toBe(true);
+    expect(isKeyOpenToOthers(0o40750, 0o100640)).toBe(true);
+    // The folder keeps them out, or the file does
+    expect(isKeyOpenToOthers(0o40700, 0o100644)).toBe(false);
+    expect(isKeyOpenToOthers(0o40755, 0o100600)).toBe(false);
+    // The group may enter but only others could read, and the other way round
+    expect(isKeyOpenToOthers(0o40710, 0o100604)).toBe(false);
+  });
 });

@@ -162,6 +162,12 @@ describe('chooseLocalUrl', () => {
     }
   });
 
+  it('keeps a computer name that only starts like a loopback one', () => {
+    expect(
+      chooseLocalUrl({ ...base, setting: 'http://localhost-pc:3000' }),
+    ).toBe('https://localhost-pc:3444');
+  });
+
   it('gives nothing when only a public name is known', () => {
     expect(chooseLocalUrl(base)).toBeNull();
   });

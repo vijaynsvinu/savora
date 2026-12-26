@@ -840,7 +840,9 @@ decisions answer the installation questions left open in decision 141, in
        lower-case hex characters. The counter app shows the first 16.
      - A lost certificate is made again for the same key, so pairings survive.
        A lost or damaged key, or a certificate of another key, stops the server
-       with the reason: a new key made quietly would cut off every device.
+       with the reason: a new key made quietly would cut off every device. So
+       does a key other users of the computer can read and the server can't
+       restrict.
      - Key and certificate are in `CERT_DIR`, readable by the server alone,
        and never inside a folder that is served. Windows has no such file
        rights, so the installer closes the data folder to other users (10.7).

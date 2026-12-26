@@ -12,7 +12,15 @@ import {
   webcrypto,
   type KeyObject,
 } from 'node:crypto';
-import { chmod, mkdir, open, readFile, rename, rm } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  open,
+  readFile,
+  rename,
+  rm,
+  stat,
+} from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import * as x509 from '@peculiar/x509';
@@ -41,6 +49,14 @@ export function getKeyFingerprint(certPem: string | Buffer): string {
   });
 
   return createHash('sha256').update(spki).digest('hex');
+}
+
+/** True when a user other than the owner can get into the folder and read the key. */
+export function isKeyOpenToOthers(dirMode: number, keyMode: number): boolean {
+  const group = (dirMode & 0o010) !== 0 && (keyMode & 0o040) !== 0;
+  const others = (dirMode & 0o001) !== 0 && (keyMode & 0o004) !== 0;
+
+  return group || others;
 }
 
 async function readIfThere(path: string): Promise<string | null> {
@@ -192,6 +208,16 @@ export async function ensureCertificate(
   // Only the server may read the key. Windows ignores this: the installer sets the folder's rights
   await restrict(dir, 0o700);
   await restrict(keyPath, 0o600);
+
+  // Windows reports no such bits
+  if (
+    process.platform !== 'win32' &&
+    isKeyOpenToOthers((await stat(dir)).mode, (await stat(keyPath)).mode)
+  ) {
+    throw new Error(
+      `Other users of this computer can read ${keyPath}. Make the server its owner.`,
+    );
+  }
 
   let privateKey: KeyObject;
 
