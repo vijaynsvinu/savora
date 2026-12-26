@@ -41,6 +41,8 @@ export const ERROR_CODES = [
   'dish.unavailable',
   'dish.not_served_now',
   'tax_rate.in_use',
+  'layout.changed',
+  'table.in_use',
   'request.not_found',
   'request.conflict',
   'request.id_reused',

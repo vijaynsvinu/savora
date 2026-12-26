@@ -41,6 +41,7 @@ tables need few indexes.
 | `ClientRequest`                          | `branchId, createdAt`                               | Clean-up of old resend records                         |
 | `BranchItem`                             | `unavailableUntil`                                  | The one-minute sold-out job                            |
 | Menu tables (`MenuItem`, `ItemVariant`…) | the link columns used to load one dish              | Small tables; review the rest when next used           |
+| `DiningArea`, `DiningTable`              | `branchId`                                          | Loading a branch's floor plan (small tables)           |
 
 Indexes on small tables that this rule would not add can be dropped in the
 next pull request that changes those tables: `MenuItem.stationId`,

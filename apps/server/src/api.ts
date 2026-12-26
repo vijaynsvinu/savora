@@ -9,6 +9,7 @@ import { createRateLimits } from './lib/rateLimit';
 import { createAuthRouter } from './modules/auth/auth.routes';
 import { createBusinessRouter } from './modules/business/business.routes';
 import { createDevicesRouter } from './modules/devices/devices.routes';
+import { createFloorPlanRouter } from './modules/floor/floorPlan.routes';
 import { createHealthRouter } from './modules/health/health.routes';
 import { createHelloRouter } from './modules/hello/hello.routes';
 import { createMenuRouter } from './modules/menu/menu.routes';
@@ -63,6 +64,7 @@ export function createApiRouter({
   router.use(createSettingsRouter(db, auth));
   router.use(createBusinessRouter(db, auth));
   router.use(createMenuRouter(db, auth, env.MEDIA_DIR));
+  router.use(createFloorPlanRouter(db, auth));
   router.use(createSetupRouter(db, setupCode, limits));
 
   return router;

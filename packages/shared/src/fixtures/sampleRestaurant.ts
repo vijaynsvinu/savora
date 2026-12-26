@@ -12,7 +12,11 @@ import type {
   TPayment,
   TShift,
 } from '../schemas/billing';
-import type { TDiningArea, TDiningTable } from '../schemas/floor';
+import {
+  TABLE_SIZES,
+  type TDiningArea,
+  type TDiningTable,
+} from '../schemas/floor';
 import {
   resolveVariantPricePaise,
   type TAddon,
@@ -622,19 +626,25 @@ const TABLE_SPECS: readonly (readonly [
 ];
 
 export const sampleTables: readonly TDiningTable[] = TABLE_SPECS.map(
-  ([area, label, seats, shape], index) => ({
-    id: sampleId(ID_KIND.table, index + 1),
-    areaId: sampleAreas[area]!.id,
-    label,
-    seats,
-    shape,
-    x: (index % 4) * 250 + 50,
-    y: Math.floor(index / 4) * 220 + 50,
-    width: shape === 'long' ? 200 : 120,
-    height: 120,
-    status: 'free',
-    currentOrderId: null,
-  }),
+  ([area, label, seats, shape], index) => {
+    // Its place among the tables of its own area: four to a row
+    const place = TABLE_SPECS.slice(0, index).filter(
+      ([other]) => other === area,
+    ).length;
+
+    return {
+      id: sampleId(ID_KIND.table, index + 1),
+      areaId: sampleAreas[area]!.id,
+      label,
+      seats,
+      shape,
+      x: (place % 4) * 250 + 20,
+      y: Math.floor(place / 4) * 220 + 50,
+      ...TABLE_SIZES[shape],
+      status: 'free',
+      currentOrderId: null,
+    };
+  },
 );
 
 const tableByLabel = (label: string): TDiningTable =>

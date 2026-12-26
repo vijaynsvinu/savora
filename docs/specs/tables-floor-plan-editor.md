@@ -6,7 +6,7 @@
 | Build plan | 3.1 `feature/floor-plan`                                             |
 | Screens    | Floor plan editor `f-layout`                                         |
 | Depends on | [Business settings](settings-business-tax-numbering.md) (the branch) |
-| Status     | Not built                                                            |
+| Status     | Server built (3.1). The editor screen is not built (W3)              |
 
 ## What it does
 
@@ -47,11 +47,15 @@ flowchart TD
   c1(["App: Throws away changes since the last save"])
   c0 -->|Yes| c1
   v1{"Someone else saved since you opened it?"}
+  v3{"A removed table has guests?"}
   c0 -->|No| v1
   v2["App: Asks you to reload their layout first"]
   v1 -->|Yes| v2
+  v1 -->|No| v3
+  v4["App: Says which table, nothing is saved"]
+  v3 -->|Yes| v4
   n8[["Tables (f-tables)"]]
-  v1 -->|No| n8
+  v3 -->|No| n8
   n9(["Tables screen shows the new layout on every device"])
   n8 --> n9
 ```
@@ -81,16 +85,17 @@ sequenceDiagram
   P->>UI: Drags tables, adds T10, removes T3, Save layout
   UI->>API: saveFloorPlanBodySchema (version, areas with tables)
   API->>SVC: saveFloorPlan(staff, body)
-  SVC->>DB: Read current areas, tables and open orders
-  alt A removed table has an open order
-    SVC-->>UI: 409 table.in_use with the table
-  else Someone saved since this editor opened (version differs)
+  SVC->>DB: Transaction: Branch.layoutVersion + 1, only where it equals the body's version
+  alt Someone saved since this editor opened
     SVC-->>UI: 409 layout.changed, editor offers to reload
+  else A removed table has guests or an order
+    SVC-->>UI: 409 table.in_use with the tables, rolled back
+  else Saved
+    SVC->>DB: Create, update and soft-delete DiningArea and DiningTable rows, AuditLog, Event, commit
+    SVC-->>UI: 200 IFloorPlan with the new version
+    SVC-)RT: After commit: layout.saved
+    RT-)O: Reload the floor plan
   end
-  SVC->>DB: Transaction: create, update and soft-delete DiningArea and DiningTable rows, AuditLog, Event
-  SVC-->>UI: 200 IFloorPlan with the new version
-  SVC-)RT: After commit: layout.saved
-  RT-)O: Reload the floor plan
 ```
 
 ## API
@@ -102,12 +107,12 @@ sequenceDiagram
 
 ```ts
 saveFloorPlanBodySchema = z.object({
-  version: z.string(), // the layout's updatedAt when the editor opened
+  version: z.number().int().min(0), // the version the editor opened with
   areas: z.array(
     z.object({
       id: z.uuid(), // made on the device for a new area
       name: z.string().trim().min(1).max(40),
-      sortOrder: z.number().int(),
+      sortOrder: z.number().int().min(0),
       tables: z.array(
         z.object({
           id: z.uuid(), // made on the device for a new table
@@ -116,23 +121,41 @@ saveFloorPlanBodySchema = z.object({
           shape: z.enum(['square', 'round', 'long']),
           x: z.number().int().min(0),
           y: z.number().int().min(0),
-          width: z.number().int().min(1),
-          height: z.number().int().min(1),
         }),
       ),
     }),
   ),
 });
+
+// Both routes answer this. A table's width and height come from its shape.
+interface IFloorPlan {
+  version: number;
+  areas: {
+    id: string;
+    name: string;
+    sortOrder: number;
+    tables: {
+      id: string;
+      label: string;
+      seats: number;
+      shape: 'square' | 'round' | 'long';
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }[];
+  }[];
+}
 ```
 
 ## Data
 
-| Table                       | Reads or writes | What changes                                     |
-| --------------------------- | --------------- | ------------------------------------------------ |
-| DiningArea                  | writes          | Created, renamed, reordered, soft-deleted        |
-| DiningTable                 | writes          | Created, moved, seats and shape, soft-deleted    |
-| Order                       | reads           | Open orders block removing their table           |
-| AuditLog, Event, SyncOutbox | writes          | One audit row for the save with before and after |
+| Table           | Reads or writes | What changes                                     |
+| --------------- | --------------- | ------------------------------------------------ |
+| DiningArea      | writes          | Created, renamed, reordered, soft-deleted        |
+| DiningTable     | writes          | Created, moved, seats and shape, soft-deleted    |
+| Branch          | writes          | `layoutVersion` goes up by one with each save    |
+| AuditLog, Event | writes          | One audit row for the save with before and after |
 
 ## Live events
 
@@ -147,28 +170,37 @@ saveFloorPlanBodySchema = z.object({
 ## Rules and edge cases
 
 - **Whole-layout save:** the editor sends the full layout of the branch; the
-  server works out what was added, changed and removed.
-- **Plan units:** a grid of 1000 by 600 units per area (this spec's proposal),
-  so screens scale it to fit.
-- **Labels are unique** in the branch (no two "T4"), or 400.
-- **A table with guests** can be moved or resized but not removed (409
-  `table.in_use`); its status and order stay.
+  server works out what was added, changed and removed. A table may move to
+  another area. A removed area or table sent again comes back.
+- **Plan units:** 1000 by 600 per area, so screens scale it to fit (Vijay,
+  decision 182). Every table lies inside it.
+- **Size comes from the shape** (Vijay, decision 182): square 140 by 110,
+  round 100 by 100, long 210 by 110. There is no free resize.
+- **Labels are unique** in the branch, ignoring letter case (no two "T4"), or 400.
+- **A table with guests** (its status isn't free, or it has an order) can be
+  moved or reshaped but not removed (409 `table.in_use`). A save never
+  changes a table's status or order.
 - **Removing an area** needs all its tables removable.
-- **Two editors at once:** the second save gets 409 `layout.changed`.
+- **A lost answer:** sending the same save again gets 409 `layout.changed`,
+  as the first one went through. Reloading shows the saved plan.
+- **Two editors at once:** the second save gets 409 `layout.changed`. Guests
+  sitting down do not make an open editor old.
+- **Limits:** 20 areas, 300 tables.
 - **Service style counter and token:** the editor still works, but the Tables
   screen stays hidden.
 
 ## Done when
 
-- [ ] Add, move, resize and remove tables, and add, rename and remove areas,
+- [x] Add, move, reshape and remove tables, and add, rename and remove areas,
       in one save.
-- [ ] Seats outside 1 to 12 and repeated labels give 400.
-- [ ] Removing a table with an open order gives 409 `table.in_use`.
-- [ ] A save with an old version gives 409 `layout.changed`.
-- [ ] `layout.saved` makes another device reload the plan.
+- [x] Seats outside 1 to 12 and repeated labels give 400.
+- [x] Removing a table with guests or an order gives 409 `table.in_use`.
+- [x] A save with an old version gives 409 `layout.changed`.
+- [x] `layout.saved` is sent with the new plan.
+- [ ] Another device reloads the plan on `layout.saved` (W3).
 
 ## Open questions
 
-- **Plan unit size:** 1000 by 600 per area is a proposal.
-- **Table shapes and sizes:** does each shape have a fixed size, or can the
-  owner resize tables freely? The prototype sets size from the shape.
+- **Plan unit size:** answered. 1000 by 600 (decision 182).
+- **Table shapes and sizes:** answered. A fixed size for each shape
+  (decision 182).

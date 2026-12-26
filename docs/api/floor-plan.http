@@ -1,0 +1,41 @@
+@baseUrl = http://localhost:3000/api/v1
+# Needs the REST Client extension for VS Code. Click "Send Request" above a call.
+# Guide: docs/features/server/modules/floor-plan.md
+# Run `pnpm db:seed` and `pnpm dev` first. Send the calls from top to bottom.
+
+### 1. The owner signs in
+# @name owner
+POST {{baseUrl}}/auth/password
+Content-Type: application/json
+
+{ "username": "owner", "password": "owner-password-1" }
+
+### 2. The plan and its version
+# @name plan
+GET {{baseUrl}}/floor-plan
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 3. Save a plan with one area and two tables
+# A save is the whole plan: what is left out is removed. It keeps the sample area "Main hall" (renamed)
+# and two of its tables, by their sample ids, so `pnpm db:seed` still works and puts the rest back
+PUT {{baseUrl}}/floor-plan
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "version": {{plan.response.body.$.version}}, "areas": [ { "id": "00000000-0000-4000-8000-210000000001", "name": "Terrace", "sortOrder": 0, "tables": [ { "id": "00000000-0000-4000-8000-220000000001", "label": "R1", "seats": 4, "shape": "square", "x": 40, "y": 40 }, { "id": "00000000-0000-4000-8000-220000000002", "label": "R2", "seats": 6, "shape": "long", "x": 250, "y": 40 } ] } ] }
+
+### 4. REFUSED: the same version again
+# 409 layout.changed
+PUT {{baseUrl}}/floor-plan
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "version": {{plan.response.body.$.version}}, "areas": [] }
+
+### 5. REFUSED: two tables with one name
+# 400 validation.failed
+PUT {{baseUrl}}/floor-plan
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "version": 0, "areas": [ { "id": "00000000-0000-4000-8000-210000000001", "name": "Terrace", "sortOrder": 0, "tables": [ { "id": "00000000-0000-4000-8000-220000000001", "label": "R1", "seats": 4, "shape": "square", "x": 40, "y": 40 }, { "id": "00000000-0000-4000-8000-220000000002", "label": "r1", "seats": 4, "shape": "square", "x": 250, "y": 40 } ] } ] }

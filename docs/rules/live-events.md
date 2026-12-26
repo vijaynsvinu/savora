@@ -82,12 +82,12 @@ interface IKotEvent {
 
 ## Tables
 
-| Event          | Status | Sent when                      | Payload                                            | Screens that react                                          |
-| -------------- | ------ | ------------------------------ | -------------------------------------------------- | ----------------------------------------------------------- |
-| `table.status` | Built  | The worked-out colour changes  | `{ tableId, status, orderId \| null }`             | Tables plan and list, New bill table picker, captain phones |
-| `table.seated` | Built  | Guests are seated              | `{ tableId, orderId, guests, captainName }`        | Tables, New bill table picker, captain phones               |
-| `table.moved`  | Built  | A party moves to another table | `{ fromTableId, toTableId, orderId }`              | Tables, open bills label, kitchen tickets (table name)      |
-| `layout.saved` | Built  | The floor plan editor saves    | `{ areas: IDiningArea[], tables: IDiningTable[] }` | Every device showing tables                                 |
+| Event          | Status | Sent when                      | Payload                                     | Screens that react                                          |
+| -------------- | ------ | ------------------------------ | ------------------------------------------- | ----------------------------------------------------------- |
+| `table.status` | Built  | The worked-out colour changes  | `{ tableId, status, orderId \| null }`      | Tables plan and list, New bill table picker, captain phones |
+| `table.seated` | Built  | Guests are seated              | `{ tableId, orderId, guests, captainName }` | Tables, New bill table picker, captain phones               |
+| `table.moved`  | Built  | A party moves to another table | `{ fromTableId, toTableId, orderId }`       | Tables, open bills label, kitchen tickets (table name)      |
+| `layout.saved` | Built  | The floor plan editor saves    | `IFloorPlan`                                | Every device showing tables                                 |
 
 `table.status` is sent by whatever changed the colour (a seat, a send, a KOT
 move, a pre-bill, a payment, a cancel, a move), in the same transaction, so
