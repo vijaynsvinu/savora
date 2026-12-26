@@ -9,6 +9,7 @@ import { createAuthRouter } from './modules/auth/auth.routes';
 import { createBusinessRouter } from './modules/business/business.routes';
 import { createDevicesRouter } from './modules/devices/devices.routes';
 import { createHealthRouter } from './modules/health/health.routes';
+import { createHelloRouter } from './modules/hello/hello.routes';
 import { createMenuRouter } from './modules/menu/menu.routes';
 import { createSettingsRouter } from './modules/settings/settings.routes';
 import { createSetupRouter } from './modules/setup/setup.routes';
@@ -18,6 +19,7 @@ interface IApiOptions {
   env: Env;
   version: string;
   setupCode: string | null;
+  serverId: string;
   /** The clock the wrong-try limits use. Only tests pass one. */
   now?: () => number;
 }
@@ -28,6 +30,7 @@ export function createApiRouter({
   env,
   version,
   setupCode,
+  serverId,
   now,
 }: IApiOptions): Router {
   const router = Router();
@@ -41,6 +44,7 @@ export function createApiRouter({
   // Wrong tries from outside, counted in memory (docs/specs/everyday-rate-limits.md)
   const limits = createRateLimits(now);
 
+  router.use(createHelloRouter(serverId, version));
   router.use(createHealthRouter(db, version));
   router.use(createAuthRouter(db, env.JWT_SECRET, auth, limits));
   router.use(createDevicesRouter(db, auth, limits));

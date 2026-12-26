@@ -14,6 +14,8 @@ interface ICreateAppOptions {
   version?: string;
   /** The setup code printed on the main computer, or null when setup is already finished. */
   setupCode?: string | null;
+  /** This server's own id, as `/hello` tells it. */
+  serverId: string;
   /** The clock the wrong-try limits use. Only tests pass one. */
   now?: () => number;
 }
@@ -24,6 +26,7 @@ export function createApp({
   env,
   version = '0.0.0',
   setupCode = null,
+  serverId,
   now,
 }: ICreateAppOptions): express.Express {
   const app = express();
@@ -34,7 +37,10 @@ export function createApp({
   app.use(requestLogger);
   app.use(express.json({ limit: '1mb' }));
 
-  app.use('/api/v1', createApiRouter({ db, env, version, setupCode, now }));
+  app.use(
+    '/api/v1',
+    createApiRouter({ db, env, version, setupCode, serverId, now }),
+  );
   // A wrong /api path must answer with the JSON error, not the web page
   app.use('/api', notFoundHandler);
 

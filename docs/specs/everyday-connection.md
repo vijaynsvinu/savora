@@ -6,7 +6,7 @@
 | Build plan | 1.9 `feature/connection-check` (server), M0 (the phone's connection manager)                                                                                                             |
 | Screens    | App logo (splash), "In shop" or "Remote" marker in the header, offline banner `common-ph-offline`                                                                                        |
 | Depends on | [Device pairing](everyday-device-pairing.md), [Live updates](everyday-live-updates.md), [Remote access](settings-updates-and-remote-access.md), [Installation](everyday-installation.md) |
-| Status     | Not built                                                                                                                                                                                |
+| Status     | `server.id`, `/hello` and the internal port built (1.9, first part). Certificate, HTTPS, QR, `localUrl` and `savora.local` not built                                                     |
 
 ## What it does
 
@@ -75,6 +75,7 @@ sequenceDiagram
     end
   end
   LOC-->>APP: { serverId, version } in a few ms (in the shop)
+  Note over LOC,CF: The server keeps the answer in memory, so /hello reads no database
   APP->>APP: Pick: local if it answered within 500 ms with the saved serverId, else whichever answered, else offline at 1.5 s
   APP->>API: setBaseUrl(chosen) once; socket connects there
   APP->>APP: Hide the splash screen
@@ -131,9 +132,9 @@ version; the local address is only given to an approved device through
 
 ## Data
 
-| Table   | Reads or writes | What changes                                                   |
-| ------- | --------------- | -------------------------------------------------------------- |
-| Setting | reads, writes   | `server.id` (made once at first start), the local address seen |
+| Table   | Reads or writes | What changes                                                |
+| ------- | --------------- | ----------------------------------------------------------- |
+| Setting | reads, writes   | `server.id` (made once at first start, a business-wide row) |
 
 The certificate and its key are files in the data volume, made at first start,
 never in the database or the repo.

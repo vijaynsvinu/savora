@@ -6,6 +6,8 @@ const envSchema = z.object({
     .default('development'),
   HOST: z.string().min(1).default('0.0.0.0'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  // The health check and, later, the updater. Always on 127.0.0.1 only, which the tunnel never uses.
+  INTERNAL_PORT: z.coerce.number().int().min(1).max(65535).default(3002),
   DATABASE_URL: z
     .string()
     .startsWith(

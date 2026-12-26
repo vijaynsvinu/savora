@@ -1,0 +1,109 @@
+import { createServer } from 'node:http';
+
+import type { IHello } from '@savora/shared';
+import { Server } from 'socket.io';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { createInternalApp } from '../../src/internalApp';
+import type { TDb } from '../../src/lib/db';
+import { ensureServerId } from '../../src/lib/serverId';
+import { createShutdown } from '../../src/lib/shutdown';
+import {
+  createTestApp,
+  startTestServer,
+  TEST_SERVER_ID,
+  type ITestServer,
+} from '../helpers/testApp';
+import { createTestDb, type ITestDb } from '../helpers/testDb';
+
+let testDb: ITestDb;
+let main: ITestServer;
+let internal: ITestServer;
+
+beforeAll(async () => {
+  testDb = await createTestDb();
+  main = await startTestServer(createTestApp(testDb.db));
+  internal = await startTestServer(createInternalApp(testDb.db, 'test'));
+});
+
+afterAll(async () => {
+  await main.close();
+  await internal.close();
+  await testDb.cleanup();
+});
+
+describe('the server id', () => {
+  it('is made once and stays the same after a restart', async () => {
+    const first = await ensureServerId(testDb.db);
+
+    expect(await ensureServerId(testDb.db)).toBe(first);
+    expect(await testDb.db.setting.count({ where: { key: 'server.id' } })).toBe(
+      1,
+    );
+  });
+});
+
+describe('GET /hello', () => {
+  it('says who the server is, with no sign-in and no database', async () => {
+    // A database that fails at any use
+    const broken = new Proxy({} as TDb, {
+      get: () => {
+        throw new Error('the database was used');
+      },
+    });
+    const server = await startTestServer(createTestApp(broken));
+
+    const response = await fetch(`${server.baseUrl}/api/v1/hello`);
+    const hello = (await response.json()) as IHello;
+
+    await server.close();
+
+    expect(response.status).toBe(200);
+    expect(hello).toEqual({
+      serverId: TEST_SERVER_ID,
+      version: 'test',
+      minAppVersion: '0.0.0',
+      features: [],
+      maintenance: false,
+    });
+  });
+});
+
+describe('the internal port', () => {
+  it('answers the health check', async () => {
+    const response = await fetch(`${internal.baseUrl}/api/v1/health`);
+
+    expect(response.status).toBe(200);
+  });
+
+  it('has none of the normal routes', async () => {
+    for (const path of ['/api/v1/hello', '/api/v1/devices/me', '/']) {
+      expect((await fetch(`${internal.baseUrl}${path}`)).status).toBe(404);
+    }
+
+    expect(main.baseUrl).not.toBe(internal.baseUrl);
+  });
+
+  it('is closed by a shutdown with the main server', async () => {
+    const httpServer = createServer();
+    const internalServer = createServer();
+    const io = new Server(httpServer);
+
+    for (const server of [httpServer, internalServer]) {
+      await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve),
+      );
+    }
+
+    await createShutdown({
+      httpServer,
+      otherServers: [internalServer],
+      io,
+      db: { $disconnect: async () => {} } as unknown as TDb,
+      exit: vi.fn(),
+    })();
+
+    expect(httpServer.listening).toBe(false);
+    expect(internalServer.listening).toBe(false);
+  });
+});

@@ -5,6 +5,14 @@
 # 503 {"status":"error","database":"down",...} when the database does not answer
 GET {{baseUrl}}/health
 
+### Who is this server? (no sign-in, no database)
+# 200 {"serverId":"...","version":"...","minAppVersion":"0.0.0","features":[],"maintenance":false}
+GET {{baseUrl}}/hello
+
+### The same health check on the internal port, which only this computer reaches
+# 200 {"status":"ok","database":"ok","version":"..."}
+GET http://127.0.0.1:3002/api/v1/health
+
 ### A path that does not exist shows the shared error body
 # 404 {"error":{"code":"request.not_found","message":"We could not find that."}}
 GET {{baseUrl}}/nothing-here

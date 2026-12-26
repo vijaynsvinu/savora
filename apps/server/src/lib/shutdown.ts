@@ -7,6 +7,8 @@ import { logger } from './logger';
 
 interface IShutdownOptions {
   httpServer: HttpServer;
+  /** Servers without live connections, like the internal port. */
+  otherServers?: HttpServer[];
   io: SocketServer;
   db: TDb;
   /** Runs first: stops timers and jobs, so none of them touches the database as it closes. */
@@ -23,6 +25,7 @@ interface IShutdownOptions {
  */
 export function createShutdown({
   httpServer,
+  otherServers = [],
   io,
   db,
   beforeClose,
@@ -51,10 +54,20 @@ export function createShutdown({
       await beforeClose?.();
 
       // io.close also closes the HTTP server and waits for running requests
-      const closed = new Promise<void>((resolve) => io.close(() => resolve()));
+      const closed = [
+        new Promise<void>((resolve) => io.close(() => resolve())),
+        // A server that never started listening answers with an error, which is fine here
+        ...otherServers.map(
+          (server) =>
+            new Promise<void>((resolve) => server.close(() => resolve())),
+        ),
+      ];
 
-      httpServer.closeIdleConnections();
-      await closed;
+      for (const server of [httpServer, ...otherServers]) {
+        server.closeIdleConnections();
+      }
+
+      await Promise.all(closed);
       await db.$disconnect();
       clearTimeout(forceTimer);
       exit(wantedCode);

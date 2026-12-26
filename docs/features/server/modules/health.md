@@ -26,6 +26,16 @@ You should see **200**:
 
 The "database is down" answer (**503**, `"database": "down"`) needs a broken database, which is awkward to make safely. It is tested automatically instead.
 
+## Who is this server: `/hello`
+
+Open <http://localhost:3000/api/v1/hello>. You should see the server's own id, its version, `minAppVersion` `0.0.0`, an empty `features` list and `maintenance` `false`. Restart the server and ask again: the **id is the same**. A phone uses it to know it has found its own shop, not some other machine at the same address.
+
+## The internal port
+
+<http://127.0.0.1:3002/api/v1/health> answers the same health check, **on this computer only**: from another computer on the Wi-Fi it does not open. Nothing else is served there (`/api/v1/hello` gives 404). `INTERNAL_PORT` in `.env` changes it. If the port is taken, the server logs it and carries on.
+
+Not built yet: the certificate and HTTPS, the pairing QR's new fields and the local address in `GET /devices/me` (the next part of item 1.9), then `savora.local`.
+
 ## Tested automatically
 
 (`apps/server/tests/app.test.ts`)

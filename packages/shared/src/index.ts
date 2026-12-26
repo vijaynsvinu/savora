@@ -9,6 +9,7 @@ export * from './i18n';
 export * from './ids';
 export * from './menu';
 export * from './combos';
+export * from './connection';
 export * from './menuSheet';
 export * from './menuImport';
 export * from './servingTimes';
