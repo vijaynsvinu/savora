@@ -1,11 +1,14 @@
 import { z } from 'zod';
 
+import { MAX_COMBO_GROUPS } from './combos';
+import { MAX_ADDON_GROUPS_PER_ITEM } from './menu';
 import type { IBillTotals } from './money/billTotals';
 import type { TOrderLineStatus } from './rules/lifecycles';
 import { dishQuantitySchema, phoneSchema } from './schemas/limits';
+import type { TTaxSetup } from './settings';
 import type { TOrderStatus, TOrderType, TTokenKind } from './status';
 
-// Bills being built (docs/specs/billing-new-bill.md). Add-ons and combos come with 4.1c2.
+// Bills being built (docs/specs/billing-new-bill.md).
 
 /** Made on the device, so sending the same bill again is safe. */
 const id = z.uuid();
@@ -30,16 +33,40 @@ export const createOrderBodySchema = z.discriminatedUnion('orderType', [
 
 export type TCreateOrderBody = z.infer<typeof createOrderBodySchema>;
 
-/** One dish onto a bill. Add-ons and combo choices come with their own change. */
+// The most the menu can ask for: every group, each at the highest maximum a group can have (20)
+export const MAX_LINE_ADDONS = MAX_ADDON_GROUPS_PER_ITEM * 20;
+export const MAX_LINE_CHOICES = MAX_COMBO_GROUPS * 20;
+
+/** One dish onto a bill, with what the guest picked. */
 export const addOrderLineBodySchema = z.strictObject({
   /** Made on the device, so sending the same line again adds it once. */
   lineId: z.uuid(),
   variantId: z.uuid(),
   quantity: dishQuantitySchema,
   note: z.string().trim().max(200).optional(),
+  /** Each add-on once, with how many of it. */
+  addons: z
+    .array(
+      z.strictObject({
+        addonId: z.uuid(),
+        quantity: z.number().int().min(1).max(99),
+      }),
+    )
+    .max(MAX_LINE_ADDONS)
+    .refine(
+      (picks) => new Set(picks.map((p) => p.addonId)).size === picks.length,
+      {
+        message: 'An add-on can be listed once. Raise its quantity instead.',
+      },
+    )
+    .default([]),
+  /** ComboChoiceOption ids. */
+  choices: z.array(z.uuid()).max(MAX_LINE_CHOICES).default([]),
 });
 
 export type TAddOrderLineBody = z.infer<typeof addOrderLineBodySchema>;
+/** What a screen sends: add-ons and choices can be left out. */
+export type TAddOrderLineRequest = z.input<typeof addOrderLineBodySchema>;
 
 export interface IOrderLine {
   id: string;
@@ -67,6 +94,8 @@ export interface IOrder {
   deliveryAddress: string | null;
   lines: IOrderLine[];
   totals: IBillTotals;
+  /** The tax settings the bill was opened with, for a screen's own preview. */
+  tax: TTaxSetup;
   /** Items waiting for Send to kitchen. */
   unsentCount: number;
   createdBy: { id: string; name: string };

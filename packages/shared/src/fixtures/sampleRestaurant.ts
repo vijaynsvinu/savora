@@ -1159,6 +1159,7 @@ const buildHistory = (): ISampleHistory => {
             id: sampleId(ID_KIND.lineChoice, counters.choice),
             lineId: line.id,
             comboChoiceOptionId: option.id,
+            variantId: option.variantId,
             name:
               optionVariant.name === 'Regular'
                 ? optionItem.name
