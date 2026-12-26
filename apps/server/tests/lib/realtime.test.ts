@@ -279,8 +279,8 @@ describe('live events', () => {
   });
 });
 
-describe('bill and table events', () => {
-  it('skip the token screen and the check-in kiosk', async () => {
+describe('a token screen and a check-in kiosk', () => {
+  it('get no live events until their own feeds are built', async () => {
     const heard: string[] = [];
 
     for (const kind of ['counter', 'token_screen', 'kiosk'] as const) {
@@ -315,8 +315,6 @@ describe('bill and table events', () => {
       'counter:bill.created',
       'counter:menu.changed',
       'counter:table.seated',
-      'kiosk:menu.changed',
-      'token_screen:menu.changed',
     ]);
   });
 });

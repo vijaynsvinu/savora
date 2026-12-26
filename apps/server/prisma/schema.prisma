@@ -206,7 +206,7 @@ model DiningTable {
   width    Int
   height   Int
   status   String     @default("free")
-  // Becomes a link to Order when billing adds that table.
+  // The open Order on this table. A plain column on purpose: Order links to the table (decision 185).
   currentOrderId String?
   orders Order[]
 

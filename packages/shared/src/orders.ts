@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { IBillTotals } from './money/billTotals';
+import type { TOrderLineStatus } from './rules/lifecycles';
 import { phoneSchema } from './schemas/limits';
 import type { TOrderStatus, TOrderType, TTokenKind } from './status';
 
@@ -38,7 +39,7 @@ export interface IOrderLine {
   quantity: number;
   sentQuantity: number;
   note: string | null;
-  status: 'active' | 'cancelled';
+  status: TOrderLineStatus;
   addons: { name: string; quantity: number; pricePaise: number }[];
   choices: { name: string; extraPricePaise: number }[];
 }

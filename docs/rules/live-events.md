@@ -45,9 +45,10 @@ where they name an event, this page uses the same name and the same senders.
 | `shift.closed`      | New    | Day close                                          | `{ shiftId, expectedCashPaise, countedCashPaise }`            | Counters (billing locks), owner today, cash book                                                     |
 
 ```ts
-// The whole order as the bill panel shows it, so screens never ask again.
+// The order as the bill panel shows it. It reaches many devices, so it has no
+// customer contact or address: GET /orders/:orderId answers those.
 interface IOrderEvent {
-  order: IOrder; // docs/specs/billing-new-bill.md, with lines, discounts and totals
+  order: Omit<IOrder, 'customer' | 'deliveryAddress'>; // billing-new-bill.md
   byName: string; // "Imran K", for the pop-up
 }
 

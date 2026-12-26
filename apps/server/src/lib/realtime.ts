@@ -53,7 +53,10 @@ function getDeviceRoom(deviceId: string): string {
   return `device:${deviceId}`;
 }
 
-/** Screens that customers or all staff can see. They get no bill or table events. */
+/**
+ * Screens that customers or all staff can see. Their limited feeds are not built yet, so until then
+ * they get no live events (docs/specs/everyday-live-updates.md).
+ */
 const NARROW_KINDS: readonly TClientKind[] = ['token_screen', 'kiosk'];
 
 function getNarrowRoom(branchId: string): string {
@@ -177,13 +180,9 @@ export function registerRealtime({
 
   return {
     emitToBranch: (branchId, event) => {
-      const room = io.to(getBranchRoom(branchId));
-      const isBilling = /^(bill|table)\./.test(event.type);
-
-      (isBilling ? room.except(getNarrowRoom(branchId)) : room).emit(
-        SOCKET_EVENTS.event,
-        event,
-      );
+      io.to(getBranchRoom(branchId))
+        .except(getNarrowRoom(branchId))
+        .emit(SOCKET_EVENTS.event, event);
     },
     disconnectDevice: (deviceId) => {
       io.in(getDeviceRoom(deviceId)).disconnectSockets(true);

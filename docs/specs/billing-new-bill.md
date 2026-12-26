@@ -260,8 +260,8 @@ interface IOrderLine {
 Every `bill.*` payload is `IOrderEvent` (`{ order, byName }`), so screens
 replace the bill in place. The order in it has no customer contact or address;
 a screen that needs them asks `GET /orders/:orderId`. A table bill also sends
-`table.status`. Token screens and check-in kiosks get no `bill.*` or `table.*`
-event.
+`table.status`. Token screens and check-in kiosks get no live event until their
+own feeds are built.
 
 ## Permissions
 
@@ -314,7 +314,7 @@ event.
       right required fields refused when missing (400).
 - [x] No open shift gives 409 `shift.not_open`.
 - [x] A table with an open order gives 409 `table.occupied`.
-- [x] Token numbers count up per business day from 1 (the set first number
+- [x] Token numbers count up per calendar day (business day from 4.9) from 1 (the set first number
       comes with service style), with no repeats under 20 orders made at the same moment.
 - [ ] The line snapshot keeps the old price after the menu price changes.
 - [ ] Parcel price overrides apply to parcel orders only.
@@ -331,7 +331,8 @@ event.
 - [ ] Each change writes one AuditLog row and one Event, and a failed change
       writes neither.
 - [ ] `bill.created`, `table.seated`, `bill.item_added` and
-      `bill.item_changed` reach a second connected device with the full order.
+      `bill.item_changed` reach a second connected device with the order, without customer contact or
+      address.
 
 ## Open questions
 

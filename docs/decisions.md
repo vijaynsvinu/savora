@@ -972,7 +972,7 @@ decisions answer the installation questions left open in decision 141, in
        style.
      - The dropdown's "Takeaway" is a parcel (decision 86).
      - `bill.*` events carry no customer phone, name or address, because they
-       reach every screen. Token screens and kiosks get no `bill.*` or
-       `table.*` event; their own narrow stream is still to be built.
+       reach every screen. Token screens and kiosks get no live event at all until
+       their own narrow streams are built.
      - A table's `currentOrderId` stays a plain column: making it a link means
        rebuilding the table, and the order already links to the table.
