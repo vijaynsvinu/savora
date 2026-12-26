@@ -4,6 +4,7 @@ import type { Env } from './env';
 import { createAuthenticateStaff, type IRouteAuth } from './lib/auth';
 import type { TDb } from './lib/db';
 import { createRequireDevice } from './lib/deviceAuth';
+import type { TAddressDetector } from './lib/localAddress';
 import { createRateLimits } from './lib/rateLimit';
 import { createAuthRouter } from './modules/auth/auth.routes';
 import { createBusinessRouter } from './modules/business/business.routes';
@@ -20,6 +21,8 @@ interface IApiOptions {
   version: string;
   setupCode: string | null;
   serverId: string;
+  certFingerprint: string;
+  detectAddress: TAddressDetector;
   /** The clock the wrong-try limits use. Only tests pass one. */
   now?: () => number;
 }
@@ -31,6 +34,8 @@ export function createApiRouter({
   version,
   setupCode,
   serverId,
+  certFingerprint,
+  detectAddress,
   now,
 }: IApiOptions): Router {
   const router = Router();
@@ -47,7 +52,14 @@ export function createApiRouter({
   router.use(createHelloRouter(serverId, version));
   router.use(createHealthRouter(db, version));
   router.use(createAuthRouter(db, env.JWT_SECRET, auth, limits));
-  router.use(createDevicesRouter(db, auth, limits));
+  router.use(
+    createDevicesRouter(db, auth, limits, {
+      serverId,
+      certFingerprint,
+      httpsPort: env.HTTPS_PORT,
+      detectAddress,
+    }),
+  );
   router.use(createSettingsRouter(db, auth));
   router.use(createBusinessRouter(db, auth));
   router.use(createMenuRouter(db, auth, env.MEDIA_DIR));

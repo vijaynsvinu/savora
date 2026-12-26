@@ -90,7 +90,7 @@ const addressSchema = z
   .max(200)
   .refine((value) => value === '' || toOrigin(value) !== undefined, {
     message:
-      'Use an address like http://192.168.1.5:3000 or https://savora.example.com',
+      'Use an address like https://192.168.1.5 or https://savora.example.com',
   })
   .transform((value) => (value === '' ? '' : (toOrigin(value) ?? '')));
 

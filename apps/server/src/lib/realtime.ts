@@ -1,3 +1,5 @@
+import type { Server as HttpServer } from 'node:http';
+
 import {
   SOCKET_EVENTS,
   type IPresenceClient,
@@ -29,6 +31,18 @@ interface IRegisterRealtimeOptions {
   authenticate: TSocketAuthenticator;
   /** Shorter waits for tests. The defaults suit a shop. */
   presence?: IPresenceTimes;
+}
+
+/**
+ * Serves the same live updates on a second server. `io.attach` would replace the first one, so the
+ * engine itself is attached. Call it before the server listens.
+ */
+export function attachLiveUpdates(io: Server, server: HttpServer): void {
+  const engine = io.engine as unknown as {
+    attach: (server: HttpServer, options: { path: string }) => void;
+  };
+
+  engine.attach(server, { path: io.path() });
 }
 
 export function getBranchRoom(branchId: string): string {

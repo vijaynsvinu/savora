@@ -7,6 +7,8 @@ import { createBranch, createDevice, createStaff } from '../helpers/seed';
 import {
   createTestApp,
   startTestServer,
+  TEST_FINGERPRINT,
+  TEST_SERVER_ID,
   TEST_SETUP_CODE,
   type ITestServer,
 } from '../helpers/testApp';
@@ -181,11 +183,20 @@ describe('wrong passwords', () => {
 describe('wrong pairing codes', () => {
   async function makeCode(): Promise<string> {
     const owner = await createStaff(testDb.db, { branchId });
-    const made = await makePairingCode(testDb.db, {
-      staffId: owner.id,
-      branchId,
-      requestOrigin: 'http://localhost:3000',
-    });
+    const made = await makePairingCode(
+      testDb.db,
+      {
+        serverId: TEST_SERVER_ID,
+        certFingerprint: TEST_FINGERPRINT,
+        httpsPort: 3443,
+        detectAddress: async () => null,
+      },
+      {
+        staffId: owner.id,
+        branchId,
+        requestOrigin: 'http://localhost:3000',
+      },
+    );
 
     return made.code;
   }

@@ -14,8 +14,13 @@ services:
     restart: unless-stopped
     ports:
       - '${SAVORA_PORT:-3000}:3000'
+      # Phones on the shop's Wi-Fi. The same number inside and out, because the QR carries it
+      - '${SAVORA_HTTPS_PORT:-3443}:${SAVORA_HTTPS_PORT:-3443}'
     environment:
       TZ: ${TZ:-Asia/Kolkata}
+      HTTPS_PORT: ${SAVORA_HTTPS_PORT:-3443}
+      # Inside this network the server sees only the container's address
+      DETECT_LOCAL_ADDRESS: 'false'
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in docker/.env}
       # The tunnel connector below has a fixed address, so the wrong-try limits see each visitor's own
       # address. Only that one address is trusted, so nobody on the Wi-Fi can invent one.

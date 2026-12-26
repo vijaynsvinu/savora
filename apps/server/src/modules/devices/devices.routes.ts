@@ -1,5 +1,5 @@
 import { joinDeviceBodySchema, updateDeviceBodySchema } from '@savora/shared';
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 
 import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
@@ -14,11 +14,12 @@ import {
 import {
   approveDevice,
   blockDevice,
-  getDevice,
+  getOwnDevice,
   listDevices,
   makePairingCode,
   requestJoin,
   updateDevice,
+  type IShopServer,
 } from './devices.service';
 
 const deviceIdSchema = z.uuid();
@@ -27,18 +28,23 @@ export function createDevicesRouter(
   db: TDb,
   { requireStaff, requireDeviceEvenIfPending }: IRouteAuth,
   limits: IRateLimits,
+  server: IShopServer,
 ): Router {
   const router = Router();
   const canManage = [requireStaff, requirePermission('device.manage')];
+
+  // Where the request came to: one of the ways to find the Wi-Fi address
+  const getOrigin = (req: Request) =>
+    `${req.protocol}://${req.get('host') ?? ''}`;
 
   router.post('/devices/pairing-code', ...canManage, async (req, res) => {
     const staff = getSignedInStaff(req);
 
     res.status(201).json(
-      await makePairingCode(db, {
+      await makePairingCode(db, server, {
         staffId: staff.staffId,
         branchId: staff.branchId,
-        requestOrigin: `${req.protocol}://${req.get('host') ?? ''}`,
+        requestOrigin: getOrigin(req),
       }),
     );
   });
@@ -62,7 +68,15 @@ export function createDevicesRouter(
   router.get('/devices/me', requireDeviceEvenIfPending, async (req, res) => {
     const device = getRequestDevice(req);
 
-    res.json(await getDevice(db, device.branchId, device.id));
+    res.json(
+      await getOwnDevice(
+        db,
+        server,
+        device.branchId,
+        device.id,
+        getOrigin(req),
+      ),
+    );
   });
 
   router.get('/devices', ...canManage, async (req, res) => {

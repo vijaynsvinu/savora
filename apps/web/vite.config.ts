@@ -7,8 +7,8 @@ export default defineConfig({
   server: {
     // Forward API and live-update calls to the server on port 3000 during development.
     proxy: {
-      '/api': 'http://localhost:3000',
-      '/socket.io': { target: 'http://localhost:3000', ws: true },
+      '/api': 'http://127.0.0.1:3000',
+      '/socket.io': { target: 'http://127.0.0.1:3000', ws: true },
     },
   },
 });

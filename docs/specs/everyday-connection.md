@@ -6,7 +6,7 @@
 | Build plan | 1.9 `feature/connection-check` (server), M0 (the phone's connection manager)                                                                                                             |
 | Screens    | App logo (splash), "In shop" or "Remote" marker in the header, offline banner `common-ph-offline`                                                                                        |
 | Depends on | [Device pairing](everyday-device-pairing.md), [Live updates](everyday-live-updates.md), [Remote access](settings-updates-and-remote-access.md), [Installation](everyday-installation.md) |
-| Status     | `server.id`, `/hello` and the internal port built (1.9, first part). Certificate, HTTPS, QR, `localUrl` and `savora.local` not built                                                     |
+| Status     | `server.id`, `/hello`, the internal port, the certificate, HTTPS, the QR fields and `localUrl` built (1.9, two parts). `savora.local` and the phone side not built                       |
 
 ## What it does
 
@@ -81,6 +81,35 @@ sequenceDiagram
   APP->>APP: Hide the splash screen
 ```
 
+### What the server does at start and at pairing
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant SRV as Server start
+  participant F as Certificate folder
+  participant DB as SQLite (Prisma)
+  participant SVC as devices.service
+  participant NET as Network adapters
+  actor O as Owner
+  SRV->>DB: Read or make server.id
+  SRV->>F: Read the key and certificate
+  alt First start
+    SRV->>F: Make the key, then the certificate
+  else Key without certificate
+    SRV->>F: New certificate for the same key
+  else Key lost or damaged, or the two don't match
+    SRV->>SRV: Stop with the reason
+  end
+  SRV->>SRV: HTTPS on 3443 and http on 127.0.0.1:3000, one app and one socket server
+  O->>SVC: POST /devices/pairing-code
+  SVC->>DB: Read network.localUrl and network.tunnelUrl
+  opt No local address typed
+    SVC->>NET: Which Wi-Fi address now?
+  end
+  SVC-->>O: QR: local https address, tunnel address, server id, fingerprint, code
+```
+
 ### When the local address has changed
 
 ```mermaid
@@ -103,10 +132,10 @@ sequenceDiagram
 
 ## API
 
-| Method | Path          | Permission                     | Body | Answer                         |
-| ------ | ------------- | ------------------------------ | ---- | ------------------------------ |
-| GET    | `/hello`      | none (no sign-in, no database) | none | `IHello`                       |
-| GET    | `/devices/me` | device secret (built in 1.5)   | none | `IDevice`, now with `localUrl` |
+| Method | Path          | Permission                     | Body | Answer                                                       |
+| ------ | ------------- | ------------------------------ | ---- | ------------------------------------------------------------ |
+| GET    | `/hello`      | none (no sign-in, no database) | none | `IHello`                                                     |
+| GET    | `/devices/me` | device secret (built in 1.5)   | none | `IDeviceSelf`: `IDevice` and `localUrl`, null until approved |
 
 ```ts
 interface IHello {
@@ -117,11 +146,11 @@ interface IHello {
   maintenance: boolean; // an update or restore is running: stay paused
 }
 
-interface IPairingQr {
-  localUrl: string; // https://192.168.1.20:3443
-  tunnelUrl: string; // https://shop.example.com
+interface IPairingQrPayload {
+  localUrl: string | null; // https://192.168.1.20:3443, null when not known
+  tunnelUrl: string | null; // https://shop.example.com
   serverId: string;
-  certFingerprint: string; // SHA-256 of the certificate's public key
+  certFingerprint: string; // SHA-256 of the public key (SPKI DER), 64 hex characters
   code: string; // one-time pairing code
 }
 ```
@@ -162,10 +191,17 @@ decide who gets in and what they may do.
   server's certificate only if its public key matches the fingerprint from
   pairing, for both fetch and the socket. Phones reject a certificate no
   authority signed by default, so the app needs a native trust check for that
-  one key (an Expo config plugin); 1.9 and M0 prove it on Android first.
+  one key (an Expo config plugin). 1.9 proves in a server test that another key
+  is refused; M0 proves it on an Android phone first.
 - **A new certificate needs a new pairing.** The certificate is made once and
   kept with the data, so a restore of a backup to a new computer copies it
   too; if it is ever lost, phones say "Pair this phone again".
+- **Which address is the local one** (decision 178): the typed
+  `network.localUrl`, else the address the computer finds, else the one the
+  request came to if it is private. Always `https://` on the HTTPS port. A
+  typed address that means the computer itself is ignored. `localUrl` null
+  from `/devices/me` means "not known": the phone keeps the saved one. A taken
+  HTTPS port is tried again every 10 seconds.
 - **The server must know its own Wi-Fi address** for `/devices/me` and to
   announce `savora.local`. Inside Docker it sees only the container's address,
   so the app container runs with host networking (decision 147); the Windows
@@ -196,11 +232,11 @@ decide who gets in and what they may do.
 
 - [ ] `GET /api/v1/hello` answers without a database call and without
       sign-in, in under 10 ms on the mini PC.
-- [ ] The pairing QR holds the local `https://` address, the tunnel address,
+- [x] The pairing QR holds the local `https://` address, the tunnel address,
       the server id and the certificate fingerprint.
-- [ ] The server makes its certificate and `server.id` once, keeps them over a
+- [x] The server makes its certificate and `server.id` once, keeps them over a
       restart and an update, and serves the local address over HTTPS.
-- [ ] `GET /devices/me` carries the server's current local address.
+- [x] `GET /devices/me` carries the server's current local address.
 - [ ] In the shop, the app leaves the logo within 500 ms of the local answer
       and shows "In shop".
 - [ ] On mobile data, the app makes no local check and shows "Remote".

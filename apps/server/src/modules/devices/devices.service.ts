@@ -3,6 +3,7 @@ import {
   clientKindSchema,
   deviceLifecycle,
   type IDevice,
+  type IDeviceSelf,
   type IJoinDeviceResponse,
   type IPairingCode,
   type IPairingQrPayload,
@@ -19,6 +20,7 @@ import {
   newDeviceSecret,
   newPairingCode,
 } from '../../lib/deviceSecret';
+import { chooseLocalUrl, type TAddressDetector } from '../../lib/localAddress';
 import { disconnectDevice } from '../../lib/realtime';
 import { saveAndEmitEvent } from '../../lib/events';
 import { afterCommit, runInTransaction, type TTx } from '../../lib/transaction';
@@ -62,34 +64,41 @@ async function readAddressSetting(
   }
 }
 
-const LOCAL_HOST_PATTERN =
-  /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[^.]+|[^.]+\.local)$/i;
+/** What phones need to know about this server. Set once at start. */
+export interface IShopServer {
+  serverId: string;
+  certFingerprint: string;
+  httpsPort: number;
+  detectAddress: TAddressDetector;
+}
 
-/**
- * The address the owner is using counts as the Wi-Fi address only when it looks like one (an address
- * inside the restaurant, or a plain computer name). If the code is made through the tunnel, a public
- * name is not the Wi-Fi address, so it is left out and the setting must say it.
- */
-export function getLocalOrigin(origin: string): string | null {
-  try {
-    const { hostname } = new URL(origin);
+async function getLocalUrl(
+  db: TDb,
+  server: IShopServer,
+  branchId: string,
+  requestOrigin: string,
+): Promise<string | null> {
+  const setting = await readAddressSetting(db, branchId, 'network.localUrl');
 
-    return LOCAL_HOST_PATTERN.test(hostname) ? origin : null;
-  } catch {
-    return null;
-  }
+  return chooseLocalUrl({
+    setting,
+    detected: await server.detectAddress(),
+    requestOrigin,
+    httpsPort: server.httpsPort,
+  });
 }
 
 interface IPairingCodeInput {
   staffId: string;
   branchId: string;
-  /** Where the owner is reading this from. Used as the local address when no setting says otherwise. */
+  /** Where the owner is reading this from. The last way to find the local address. */
   requestOrigin: string;
 }
 
-/** Makes a one-time code, valid for 10 minutes, and the QR text that carries it with both addresses. */
+/** Makes a one-time code, valid for 10 minutes, and the QR text a new device scans. */
 export async function makePairingCode(
   db: TDb,
+  server: IShopServer,
   input: IPairingCodeInput,
   now: Date = new Date(),
 ): Promise<IPairingCode> {
@@ -118,14 +127,19 @@ export async function makePairingCode(
   });
 
   const payload: IPairingQrPayload = {
-    localUrl:
-      (await readAddressSetting(db, input.branchId, 'network.localUrl')) ??
-      getLocalOrigin(input.requestOrigin),
+    localUrl: await getLocalUrl(
+      db,
+      server,
+      input.branchId,
+      input.requestOrigin,
+    ),
     tunnelUrl: await readAddressSetting(
       db,
       input.branchId,
       'network.tunnelUrl',
     ),
+    serverId: server.serverId,
+    certFingerprint: server.certFingerprint,
     code,
   };
 
@@ -250,6 +264,26 @@ export async function getDevice(
   deviceId: string,
 ): Promise<IDevice> {
   return toDevice(await findInBranch(db, branchId, deviceId));
+}
+
+/**
+ * The device asking about itself. An approved one also learns where the server is on the Wi-Fi now,
+ * so it can repair an address that changed (decision 141).
+ */
+export async function getOwnDevice(
+  db: TDb,
+  server: IShopServer,
+  branchId: string,
+  deviceId: string,
+  requestOrigin: string,
+): Promise<IDeviceSelf> {
+  const device = await getDevice(db, branchId, deviceId);
+  const localUrl =
+    device.status === 'approved'
+      ? await getLocalUrl(db, server, branchId, requestOrigin)
+      : null;
+
+  return { ...device, localUrl };
 }
 
 interface IActor {

@@ -828,3 +828,35 @@ decisions answer the installation questions left open in decision 141, in
      `0.0.0` and an empty `features` list. If the internal port is taken,
      the server logs it and carries on, as billing does not need it (Claude's
      picks).
+
+## The certificate and the local address (built in 1.9, second part, Dec 26, 2026)
+
+178. **How the certificate and the local address are made** (Claude's picks,
+     under decisions 140, 141 and 152).
+     - The key is ECDSA P-256. The certificate is valid from 2020 to 2049, so a
+       box whose clock is wrong still works, and names only `savora.local`,
+       `localhost` and `127.0.0.1`: the apps check the key, not the name.
+     - The fingerprint is the SHA-256 of the public key (SPKI DER) as 64
+       lower-case hex characters. The counter app shows the first 16.
+     - A lost certificate is made again for the same key, so pairings survive.
+       A lost or damaged key, or a certificate of another key, stops the server
+       with the reason: a new key made quietly would cut off every device. So
+       does a key other users of the computer can read and the server can't
+       restrict.
+     - Key and certificate are in `CERT_DIR`, readable by the server alone,
+       and never inside a folder that is served. Windows has no such file
+       rights, so the installer closes the data folder to other users (10.7).
+     - The local address is the typed `network.localUrl`, else the Wi-Fi
+       address the computer finds (virtual and VPN adapters passed over), else
+       the address the request came to if it is a private one. It is always
+       `https://` with `HTTPS_PORT`. A typed address turns off the self-repair
+       of decision 141, so leave the setting empty unless the computer can't
+       find its own.
+     - A taken HTTPS port is logged and tried again, like the internal port, so
+       billing on the server keeps running.
+     - Virtual and VPN adapters are passed over by name. A Hyper-V adapter counts
+       when it is how the PC reaches the network.
+     - The plain http port now listens on `127.0.0.1` unless `HOST` says
+       otherwise. Docker keeps `0.0.0.0` until 10.2.
+     - The pinning proof on an Android phone moves to M0, which has the app
+       (Vijay). 1.9 proves in a test that another key is refused.

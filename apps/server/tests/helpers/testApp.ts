@@ -13,6 +13,10 @@ export const testEnv: Env = {
   HOST: '127.0.0.1',
   PORT: 0,
   INTERNAL_PORT: 3002,
+  HTTPS_HOST: '127.0.0.1',
+  HTTPS_PORT: 3443,
+  CERT_DIR: './unused-cert',
+  DETECT_LOCAL_ADDRESS: false,
   DATABASE_URL: 'file:./unused.db',
   JWT_SECRET: 'test-secret-test-secret-test-secret-1234',
   TRUST_PROXY: [],
@@ -53,10 +57,17 @@ export const TEST_SETUP_CODE = 'SETUP234';
 
 export const TEST_SERVER_ID = '0193f000-0000-7000-8000-000000000001';
 
+export const TEST_FINGERPRINT = 'ab'.repeat(32);
+
 export function createTestApp(
   db: TDb,
   setupCode: string | null = null,
-  options: { now?: () => number; env?: Partial<Env> } = {},
+  options: {
+    now?: () => number;
+    env?: Partial<Env>;
+    /** The Wi-Fi address this computer would find. None by default. */
+    lanAddress?: () => string | null;
+  } = {},
 ): Express {
   return createApp({
     db,
@@ -64,6 +75,8 @@ export function createTestApp(
     version: 'test',
     setupCode,
     serverId: TEST_SERVER_ID,
+    certFingerprint: TEST_FINGERPRINT,
+    detectAddress: async () => options.lanAddress?.() ?? null,
     now: options.now,
   });
 }

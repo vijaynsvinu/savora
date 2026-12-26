@@ -25,7 +25,7 @@ Open [docs/api/devices.http](../../../api/devices.http) and send the calls from 
 | 1    | Owner signs in with password                | **200**. No device is needed for this                                          |
 | 2    | Make a pairing code                         | **201** with an 8 letter `code`, `expiresAt` 10 minutes ahead, and a `qr` text |
 | 3    | New phone joins with the code               | **201** `{ deviceId, secret }`. Keep the secret: it is never shown again       |
-| 4    | `GET /devices/me`                           | `"status": "pending"`                                                          |
+| 4    | `GET /devices/me`                           | `"status": "pending"`, `"localUrl": null`                                      |
 | 5    | `GET /auth/pin-pad` (waiting)               | **403** `device.not_approved`                                                  |
 | 6    | Approve                                     | `"status": "approved"`                                                         |
 | 7    | `GET /auth/pin-pad`                         | **200**, the names: Asha, Owner, Ravi                                          |
@@ -40,6 +40,16 @@ Also try:
 - Wait **10 minutes**: the code gives **400**.
 - Sign a person in with a PIN on the approved phone, then **block the phone**, then call `GET /auth/me` with that person's token: **403**, though the token has hours left.
 - Open `pnpm live:listen` (it uses the sample counter), then block **Sample counter**: the listener prints that it was disconnected. Run `pnpm db:seed` to put it back.
+
+## The certificate and the Wi-Fi address (item 1.9)
+
+1. Start the server (`pnpm dev`). The log shows `https://0.0.0.0:3443`, and `apps/server/data/cert/` holds `server.key` and `server.crt`.
+2. On a phone on the same Wi-Fi, open `https://<this computer's address>:3443/api/v1/hello`. The browser warns that it does not know the certificate: that is expected, because only the Savora apps pin it. Go on, and you see the server id. Windows may first ask to allow Node through the firewall.
+3. Make a pairing code: `qr` now has `serverId` and `certFingerprint`, and `localUrl` is `https://…:3443`.
+4. Stop and start the server: the fingerprint is the same.
+5. Approve a device and call `GET /devices/me`: `localUrl` is the current address.
+
+Delete `server.crt` alone and a new one is made for the same key. If `server.key` is lost or damaged the server stops and says so. Do not delete it on a real shop: every device would have to be paired again.
 
 ## What it keeps safe
 
@@ -64,11 +74,14 @@ Also try:
 - a made-inactive or removed person is cut off at once
 - the live connection takes its branch, name and kind from the device, not from what the screen says
 - the database refuses a device kind that is not in the list
+- the certificate is made once, the key survives a lost certificate, and a lost or damaged key stops the server (`tests/lib/certificate.test.ts`)
+- a server with another key is refused, for both requests and the live connection, and live updates reach devices on both ports (`tests/shopServer.test.ts`)
+- which address goes into the QR (`tests/lib/localAddress.test.ts`)
 
 ## Good to know, and not built yet
 
 - **No screens yet.** The Devices screen and the pairing screens come with the web and phone apps. Until then, use the request file.
-- **Addresses in the QR:** the local address is the one the owner is using, only when it looks like a restaurant address (a number like `192.168.1.10`, `localhost` or a plain computer name). If the code is made through the tunnel, the QR leaves the local address empty instead of telling phones that the tunnel name is the Wi-Fi. The tunnel address stays empty until the settings screen (item 1.7) can save `network.tunnelUrl`.
+- **Addresses in the QR:** the local address is always `https://` with port 3443. It is the typed `network.localUrl` setting if there is one, else the Wi-Fi address the computer finds itself, else the address you are using if it is a private one. It is never `localhost`. The tunnel address is empty until `network.tunnelUrl` is set.
 - **The main computer's own browser** is not approved by default. The owner signs in there with the password and pairs it like any other screen.
 - **People on shift first** on the PIN pad comes with attendance. For now nobody is marked on shift.
 - Waiting devices are not removed after a while. A cleanup comes later.

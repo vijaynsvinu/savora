@@ -6,6 +6,7 @@ import { createApiRouter } from './api';
 import type { Env } from './env';
 import type { TDb } from './lib/db';
 import { errorHandler, notFoundHandler } from './lib/errorHandler';
+import { detectLanAddress, type TAddressDetector } from './lib/localAddress';
 import { requestLogger } from './lib/requestLogger';
 
 interface ICreateAppOptions {
@@ -16,6 +17,10 @@ interface ICreateAppOptions {
   setupCode?: string | null;
   /** This server's own id, as `/hello` tells it. */
   serverId: string;
+  /** The fingerprint of this server's certificate key, which the pairing QR carries. */
+  certFingerprint: string;
+  /** Finds the Wi-Fi address. Tests pass their own. */
+  detectAddress?: TAddressDetector;
   /** The clock the wrong-try limits use. Only tests pass one. */
   now?: () => number;
 }
@@ -27,6 +32,10 @@ export function createApp({
   version = '0.0.0',
   setupCode = null,
   serverId,
+  certFingerprint,
+  detectAddress = env.DETECT_LOCAL_ADDRESS
+    ? detectLanAddress
+    : async () => null,
   now,
 }: ICreateAppOptions): express.Express {
   const app = express();
@@ -39,7 +48,16 @@ export function createApp({
 
   app.use(
     '/api/v1',
-    createApiRouter({ db, env, version, setupCode, serverId, now }),
+    createApiRouter({
+      db,
+      env,
+      version,
+      setupCode,
+      serverId,
+      certFingerprint,
+      detectAddress,
+      now,
+    }),
   );
   // A wrong /api path must answer with the JSON error, not the web page
   app.use('/api', notFoundHandler);

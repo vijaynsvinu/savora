@@ -35,11 +35,19 @@ export interface IDevice {
   createdAt: string;
 }
 
-/** The QR on the main computer. `qr` is JSON text: `{ localUrl, tunnelUrl, code }`. */
+/** `qr` is the JSON text of `IPairingQrPayload`, shown as a QR on the main computer. */
 export interface IPairingCode {
   qr: string;
   code: string;
   expiresAt: string;
+}
+
+/**
+ * The answer of `GET /devices/me`. `localUrl` is null until the device is approved, and when the
+ * server doesn't know it: keep the saved address then.
+ */
+export interface IDeviceSelf extends IDevice {
+  localUrl: string | null;
 }
 
 /** The answer to a join. The secret is shown once, so the device must keep it. */
@@ -52,5 +60,8 @@ export interface IJoinDeviceResponse {
 export interface IPairingQrPayload {
   localUrl: string | null;
   tunnelUrl: string | null;
+  serverId: string;
+  /** SHA-256 of the certificate's public key (SPKI DER), 64 lower-case hex characters. */
+  certFingerprint: string;
   code: string;
 }
