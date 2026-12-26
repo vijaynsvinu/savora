@@ -13,6 +13,7 @@ import {
   type IStaffContext,
   type TNumberingSetting,
   type TSaveSettingBody,
+  type TServiceStyle,
   type TTaxSetup,
   type TSettingKey,
 } from '@savora/shared';
@@ -24,6 +25,7 @@ import type { TDb } from '../../lib/db';
 import { saveAndEmitEvent } from '../../lib/events';
 import { getPeriodKey, peekNextNumber } from '../../lib/numbering';
 import { runInTransaction, type TTx } from '../../lib/transaction';
+import { applyServiceStyleChange } from './serviceStyle';
 
 interface ISettingRow {
   id: string;
@@ -137,6 +139,15 @@ export async function readTaxSetup(
   return pickSetting('tax.setup', branchId, rows).value as TTaxSetup;
 }
 
+export async function readServiceStyle(
+  db: TDb | TTx,
+  branchId: string,
+): Promise<TServiceStyle> {
+  const rows = await findRows(db, branchId, ['service.style']);
+
+  return pickSetting('service.style', branchId, rows).value as TServiceStyle;
+}
+
 /**
  * Saves one setting for the person's branch. The body carries the version the screen was showing;
  * if someone saved since, nothing is written and the answer is 409 with the current value.
@@ -164,6 +175,15 @@ export async function saveSetting(
     if (body.version !== before.version) throw conflict(before);
 
     await assertNumberingNotRepeated(tx, actor, key, before.value, value);
+
+    if (key === 'service.style') {
+      await applyServiceStyleChange(
+        tx,
+        actor.branchId,
+        before.value as TServiceStyle,
+        value as TServiceStyle,
+      );
+    }
 
     let saved: { id: string; version: number };
 

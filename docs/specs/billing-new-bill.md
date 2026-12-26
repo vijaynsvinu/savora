@@ -39,7 +39,7 @@ flowchart TD
   t1 -->|Yes| t2
   n4["Set the number of guests"]
   t1 -->|No| n4
-  n5["App: Next token number is given"]
+  n5["App: Next token number is given (guests asked if set)"]
   n2 -->|Token| n5
   n6["App: Token given, marked parcel"]
   n2 -->|Parcel| n6
@@ -77,8 +77,8 @@ flowchart TD
 
 Built so far (4.1b to 4.1d): the server opens and reads a bill, adds a dish
 with its sizes, add-ons and combo choices, and changes or removes a line.
-There is no screen yet and no service style setting, so every
-order type is allowed.
+There is no screen yet. The server refuses a kind of bill the service style
+does not offer.
 
 1. Tap **New bill** (or press F1) on the counter.
 2. Pick the kind of bill:
@@ -118,6 +118,8 @@ sequenceDiagram
   SVC->>DB: First: is this order id already saved?
   alt Order id already saved (a resend)
     SVC-->>UI: 200 the saved IOrder, nothing new is written
+  else Service style does not offer this kind of bill
+    SVC-->>UI: 409 service_style.not_allowed
   else No open shift
     SVC-->>UI: 409 shift.not_open, screen opens Start of shift
   else Table already has another open order
@@ -221,7 +223,7 @@ billing reads it to draw tiles, quick keys and prices for the order type.
 // One strict shape for each order type: a field of another type is refused
 createOrderBodySchema = z.discriminatedUnion('orderType', [
   { id, orderType: 'table', tableId, guests? }, // 1 to 99
-  { id, orderType: 'token' },
+  { id, orderType: 'token', guests? },
   { id, orderType: 'parcel' },
   // phone: 10 digits; name up to 80, address up to 300
   { id, orderType: 'delivery', customerPhone, customerName, deliveryAddress },
@@ -375,7 +377,7 @@ own feeds are built.
 - [x] No open shift gives 409 `shift.not_open`.
 - [x] A table with an open order gives 409 `table.occupied`.
 - [x] Token numbers count up per calendar day (business day from 4.9) from 1 (the set first number
-      comes with service style), with no repeats under 20 orders made at the same moment.
+      set in service style), with no repeats under 20 orders made at the same moment.
 - [x] The line snapshot keeps the old price after the menu price changes.
 - [x] Parcel price overrides apply to parcel orders only.
 - [x] A sold-out dish gives 409 `dish.unavailable`.

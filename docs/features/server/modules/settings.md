@@ -45,6 +45,16 @@ Also try: sign in as a person without `settings.manage` (the seed's cashier **As
 - **Never put a secret, PIN or password in a setting.** Settings are readable by everyone signed in and are copied into the audit log.
 - A saved value that no longer fits its schema (for example a hand-edited database) falls back to the default instead of breaking every screen.
 
+## Service style
+
+`service.style` says which kinds of bill the shop opens, and how tokens are
+numbered. To try it, send calls 21 to 25 of
+[docs/api/orders.http](../../../api/orders.http).
+
+- Turning tables off with a table bill open or held is refused, with the list.
+- Raising the first token number works at once; lowering it never repeats one.
+- Switching "restart daily" carries the count over.
+
 ## Tested automatically
 
 (`apps/server/tests/modules/settings.test.ts`, `packages/shared/tests/settings.test.ts`)

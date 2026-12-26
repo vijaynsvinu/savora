@@ -1,4 +1,5 @@
 import {
+  DEFAULT_SERVICE_STYLE,
   DEFAULT_ROLES,
   DEFAULT_NUMBERING,
   SETUP_CODE_HEADER,
@@ -402,6 +403,25 @@ describe('the people step', () => {
     });
 
     expect((await putStep('people', people)).status).toBe(409);
+  });
+
+  it('saves the service style when one is sent, and leaves it when not', async () => {
+    await json(await putStep('restaurant', restaurant));
+    await json(await putStep('people', people));
+
+    expect(
+      await testDb.db.setting.count({ where: { key: 'service.style' } }),
+    ).toBe(0);
+
+    const serviceStyle = { ...DEFAULT_SERVICE_STYLE, style: 'counter_token' };
+
+    await json(await putStep('people', { ...people, serviceStyle }));
+
+    const saved = await testDb.db.setting.findFirstOrThrow({
+      where: { key: 'service.style' },
+    });
+
+    expect(JSON.parse(saved.value)).toEqual(serviceStyle);
   });
 
   it('refuses a short password, a bad PIN, a second owner and too many staff', async () => {

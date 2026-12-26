@@ -32,7 +32,7 @@ Each step can be saved again until you finish. Saving **people** again keeps the
 - **The menu step** (`PUT /setup/steps/menu` with `{ "template": "south_indian" }`) puts in 48 sample dishes. It is optional, and changes nothing over a menu that has dishes.
 - Saving the restaurant also makes a "Main kitchen" station.
 
-- **Left for later:** the printers step (with printing), the service style (with its own feature) and the setup screens (web).
+- **Left for later:** the printers step (with printing), the setup screens (web).
 - The status route (`GET /setup/status`) is open to everyone. It only says whether setup is finished and which steps are saved.
 - Setup writes audit rows with no person (nobody is signed in yet). They never hold a password, PIN or code.
 - If the setup code is lost, stop the server and start it again to get a new one.

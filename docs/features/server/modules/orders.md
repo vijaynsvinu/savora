@@ -28,10 +28,15 @@ day.
 | 14   | 3 coffees and a new note   | `200`, total ₹473.00                     |
 | 15   | Take the combo off         | `200`, total ₹347.00                     |
 | 16   | Take it off again          | `200`, and nothing changes               |
+| 17   | Turn tables off            | `409`, T1 has a bill open                |
+| 18   | Table service only         | `200`, then a token bill is `409`        |
+| 19   | Both, first token 101      | `200`, and the next token is 101         |
 
 ## What is refused
 
 - A bill with no shift open: `409 shift.not_open`.
+- A kind of bill the service style does not offer:
+  `409 service_style.not_allowed`.
 - A second bill for a taken table: `409 table.occupied`.
 - A field of another order type, or a delivery without phone, name and
   address: `400`.
@@ -58,4 +63,4 @@ twice, branches kept apart, and no customer details in the live event.
 ## Not built yet
 
 Sending to the kitchen and cancelling a sent dish (5.1), the open bills list
-(4.2), the service style setting (4.1e) and any screen.
+(4.2), and any screen.

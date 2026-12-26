@@ -76,6 +76,10 @@ export const en = {
   'errors.table.occupied': 'This table already has a bill.',
   'errors.order.closed': 'This bill is already closed.',
   'errors.line.sent': 'This dish has already gone to the kitchen.',
+  'errors.service_style.not_allowed':
+    'The service style does not offer this kind of bill.',
+  'errors.service_style.open_tables':
+    'Close the open table bills before turning tables off.',
   'errors.request.not_found': 'We could not find that.',
   'errors.request.conflict':
     'Someone else changed this. Please check and try again.',

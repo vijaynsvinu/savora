@@ -1,10 +1,12 @@
 import {
   deriveTableStatus,
+  isOrderTypeOffered,
   type IOrder,
   type IOrderEvent,
   type IStaffContext,
   type ITableSeated,
   type TCreateOrderBody,
+  type TServiceStyle,
   type TOrderType,
   type TTokenKind,
 } from '@savora/shared';
@@ -13,10 +15,11 @@ import { AppError } from '../../lib/AppError';
 import { writeAuditLog } from '../../lib/audit';
 import type { TDb } from '../../lib/db';
 import { saveAndEmitEvent } from '../../lib/events';
-import { getPeriodKey, takeNextNumber } from '../../lib/numbering';
+import { raiseNumber, takeNextNumber } from '../../lib/numbering';
 import { idReused } from '../../lib/ownIds';
 import { runInTransaction, type TTx } from '../../lib/transaction';
-import { readTaxSetup } from '../settings/settings.service';
+import { getTokenSeries } from '../settings/serviceStyle';
+import { readServiceStyle, readTaxSetup } from '../settings/settings.service';
 import { findOpenShift } from '../shifts/shifts.service';
 import { presentOrder, readOrder, toSharedOrder } from './orderReader';
 
@@ -55,13 +58,17 @@ async function findFreeTable(tx: TTx, branchId: string, tableId: string) {
   }
 }
 
-/** Token and parcel bills share one series, which starts again at 1 each day. */
-async function takeToken(tx: TTx, branchId: string): Promise<number> {
-  return takeNextNumber(tx, {
-    branchId,
-    series: 'token',
-    periodKey: getPeriodKey('day', new Date()),
-  });
+/** The next token: one after the last, and never below the first number set. */
+async function takeToken(
+  tx: TTx,
+  branchId: string,
+  tokens: TServiceStyle['tokens'],
+): Promise<number> {
+  const series = getTokenSeries(branchId, tokens);
+
+  await raiseNumber(tx, series, tokens.firstNumber - 1);
+
+  return takeNextNumber(tx, series);
 }
 
 const TOKEN_KIND_BY_TYPE: Partial<Record<TOrderType, TTokenKind>> = {
@@ -130,6 +137,17 @@ export async function createOrder(
       return { order: presentOrder(known), isNew: false };
     }
 
+    // So an out-of-date screen can't open what the shop has turned off
+    const service = await readServiceStyle(tx, branchId);
+
+    if (!isOrderTypeOffered(service.style, body.orderType)) {
+      throw new AppError(
+        409,
+        'service_style.not_allowed',
+        'The service style does not offer this kind of bill.',
+      );
+    }
+
     const shift = await findOpenShift(tx, branchId);
 
     if (!shift) {
@@ -151,7 +169,9 @@ export async function createOrder(
         createdById: staffId,
         shiftId: shift.id,
         tokenKind,
-        tokenNo: tokenKind ? await takeToken(tx, branchId) : null,
+        tokenNo: tokenKind
+          ? await takeToken(tx, branchId, service.tokens)
+          : null,
       },
     });
     const order = presentOrder((await readOrder(tx, body.id))!);
