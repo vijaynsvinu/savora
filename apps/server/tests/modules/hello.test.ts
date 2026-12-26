@@ -105,6 +105,41 @@ describe('the internal port', () => {
     server.close();
   });
 
+  it('is not opened again after it was closed while waiting to retry', async () => {
+    const holder = createServer();
+
+    await new Promise<void>((resolve) =>
+      holder.listen(0, '127.0.0.1', resolve),
+    );
+
+    const { port } = holder.address() as AddressInfo;
+    const server = createServer();
+    const refused = new Promise((resolve) => server.once('error', resolve));
+
+    listenInternal(server, port, 30);
+    await refused;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await new Promise<void>((resolve) => holder.close(() => resolve()));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(server.listening).toBe(false);
+  });
+
+  it('keeps listening after an error on an open port', async () => {
+    const server = createServer();
+    const listening = new Promise<void>((resolve) =>
+      server.on('listening', resolve),
+    );
+
+    listenInternal(server, 0, 10);
+    await listening;
+    server.emit('error', new Error('too many open files'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(server.listening).toBe(true);
+    server.close();
+  });
+
   it('is closed by a shutdown with the main server', async () => {
     const httpServer = createServer();
     const internalServer = createServer();

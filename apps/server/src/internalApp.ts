@@ -35,9 +35,19 @@ export function listenInternal(
   port: number,
   retryMs: number = RETRY_MS,
 ): void {
+  let retry: ReturnType<typeof setTimeout> | undefined;
+
   server.on('error', (error) => {
     logger.error(`The internal port ${port} could not be used.`, error);
-    setTimeout(() => server.listen(port, INTERNAL_HOST), retryMs).unref();
+
+    // An error on a port that is already open needs no new attempt
+    if (server.listening) return;
+
+    clearTimeout(retry);
+    retry = setTimeout(() => server.listen(port, INTERNAL_HOST), retryMs);
+    retry.unref();
   });
+  // A shutdown must not be followed by the port opening again
+  server.on('close', () => clearTimeout(retry));
   server.listen(port, INTERNAL_HOST);
 }
