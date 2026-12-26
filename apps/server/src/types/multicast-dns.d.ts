@@ -1,7 +1,7 @@
 // multicast-dns ships no types. Only what lib/localName.ts uses.
 declare module 'multicast-dns' {
   import type { EventEmitter } from 'node:events';
-  import type { RemoteInfo } from 'node:dgram';
+  import type { RemoteInfo, Socket } from 'node:dgram';
 
   export interface IQuestion {
     name: string;
@@ -47,6 +47,7 @@ declare module 'multicast-dns' {
   }
 
   export default function createMulticastDns(options?: {
+    socket?: Socket;
     port?: number;
     ip?: string;
     bind?: string;

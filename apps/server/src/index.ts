@@ -107,6 +107,9 @@ httpServer.listen(env.PORT, env.HOST, () => {
       `Savora server for the shop on https://${env.HTTPS_HOST}:${env.HTTPS_PORT}`,
     );
     // Only now, so the name never leads to a port that isn't open
+    if (env.ANNOUNCE_LOCAL_NAME && env.HTTPS_HOST !== '0.0.0.0') {
+      logger.info(`savora.local is off: HTTPS_HOST is ${env.HTTPS_HOST}.`);
+    }
     if (
       env.ANNOUNCE_LOCAL_NAME &&
       env.DETECT_LOCAL_ADDRESS &&

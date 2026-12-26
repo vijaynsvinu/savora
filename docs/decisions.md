@@ -874,6 +874,10 @@ decisions answer the installation questions left open in decision 141, in
      - The `_savora._tcp` service carries the server id and `HTTPS_PORT` and
        points to a name of this box alone, `savora-<last 8 of the id>.local`,
        so two shops' boxes on one network can be told apart.
+     - The library is never given a record to read: one small packet with a
+       broken record made it use gigabytes and end the server. Only questions
+       are passed to it.
+     - It is off when `HTTPS_HOST` is not `0.0.0.0`, and says so in the log.
      - It answers only senders with a private or link-local address, and repeats
        back only its own names. A network error is logged once, tried again, and
        never stops the server.

@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   answerQuery,
   isAnswerable,
+  keepQuestions,
   LOCAL_NAME,
   SERVICE_TYPE,
   startLocalName,
@@ -88,6 +89,39 @@ describe('isAnswerable', () => {
     // A reply to port 0 would throw where nothing can catch it
     expect(isAnswerable(from('192.168.1.30', 0))).toBe(false);
     expect(isAnswerable(from('8.8.8.8', 5353))).toBe(false);
+  });
+});
+
+/**
+ * 1,400 bytes that make dns-packet parse 196,605 records from the start of the packet: a TXT record
+ * that claims to run past the end.
+ */
+function makeBadPacket(flags: string): Buffer {
+  const packet = Buffer.alloc(1400);
+
+  Buffer.from(`0000${flags}0000ffffffffffff000010000100000000ffff`, 'hex').copy(
+    packet,
+  );
+
+  return packet;
+}
+
+describe('keepQuestions', () => {
+  it('leaves no record for the library to read', () => {
+    const kept = keepQuestions(makeBadPacket('1000'));
+
+    // No questions were claimed, so nothing at all is left to read
+    expect(kept?.subarray(4, 12)).toEqual(Buffer.alloc(8));
+  });
+
+  it('drops answers, short and huge datagrams and absurd counts', () => {
+    const many = Buffer.alloc(12);
+    many.writeUInt16BE(65, 4);
+
+    expect(keepQuestions(makeBadPacket('8400'))).toBeNull();
+    expect(keepQuestions(Buffer.alloc(11))).toBeNull();
+    expect(keepQuestions(Buffer.alloc(9001))).toBeNull();
+    expect(keepQuestions(many)).toBeNull();
   });
 });
 
@@ -206,6 +240,21 @@ describe('startLocalName', () => {
     expect((await answered).questions?.map((q) => q.name)).toEqual([
       LOCAL_NAME,
     ]);
+  });
+
+  // Without the guard this one datagram runs the process out of memory
+  it('lives through a packet built to exhaust its memory', async () => {
+    const port = await findPort();
+    stop = serve(port, async () => '192.168.1.20');
+    client = await startClient();
+    await askServer(port);
+
+    holder = await bind(0);
+    for (const flags of ['1000', '0000', '8400']) {
+      holder.send(makeBadPacket(flags), port, '127.0.0.1');
+    }
+
+    expect((await askServer(port)).answers).toHaveLength(1);
   });
 
   it('lives through a packet it cannot read', async () => {

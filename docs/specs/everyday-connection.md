@@ -219,8 +219,9 @@ decide who gets in and what they may do.
   id and saves the address it found.
 - **Finding its own box** (decision 179): two boxes on one network both answer
   `savora.local`, so the phone looks for `_savora._tcp` and takes the one whose
-  `id` is its saved server id. The name is only a way to an address: the pinned
-  key decides what is trusted.
+  `id` is its saved server id. The name is only a way to an address: anyone on
+  the Wi-Fi can answer it with the same id, so the phone completes the pinned
+  handshake before it saves a found address or sends its secret there.
 - **Retry while Remote on Wi-Fi:** every 45 seconds, only while the app is in
   front; on mobile data there is no local retry.
 - **Counter PCs** use the Savora counter app (decision 153), which picks the

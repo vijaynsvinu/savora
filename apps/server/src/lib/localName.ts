@@ -1,6 +1,6 @@
 // Answers for `savora.local` on the shop's Wi-Fi (mDNS), so a phone can find the server by name
 // when the internet is down and its saved address is old (decisions 141, 151, 179).
-import type { RemoteInfo } from 'node:dgram';
+import { createSocket, type RemoteInfo, type Socket } from 'node:dgram';
 
 import createMulticastDns, {
   type IMulticastDns,
@@ -27,6 +27,9 @@ const CHECK_MS = 10_000;
 const REOPEN_MS = 5 * 60_000;
 /** More than any real asker sends, so a reply stays small. */
 const MAX_QUESTIONS = 8;
+const MAX_PACKET_QUESTIONS = 64;
+// The largest mDNS message (RFC 6762, section 17)
+const MAX_PACKET_BYTES = 9000;
 const GOODBYE_MS = 500;
 
 export interface IAnnounced {
@@ -173,6 +176,43 @@ export function isAnswerable({ address, port }: RemoteInfo): boolean {
   return port > 0 && isOnLink;
 }
 
+/**
+ * The datagram with only its questions left, or null when it is not a question. `dns-packet` can be
+ * made to use gigabytes by one small packet with a broken record in it, which would kill the server,
+ * so it is never given a record to read. We only answer questions anyway.
+ */
+export function keepQuestions(message: Buffer): Buffer | null {
+  if (message.length < 12 || message.length > MAX_PACKET_BYTES) return null;
+
+  const isResponse = (message.readUInt16BE(2) & 0x8000) !== 0;
+
+  if (isResponse || message.readUInt16BE(4) > MAX_PACKET_QUESTIONS) return null;
+
+  const copy = Buffer.from(message);
+  // The counts of answers, authorities and additionals
+  copy.fill(0, 6, 12);
+
+  return copy;
+}
+
+// The library reads every datagram itself, so its reader is put behind ours
+function guard(socket: Socket): void {
+  const readers = socket.listeners('message') as ((
+    message: Buffer,
+    from: RemoteInfo,
+  ) => void)[];
+
+  // If an update of the library changes this, better silent than unguarded
+  if (readers.length === 0) throw new Error('No mDNS reader to guard.');
+
+  socket.removeAllListeners('message');
+  socket.on('message', (message: Buffer, from: RemoteInfo) => {
+    const questions = keepQuestions(message);
+
+    if (questions) readers.forEach((read) => read(questions, from));
+  });
+}
+
 interface ILocalNameOptions extends IAnnounced {
   detectAddress: TAddressDetector;
   /** Tests use a port of their own on this computer, without multicast. */
@@ -246,12 +286,16 @@ export function startLocalName({
   }
 
   function start(address: string): void {
-    const mdns = createMulticastDns(
-      network
+    const socket = createSocket({ type: 'udp4', reuseAddr: true });
+    const mdns = createMulticastDns({
+      socket,
+      ...(network
         ? { ...network, bind: '127.0.0.1' }
         : // Listens on every address and speaks only through the Wi-Fi adapter
-          { bind: '0.0.0.0', interface: address },
-    );
+          { bind: '0.0.0.0', interface: address }),
+    });
+    // Before anything can arrive: the socket is not bound yet
+    guard(socket);
     let isDeaf = false;
 
     open = { mdns, address, since: Date.now() };
