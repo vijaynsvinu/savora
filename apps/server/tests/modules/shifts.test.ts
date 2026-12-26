@@ -108,8 +108,11 @@ describe('start of shift', () => {
     expect(row.closedAt).toBeNull();
   });
 
-  it('tells the branch who opened it, without the note', async () => {
-    const response = await open({ openingCashPaise: 0, note: 'Empty drawer' });
+  it('tells the branch who opened it, without the cash or the note', async () => {
+    const response = await open({
+      openingCashPaise: 453_000,
+      note: 'Counted twice',
+    });
     const shift = (await response.json()) as IShift;
     const event = await testDb.db.event.findFirstOrThrow({
       where: { type: 'shift.opened' },
@@ -118,8 +121,11 @@ describe('start of shift', () => {
     expect(JSON.parse(event.payload)).toEqual({
       shiftId: shift.id,
       openedByName: shift.openedBy.name,
-      openingCashPaise: 0,
     });
+  });
+
+  it('accepts an empty drawer', async () => {
+    expect((await open({ openingCashPaise: 0 })).status).toBe(201);
   });
 
   it('refuses a second open shift and writes nothing more', async () => {

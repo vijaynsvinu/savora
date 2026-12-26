@@ -957,5 +957,6 @@ decisions answer the installation questions left open in decision 141, in
      - There is no last float until day close exists, so the comparison with
        it, the note it then requires and the owner's notification come with
        4.9.
-     - `shift.opened` reaches every device of the branch, so it carries the
-       opening cash, as the event catalogue says, but never the note.
+     - `shift.opened` reaches every device of the branch, so it carries no money
+       and no note (Vijay's answer). A screen that may see the opening cash asks
+       `GET /shifts/current`, which needs `payment.take`.
