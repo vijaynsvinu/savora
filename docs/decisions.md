@@ -989,5 +989,9 @@ decisions answer the installation questions left open in decision 141, in
      - A dish with one size is named alone; with more, "Filter Coffee, Small".
      - Without regular GST (composition or not registered) the line's tax rate
        is 0, so the bill has no tax (rule BE-16).
+     - A bill keeps the GST scheme, price mode and round-off it was opened
+       with, so changing the tax settings only affects new bills.
+     - The answer to adding a dish shows the customer's details only with
+       `bill.create`, as reading a bill does.
      - A line id sent again answers the bill as it is now, even if the dish has
        sold out or the bill has closed since.

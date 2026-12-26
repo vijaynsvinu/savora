@@ -191,7 +191,17 @@ createOrderBodySchema = z.discriminatedUnion('orderType', [
 ]); // id is made on the device, so a resend is safe (D6)
 
 addOrderLineBodySchema = z.object({
-$1// Built so far: lineId, variantId, quantity and note. addons and choices
+addOrderLineBodySchema = z.object({
+  lineId: z.uuid(), // made on the device
+  variantId: z.uuid(),
+  quantity: z.number().int().min(1).max(999),
+  note: z.string().max(200).optional(),
+  addons: z.array(
+    z.object({ addonId: z.uuid(), quantity: z.number().int().min(1).max(99) }),
+  ),
+  choices: z.array(z.uuid()), // ComboChoiceOption ids
+});
+// Built so far: lineId, variantId, quantity and note. addons and choices
 // arrive with 4.1c2, and are refused until then
 
 updateOrderLineBodySchema = z.object({
@@ -256,7 +266,8 @@ interface IOrderLine {
 | `bill.item_added`   | A line is added                                          | The bill wherever it is open, open bills amount        |
 | `bill.item_changed` | A quantity or note changes, or an unsent line is removed | Same as above                                          |
 
-Kitchen screens get no `bill.*` event (decision 186).
+Kitchen screens get no `bill.*` event (decision 186). Who closed a bill is
+added to 409 `order.closed` with payment (4.7).
 Every `bill.*` payload is `IOrderEvent` (`{ order, byName }`), so screens
 replace the bill in place. The order in it has no customer contact or address;
 a screen that needs them asks `GET /orders/:orderId`. A table bill also sends
@@ -278,6 +289,8 @@ own feeds are built.
 - **Prices:** the unit price is the branch and order-type `PriceOverride` if
   there is one, else the variant price, plus add-ons and combo extras. It is
   copied onto the line, so later menu changes never alter this bill.
+- **Tax settings:** the bill keeps the GST scheme, price mode and round-off
+  it was opened with.
 - **Totals:** always `calculateBillTotals` from `packages/shared`, with the
   price mode (with or without tax) and round-off from the tax settings. The
   screen shows its own preview with the same helper, then takes the server's

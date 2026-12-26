@@ -812,6 +812,10 @@ model Order {
   customerName    String?
   customerPhone   String?
   deliveryAddress String?
+  // The tax settings when the bill was opened, so a later change never alters it
+  gstScheme       String       @default("regular")
+  priceMode       String       @default("exclusive")
+  roundOff        String       @default("nearest_rupee")
   shiftId         String
   shift           Shift        @relation(fields: [shiftId], references: [id])
   createdById     String

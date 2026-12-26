@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
 import type { TDb } from '../../lib/db';
 import { requirePermission } from '../../lib/permissions';
+import { toSharedOrder } from './orderReader';
 import { addOrderLine } from './orderLines.service';
 import { createOrder, getOrder } from './orders.service';
 
@@ -40,7 +41,12 @@ export function createOrdersRouter(
       const staff = getSignedInStaff(req);
       const { order, isNew } = await addOrderLine(db, staff, orderId, body);
 
-      res.status(isNew ? 201 : 200).json(order);
+      // The customer's details are for bill.create, as on GET
+      const answer = staff.permissions.includes('bill.create')
+        ? order
+        : toSharedOrder(order);
+
+      res.status(isNew ? 201 : 200).json(answer);
     },
   );
 

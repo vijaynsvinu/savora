@@ -16,7 +16,8 @@ day.
 | 3    | A table bill for T1        | `201`, the table and 3 guests            |
 | 4    | A token bill, then parcel  | Token numbers one after the other        |
 | 5    | A delivery                 | `201`, with the customer and the address |
-| $1   | 7                          | Load the sample menu                     | Dishes added (skipped if already there) |
+| 6    | Read the table bill        | The same bill                            |
+| 7    | Load the sample menu       | Dishes added (skipped if already there)  |
 | 8    | 2 Masala Dosa, 2 coffee    | The table bill totals ₹221.00            |
 | 9    | Send the coffee line again | `200`, and still two lines               |
 

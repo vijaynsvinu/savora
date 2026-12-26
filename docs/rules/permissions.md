@@ -81,7 +81,8 @@ on the spot works for someone without the key.
 | Take a sent dish off                             | `bill.edit`, plus PIN if `billing.rules.sentDishCancelNeedsApproval` | Reason required; Cancelled KOT                                     |
 | Give a discount within your limit                | `bill.discount` and a limit in `discount.limits`                     | Reason required                                                    |
 | Give a discount over your limit                  | PIN from someone whose limit covers it                               |                                                                    |
-| Hold and resume                                  | `bill.edit`                                                          |                                                                    | $1  | `bill.create` | Table turns "wants bill" |
+| Hold and resume                                  | `bill.edit`                                                          |                                                                    |
+| Print a pre-bill                                 | `bill.create`                                                        | Table turns "wants bill"                                           |
 | Take payment                                     | `payment.take`                                                       | Not offline                                                        |
 | Reprint a bill                                   | `bill.reprint`                                                       | Prints "Duplicate"                                                 |
 | Cancel a paid bill                               | `bill.cancel` or PIN                                                 | Reason, audit log                                                  |

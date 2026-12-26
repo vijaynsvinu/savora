@@ -16,6 +16,7 @@ import { saveAndEmitEvent } from '../../lib/events';
 import { getPeriodKey, takeNextNumber } from '../../lib/numbering';
 import { idReused } from '../../lib/ownIds';
 import { runInTransaction, type TTx } from '../../lib/transaction';
+import { readTaxSetup } from '../settings/settings.service';
 import { findOpenShift } from '../shifts/shifts.service';
 import { presentOrder, readOrder, toSharedOrder } from './orderReader';
 
@@ -30,7 +31,7 @@ export async function getOrder(
     throw new AppError(404, 'request.not_found', 'Bill not found.');
   }
 
-  return presentOrder(db, row);
+  return presentOrder(row);
 }
 
 /** The table a new bill is for, if it exists and has no bill yet. */
@@ -126,7 +127,7 @@ export async function createOrder(
     if (known) {
       if (known.branchId !== branchId) throw idReused();
 
-      return { order: await presentOrder(tx, known), isNew: false };
+      return { order: presentOrder(known), isNew: false };
     }
 
     const shift = await findOpenShift(tx, branchId);
@@ -140,8 +141,11 @@ export async function createOrder(
     }
 
     const tokenKind = TOKEN_KIND_BY_TYPE[body.orderType] ?? null;
+    const tax = await readTaxSetup(tx, branchId);
+
     await tx.order.create({
       data: {
+        ...tax,
         ...body,
         branchId,
         createdById: staffId,
@@ -150,7 +154,7 @@ export async function createOrder(
         tokenNo: tokenKind ? await takeToken(tx, branchId) : null,
       },
     });
-    const order = await presentOrder(tx, (await readOrder(tx, body.id))!);
+    const order = presentOrder((await readOrder(tx, body.id))!);
     const payload: IOrderEvent = {
       order: toSharedOrder(order),
       byName: order.createdBy.name,

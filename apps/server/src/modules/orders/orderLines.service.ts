@@ -14,7 +14,6 @@ import { saveAndEmitEvent } from '../../lib/events';
 import { idReused } from '../../lib/ownIds';
 import { runInTransaction, type TTx } from '../../lib/transaction';
 import { assertDishAvailable } from '../menu/availability.service';
-import { readTaxSetup } from '../settings/settings.service';
 import { presentOrder, readOrder, toSharedOrder } from './orderReader';
 
 /** The size being sold, with what the line copies from its dish. */
@@ -117,7 +116,7 @@ export async function addOrderLine(
     if (known) {
       if (known.orderId !== orderId) throw idReused();
 
-      return { order: await presentOrder(tx, row), isNew: false };
+      return { order: presentOrder(row), isNew: false };
     }
 
     // A held bill still takes dishes (rule CL-10)
@@ -131,7 +130,6 @@ export async function addOrderLine(
     await assertDishAvailable(tx, branchId, item.id);
 
     // Without regular GST the bill is a bill of supply, with no tax (rule BE-16)
-    const { gstScheme } = await readTaxSetup(tx, branchId);
     const line = {
       id: body.lineId,
       orderId,
@@ -143,7 +141,7 @@ export async function addOrderLine(
         branchId,
         orderType: row.orderType as TOrderType,
       }),
-      taxRateBp: gstScheme === 'regular' ? item.taxRate.rateBp : 0,
+      taxRateBp: row.gstScheme === 'regular' ? item.taxRate.rateBp : 0,
       quantity: body.quantity,
       note: body.note || null,
     };
@@ -155,7 +153,7 @@ export async function addOrderLine(
       data: { updatedAt: new Date() },
     });
 
-    const order = await presentOrder(tx, (await readOrder(tx, orderId))!);
+    const order = presentOrder((await readOrder(tx, orderId))!);
     const person = await tx.staff.findUniqueOrThrow({
       where: { id: staffId },
       select: { name: true },

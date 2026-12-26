@@ -5,12 +5,12 @@ import {
   type IOrderLine,
   type TOrderStatus,
   type TOrderType,
+  type TTaxSetup,
   type TTokenKind,
 } from '@savora/shared';
 
 import type { TDb } from '../../lib/db';
 import type { TTx } from '../../lib/transaction';
-import { readTaxSetup } from '../settings/settings.service';
 
 // Reads a bill and gives it the shape every screen gets, with its totals.
 
@@ -48,14 +48,10 @@ function toLine(row: TOrderRow['lines'][number]): IOrderLine {
   };
 }
 
-export async function presentOrder(
-  db: TDb | TTx,
-  row: TOrderRow,
-): Promise<IOrder> {
+export function presentOrder(row: TOrderRow): IOrder {
   const lines = row.lines.map(toLine);
   // A cancelled dish stays on the list but is not charged or sent
   const active = lines.filter((line) => line.status === 'active');
-  const tax = await readTaxSetup(db, row.branchId);
 
   return {
     id: row.id,
@@ -72,13 +68,15 @@ export async function presentOrder(
     deliveryAddress: row.deliveryAddress,
     lines,
     totals: calculateBillTotals({
-      lines: active.map((line) => ({
+      // Every line goes in, so lineNetAmountsPaise lines up with the list
+      lines: lines.map((line) => ({
         unitPricePaise: line.unitPricePaise,
-        quantity: line.quantity,
+        quantity: line.status === 'active' ? line.quantity : 0,
         rateBasisPoints: line.taxRateBp,
       })),
-      priceMode: tax.priceMode,
-      roundOffMode: tax.roundOff,
+      // The CHECKs in the migration keep these to the settings' own values
+      priceMode: row.priceMode as TTaxSetup['priceMode'],
+      roundOffMode: row.roundOff as TTaxSetup['roundOff'],
     }),
     unsentCount: active.reduce(
       (sum, line) => sum + line.quantity - line.sentQuantity,

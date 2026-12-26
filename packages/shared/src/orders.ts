@@ -5,7 +5,7 @@ import type { TOrderLineStatus } from './rules/lifecycles';
 import { dishQuantitySchema, phoneSchema } from './schemas/limits';
 import type { TOrderStatus, TOrderType, TTokenKind } from './status';
 
-// Bills being built (docs/specs/billing-new-bill.md). Adding dishes comes with 4.1c.
+// Bills being built (docs/specs/billing-new-bill.md). Add-ons and combos come with 4.1c2.
 
 /** Made on the device, so sending the same bill again is safe. */
 const id = z.uuid();

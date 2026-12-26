@@ -225,6 +225,19 @@ describe('adding a dish to a bill', () => {
     },
   );
 
+  it('keeps the tax settings the bill was opened with', async () => {
+    const bill = await openBill();
+
+    await added(bill.id, dosa.variantIds[0]!);
+    await saveTax({ gstScheme: 'composition', priceMode: 'inclusive' });
+
+    const order = await added(bill.id, dosa.variantIds[0]!);
+
+    expect(order.lines.map((line) => line.taxRateBp)).toEqual([500, 500]);
+    expect(order.totals.totalPaise).toBe(16800);
+    expect((await openBill()).totals.totalPaise).toBe(0);
+  });
+
   it('prices by branch and order type, and keeps that price', async () => {
     const variantId = dosa.variantIds[0]!;
 
@@ -263,9 +276,11 @@ describe('adding a dish to a bill', () => {
     const bill = (await response.json()) as IOrder;
     const captain = await signIn(['bill.edit']);
 
-    expect((await add(bill.id, dosa.variantIds[0]!, {}, captain)).status).toBe(
-      201,
-    );
+    const answer = await add(bill.id, dosa.variantIds[0]!, {}, captain);
+
+    expect(answer.status).toBe(201);
+    // bill.edit alone does not show who the delivery is for
+    expect(await answer.text()).not.toMatch(/9876543210|Meena|Temple/);
 
     const event = await testDb.db.event.findFirstOrThrow({
       where: { type: 'bill.item_added' },
