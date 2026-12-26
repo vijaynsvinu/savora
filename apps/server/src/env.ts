@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const envSchema = z.object({
+const fieldsSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'production', 'test'])
     .default('development'),
@@ -48,6 +48,12 @@ const envSchema = z.object({
             .filter(Boolean)
         : [],
     ),
+});
+
+// One port cannot serve both: the internal one would take it from the shop
+const envSchema = fieldsSchema.refine((env) => env.PORT !== env.INTERNAL_PORT, {
+  path: ['INTERNAL_PORT'],
+  message: 'INTERNAL_PORT must differ from PORT.',
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -22,7 +22,8 @@ export function createHelloRouter(serverId: string, version: string): Router {
   };
 
   router.get('/hello', (_req, res) => {
-    res.json(hello);
+    // It says whether the server is reachable right now, so no copy of it may be kept
+    res.set('Cache-Control', 'no-store').json(hello);
   });
 
   return router;

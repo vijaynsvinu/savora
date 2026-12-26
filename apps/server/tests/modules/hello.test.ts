@@ -1,10 +1,11 @@
 import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 
 import type { IHello } from '@savora/shared';
 import { Server } from 'socket.io';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { createInternalApp } from '../../src/internalApp';
+import { createInternalApp, listenInternal } from '../../src/internalApp';
 import type { TDb } from '../../src/lib/db';
 import { ensureServerId } from '../../src/lib/serverId';
 import { createShutdown } from '../../src/lib/shutdown';
@@ -17,17 +18,14 @@ import {
 import { createTestDb, type ITestDb } from '../helpers/testDb';
 
 let testDb: ITestDb;
-let main: ITestServer;
 let internal: ITestServer;
 
 beforeAll(async () => {
   testDb = await createTestDb();
-  main = await startTestServer(createTestApp(testDb.db));
   internal = await startTestServer(createInternalApp(testDb.db, 'test'));
 });
 
 afterAll(async () => {
-  await main.close();
   await internal.close();
   await testDb.cleanup();
 });
@@ -59,6 +57,7 @@ describe('GET /hello', () => {
     await server.close();
 
     expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
     expect(hello).toEqual({
       serverId: TEST_SERVER_ID,
       version: 'test',
@@ -80,8 +79,30 @@ describe('the internal port', () => {
     for (const path of ['/api/v1/hello', '/api/v1/devices/me', '/']) {
       expect((await fetch(`${internal.baseUrl}${path}`)).status).toBe(404);
     }
+  });
 
-    expect(main.baseUrl).not.toBe(internal.baseUrl);
+  it('listens on this computer only, and tries again when the port is taken', async () => {
+    const holder = createServer();
+
+    await new Promise<void>((resolve) =>
+      holder.listen(0, '127.0.0.1', resolve),
+    );
+
+    const { port } = holder.address() as AddressInfo;
+    const server = createServer();
+    const listening = new Promise<void>((resolve) =>
+      server.on('listening', resolve),
+    );
+
+    listenInternal(server, port, 20);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(server.listening).toBe(false);
+
+    await new Promise<void>((resolve) => holder.close(() => resolve()));
+    await listening;
+
+    expect((server.address() as AddressInfo).address).toBe('127.0.0.1');
+    server.close();
   });
 
   it('is closed by a shutdown with the main server', async () => {

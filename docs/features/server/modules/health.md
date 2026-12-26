@@ -32,7 +32,7 @@ Open <http://localhost:3000/api/v1/hello>. You should see the server's own id, i
 
 ## The internal port
 
-<http://127.0.0.1:3002/api/v1/health> answers the same health check, **on this computer only**: from another computer on the Wi-Fi it does not open. Nothing else is served there (`/api/v1/hello` gives 404). `INTERNAL_PORT` in `.env` changes it. If the port is taken, the server logs it and carries on.
+<http://127.0.0.1:3002/api/v1/health> answers the same health check, **on this computer only**: from another computer on the Wi-Fi it does not open. Under Docker it is for now reachable only from inside the container (item 10.2 changes that). Nothing else is served there (`/api/v1/hello` gives 404). `INTERNAL_PORT` in `.env` changes it. If the port is taken, the server logs it and carries on.
 
 Not built yet: the certificate and HTTPS, the pairing QR's new fields and the local address in `GET /devices/me` (the next part of item 1.9), then `savora.local`.
 

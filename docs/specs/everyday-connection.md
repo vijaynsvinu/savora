@@ -126,8 +126,8 @@ interface IPairingQr {
 }
 ```
 
-`/hello` needs no device token, so it says nothing but the server id and the
-version; the local address is only given to an approved device through
+`/hello` needs no device token, so it says only what `IHello` holds: the server
+id, the versions, the features and whether it is in maintenance; the local address is only given to an approved device through
 `/devices/me`.
 
 ## Data

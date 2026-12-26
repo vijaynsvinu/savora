@@ -9,7 +9,7 @@ GET {{baseUrl}}/health
 # 200 {"serverId":"...","version":"...","minAppVersion":"0.0.0","features":[],"maintenance":false}
 GET {{baseUrl}}/hello
 
-### The same health check on the internal port, which only this computer reaches
+### The same health check on the internal port, which only this computer reaches (under Docker, only inside the container)
 # 200 {"status":"ok","database":"ok","version":"..."}
 GET http://127.0.0.1:3002/api/v1/health
 

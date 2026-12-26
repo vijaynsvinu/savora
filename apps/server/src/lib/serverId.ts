@@ -1,6 +1,8 @@
 import { newId } from '@savora/shared';
+import { z } from 'zod';
 
 import type { TDb } from './db';
+import { safeJson } from './safeJson';
 import { runInTransaction } from './transaction';
 
 /** A business-wide setting row. It is not in SETTING_DEFINITIONS, so no screen can change it. */
@@ -18,7 +20,18 @@ export async function ensureServerId(db: TDb): Promise<string> {
       orderBy: { id: 'asc' },
     });
 
-    if (found) return JSON.parse(found.value) as string;
+    if (found) {
+      const id = z.uuid().safeParse(safeJson(found.value));
+
+      // A new id here would unpair every phone, so the server stops and says what is wrong
+      if (!id.success) {
+        throw new Error(
+          'The server.id setting is damaged. Restore the latest backup.',
+        );
+      }
+
+      return id.data;
+    }
 
     const serverId = newId();
 

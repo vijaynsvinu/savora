@@ -6,7 +6,7 @@ import { Server } from 'socket.io';
 
 import { createApp } from './app';
 import { loadEnv } from './env';
-import { createInternalApp } from './internalApp';
+import { createInternalApp, listenInternal } from './internalApp';
 import { createDb } from './lib/db';
 import { createSocketAuthenticator } from './lib/deviceAuth';
 import { setEventEmitter } from './lib/events';
@@ -70,17 +70,10 @@ installProcessGuards({ shutdown });
 // Dishes that were sold out for an hour or the day come back by themselves
 stopAvailabilityJob = startAvailabilityJob(db);
 
-// The shop works without it, so a busy port is reported and the server carries on
-internalServer.on('error', (error) =>
-  logger.error(
-    `The internal port ${env.INTERNAL_PORT} could not be used.`,
-    error,
-  ),
-);
-internalServer.listen(env.INTERNAL_PORT, '127.0.0.1');
-
 httpServer.listen(env.PORT, env.HOST, () => {
   logger.info(`Savora server on http://${env.HOST}:${env.PORT}`);
+  // After the main port, so it can never take that one first
+  listenInternal(internalServer, env.INTERNAL_PORT);
 
   if (setupCode) {
     logger.info(
