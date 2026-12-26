@@ -68,7 +68,7 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
   - The server half. A device's half of reconnecting is built with W0 and M0.
 - [x] 1.9 `feature/connection-check`
   - Added Dec 25, 2026 (decisions 134 to 141). Build it before M0. Also takes the three ports of decision 147 and the app version fields in `/hello` (decision 162).
-- [ ] 1.10 `feature/device-focus-mode`
+- [x] 1.10 `feature/device-focus-mode`
   - Added Dec 25, 2026 (decision 142). The server side of focus mode. Build it before W0.
 - [ ] 1.11 `feature/setup-from-install`
   - Added Dec 25, 2026 (decisions 143, 147, 148). The new first-run setup routes, after 1.9 (they use its ports, certificate and `server.id`). Build it before W1 and M0.

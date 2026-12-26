@@ -43,3 +43,47 @@ describe('the setup_done_at migration', () => {
     }
   });
 });
+
+describe('the device_focus_mode migration', () => {
+  it('switches focus mode on for screens already paired, and keeps the check on the kind', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'savora-migration-'));
+    const sqlite = new Database(join(folder, 'old.db'));
+
+    try {
+      const names = readdirSync(MIGRATIONS_DIR)
+        .filter((name) => /^\d/.test(name))
+        .sort();
+      const last = names.findIndex((name) =>
+        name.endsWith('_device_focus_mode'),
+      );
+
+      expect(last).toBeGreaterThan(0);
+
+      for (const name of names.slice(0, last)) sqlite.exec(migrationSql(name));
+      // Only the devices matter here, so no business or branch is made for them
+      sqlite.pragma('foreign_keys = OFF');
+      const add = sqlite.prepare(
+        `INSERT INTO "Device" ("id", "updatedAt", "branchId", "name", "platform", "kind") VALUES (?, CURRENT_TIMESTAMP, 'b1', 'Screen', 'web', ?)`,
+      );
+      for (const kind of ['kitchen', 'token_screen', 'counter']) {
+        add.run(kind, kind);
+      }
+
+      sqlite.exec(migrationSql(names[last]!));
+
+      const rows = sqlite
+        .prepare(`SELECT "id", "startsInFocus" FROM "Device" ORDER BY "id"`)
+        .all();
+
+      expect(rows).toEqual([
+        { id: 'counter', startsInFocus: 0 },
+        { id: 'kitchen', startsInFocus: 1 },
+        { id: 'token_screen', startsInFocus: 1 },
+      ]);
+      expect(() => add.run('x', 'fridge')).toThrow(/CHECK/);
+    } finally {
+      sqlite.close();
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+});

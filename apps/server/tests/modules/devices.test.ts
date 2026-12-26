@@ -9,7 +9,15 @@ import {
   type IPinPadPerson,
   type ISignInResponse,
 } from '@savora/shared';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import * as realtime from '../../src/lib/realtime';
 import { requestJoin } from '../../src/modules/devices/devices.service';
@@ -593,6 +601,177 @@ describe('an early cut-off for a person', () => {
       expect(
         (await call('GET', '/auth/me', { token: session.token })).status,
       ).toBe(401);
+    }
+  });
+});
+
+describe('starting in focus mode', () => {
+  async function join(kind: string): Promise<string> {
+    const { code } = await makeCode();
+    const joined = await json<IJoinDeviceResponse>(
+      await call('POST', '/devices/join', {
+        body: { ...joinBody(code), kind },
+      }),
+    );
+
+    return joined.deviceId;
+  }
+
+  async function read(deviceId: string): Promise<IDevice> {
+    const list = await json<IDevice[]>(
+      await call('GET', '/devices', { token: ownerToken }),
+    );
+
+    return list.find((item) => item.id === deviceId)!;
+  }
+
+  async function update(deviceId: string, body: object): Promise<IDevice> {
+    return json<IDevice>(
+      await call('PUT', `/devices/${deviceId}`, {
+        token: ownerToken,
+        body: { name: 'Screen', ...body },
+      }),
+    );
+  }
+
+  it('is on for kitchen and token screens and off for the rest', async () => {
+    expect((await read(await join('kitchen'))).startsInFocus).toBe(true);
+    expect((await read(await join('token_screen'))).startsInFocus).toBe(true);
+    expect((await read(await join('captain'))).startsInFocus).toBe(false);
+    expect((await read(await join('counter'))).startsInFocus).toBe(false);
+  });
+
+  it('is kept when left out, and follows a new kind', async () => {
+    const id = await join('counter');
+
+    expect(
+      (await update(id, { kind: 'counter', startsInFocus: true }))
+        .startsInFocus,
+    ).toBe(true);
+    expect((await update(id, { kind: 'counter' })).startsInFocus).toBe(true);
+    // A new kind brings its own default, unless one is given
+    expect((await update(id, { kind: 'captain' })).startsInFocus).toBe(false);
+    expect((await update(id, { kind: 'kitchen' })).startsInFocus).toBe(true);
+    expect(
+      (await update(id, { kind: 'token_screen', startsInFocus: false }))
+        .startsInFocus,
+    ).toBe(false);
+  });
+
+  it('tells the screens, without cutting the device off', async () => {
+    const id = await join('counter');
+    await update(id, { kind: 'counter' });
+    const disconnect = vi.spyOn(realtime, 'disconnectDevice');
+
+    await update(id, { kind: 'counter', startsInFocus: true });
+
+    const event = await testDb.db.event.findFirst({
+      where: { type: 'device.changed', entityId: id },
+      orderBy: { seq: 'desc' },
+    });
+
+    expect(JSON.parse(event!.payload!)).toMatchObject({ startsInFocus: true });
+    expect(disconnect).not.toHaveBeenCalled();
+    disconnect.mockRestore();
+  });
+});
+
+describe('leaving focus mode on a locked screen', () => {
+  let screen: Awaited<ReturnType<typeof createDevice>>;
+
+  beforeEach(async () => {
+    screen = await createDevice(testDb.db, branchId, { kind: 'kitchen' });
+  });
+
+  const manager = (options: object = {}) =>
+    createStaff(testDb.db, {
+      branchId,
+      permissions: ['device.manage'],
+      ...options,
+    });
+
+  const exit = (approverStaffId: string, approverPin = '1234') =>
+    call('POST', '/devices/focus-exit', {
+      device: screen.secret,
+      body: { approverStaffId, approverPin },
+    });
+
+  const countAudits = () =>
+    testDb.db.auditLog.count({
+      where: { action: 'device.focus_exit', entityId: screen.id },
+    });
+
+  it('lets a manager out, and writes who it was', async () => {
+    const boss = await manager();
+
+    // More right answers than the three wrong ones that lock a name
+    for (let i = 0; i < 5; i += 1) {
+      expect((await exit(boss.id)).status).toBe(204);
+    }
+
+    expect(await countAudits()).toBe(5);
+    const audit = await testDb.db.auditLog.findFirst({
+      where: { action: 'device.focus_exit', entityId: screen.id },
+    });
+    expect(audit?.userId).toBe(boss.id);
+  });
+
+  it('keeps a person without device.manage in, however often they try', async () => {
+    const cook = await manager({ permissions: ['bill.create'] });
+
+    for (let i = 0; i < 5; i += 1) {
+      const response = await exit(cook.id);
+
+      expect(response.status).toBe(403);
+      expect((await readErrorBody(response)).error.code).toBe('auth.forbidden');
+    }
+
+    expect(await countAudits()).toBe(0);
+  });
+
+  it('counts a wrong PIN with the sign-in lock of the name (SI-01)', async () => {
+    const boss = await manager();
+
+    expect((await exit(boss.id, '9999')).status).toBe(401);
+    expect((await exit(boss.id, '9999')).status).toBe(401);
+    // The third wrong one locks the name, for signing in too
+    expect((await exit(boss.id, '9999')).status).toBe(429);
+    expect((await exit(boss.id)).status).toBe(429);
+    const signIn = await call('POST', '/auth/pin', {
+      device: screen.secret,
+      body: { staffId: boss.id, pin: '1234' },
+    });
+
+    expect(signIn.status).toBe(429);
+    expect(await countAudits()).toBe(0);
+  });
+
+  it('refuses a manager of another branch', async () => {
+    const other = await createBranch(testDb.db);
+    const boss = await manager({ branchId: other });
+
+    expect((await exit(boss.id)).status).toBe(401);
+  });
+
+  it('needs an approved device', async () => {
+    const boss = await manager();
+    const body = { approverStaffId: boss.id, approverPin: '1234' };
+    const nobody = await call('POST', '/devices/focus-exit', { body });
+    const waiting = await createDevice(testDb.db, branchId, {
+      status: 'pending',
+    });
+    const blocked = await createDevice(testDb.db, branchId, {
+      status: 'blocked',
+    });
+
+    expect(nobody.status).toBe(401);
+    for (const device of [waiting, blocked]) {
+      const response = await call('POST', '/devices/focus-exit', {
+        device: device.secret,
+        body,
+      });
+
+      expect(response.status).toBe(403);
     }
   });
 });

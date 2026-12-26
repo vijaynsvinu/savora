@@ -74,15 +74,15 @@ sequenceDiagram
 
 ## API
 
-| Method | Path                         | Permission          | Body                   | Answer                     |
-| ------ | ---------------------------- | ------------------- | ---------------------- | -------------------------- |
-| POST   | `/devices/pairing-code`      | `device.manage`     | none                   | `IPairingCode`             |
-| POST   | `/devices/join`              | none (needs a code) | `joinDeviceBodySchema` | `201 { deviceId, secret }` |
-| GET    | `/devices/me`                | device secret       | none                   | `IDeviceSelf`              |
-| GET    | `/devices`                   | `device.manage`     | none                   | `IDevice[]`                |
-| POST   | `/devices/:deviceId/approve` | `device.manage`     | none                   | `IDevice`                  |
-| POST   | `/devices/:deviceId/block`   | `device.manage`     | none                   | `IDevice`                  |
-| PUT    | `/devices/:deviceId`         | `device.manage`     | `{ name, kind }`       | `IDevice`                  |
+| Method | Path                         | Permission          | Body                             | Answer                     |
+| ------ | ---------------------------- | ------------------- | -------------------------------- | -------------------------- |
+| POST   | `/devices/pairing-code`      | `device.manage`     | none                             | `IPairingCode`             |
+| POST   | `/devices/join`              | none (needs a code) | `joinDeviceBodySchema`           | `201 { deviceId, secret }` |
+| GET    | `/devices/me`                | device secret       | none                             | `IDeviceSelf`              |
+| GET    | `/devices`                   | `device.manage`     | none                             | `IDevice[]`                |
+| POST   | `/devices/:deviceId/approve` | `device.manage`     | none                             | `IDevice`                  |
+| POST   | `/devices/:deviceId/block`   | `device.manage`     | none                             | `IDevice`                  |
+| PUT    | `/devices/:deviceId`         | `device.manage`     | `{ name, kind, startsInFocus? }` | `IDevice`                  |
 
 ```ts
 joinDeviceBodySchema = z.object({
@@ -105,11 +105,11 @@ valid, because the token carries the device id and the server checks it.
 
 ## Data
 
-| Table                       | Reads or writes | What changes                                                |
-| --------------------------- | --------------- | ----------------------------------------------------------- |
-| Device                      | writes          | Pending, approved, blocked; `tokenHash`, `lastSeenAt`, kind |
-| Setting                     | reads           | Local and tunnel addresses                                  |
-| AuditLog, Event, SyncOutbox | writes          | One each                                                    |
+| Table                       | Reads or writes | What changes                                                                 |
+| --------------------------- | --------------- | ---------------------------------------------------------------------------- |
+| Device                      | writes          | Pending, approved, blocked; `tokenHash`, `lastSeenAt`, kind, `startsInFocus` |
+| Setting                     | reads           | Local and tunnel addresses                                                   |
+| AuditLog, Event, SyncOutbox | writes          | One each                                                                     |
 
 ## Live events
 

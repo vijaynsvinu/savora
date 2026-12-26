@@ -279,6 +279,8 @@ model Device {
   tokenHash      String?      @unique
   status         DeviceStatus @default(pending)
   lastSeenAt     DateTime?
+  // Whether the device opens straight into focus mode (decision 142)
+  startsInFocus  Boolean      @default(false)
   // Wrong PINs on this device since pinTriesSince, whoever's name was picked. Ten within 15 minutes
   // lock its PIN pad for 15 minutes, so trying one name after another cannot get past each name's lock.
   failedPinCount Int          @default(0)

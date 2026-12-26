@@ -2,11 +2,13 @@ import {
   PAIRING_CODE_MINUTES,
   clientKindSchema,
   deviceLifecycle,
+  startsInFocusByDefault,
   type IDevice,
   type IDeviceSelf,
   type IJoinDeviceResponse,
   type IPairingCode,
   type IPairingQrPayload,
+  type TFocusExitBody,
   type TJoinDeviceBody,
   type TUpdateDeviceBody,
 } from '@savora/shared';
@@ -28,7 +30,9 @@ import {
 } from '../../lib/localAddress';
 import { disconnectDevice } from '../../lib/realtime';
 import { saveAndEmitEvent } from '../../lib/events';
+import type { IRequestDevice } from '../../lib/deviceAuth';
 import { afterCommit, runInTransaction, type TTx } from '../../lib/transaction';
+import { verifyStaffPin } from '../auth/auth.service';
 
 type TDeviceRow = Awaited<ReturnType<TDb['device']['findFirstOrThrow']>>;
 
@@ -39,6 +43,7 @@ export function toDevice(row: TDeviceRow): IDevice {
     platform: row.platform,
     kind: clientKindSchema.parse(row.kind),
     status: row.status,
+    startsInFocus: row.startsInFocus,
     lastSeenAt: row.lastSeenAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };
@@ -244,6 +249,7 @@ export async function requestJoin(
         name: body.name,
         platform: body.platform,
         kind: body.kind,
+        startsInFocus: startsInFocusByDefault(body.kind),
         tokenHash: hashDeviceSecret(secret),
         status: 'pending',
       },
@@ -409,9 +415,15 @@ export async function updateDevice(
   return runInTransaction(db, async (tx) => {
     const before = await findInBranch(tx, actor.branchId, deviceId);
 
+    const startsInFocus =
+      body.startsInFocus ??
+      (before.kind === body.kind
+        ? before.startsInFocus
+        : startsInFocusByDefault(body.kind));
+
     await tx.device.update({
       where: { id: deviceId },
-      data: { name: body.name, kind: body.kind },
+      data: { name: body.name, kind: body.kind, startsInFocus },
     });
 
     const row = await findInBranch(tx, actor.branchId, deviceId);
@@ -426,5 +438,42 @@ export async function updateDevice(
     }
 
     return toDevice(row);
+  });
+}
+
+/**
+ * Lets a locked screen (kitchen, token) leave focus mode when someone who manages devices types
+ * their PIN. Nobody is signed in by it, and nothing about the device changes.
+ */
+export async function exitFocusMode(
+  db: TDb,
+  device: IRequestDevice,
+  body: TFocusExitBody,
+): Promise<void> {
+  // Before the transaction, so a wrong PIN stays counted
+  const approver = await verifyStaffPin(db, device, {
+    staffId: body.approverStaffId,
+    pin: body.approverPin,
+  });
+  const mayManage = approver.role.permissions.some(
+    (row) => row.permission === 'device.manage',
+  );
+
+  if (!mayManage) {
+    throw new AppError(
+      403,
+      'auth.forbidden',
+      'You are not allowed to do this.',
+    );
+  }
+
+  await runInTransaction(db, async (tx) => {
+    await writeAuditLog(tx, {
+      branchId: device.branchId,
+      entity: 'device',
+      entityId: device.id,
+      action: 'device.focus_exit',
+      userId: approver.id,
+    });
   });
 }

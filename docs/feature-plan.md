@@ -885,6 +885,7 @@ erDiagram
         string tokenHash
         string status "pending, approved, blocked"
         datetime lastSeenAt
+        boolean startsInFocus "opens straight into focus mode"
         int failedPinCount "wrong PINs in the window"
         datetime pinTriesSince "window start"
         datetime pinLockedUntil

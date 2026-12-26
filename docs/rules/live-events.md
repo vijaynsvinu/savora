@@ -118,21 +118,21 @@ The kiosk gets only name, staff code and in or out, on its own narrow stream.
 
 ## Expenses, settings, devices and the system
 
-| Event                  | Status | Sent when                                               | Payload                                                        | Screens that react                                    |
-| ---------------------- | ------ | ------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------- |
-| `expense.added`        | Built  | An expense is added (also salary and supplier payments) | `{ expenseId, categoryName, amountPaise, method }`             | Expenses, cash book, owner today, day close (cash)    |
-| `expense.changed`      | New    | An expense is edited or deleted                         | `{ expenseId }`                                                | The same                                              |
-| `setting.changed`      | Built  | Any setting is saved                                    | `{ key, value, version }`                                      | Every device, at once (menus, service style, theme)   |
-| `business.changed`     | Built  | Business, branch or GST rates are saved                 | `{ kind: 'business' \| 'branch' \| 'tax_rates' }`              | Business and tax settings, bill preview               |
-| `design.saved`         | Built  | Bill or payslip design is saved                         | `{ kind: 'bill' \| 'payslip' }`                                | Design editors, print previews                        |
-| `device.changed`       | Built  | A device is approved or blocked                         | `{ deviceId, status }`                                         | Devices list; a blocked device is disconnected        |
-| `notification.created` | New    | A notification is raised                                | `INotification` (for that person or everyone)                  | Notification bell and list                            |
-| `notification.read`    | New    | A notification is read                                  | `{ notificationId, staffId }`                                  | The same person's other devices                       |
-| `printer.alert`        | New    | A printer fails or falls back to the backup             | `{ printerName, stationName \| null, kotNo \| null, message }` | Counter banner, notifications                         |
-| `system.maintenance`   | New    | A restore or update is about to start                   | `{ reason, startsAt }`                                         | Every device shows "Back in a moment"                 |
-| `system.restored`      | New    | The server is back after a restore                      | `{ restoredAt }`                                               | Every device reloads its data                         |
-| `system.updated`       | New    | An update ended: passed, cancelled or rolled back       | `{ version }`                                                  | Every device reconnects, sends its outbox and reloads |
-| `totals.updated`       | New    | Report totals are filled or refreshed                   | `{ from, to, failedDays }`                                     | Dashboards, owner today, open reports reload          |
+| Event                  | Status | Sent when                                                 | Payload                                                        | Screens that react                                    |
+| ---------------------- | ------ | --------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------- |
+| `expense.added`        | Built  | An expense is added (also salary and supplier payments)   | `{ expenseId, categoryName, amountPaise, method }`             | Expenses, cash book, owner today, day close (cash)    |
+| `expense.changed`      | New    | An expense is edited or deleted                           | `{ expenseId }`                                                | The same                                              |
+| `setting.changed`      | Built  | Any setting is saved                                      | `{ key, value, version }`                                      | Every device, at once (menus, service style, theme)   |
+| `business.changed`     | Built  | Business, branch or GST rates are saved                   | `{ kind: 'business' \| 'branch' \| 'tax_rates' }`              | Business and tax settings, bill preview               |
+| `design.saved`         | Built  | Bill or payslip design is saved                           | `{ kind: 'bill' \| 'payslip' }`                                | Design editors, print previews                        |
+| `device.changed`       | Built  | A device asks to join, or is approved, blocked or changed | `IDevice`                                                      | Devices list; a blocked device is disconnected        |
+| `notification.created` | New    | A notification is raised                                  | `INotification` (for that person or everyone)                  | Notification bell and list                            |
+| `notification.read`    | New    | A notification is read                                    | `{ notificationId, staffId }`                                  | The same person's other devices                       |
+| `printer.alert`        | New    | A printer fails or falls back to the backup               | `{ printerName, stationName \| null, kotNo \| null, message }` | Counter banner, notifications                         |
+| `system.maintenance`   | New    | A restore or update is about to start                     | `{ reason, startsAt }`                                         | Every device shows "Back in a moment"                 |
+| `system.restored`      | New    | The server is back after a restore                        | `{ restoredAt }`                                               | Every device reloads its data                         |
+| `system.updated`       | New    | An update ended: passed, cancelled or rolled back         | `{ version }`                                                  | Every device reconnects, sends its outbox and reloads |
+| `totals.updated`       | New    | Report totals are filled or refreshed                     | `{ from, to, failedDays }`                                     | Dashboards, owner today, open reports reload          |
 
 ## Not saved as events
 

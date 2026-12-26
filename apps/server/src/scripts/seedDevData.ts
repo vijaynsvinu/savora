@@ -327,6 +327,7 @@ async function writeSampleData(db: TTx): Promise<void> {
     name: SAMPLE.device.name,
     platform: 'web',
     kind: 'counter',
+    startsInFocus: false,
     tokenHash: hashDeviceSecret(SAMPLE.device.secret),
     status: 'approved' as const,
     failedPinCount: 0,
