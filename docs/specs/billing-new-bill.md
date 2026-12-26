@@ -191,7 +191,6 @@ createOrderBodySchema = z.discriminatedUnion('orderType', [
 ]); // id is made on the device, so a resend is safe (D6)
 
 addOrderLineBodySchema = z.object({
-addOrderLineBodySchema = z.object({
   lineId: z.uuid(), // made on the device
   variantId: z.uuid(),
   quantity: z.number().int().min(1).max(999),
@@ -336,7 +335,7 @@ own feeds are built.
       `dish.not_served_now`.
 - [ ] Add-on and combo picks outside the group's min and max are refused.
 - [x] Totals match `calculateBillTotals` for inclusive and exclusive prices.
-- [ ] Sending the same order id or line id twice saves it once, including a
+- [x] Sending the same order id or line id twice saves it once, including a
       table order (the resend answers 200, not 409 `table.occupied`).
 - [ ] A resent quantity change (PATCH) leaves the quantity as set, never
       added twice.

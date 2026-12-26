@@ -509,6 +509,9 @@ erDiagram
         string customerName
         string customerPhone
         string deliveryAddress
+        string gstScheme
+        string priceMode
+        string roundOff
     }
     ORDER_LINE {
         uuid orderId FK
