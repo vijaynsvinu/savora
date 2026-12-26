@@ -145,6 +145,7 @@ sequenceDiagram
     SVC-->>UI: 200 the bill as it is, nothing is written
   end
   SVC->>DB: Read ItemVariant, PriceOverride, BranchItem, TaxRate, tax settings
+  SVC->>DB: Read ItemAddonGroup, AddonGroup, Addon, ComboChoiceGroup, ComboChoiceOption, ComboComponent
   alt Order is billed or cancelled
     SVC-->>UI: 409 order.closed, screen shows who closed it
   else Picks break a group's min or max, or are not the dish's own
@@ -201,8 +202,8 @@ addOrderLineBodySchema = z.object({
   ),
   choices: z.array(z.uuid()), // ComboChoiceOption ids
 });
-// addons and choices can be left out. Each add-on is listed once (up to 40),
-// and there are up to 40 choices
+// addons and choices can be left out. Each add-on is listed once (up to 200),
+// and there are up to 200 choices
 
 updateOrderLineBodySchema = z.object({
   quantity: z.number().int().min(1).max(999).optional(),
@@ -253,7 +254,7 @@ interface IOrderLine {
 | DiningTable                                            | writes          | `currentOrderId` and status `ordering` (table bills)            |
 | NumberSequence                                         | writes          | `token` series, period = business date (token and parcel bills) |
 | Shift                                                  | reads           | The open shift; its id goes on the order                        |
-| ItemVariant, MenuItem, TaxRate                         | reads           | Name, price, tax rate                                           |
+| ItemVariant, MenuItem, TaxRate, ComboComponent         | reads           | Name, price, tax rate                                           |
 | PriceOverride, BranchItem                              | reads           | Price for this branch and order type; sold out or hidden        |
 | AddonGroup, Addon, ComboChoiceGroup, ComboChoiceOption | reads           | Check the picks are allowed (min and max)                       |
 | AuditLog, Event                                        | writes          | In the same transaction (SyncOutbox comes with branch sync)     |

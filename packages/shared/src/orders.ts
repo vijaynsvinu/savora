@@ -1,12 +1,14 @@
 import { z } from 'zod';
 
+import { MAX_COMBO_GROUPS } from './combos';
+import { MAX_ADDON_GROUPS_PER_ITEM } from './menu';
 import type { IBillTotals } from './money/billTotals';
 import type { TOrderLineStatus } from './rules/lifecycles';
 import { dishQuantitySchema, phoneSchema } from './schemas/limits';
 import type { TTaxSetup } from './settings';
 import type { TOrderStatus, TOrderType, TTokenKind } from './status';
 
-// Bills being built (docs/specs/billing-new-bill.md). Add-ons and combos come with 4.1c2.
+// Bills being built (docs/specs/billing-new-bill.md).
 
 /** Made on the device, so sending the same bill again is safe. */
 const id = z.uuid();
@@ -31,9 +33,9 @@ export const createOrderBodySchema = z.discriminatedUnion('orderType', [
 
 export type TCreateOrderBody = z.infer<typeof createOrderBodySchema>;
 
-/** The most different add-ons, and the most combo picks, on one line. */
-export const MAX_LINE_ADDONS = 40;
-export const MAX_LINE_CHOICES = 40;
+// The most the menu can ask for: every group, each at the highest maximum a group can have (20)
+export const MAX_LINE_ADDONS = MAX_ADDON_GROUPS_PER_ITEM * 20;
+export const MAX_LINE_CHOICES = MAX_COMBO_GROUPS * 20;
 
 /** One dish onto a bill, with what the guest picked. */
 export const addOrderLineBodySchema = z.strictObject({
@@ -63,6 +65,8 @@ export const addOrderLineBodySchema = z.strictObject({
 });
 
 export type TAddOrderLineBody = z.infer<typeof addOrderLineBodySchema>;
+/** What a screen sends: add-ons and choices can be left out. */
+export type TAddOrderLineRequest = z.input<typeof addOrderLineBodySchema>;
 
 export interface IOrderLine {
   id: string;

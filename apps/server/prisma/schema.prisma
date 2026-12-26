@@ -570,6 +570,7 @@ model ItemVariant {
   inCombos   ComboComponent[]
   asOptions  ComboChoiceOption[]
   orderLines OrderLine[]
+  orderLineChoices OrderLineChoice[]
 
   @@index([itemId])
 }
@@ -885,6 +886,9 @@ model OrderLineChoice {
   line                OrderLine         @relation(fields: [lineId], references: [id])
   comboChoiceOptionId String
   comboChoiceOption   ComboChoiceOption @relation(fields: [comboChoiceOptionId], references: [id])
+  // The size picked: the combo editor can later give the option another one
+  variantId           String
+  variant             ItemVariant       @relation(fields: [variantId], references: [id])
   name                String
   extraPricePaise     Int
 

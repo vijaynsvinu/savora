@@ -104,6 +104,7 @@ export async function readComboPicks(
         orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         select: {
           id: true,
+          variantId: true,
           extraPricePaise: true,
           variant: {
             select: {
@@ -134,6 +135,7 @@ export async function readComboPicks(
     .filter((option) => picked.has(option.id))
     .map((option) => ({
       comboChoiceOptionId: option.id,
+      variantId: option.variantId,
       name: toLineName(option.variant.item, option.variant.name),
       extraPricePaise: option.extraPricePaise,
     }));

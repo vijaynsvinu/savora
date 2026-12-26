@@ -558,6 +558,15 @@ describe('add-ons and combos', () => {
       { name: 'Filter Coffee, Small', extraPricePaise: 0 },
     ]);
     expect(order.totals.totalPaise).toBe(44100);
+    expect(
+      await testDb.db.orderLineChoice.findMany({
+        orderBy: { id: 'asc' },
+        select: { variantId: true },
+      }),
+    ).toEqual([
+      { variantId: combo.lassi.variantIds[0] },
+      { variantId: coffee.variantIds[0] },
+    ]);
     expect(order.tax).toMatchObject({ priceMode: 'exclusive' });
   });
 

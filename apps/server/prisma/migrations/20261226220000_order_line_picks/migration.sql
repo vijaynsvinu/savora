@@ -21,10 +21,12 @@ CREATE TABLE "OrderLineChoice" (
     "deletedAt" DATETIME,
     "lineId" TEXT NOT NULL,
     "comboChoiceOptionId" TEXT NOT NULL,
+    "variantId" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "extraPricePaise" INTEGER NOT NULL CHECK ("extraPricePaise" >= 0),
     CONSTRAINT "OrderLineChoice_lineId_fkey" FOREIGN KEY ("lineId") REFERENCES "OrderLine" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "OrderLineChoice_comboChoiceOptionId_fkey" FOREIGN KEY ("comboChoiceOptionId") REFERENCES "ComboChoiceOption" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "OrderLineChoice_comboChoiceOptionId_fkey" FOREIGN KEY ("comboChoiceOptionId") REFERENCES "ComboChoiceOption" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "OrderLineChoice_variantId_fkey" FOREIGN KEY ("variantId") REFERENCES "ItemVariant" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateIndex
