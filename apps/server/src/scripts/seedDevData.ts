@@ -308,7 +308,7 @@ async function writeSampleData(db: TTx): Promise<void> {
     },
   });
 
-  // Two areas of the sample restaurant's floor. A table keeps its status over a second seed
+  // The areas and tables of the sample restaurant's floor. A table keeps its status over a second seed
   for (const area of sampleAreas) {
     const data = { ...area, branchId: SAMPLE.branchId, deletedAt: null };
 

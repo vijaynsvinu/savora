@@ -93,9 +93,9 @@ sequenceDiagram
   else Saved
     SVC->>DB: Create, update and soft-delete DiningArea and DiningTable rows, AuditLog, Event, commit
     SVC-->>UI: 200 IFloorPlan with the new version
+    SVC-)RT: After commit: layout.saved
+    RT-)O: Reload the floor plan
   end
-  SVC-)RT: After commit: layout.saved
-  RT-)O: Reload the floor plan
 ```
 
 ## API
@@ -181,6 +181,8 @@ interface IFloorPlan {
   moved or reshaped but not removed (409 `table.in_use`). A save never
   changes a table's status or order.
 - **Removing an area** needs all its tables removable.
+- **A lost answer:** sending the same save again gets 409 `layout.changed`,
+  as the first one went through. Reloading shows the saved plan.
 - **Two editors at once:** the second save gets 409 `layout.changed`. Guests
   sitting down do not make an open editor old.
 - **Limits:** 20 areas, 300 tables.

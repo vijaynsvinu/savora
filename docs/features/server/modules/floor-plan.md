@@ -10,7 +10,7 @@ The owner or manager sets up the dining areas and their tables. The whole plan i
 
 1. `pnpm db:migrate`, `pnpm db:seed`, `pnpm dev`. The seed puts in three areas and 14 tables.
 2. Open [docs/api/floor-plan.http](../../../api/floor-plan.http) and send the calls from top to bottom.
-3. You should see: the sample plan with its `version`; a save that adds an area with two tables; the same save again refused with 409 `layout.changed`, because the version moved on; and a save with two tables of one name refused (400).
+3. You should see: the sample plan with its `version`; a save that keeps one area (renamed "Terrace") with two tables and removes the rest, which `pnpm db:seed` puts back; the same save again refused with 409 `layout.changed`, because the version moved on; and a save with two tables of one name refused (400).
 
 ## What is refused
 

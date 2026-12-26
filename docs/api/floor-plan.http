@@ -16,12 +16,13 @@ GET {{baseUrl}}/floor-plan
 Authorization: Bearer {{owner.response.body.$.token}}
 
 ### 3. Save a plan with one area and two tables
-# A save is the whole plan: the sample areas are left out, so they are removed. `pnpm db:seed` puts them back
+# A save is the whole plan: what is left out is removed. It keeps the sample area "Main hall" (renamed)
+# and two of its tables, by their sample ids, so `pnpm db:seed` still works and puts the rest back
 PUT {{baseUrl}}/floor-plan
 Authorization: Bearer {{owner.response.body.$.token}}
 Content-Type: application/json
 
-{ "version": {{plan.response.body.$.version}}, "areas": [ { "id": "01940000-0000-7000-8000-000000000001", "name": "Terrace", "sortOrder": 0, "tables": [ { "id": "01940000-0000-7000-8000-000000000011", "label": "R1", "seats": 4, "shape": "square", "x": 40, "y": 40 }, { "id": "01940000-0000-7000-8000-000000000012", "label": "R2", "seats": 6, "shape": "long", "x": 250, "y": 40 } ] } ] }
+{ "version": {{plan.response.body.$.version}}, "areas": [ { "id": "00000000-0000-4000-8000-210000000001", "name": "Terrace", "sortOrder": 0, "tables": [ { "id": "00000000-0000-4000-8000-220000000001", "label": "R1", "seats": 4, "shape": "square", "x": 40, "y": 40 }, { "id": "00000000-0000-4000-8000-220000000002", "label": "R2", "seats": 6, "shape": "long", "x": 250, "y": 40 } ] } ] }
 
 ### 4. REFUSED: the same version again
 # 409 layout.changed
@@ -37,4 +38,4 @@ PUT {{baseUrl}}/floor-plan
 Authorization: Bearer {{owner.response.body.$.token}}
 Content-Type: application/json
 
-{ "version": 0, "areas": [ { "id": "01940000-0000-7000-8000-000000000001", "name": "Terrace", "sortOrder": 0, "tables": [ { "id": "01940000-0000-7000-8000-000000000011", "label": "R1", "seats": 4, "shape": "square", "x": 40, "y": 40 }, { "id": "01940000-0000-7000-8000-000000000012", "label": "r1", "seats": 4, "shape": "square", "x": 250, "y": 40 } ] } ] }
+{ "version": 0, "areas": [ { "id": "00000000-0000-4000-8000-210000000001", "name": "Terrace", "sortOrder": 0, "tables": [ { "id": "00000000-0000-4000-8000-220000000001", "label": "R1", "seats": 4, "shape": "square", "x": 40, "y": 40 }, { "id": "00000000-0000-4000-8000-220000000002", "label": "r1", "seats": 4, "shape": "square", "x": 250, "y": 40 } ] } ] }
