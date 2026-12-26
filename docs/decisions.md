@@ -1004,6 +1004,8 @@ decisions answer the installation questions left open in decision 141, in
      - Add-ons and combo extras are part of the line's unit price, so they are
        multiplied by the quantity and taxed at the dish's rate (BE-09, BE-10).
      - A picked dish with more than one size is named with the size.
+     - A pick also keeps the size sold, because the combo editor can point the
+       same option at another one.
      - A wrong pick is 400 `validation.failed` with `details.problem`.
      - A line keeps what was picked. A combo's fixed dishes are not copied; the
        kitchen ticket work (KOT creation) decides that.

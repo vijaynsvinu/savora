@@ -318,11 +318,11 @@ Folder layout and the pattern for a module are in the `savora-project-rules` ski
 
 ### Phase 5: kitchen
 
-| #   | Branch                   | What                                                                                                     | Size |
-| --- | ------------------------ | -------------------------------------------------------------------------------------------------------- | ---- |
-| 5.1 | `feature/kot-create`     | Kot and KotLine, split by station, additional and cancel KOTs, `kot.created`.                            | M    |
-| 5.2 | `feature/kot-lanes`      | New, Cooking, Ready, Picked up. Done marks per dish, "make now" totals, `kot.status`.                    | M    |
-| 5.3 | `feature/kitchen-alerts` | Late after 20 minutes (configurable), ready alerts to the captain phone and token screen, notifications. | S    |
+| #   | Branch                   | What                                                                                                                                                                     | Size |
+| --- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| 5.1 | `feature/kot-create`     | Kot and KotLine, split by station, additional and cancel KOTs, `kot.created`. A combo line keeps the picks but not the combo's fixed dishes: decide here (decision 188). | M    |
+| 5.2 | `feature/kot-lanes`      | New, Cooking, Ready, Picked up. Done marks per dish, "make now" totals, `kot.status`.                                                                                    | M    |
+| 5.3 | `feature/kitchen-alerts` | Late after 20 minutes (configurable), ready alerts to the captain phone and token screen, notifications.                                                                 | S    |
 
 ### Phase 6: printing and WhatsApp
 
