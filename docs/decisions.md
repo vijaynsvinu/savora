@@ -911,3 +911,18 @@ decisions answer the installation questions left open in decision 141, in
        who approved it. Its token is never stored: if the answer is lost, it is
        paired as usual.
      - Device platforms gain `desktop`, for the counter app.
+
+## Floor plan, server side (built in 3.1, Dec 26, 2026)
+
+182. **How the floor plan is saved** (the first two are Vijay's answers; the
+     rest are Claude's picks).
+     - A table's size comes from its shape: square 140 by 110, round 100 by
+       100, long 210 by 110.
+     - Each area's plan is 1000 by 600 units.
+     - The layout has its own version number on the branch, raised by each
+       save. A time of last change would not do: guests sitting down change
+       table rows and would make every open editor old.
+     - Table names are unique in the branch ignoring letter case. Seats are 1
+       to 12 for every shape (the prototype stops round tables at 6).
+     - A removed area or table that is sent again comes back.
+     - At most 20 areas and 300 tables.

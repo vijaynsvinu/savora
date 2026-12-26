@@ -1,4 +1,5 @@
 import { PERMISSIONS, type TPermission } from '@savora/shared';
+import { sampleAreas, sampleTables } from '@savora/shared/fixtures';
 
 import type { TDb } from '../lib/db';
 import { hashDeviceSecret } from '../lib/deviceSecret';
@@ -174,6 +175,18 @@ async function assertOnlySampleData(db: TTx): Promise<void> {
       'device',
       await db.device.count({ where: { id: { not: SAMPLE.device.id } } }),
     ],
+    [
+      'dining area',
+      await db.diningArea.count({
+        where: notSample(sampleAreas.map((area) => area.id)),
+      }),
+    ],
+    [
+      'table',
+      await db.diningTable.count({
+        where: notSample(sampleTables.map((table) => table.id)),
+      }),
+    ],
   ] as const;
 
   for (const [name, count] of checks) {
@@ -294,6 +307,26 @@ async function writeSampleData(db: TTx): Promise<void> {
       deletedAt: null,
     },
   });
+
+  // Two areas of the sample restaurant's floor. A table keeps its status over a second seed
+  for (const area of sampleAreas) {
+    const data = { ...area, branchId: SAMPLE.branchId, deletedAt: null };
+
+    await db.diningArea.upsert({
+      where: { id: area.id },
+      create: data,
+      update: data,
+    });
+  }
+  for (const { status, currentOrderId, ...table } of sampleTables) {
+    const data = { ...table, branchId: SAMPLE.branchId, deletedAt: null };
+
+    await db.diningTable.upsert({
+      where: { id: table.id },
+      create: { ...data, status, currentOrderId },
+      update: data,
+    });
+  }
 
   await saveRole(db, SAMPLE.owner.roleId, 'Owner', PERMISSIONS);
   await saveRole(db, SAMPLE.cashier.roleId, 'Cashier', CASHIER_PERMISSIONS);

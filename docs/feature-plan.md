@@ -193,12 +193,12 @@ SQLite with Prisma on each branch PC, written so it can move to Postgres later. 
 
 ### Core
 
-| Table    | Key fields                                                   |
-| -------- | ------------------------------------------------------------ |
-| Business | name, GSTIN, logo                                            |
-| Branch   | businessId, name, code, address, GSTIN, FSSAI number, isMain |
-| TaxRate  | name, rate in basis points                                   |
-| Station  | branchId, name, printerId, backupPrinterId                   |
+| Table    | Key fields                                                                                     |
+| -------- | ---------------------------------------------------------------------------------------------- |
+| Business | name, GSTIN, logo                                                                              |
+| Branch   | businessId, name, code, address, GSTIN, FSSAI number, isMain, layoutVersion (the floor plan's) |
+| TaxRate  | name, rate in basis points                                                                     |
+| Station  | branchId, name, printerId, backupPrinterId                                                     |
 
 ### Menu
 
@@ -225,7 +225,7 @@ An order is the working cart; a bill is the final numbered invoice. A paid bill 
 | Table           | Key fields                                                                                                                                                                                                                                  |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | DiningArea      | branchId, name (like Main hall), sortOrder                                                                                                                                                                                                  |
-| DiningTable     | areaId, label, seats, shape, x, y, width, height (in plan units, not pixels), status (free, ordering, eating, food ready, wants bill, late), currentOrderId                                                                                 |
+| DiningTable     | branchId, areaId, label, seats, shape, x, y, width, height (in plan units, not pixels), status (free, ordering, eating, food ready, wants bill, late), currentOrderId                                                                       |
 | Customer        | phone (unique), phoneLast4 (for search), name, visitCount, pointsBalance, lastVisitAt                                                                                                                                                       |
 | CustomerPoints  | customerId, billId (a plain id, no foreign key, so a bill can be archived later), points (plus when earned, minus when used), reason                                                                                                        |
 | Order           | branchId, orderType (table, token, parcel, delivery), status (open, held, billed, cancelled), tableId, guests, tokenNo, tokenKind (eat here, parcel), customerId, customerName, customerPhone, deliveryAddress, shiftId, createdById        |
@@ -480,6 +480,7 @@ erDiagram
         int sortOrder
     }
     DINING_TABLE {
+        uuid branchId FK
         uuid areaId FK
         string label
         int seats

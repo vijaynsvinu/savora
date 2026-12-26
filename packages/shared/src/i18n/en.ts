@@ -64,6 +64,9 @@ export const en = {
     'Dishes or combos still use this GST rate. Change their rate first.',
   'errors.setup.not_ready':
     'Setup is not complete yet. Finish the steps that are still open.',
+  'errors.layout.changed':
+    'Someone else changed the floor plan. Reload it and make your changes again.',
+  'errors.table.in_use': 'A table with guests cannot be removed.',
   'errors.request.not_found': 'We could not find that.',
   'errors.request.conflict':
     'Someone else changed this. Please check and try again.',

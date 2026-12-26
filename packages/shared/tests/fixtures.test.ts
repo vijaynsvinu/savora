@@ -35,7 +35,12 @@ import {
   paymentSchema,
   shiftSchema,
 } from '../src/schemas/billing';
-import { diningAreaSchema, diningTableSchema } from '../src/schemas/floor';
+import {
+  diningAreaSchema,
+  diningTableSchema,
+  PLAN_HEIGHT,
+  PLAN_WIDTH,
+} from '../src/schemas/floor';
 import {
   addonGroupSchema,
   addonSchema,
@@ -93,6 +98,25 @@ describe('the sample restaurant fits the shared schemas', () => {
 describe('the sample restaurant holds together', () => {
   const ids = (rows: readonly { id: string }[]): Set<string> =>
     new Set(rows.map((row) => row.id));
+
+  it('keeps every table inside the floor plan, and clear of the others', () => {
+    for (const table of sampleTables) {
+      expect(table.x + table.width).toBeLessThanOrEqual(PLAN_WIDTH);
+      expect(table.y + table.height).toBeLessThanOrEqual(PLAN_HEIGHT);
+
+      const overlapping = sampleTables.filter(
+        (other) =>
+          other.id !== table.id &&
+          other.areaId === table.areaId &&
+          table.x < other.x + other.width &&
+          other.x < table.x + table.width &&
+          table.y < other.y + other.height &&
+          other.y < table.y + table.height,
+      );
+
+      expect(overlapping, table.label).toEqual([]);
+    }
+  });
 
   it('has unique ids everywhere', () => {
     const all = [

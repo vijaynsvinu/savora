@@ -98,8 +98,12 @@ model Branch {
   // For the payment QR on the bill.
   upiId      String?
   isMain     Boolean  @default(false)
+  // Goes up by one on every floor plan save, so an editor holding an old plan gets a 409.
+  layoutVersion Int @default(0)
 
   stations        Station[]
+  diningAreas     DiningArea[]
+  diningTables    DiningTable[]
   settings        Setting[]
   events          Event[]
   auditLogs       AuditLog[]
@@ -139,6 +143,47 @@ model Station {
   printerId       String?
   backupPrinterId String?
   menuItems       MenuItem[]
+
+  @@index([branchId])
+}
+
+model DiningArea {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  branchId  String
+  branch    Branch        @relation(fields: [branchId], references: [id])
+  name      String
+  sortOrder Int           @default(0)
+  tables    DiningTable[]
+
+  @@index([branchId])
+}
+
+// Position and size are in plan units (1000 by 600 for each area), not pixels.
+model DiningTable {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  branchId String
+  branch   Branch     @relation(fields: [branchId], references: [id])
+  areaId   String
+  area     DiningArea @relation(fields: [areaId], references: [id])
+  label    String
+  seats    Int
+  // square, round or long, and the status below: a CHECK in the migration keeps each to its list
+  shape    String
+  x        Int
+  y        Int
+  width    Int
+  height   Int
+  status   String     @default("free")
+  // Becomes a link to Order when billing adds that table.
+  currentOrderId String?
 
   @@index([branchId])
 }

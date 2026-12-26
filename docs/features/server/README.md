@@ -13,6 +13,7 @@ Mirrors `apps/server/`. Each guide sits where its code sits, so to read about a 
 | `src/modules/settings/`                                              | [modules/settings.md](modules/settings.md)               | Saving settings with versions, defaults, 409 on a clash    |
 | `src/modules/business/`                                              | [modules/business.md](modules/business.md)               | Business, branch, GST rates and the numbering preview      |
 | `src/modules/menu/`                                                  | [modules/menu.md](modules/menu.md)                       | Categories, dishes with sizes, translations, the catalogue |
+| `src/modules/floor/`                                                 | [modules/floor-plan.md](modules/floor-plan.md)           | Dining areas, tables and where they sit                    |
 | `src/modules/setup/`                                                 | [modules/setup.md](modules/setup.md)                     | First-run setup with the setup code, steps and finish      |
 | `src/modules/health/`                                                | [modules/health.md](modules/health.md)                   | The health check                                           |
 | `src/modules/auth/`, `src/lib/auth.ts`, `jwt.ts`, `passwords.ts`     | [modules/auth.md](modules/auth.md)                       | PIN and password sign-in, the 5 minute lock, permissions   |
