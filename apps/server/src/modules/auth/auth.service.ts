@@ -195,9 +195,9 @@ export async function verifyStaffPin(
 }
 
 /**
- * Password sign-in for the owner and managers. It does not touch the PIN's wrong-try counter, so
- * guessing passwords from the internet can never lock a person's PIN pad name. Its own limits are
- * counted in the route (lib/rateLimit.ts).
+ * Password sign-in for the owner and managers. A wrong password never counts against the PIN's
+ * wrong-try counter, so guessing passwords from the internet can never lock a person's PIN pad name.
+ * A right one clears it. Its own limits are counted in the route (lib/rateLimit.ts).
  */
 export async function signInWithPassword(
   db: TDb,

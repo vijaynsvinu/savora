@@ -61,7 +61,7 @@ Content-Type: application/json
 
 { "name": "Front counter", "kind": "counter" }
 
-### Make it a kitchen screen that does not start in focus mode (left out: the kind's default)
+### Make it a kitchen screen that does not start in focus mode (left out: kept, or the new kind's default when the kind changes)
 PUT {{baseUrl}}/devices/{{joined.response.body.$.deviceId}}
 Authorization: Bearer {{owner.response.body.$.token}}
 Content-Type: application/json

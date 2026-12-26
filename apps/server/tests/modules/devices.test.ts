@@ -729,7 +729,7 @@ describe('leaving focus mode on a locked screen', () => {
     expect(await countAudits()).toBe(0);
   });
 
-  it('counts a wrong PIN with the sign-in lock of the name', async () => {
+  it('counts a wrong PIN with the sign-in lock of the name (SI-01)', async () => {
     const boss = await manager();
 
     expect((await exit(boss.id, '9999')).status).toBe(401);

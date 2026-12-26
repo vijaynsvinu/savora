@@ -70,11 +70,13 @@ sequenceDiagram
   API->>API: verifyStaffPin (same lock as sign in), then approver has device.manage
   alt Wrong PIN, locked, or no device.manage
     API-->>LAY: 401 auth.invalid_pin, 429 auth.pin_locked or auth.device_pin_locked, or 403 auth.forbidden
+    LAY-->>UI: Stays in focus mode
+  else Allowed
+    API->>API: AuditLog (the device, by the approver)
+    API-->>LAY: 204
+    LAY->>FS: exitFullscreen or show the bars
+    LAY-->>UI: Side menu and header back, same screen
   end
-  API->>API: AuditLog (the device, by the approver)
-  API-->>LAY: 204
-  LAY->>FS: exitFullscreen or show the bars
-  LAY-->>UI: Side menu and header back, same screen
 ```
 
 ## API
@@ -90,9 +92,11 @@ tables or owner today calls no route.
 
 ## Data
 
-| Table  | Reads or writes | What changes                                                                                           |
-| ------ | --------------- | ------------------------------------------------------------------------------------------------------ |
-| Device | reads, writes   | `startsInFocus` (new, boolean); on by default for `kitchen` and `token_screen` devices, off for others |
+| Table         | Reads or writes | What changes                                                                                           |
+| ------------- | --------------- | ------------------------------------------------------------------------------------------------------ |
+| Device        | reads, writes   | `startsInFocus` (new, boolean); on by default for `kitchen` and `token_screen` devices, off for others |
+| Staff, Device | reads, writes   | The exit's PIN check counts wrong tries and locks, as signing in does                                  |
+| AuditLog      | writes          | One `device.focus_exit` row for each exit allowed                                                      |
 
 ## Live events
 
