@@ -926,3 +926,19 @@ decisions answer the installation questions left open in decision 141, in
        to 12 for every shape (the prototype stops round tables at 6).
      - A removed area or table that is sent again comes back.
      - At most 20 areas and 300 tables.
+
+## Printers and stations (built in 3.2, Dec 26, 2026)
+
+183. **How printers and stations are saved** (Claude's picks).
+     - Stations are saved as a whole list, like GST rates. One with dishes
+       can't be left out, and at least one stays.
+     - A printer that a station uses, as main or backup, can't be deleted. Any
+       printer can be linked, whatever its role, so the counter printer can be
+       the kitchen's backup.
+     - A network address must be a private IPv4, saved with port 9100 when
+       none is typed.
+     - A new event, `printer.changed`, not `setting.changed`, whose payload is
+       for settings keys. It carries ids only, never an address.
+     - The test print answers `ok: false` and connects to nothing until
+       printing is built (6.1).
+     - At most 20 printers and 20 stations in a branch.

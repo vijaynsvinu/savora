@@ -10,6 +10,7 @@ import { AppError } from '../../lib/AppError';
 import { writeAuditLog } from '../../lib/audit';
 import type { TDb } from '../../lib/db';
 import { saveAndEmitEvent } from '../../lib/events';
+import { assertOwnIds } from '../../lib/ownIds';
 import { runInTransaction, type TTx } from '../../lib/transaction';
 
 const AREA_FIELDS = { id: true, name: true, sortOrder: true } as const;
@@ -89,17 +90,6 @@ async function claimVersion(
       409,
       'layout.changed',
       'Someone else changed the floor plan. Reload it and make your changes again.',
-    );
-  }
-}
-
-/** An id the editor sent must be new, or this branch's own (a removed one comes back). */
-function assertOwnIds(rows: { branchId: string }[], branchId: string): void {
-  if (rows.some((row) => row.branchId !== branchId)) {
-    throw new AppError(
-      409,
-      'request.id_reused',
-      'This was already sent with different details. Start the change again.',
     );
   }
 }

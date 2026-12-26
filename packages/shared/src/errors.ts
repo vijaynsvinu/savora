@@ -43,6 +43,8 @@ export const ERROR_CODES = [
   'tax_rate.in_use',
   'layout.changed',
   'table.in_use',
+  'printer.in_use',
+  'station.in_use',
   'request.not_found',
   'request.conflict',
   'request.id_reused',

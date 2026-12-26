@@ -104,6 +104,7 @@ model Branch {
   stations        Station[]
   diningAreas     DiningArea[]
   diningTables    DiningTable[]
+  printers        Printer[]
   settings        Setting[]
   events          Event[]
   auditLogs       AuditLog[]
@@ -139,12 +140,31 @@ model Station {
   branchId        String
   branch          Branch     @relation(fields: [branchId], references: [id])
   name            String
-  // Printers arrive in Phase 3. These two become links to the Printer table then.
   printerId       String?
+  printer         Printer?   @relation("StationPrinter", fields: [printerId], references: [id])
   backupPrinterId String?
+  backupPrinter   Printer?   @relation("StationBackupPrinter", fields: [backupPrinterId], references: [id])
   menuItems       MenuItem[]
+}
 
-  @@index([branchId])
+model Printer {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  branchId       String
+  branch         Branch    @relation(fields: [branchId], references: [id])
+  name           String
+  // usb or network, and the role below: a CHECK in the migration keeps each to its list
+  connection     String
+  // A private IPv4 with its port for a network printer, else the USB device
+  address        String
+  // 58 or 80 mm
+  paperWidth     Int
+  role           String
+  stations       Station[] @relation("StationPrinter")
+  backupStations Station[] @relation("StationBackupPrinter")
 }
 
 model DiningArea {
