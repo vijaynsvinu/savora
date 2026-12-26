@@ -850,6 +850,10 @@ decisions answer the installation questions left open in decision 141, in
        `https://` with `HTTPS_PORT`. A typed address turns off the self-repair
        of decision 141, so leave the setting empty unless the computer can't
        find its own.
+     - A taken HTTPS port is logged and tried again, like the internal port, so
+       billing on the server keeps running.
+     - Virtual and VPN adapters are passed over by name. A Hyper-V adapter counts
+       when it is how the PC reaches the network.
      - The plain http port now listens on `127.0.0.1` unless `HOST` says
        otherwise. Docker keeps `0.0.0.0` until 10.2.
      - The pinning proof on an Android phone moves to M0, which has the app

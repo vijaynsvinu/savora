@@ -12,6 +12,7 @@ import { ensureCertificate } from './lib/certificate';
 import { createDb } from './lib/db';
 import { createSocketAuthenticator } from './lib/deviceAuth';
 import { setEventEmitter } from './lib/events';
+import { listenWithRetry } from './lib/listen';
 import { logger } from './lib/logger';
 import { ensureOwnerPermissions } from './lib/ownerPermissions';
 import { installProcessGuards } from './lib/processGuards';
@@ -49,7 +50,12 @@ const app = createApp({
 // Plain http for the tunnel on this computer, https for the shop's Wi-Fi: one app behind both
 const httpServer = createServer(app);
 const shopServer = createHttpsServer(
-  { key: certificate.key, cert: certificate.cert },
+  {
+    key: certificate.key,
+    cert: certificate.cert,
+    // A connection that never finishes its handshake must not hold up a stop, which waits 10 s
+    handshakeTimeout: 5_000,
+  },
   app,
 );
 const internalServer = createServer(createInternalApp(db, version));
@@ -89,10 +95,16 @@ httpServer.listen(env.PORT, env.HOST, () => {
   logger.info(`Savora server on http://${env.HOST}:${env.PORT}`);
   // After the main port, so it can never take that one first
   listenInternal(internalServer, env.INTERNAL_PORT);
-  shopServer.listen(env.HTTPS_PORT, env.HTTPS_HOST, () => {
+  // Retried like the internal port: a taken 3443 must not stop billing on the other one
+  shopServer.once('listening', () => {
     logger.info(
       `Savora server for the shop on https://${env.HTTPS_HOST}:${env.HTTPS_PORT}`,
     );
+  });
+  listenWithRetry(shopServer, {
+    port: env.HTTPS_PORT,
+    host: env.HTTPS_HOST,
+    name: 'shop https port',
   });
 
   if (setupCode) {

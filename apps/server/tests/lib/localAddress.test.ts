@@ -44,6 +44,36 @@ describe('chooseLanAddress', () => {
     expect(chooseLanAddress('10.9.9.9', interfaces)).toBe('10.0.0.7');
   });
 
+  it('passes over other VPNs and virtual bridges', () => {
+    const interfaces = {
+      wg0: adapter('10.8.0.2'),
+      virbr0: adapter('192.168.122.1'),
+      vboxnet0: adapter('192.168.56.1'),
+      podman0: adapter('10.88.0.1'),
+      ppp0: adapter('10.64.0.2'),
+      utun3: adapter('10.9.0.2'),
+      eth0: adapter('10.0.0.7'),
+    };
+
+    expect(chooseLanAddress('10.8.0.2', interfaces)).toBe('10.0.0.7');
+  });
+
+  it('takes a Hyper-V adapter when it is how the PC reaches the network', () => {
+    const interfaces = {
+      'vEthernet (External Switch)': adapter('192.168.1.20'),
+      Ethernet: adapter('10.0.0.7'),
+    };
+
+    expect(chooseLanAddress('192.168.1.20', interfaces)).toBe('192.168.1.20');
+    // Without a route, a plain adapter comes first
+    expect(chooseLanAddress(null, interfaces)).toBe('10.0.0.7');
+    expect(
+      chooseLanAddress(null, {
+        'vEthernet (External Switch)': adapter('192.168.1.20'),
+      }),
+    ).toBe('192.168.1.20');
+  });
+
   it('prefers a home router range when there is no route', () => {
     const interfaces = {
       eth0: adapter('10.0.0.7'),
@@ -117,6 +147,14 @@ describe('chooseLocalUrl', () => {
     expect(chooseLocalUrl({ ...all, setting: null, detected: null })).toBe(
       'https://192.168.1.30:3444',
     );
+  });
+
+  it('ignores a typed address that means the computer itself', () => {
+    for (const setting of ['http://localhost:3000', 'http://127.0.0.1:3000']) {
+      expect(
+        chooseLocalUrl({ ...base, setting, detected: '192.168.1.20' }),
+      ).toBe('https://192.168.1.20:3444');
+    }
   });
 
   it('gives nothing when only a public name is known', () => {

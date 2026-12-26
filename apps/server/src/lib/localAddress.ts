@@ -9,7 +9,10 @@ export type TAddressDetector = () => Promise<string | null>;
 
 // Adapters that lead to virtual machines, containers or a VPN, never to the shop's phones
 const VIRTUAL_NAME =
-  /vethernet|virtual|hyper-v|wsl|docker|veth|^br-|vmware|vmnet|vpn|^tun|^tap|tailscale|zerotier/i;
+  /vethernet \((wsl|default switch|nat)|virtualbox|vboxnet|wsl|docker|podman|^cni|virbr|^veth\d|^veth[0-9a-f]{5,}|^br-|vmware|vmnet|vpn|wireguard|^wg|^u?tun|^tap|^ppp|tailscale|zerotier/i;
+
+// Windows names a PC's own network card like this when Hyper-V shares it with virtual machines
+const HYPER_V_NAME = /^vethernet/i;
 
 const PRIVATE_RANGES = [/^192\.168\./, /^10\./, /^172\.(1[6-9]|2\d|3[01])\./];
 
@@ -19,22 +22,28 @@ function getRank(address: string): number {
 
 /**
  * The address of the default route when it is a real adapter's private address, else the best
- * private address of a real adapter.
+ * private address of a real adapter. A Hyper-V adapter counts only as the route, or with nothing
+ * else.
  */
 export function chooseLanAddress(
   routeAddress: string | null,
   interfaces: TInterfaces,
 ): string | null {
-  const addresses = Object.entries(interfaces)
+  const found = Object.entries(interfaces)
     .filter(([name]) => !VIRTUAL_NAME.test(name))
-    .flatMap(([, list]) => list ?? [])
+    .flatMap(([name, list]) => (list ?? []).map((item) => ({ ...item, name })))
     .filter((item) => item.family === 'IPv4' && !item.internal)
-    .map((item) => item.address)
-    .filter((address) => getRank(address) >= 0);
+    .filter((item) => getRank(item.address) >= 0);
 
-  if (routeAddress && addresses.includes(routeAddress)) return routeAddress;
+  if (found.some((item) => item.address === routeAddress)) return routeAddress;
 
-  return addresses.sort((a, b) => getRank(a) - getRank(b))[0] ?? null;
+  const best = found.sort(
+    (a, b) =>
+      Number(HYPER_V_NAME.test(a.name)) - Number(HYPER_V_NAME.test(b.name)) ||
+      getRank(a.address) - getRank(b.address),
+  )[0];
+
+  return best?.address ?? null;
 }
 
 // Connecting a UDP socket sends nothing: it only asks the system which address it would send from
@@ -48,7 +57,10 @@ function readRouteAddress(): Promise<string | null> {
 
     socket.once('error', () => finish(null));
     // 192.0.2.1 is reserved for documentation, so no real computer is named
-    socket.connect(9, '192.0.2.1', () => finish(socket.address().address));
+    // With no route the callback gets the error instead of the 'error' event
+    socket.connect(9, '192.0.2.1', (error?: Error) =>
+      finish(error ? null : socket.address().address),
+    );
   });
 }
 
@@ -87,7 +99,10 @@ function getSettingHostname(setting: string | null): string | null {
   if (!setting) return null;
 
   try {
-    return new URL(setting).hostname || null;
+    const { hostname } = new URL(setting);
+
+    // The computer's own name for itself would point every phone at the phone
+    return /^(localhost|127\.|\[::1\])/i.test(hostname) ? null : hostname;
   } catch {
     return null;
   }

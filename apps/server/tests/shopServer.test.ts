@@ -8,7 +8,7 @@ import {
   request,
   type Server as HttpsServer,
 } from 'node:https';
-import type { AddressInfo } from 'node:net';
+import { createConnection, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PeerCertificate } from 'node:tls';
@@ -135,6 +135,25 @@ describe('the pinned key', () => {
     } finally {
       await Promise.all(servers.map(({ io }) => io.close()));
     }
+  });
+});
+
+describe('a connection that never finishes its handshake', () => {
+  it('is dropped, so a stop is not held up', async () => {
+    const shopServer = createHttpsServer({
+      key: shop.key,
+      cert: shop.cert,
+      handshakeTimeout: 200,
+    });
+    const port = await listen(shopServer);
+    const stalled = createConnection(port, '127.0.0.1');
+    await new Promise((resolve) => stalled.once('connect', resolve));
+
+    const started = Date.now();
+    await new Promise<void>((resolve) => shopServer.close(() => resolve()));
+
+    expect(Date.now() - started).toBeLessThan(3_000);
+    stalled.destroy();
   });
 });
 

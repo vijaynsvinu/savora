@@ -13,9 +13,11 @@ import {
   type KeyObject,
 } from 'node:crypto';
 import { chmod, mkdir, open, readFile, rename, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import * as x509 from '@peculiar/x509';
+
+import { logger } from './logger';
 
 export const CERT_KEY_FILE = 'server.key';
 export const CERT_FILE = 'server.crt';
@@ -69,12 +71,40 @@ async function writeWhole(path: string, content: string): Promise<void> {
     await rm(temporary, { force: true });
     throw error;
   }
+
+  await syncFolder(dirname(path));
+}
+
+// So the new name itself survives a power cut. Windows can't open a folder for this
+async function syncFolder(dir: string): Promise<void> {
+  if (process.platform === 'win32') return;
+
+  const folder = await open(dir, 'r');
+
+  try {
+    await folder.sync();
+  } finally {
+    await folder.close();
+  }
 }
 
 // The library is typed for browsers. Node's WebCrypto is the same thing
 type TProvider = NonNullable<
   Parameters<typeof x509.X509CertificateGenerator.createSelfSigned>[1]
 >;
+
+// Fails on a file another user owns, such as one restored as root. The server can still use it
+async function restrict(path: string, mode: number): Promise<void> {
+  try {
+    await chmod(path, mode);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+
+    logger.warn(
+      `Could not limit who may read ${path}: ${reason}. Make the server its owner.`,
+    );
+  }
+}
 
 async function makeCertificate(privateKey: KeyObject): Promise<string> {
   const provider = webcrypto as unknown as TProvider;
@@ -160,8 +190,8 @@ export async function ensureCertificate(
   }
 
   // Only the server may read the key. Windows ignores this: the installer sets the folder's rights
-  await chmod(dir, 0o700);
-  await chmod(keyPath, 0o600);
+  await restrict(dir, 0o700);
+  await restrict(keyPath, 0o600);
 
   let privateKey: KeyObject;
 

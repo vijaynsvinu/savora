@@ -198,7 +198,10 @@ decide who gets in and what they may do.
   too; if it is ever lost, phones say "Pair this phone again".
 - **Which address is the local one** (decision 178): the typed
   `network.localUrl`, else the address the computer finds, else the one the
-  request came to if it is private. Always `https://` on the HTTPS port.
+  request came to if it is private. Always `https://` on the HTTPS port. A
+  typed address that means the computer itself is ignored. `localUrl` null
+  from `/devices/me` means "not known": the phone keeps the saved one. A taken
+  HTTPS port is tried again every 10 seconds.
 - **The server must know its own Wi-Fi address** for `/devices/me` and to
   announce `savora.local`. Inside Docker it sees only the container's address,
   so the app container runs with host networking (decision 147); the Windows

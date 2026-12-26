@@ -42,7 +42,10 @@ export interface IPairingCode {
   expiresAt: string;
 }
 
-/** The answer of `GET /devices/me`. `localUrl` is null until the device is approved. */
+/**
+ * The answer of `GET /devices/me`. `localUrl` is null until the device is approved, and when the
+ * server doesn't know it: keep the saved address then.
+ */
 export interface IDeviceSelf extends IDevice {
   localUrl: string | null;
 }

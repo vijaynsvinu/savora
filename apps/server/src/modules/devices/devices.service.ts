@@ -82,7 +82,7 @@ async function getLocalUrl(
 
   return chooseLocalUrl({
     setting,
-    detected: setting ? null : await server.detectAddress(),
+    detected: await server.detectAddress(),
     requestOrigin,
     httpsPort: server.httpsPort,
   });
