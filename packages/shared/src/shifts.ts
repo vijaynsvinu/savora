@@ -25,9 +25,11 @@ export interface ICurrentShift {
   shift: IShift | null;
 }
 
-/** The payload of `shift.opened`. It goes to every device of the branch, so it carries no note. */
+/**
+ * The payload of `shift.opened`. It goes to every device of the branch, so it carries no money and
+ * no note: a screen that may see them asks `GET /shifts/current`.
+ */
 export interface IShiftOpened {
   shiftId: string;
   openedByName: string;
-  openingCashPaise: number;
 }

@@ -98,7 +98,7 @@ sequenceDiagram
   SVC->>DB: Transaction: Shift (openedBy, openingCash, expectedCash = openingCash), AuditLog, Event (4.9: Notification if the amount differs)
   SVC-->>UI: 201 IShift
   SVC-)RT: After commit: shift.opened
-  RT-)O: Owner today shows the shift (4.9: the note reaches the owner as a notification)
+  RT-)O: Owner today reloads GET /reports/today (4.9: the note reaches the owner as a notification)
 ```
 
 ### Close the day
@@ -215,6 +215,10 @@ interface IShiftSummary {
 | -------------------- | ----------------- | ------------------------------------------------ |
 | `shift.opened` (new) | A shift starts    | Owner today, other counters (billing unlocks)    |
 | `shift.closed` (new) | The day is closed | Owner today, cash book, counters (billing locks) |
+
+`shift.opened` carries `shiftId` and `openedByName` only, as it reaches every
+device. A counter asks `GET /shifts/current` for the cash; Owner today reloads
+`GET /reports/today`.
 
 `payment.taken` and `expense.added` move the expected cash on an open Day
 close screen in place.

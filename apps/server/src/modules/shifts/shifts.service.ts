@@ -84,7 +84,6 @@ export async function openShift(
     const payload: IShiftOpened = {
       shiftId: shift.id,
       openedByName: shift.openedBy.name,
-      openingCashPaise,
     };
 
     await writeAuditLog(tx, {
