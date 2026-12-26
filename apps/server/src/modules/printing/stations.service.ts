@@ -1,6 +1,7 @@
 import type {
   IStaffContext,
   IStation,
+  IStationList,
   TSaveStationsBody,
 } from '@savora/shared';
 
@@ -11,7 +12,7 @@ import { saveAndEmitEvent } from '../../lib/events';
 import { assertOwnIds } from '../../lib/ownIds';
 import { runInTransaction, type TTx } from '../../lib/transaction';
 
-export async function listStations(
+async function readStations(
   db: TDb | TTx,
   branchId: string,
 ): Promise<IStation[]> {
@@ -20,6 +21,42 @@ export async function listStations(
     orderBy: { id: 'asc' },
     select: { id: true, name: true, printerId: true, backupPrinterId: true },
   });
+}
+
+export async function listStations(
+  db: TDb,
+  branchId: string,
+): Promise<IStationList> {
+  // The version first: a save landing in between makes it old, and the next save is refused
+  const branch = await db.branch.findUniqueOrThrow({
+    where: { id: branchId },
+    select: { stationVersion: true },
+  });
+
+  return {
+    version: branch.stationVersion,
+    stations: await readStations(db, branchId),
+  };
+}
+
+/** Takes the next version, which only one of two screens can do. */
+async function claimVersion(
+  tx: TTx,
+  branchId: string,
+  version: number,
+): Promise<void> {
+  const claimed = await tx.branch.updateMany({
+    where: { id: branchId, stationVersion: version },
+    data: { stationVersion: { increment: 1 } },
+  });
+
+  if (claimed.count !== 1) {
+    throw new AppError(
+      409,
+      'request.conflict',
+      'Someone else changed this. Please check and try again.',
+    );
+  }
 }
 
 /** A station that dishes are cooked at stays. */
@@ -62,12 +99,14 @@ export async function saveStations(
   db: TDb,
   actor: IStaffContext,
   body: TSaveStationsBody,
-): Promise<IStation[]> {
+): Promise<IStationList> {
   const { branchId } = actor;
   const ids = body.stations.map((station) => station.id);
 
   return runInTransaction(db, async (tx) => {
-    const before = await listStations(tx, branchId);
+    await claimVersion(tx, branchId, body.version);
+
+    const before = await readStations(tx, branchId);
     const known = await tx.station.findMany({ where: { id: { in: ids } } });
     const removedIds = before
       .map((station) => station.id)
@@ -90,7 +129,7 @@ export async function saveStations(
       data: { deletedAt: new Date(), printerId: null, backupPrinterId: null },
     });
 
-    const after = await listStations(tx, branchId);
+    const after = await readStations(tx, branchId);
 
     await writeAuditLog(tx, {
       branchId,
@@ -110,6 +149,6 @@ export async function saveStations(
       userId: actor.staffId,
     });
 
-    return after;
+    return { version: body.version + 1, stations: after };
   });
 }

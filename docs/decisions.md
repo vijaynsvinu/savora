@@ -930,8 +930,12 @@ decisions answer the installation questions left open in decision 141, in
 ## Printers and stations (built in 3.2, Dec 26, 2026)
 
 183. **How printers and stations are saved** (Claude's picks).
-     - Stations are saved as a whole list, like GST rates. One with dishes
-       can't be left out, and at least one stays.
+     - Stations are saved as a whole list, with a version on the branch so an
+       old screen can't remove what someone else added. One with dishes can't
+       be left out, and at least one stays.
+     - Anyone who may set up printers or manage the menu may read the
+       stations, not only the kitchen.
+     - A USB address is `/dev/usb/lp0` style or a printer name, never a path.
      - A printer that a station uses, as main or backup, can't be deleted. Any
        printer can be linked, whatever its role, so the counter printer can be
        the kitchen's backup.

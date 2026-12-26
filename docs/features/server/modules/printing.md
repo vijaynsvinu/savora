@@ -18,7 +18,8 @@ The owner or manager adds printers (network or USB, 58 or 80 mm) and links each 
 - Deleting a printer that a station uses.
 - Leaving out a station that dishes are cooked at, or saving no station at all.
 - Two stations with one name, a backup without a printer, or one printer as both.
-- Printers need `settings.manage`. Anyone with `kot.view` can read the stations.
+- Printers need `settings.manage`. Stations can be read with `kot.view`, `settings.manage` or `menu.manage`.
+- Saving a station list that someone else has changed since you read it (409 `request.conflict`).
 
 ## What the tests check
 

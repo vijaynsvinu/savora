@@ -23,9 +23,18 @@ flowchart TD
   s1[["Settings, Printers (set-printers)"]] --> a1["Add printer: USB or network, address, paper 58 or 80 mm"]
   a1 --> a2["Test print"]
   a2 --> d1{"Printed?"}
-  d1 -->|No| a3["App: Says what failed (not found, no paper), try again"]
-  d1 -->|Yes| a4["Link printers to stations and the counter, pick a backup printer"]
-  a4 --> e0(["Saved"])
+  d1 -->|"No, or printing not built yet"| a3["App: Says what failed; the printer is still saved"]
+  d1 -->|Yes| a4
+  a3 --> a4["Link printers to stations and the counter, pick a backup printer"]
+  a4 --> d2{"Someone else saved the stations since?"}
+  d2 -->|Yes| r1["App: Asks to read them again"]
+  d2 -->|No| d3{"A station with dishes left out?"}
+  d3 -->|Yes| r2["App: Move its dishes first"]
+  d3 -->|No| e0(["Saved"])
+  s1 --> x1["Delete a printer"]
+  x1 --> d4{"A station uses it?"}
+  d4 -->|Yes| r3["App: Change the station first"]
+  d4 -->|No| e1(["Deleted"])
   p0["App: A bill or KOT needs printing"] --> p1{"Station printer answers?"}
   p1 -->|Yes| p2(["Printed"])
   p1 -->|No| p3{"Backup printer answers?"}
@@ -53,11 +62,11 @@ sequenceDiagram
   P->>UI: Adds a printer, links it to a station
   UI->>API: POST /printers, then PUT /stations
   API->>SVC: createPrinter, saveStations
-  alt Station with dishes left out, or a printer that stations use deleted
-    SVC-->>UI: 409 station.in_use or printer.in_use
+  alt Old station list, a station with dishes left out, or a printer in use deleted
+    SVC-->>UI: 409 request.conflict, station.in_use or printer.in_use
   else Saved
     SVC->>DB: Transaction: Printer or Station rows, AuditLog, Event
-    SVC-->>UI: 201 IPrinter, 200 IStation[]
+    SVC-->>UI: 201 IPrinter, 200 IStationList
     SVC-)RT: After commit: printer.changed
     RT-)O: Reload printers or stations
   end
@@ -97,16 +106,16 @@ sequenceDiagram
 
 ## API
 
-| Method | Path                        | Permission        | Body                     | Answer                     |
-| ------ | --------------------------- | ----------------- | ------------------------ | -------------------------- |
-| GET    | `/printers`                 | `settings.manage` | none                     | `IPrinter[]`               |
-| POST   | `/printers`                 | `settings.manage` | `savePrinterBodySchema`  | `201 IPrinter`             |
-| PUT    | `/printers/:printerId`      | `settings.manage` | `savePrinterBodySchema`  | `IPrinter`                 |
-| DELETE | `/printers/:printerId`      | `settings.manage` | none                     | `204`                      |
-| POST   | `/printers/:printerId/test` | `settings.manage` | none                     | `{ ok, message }`          |
-| GET    | `/stations`                 | `kot.view`        | none                     | `IStation[]`               |
-| PUT    | `/stations`                 | `settings.manage` | `saveStationsBodySchema` | `IStation[]`               |
-| GET    | `/print-jobs/:jobId/html`   | `bill.create`     | none                     | HTML for the browser (6.1) |
+| Method | Path                        | Permission                                     | Body                     | Answer                     |
+| ------ | --------------------------- | ---------------------------------------------- | ------------------------ | -------------------------- |
+| GET    | `/printers`                 | `settings.manage`                              | none                     | `IPrinter[]`               |
+| POST   | `/printers`                 | `settings.manage`                              | `savePrinterBodySchema`  | `201 IPrinter`             |
+| PUT    | `/printers/:printerId`      | `settings.manage`                              | `savePrinterBodySchema`  | `IPrinter`                 |
+| DELETE | `/printers/:printerId`      | `settings.manage`                              | none                     | `204`                      |
+| POST   | `/printers/:printerId/test` | `settings.manage`                              | none                     | `{ ok, message }`          |
+| GET    | `/stations`                 | `kot.view`, `settings.manage` or `menu.manage` | none                     | `IStationList`             |
+| PUT    | `/stations`                 | `settings.manage`                              | `saveStationsBodySchema` | `IStationList`             |
+| GET    | `/print-jobs/:jobId/html`   | `bill.create`                                  | none                     | HTML for the browser (6.1) |
 
 ```ts
 savePrinterBodySchema = z.object({
@@ -114,11 +123,12 @@ savePrinterBodySchema = z.object({
   name: z.string().trim().min(1).max(40),
   connection: z.enum(['usb', 'network']),
   // network: a private IPv4, with a port or 9100. usb: the device path
-  address: z.string().trim().min(1).max(100),
+  address: z.string().trim().min(1).max(100), // usb: also /dev/usb/lp0 or a name
   paperWidth: z.union([z.literal(58), z.literal(80)]),
   role: z.enum(['counter', 'station']),
 });
 saveStationsBodySchema = z.object({
+  version: z.number().int().min(0), // as GET /stations answered it
   // The whole list, 1 to 20: a station left out is removed
   stations: z.array(
     z.object({
@@ -170,6 +180,10 @@ asked for it.
   is 409 `request.id_reused`. A removed printer sent again comes back.
 - **A printer in use** by a station, as main or backup, can't be deleted (409
   `printer.in_use`). Any printer can be linked, whatever its role.
+- **A USB address** is a Linux printer device or a Windows printer's name,
+  never a path to another file or share.
+- **Two screens:** the station list has a version; saving an old one is 409
+  `request.conflict`.
 - **Stations:** at least one stays; names are unique ignoring letter case; a
   station with dishes can't be left out (409 `station.in_use`); the backup
   needs a printer and must be a different one.

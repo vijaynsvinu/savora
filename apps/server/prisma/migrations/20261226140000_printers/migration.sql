@@ -35,3 +35,6 @@ ALTER TABLE "new_Station" RENAME TO "Station";
 PRAGMA foreign_keys=ON;
 PRAGMA defer_foreign_keys=OFF;
 
+
+-- AlterTable
+ALTER TABLE "Branch" ADD COLUMN "stationVersion" INTEGER NOT NULL DEFAULT 0;

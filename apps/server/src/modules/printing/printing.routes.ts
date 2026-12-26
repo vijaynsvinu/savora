@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
 import type { TDb } from '../../lib/db';
-import { requirePermission } from '../../lib/permissions';
+import { requireAnyPermission, requirePermission } from '../../lib/permissions';
 import {
   createPrinter,
   listPrinters,
@@ -56,7 +56,7 @@ export function createPrintingRouter(
   router.get(
     '/stations',
     requireStaff,
-    requirePermission('kot.view'),
+    requireAnyPermission('kot.view', 'settings.manage', 'menu.manage'),
     async (req, res) => {
       res.json(await listStations(db, getSignedInStaff(req).branchId));
     },

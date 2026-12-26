@@ -5,6 +5,7 @@ import {
   type IPrinterTestResult,
   type ISignInResponse,
   type IStation,
+  type IStationList,
   type TPermission,
 } from '@savora/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -100,18 +101,31 @@ function station(name: string, changes: Partial<IStation> = {}): IStation {
   };
 }
 
+const getList = async (headers = owner): Promise<IStationList> =>
+  (await (
+    await call('GET', '/stations', undefined, headers)
+  ).json()) as IStationList;
+
+const getStations = async (headers = owner): Promise<IStation[]> =>
+  (await getList(headers)).stations;
+
+/** Saves with the version the branch has now, as a screen that has just read the list does. */
+async function putStations(
+  stations: IStation[],
+  headers = owner,
+): Promise<Response> {
+  const { version } = await getList(headers);
+
+  return call('PUT', '/stations', { version, stations }, headers);
+}
+
 async function saveStations(stations: IStation[]): Promise<IStation[]> {
-  const response = await call('PUT', '/stations', { stations });
+  const response = await putStations(stations);
 
   expect(response.status, await response.clone().text()).toBe(200);
 
-  return (await response.json()) as IStation[];
+  return ((await response.json()) as IStationList).stations;
 }
-
-const getStations = async (headers = owner): Promise<IStation[]> =>
-  (await (
-    await call('GET', '/stations', undefined, headers)
-  ).json()) as IStation[];
 
 const getPrinters = async (headers = owner): Promise<IPrinter[]> =>
   (await (
@@ -153,6 +167,19 @@ describe('printers', () => {
 
     expect((await call('DELETE', `/printers/${added.id}`)).status).toBe(204);
     expect(await getPrinters()).toEqual([]);
+  });
+
+  it('refuse a USB address that is a path to some other file or share', async () => {
+    for (const address of ['/var/lib/savora.db', '\\\\host\\share', '../lp0']) {
+      const response = await call(
+        'POST',
+        '/printers',
+        printer({ connection: 'usb', address }),
+      );
+
+      expect(response.status, address).toBe(400);
+    }
+    await addPrinter({ connection: 'usb', address: 'EPSON TM-T82' });
   });
 
   it('take a USB device as it is typed', async () => {
@@ -283,9 +310,7 @@ describe('stations', () => {
     await saveStations([main, juice]);
     await addDish(juice.id);
 
-    const response = await call('PUT', '/stations', {
-      stations: [{ ...main, name: 'Kitchen' }],
-    });
+    const response = await putStations([{ ...main, name: 'Kitchen' }]);
 
     expect(response.status).toBe(409);
     expect((await readErrorBody(response)).error).toMatchObject({
@@ -310,7 +335,7 @@ describe('stations', () => {
     ];
 
     for (const [name, stations] of wrong) {
-      const response = await call('PUT', '/stations', { stations });
+      const response = await putStations(stations);
 
       expect(response.status, name).toBe(400);
     }
@@ -323,9 +348,9 @@ describe('stations', () => {
     await call('DELETE', `/printers/${gone.id}`);
 
     for (const printerId of [newId(), gone.id]) {
-      const response = await call('PUT', '/stations', {
-        stations: [station('Main kitchen', { printerId })],
-      });
+      const response = await putStations([
+        station('Main kitchen', { printerId }),
+      ]);
 
       expect(response.status).toBe(404);
     }
@@ -333,7 +358,39 @@ describe('stations', () => {
   });
 });
 
+describe('two screens saving the stations', () => {
+  it('refuses the older list, so a station just added is not removed', async () => {
+    const main = station('Main kitchen');
+
+    await saveStations([main]);
+
+    const { version } = await getList();
+    const tandoor = station('Tandoor');
+
+    await saveStations([main, tandoor]);
+
+    const stale = await call('PUT', '/stations', {
+      version,
+      stations: [{ ...main, name: 'Kitchen' }],
+    });
+
+    expect(stale.status).toBe(409);
+    expect(await readCode(stale)).toBe('request.conflict');
+    expect(await getStations()).toEqual([main, tandoor]);
+  });
+});
+
 describe('who may use them, and what a change records', () => {
+  it('lets whoever sets up printers or dishes read the stations', async () => {
+    for (const permission of ['settings.manage', 'menu.manage'] as const) {
+      const person = await signIn([permission]);
+
+      expect((await call('GET', '/stations', undefined, person)).status).toBe(
+        200,
+      );
+    }
+  });
+
   it('lets a cook read the stations, and change nothing', async () => {
     const cook = await signIn(['kot.view']);
     const added = await addPrinter();
@@ -393,20 +450,12 @@ describe('who may use them, and what a change records', () => {
     expect(await readCode(await call('POST', '/printers', mine, other))).toBe(
       'request.id_reused',
     );
+    expect(await readCode(await putStations([hall], other))).toBe(
+      'request.id_reused',
+    );
     expect(
-      await readCode(
-        await call('PUT', '/stations', { stations: [hall] }, other),
-      ),
-    ).toBe('request.id_reused');
-    expect(
-      (
-        await call(
-          'PUT',
-          '/stations',
-          { stations: [station('Theirs', { printerId: mine.id })] },
-          other,
-        )
-      ).status,
+      (await putStations([station('Theirs', { printerId: mine.id })], other))
+        .status,
     ).toBe(404);
     expect(await getStations()).toEqual([hall]);
   });

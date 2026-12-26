@@ -27,22 +27,27 @@ Content-Type: application/json
 
 { "id": "00000000-0000-4000-8000-000000000502", "name": "Counter printer", "connection": "network", "address": "192.168.1.50", "paperWidth": 80, "role": "counter" }
 
-### 4. Link the station to the kitchen printer, with the counter printer as backup
+### 4. The stations and their version
+# @name stations
+GET {{baseUrl}}/stations
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 5. Link the station to the kitchen printer, with the counter printer as backup
 PUT {{baseUrl}}/stations
 Authorization: Bearer {{owner.response.body.$.token}}
 Content-Type: application/json
 
-{ "stations": [ { "id": "{{stationId}}", "name": "Main kitchen", "printerId": "00000000-0000-4000-8000-000000000501", "backupPrinterId": "00000000-0000-4000-8000-000000000502" } ] }
+{ "version": {{stations.response.body.$.version}}, "stations": [ { "id": "{{stationId}}", "name": "Main kitchen", "printerId": "00000000-0000-4000-8000-000000000501", "backupPrinterId": "00000000-0000-4000-8000-000000000502" } ] }
 
-### 5. REFUSED: delete a printer a station uses
+### 6. REFUSED: delete a printer a station uses
 # 409 printer.in_use
 DELETE {{baseUrl}}/printers/00000000-0000-4000-8000-000000000502
 Authorization: Bearer {{owner.response.body.$.token}}
 
-### 6. Test print: ok false, as printing is not built yet
+### 7. Test print: ok false, as printing is not built yet
 POST {{baseUrl}}/printers/00000000-0000-4000-8000-000000000501/test
 Authorization: Bearer {{owner.response.body.$.token}}
 
-### 7. The stations
+### 8. The stations, now linked
 GET {{baseUrl}}/stations
 Authorization: Bearer {{owner.response.body.$.token}}

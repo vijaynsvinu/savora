@@ -181,6 +181,10 @@ async function assertOnlySampleData(db: TTx): Promise<void> {
       await db.device.count({ where: { id: { not: SAMPLE.device.id } } }),
     ],
     [
+      'station',
+      await db.station.count({ where: notSample([SAMPLE.station.id]) }),
+    ],
+    [
       'printer',
       await db.printer.count({ where: notSample([...SAMPLE.printerIds]) }),
     ],

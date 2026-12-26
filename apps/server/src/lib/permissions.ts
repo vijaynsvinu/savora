@@ -24,3 +24,20 @@ export function requirePermission(...needed: TPermission[]): RequestHandler {
     next();
   };
 }
+
+/** Needs at least one of these permissions: for something several jobs have to read. */
+export function requireAnyPermission(...wanted: TPermission[]): RequestHandler {
+  return (req, _res, next) => {
+    const granted = new Set(getSignedInStaff(req).permissions);
+
+    if (!wanted.some((permission) => granted.has(permission))) {
+      throw new AppError(
+        403,
+        'auth.forbidden',
+        'You are not allowed to do this.',
+      );
+    }
+
+    next();
+  };
+}

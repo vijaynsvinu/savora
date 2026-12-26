@@ -28,6 +28,8 @@ export const stationSchema = z.object({
   id: uuidSchema,
   branchId: uuidSchema,
   name: z.string().trim().min(1).max(40),
+  printerId: uuidSchema.nullable(),
+  backupPrinterId: uuidSchema.nullable(),
 });
 
 export const categorySchema = z.object({
