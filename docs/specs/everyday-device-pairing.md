@@ -88,7 +88,7 @@ sequenceDiagram
 joinDeviceBodySchema = z.object({
   code: z.string().min(6).max(64),
   name: z.string().trim().min(1).max(40),
-  platform: z.enum(['web', 'android', 'ios', 'desktop']), // desktop: added in 10.9
+  platform: z.enum(['web', 'android', 'ios', 'desktop']), // desktop: the counter app
   kind: clientKindSchema, // counter, kitchen, captain, owner, token_screen, kiosk
 });
 

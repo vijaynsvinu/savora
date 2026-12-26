@@ -1,6 +1,6 @@
 # First-run setup
 
-**Code:** `apps/server/src/modules/setup/`, `packages/shared/src/setup.ts`. **Built in:** item 1.7c. **Request file:** [docs/api/setup.http](../../../api/setup.http). **Spec:** [everyday-first-run-setup.md](../../../specs/everyday-first-run-setup.md).
+**Code:** `apps/server/src/modules/setup/`, `packages/shared/src/setup.ts`. **Built in:** items 1.7c and 1.11. **Request file:** [docs/api/setup.http](../../../api/setup.http). **Spec:** [everyday-first-run-setup.md](../../../specs/everyday-first-run-setup.md).
 
 ## What it does
 
@@ -20,6 +20,12 @@ Each step can be saved again until you finish. Saving **people** again keeps the
 2. Read the setup code in the server's console.
 3. Open [docs/api/setup.http](../../../api/setup.http), put the code in the `@setupCode` line, and send the calls from top to bottom.
 4. You should see: a save with no code refused (403), finish refused with the list of open steps (409), the three steps saved, finish accepted, and then every setup call refused with 409 `setup.done`. The owner then signs in with the password.
+
+## From the install (1.11)
+
+- **The code without reading the console:** on the server's own computer, open `http://127.0.0.1:3002/api/v1/setup/local-code`. `/setup/qr` there also gives the local address, server id and certificate fingerprint. Neither is on port 3000 or 3443 (both answer 404 there), and after setup both answer 409.
+- **Pairing the first device:** send `{ "device": { "name": "Front PC", "platform": "desktop", "kind": "counter" } }` with finish. The answer has a `deviceToken`, shown once, and `GET /api/v1/devices/me` with it in `X-Device-Token` says the device is approved. The kind can only be `owner` or `counter`.
+- Not built yet: the counter app, the box screen and the email's setup link.
 
 ## Good to know
 

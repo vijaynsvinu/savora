@@ -208,7 +208,7 @@ Cloud routes the installer uses are in [Savora cloud](everyday-savora-cloud.md).
 
 ```ts
 interface ISetupQr {
-  localUrl: string; // https://192.168.1.20:3443
+  localUrl: string | null; // https://192.168.1.20:3443, null with no network
   serverId: string;
   certFingerprint: string; // SHA-256 of the certificate's public key
   setupCode: string; // decision 56, valid until the server restarts
@@ -382,8 +382,8 @@ cloud with the box id.
 - [ ] Reinstalling keeps the data; installing on a new PC with a restore keeps
       phones paired.
 - [ ] Uninstalling keeps the data folder unless the owner chooses to delete it.
-- [ ] `/setup/local-code` and `/setup/qr` are not reachable through the shop
-      network or the tunnel, and answer 409 after setup.
+- [x] `/setup/local-code` and `/setup/qr` are not reachable through the shop
+      network or the tunnel, and answer 409 after setup (1.11).
 
 ## Open questions
 

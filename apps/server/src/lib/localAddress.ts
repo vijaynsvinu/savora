@@ -85,6 +85,11 @@ function readRouteAddress(): Promise<string | null> {
 export const detectLanAddress: TAddressDetector = async () =>
   chooseLanAddress(await readRouteAddress(), networkInterfaces());
 
+/** The finder the settings ask for: none when `DETECT_LOCAL_ADDRESS` is off. */
+export function chooseAddressDetector(enabled: boolean): TAddressDetector {
+  return enabled ? detectLanAddress : async () => null;
+}
+
 const LOCAL_HOST =
   /^(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[^.[]+|[^.]+\.local)$/i;
 

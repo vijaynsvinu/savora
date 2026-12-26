@@ -1,4 +1,5 @@
 import {
+  finishSetupBodySchema,
   peopleStepBodySchema,
   sampleMenuBodySchema,
   restaurantStepBodySchema,
@@ -67,8 +68,12 @@ export function createSetupRouter(
     }
   });
 
-  router.post('/setup/finish', ...guarded, async (_req, res) => {
-    res.json(await finishSetup(db));
+  router.post('/setup/finish', ...guarded, async (req, res) => {
+    // No body at all is fine: nothing to pair
+    const body = finishSetupBodySchema.parse(req.body ?? {});
+
+    res.set('Cache-Control', 'no-store');
+    res.json(await finishSetup(db, body));
   });
 
   return router;

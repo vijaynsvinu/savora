@@ -5,7 +5,9 @@ import {
   newId,
   numberingSettingSchema,
   taxSetupSchema,
+  type ISetupFinishResponse,
   type ISetupStatus,
+  type TFinishSetupBody,
   type TPeopleStepBody,
   type TRestaurantStepBody,
   type TTaxStepBody,
@@ -19,6 +21,7 @@ import { ensureMainStation } from '../../lib/stations';
 import { ensureTaxRate } from '../../lib/taxRates';
 import { hashSecret } from '../../lib/passwords';
 import { runInTransaction, type TTx } from '../../lib/transaction';
+import { createOwnerDevice } from '../devices/devices.service';
 import { addSampleMenu } from '../menu/menuSample.service';
 
 const OWNER_ROLE_NAME = 'Owner';
@@ -467,8 +470,14 @@ export async function saveMenuStep(db: TDb): Promise<ISetupStatus> {
   });
 }
 
-/** Closes setup for good, once the restaurant, the tax and the owner are saved. */
-export async function finishSetup(db: TDb): Promise<ISetupStatus> {
+/**
+ * Closes setup for good, once the restaurant, the tax and the owner are saved. A device sent with
+ * it is paired in the same save, so setup never closes with that device half made.
+ */
+export async function finishSetup(
+  db: TDb,
+  body: TFinishSetupBody = {},
+): Promise<ISetupFinishResponse> {
   return runInTransaction(db, async (tx) => {
     const business = await openBusiness(tx);
     const status = await getSetupStatus(tx);
@@ -494,6 +503,27 @@ export async function finishSetup(db: TDb): Promise<ISetupStatus> {
       action: 'setup.finish',
     });
 
-    return getSetupStatus(tx);
+    const done = await getSetupStatus(tx);
+
+    if (!body.device) return done;
+
+    const branchId = business.branches[0].id;
+    // The people step is required above, so there is an owner
+    const owner = await tx.staff.findFirstOrThrow({
+      where: {
+        branchId,
+        deletedAt: null,
+        role: { name: OWNER_ROLE_NAME },
+        account: { isNot: null },
+      },
+      select: { id: true },
+    });
+    const deviceToken = await createOwnerDevice(tx, {
+      ...body.device,
+      branchId,
+      ownerStaffId: owner.id,
+    });
+
+    return { ...done, deviceToken };
   });
 }

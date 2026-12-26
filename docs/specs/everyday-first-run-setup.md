@@ -6,7 +6,7 @@
 | Build plan | 1.7 `feature/settings-and-setup` (endpoints), 1.11 `feature/setup-from-install`, W1 (screens)                                                                                                                                                                                |
 | Screens    | First-run setup `common-setup`                                                                                                                                                                                                                                               |
 | Depends on | [Business and tax settings](settings-business-tax-numbering.md), [Printing](everyday-printing.md), [Service style](settings-service-style.md), [Staff profiles](staff-profiles-and-roles.md), [Menu import](menu-import-export.md), [Installation](everyday-installation.md) |
-| Status     | Built so far: setup code, status, the restaurant, tax and people steps, finish (1.7c) and the menu step with the sample (2.6c). Not built: the printers step and the screens (they wait for printing and W1)                                                                 |
+| Status     | Built so far: setup code, status, the restaurant, tax and people steps, finish (1.7c), the menu step with the sample (2.6c), and the server side of setup from the install (1.11). Not built: the printers step and the screens (they wait for printing and W1)              |
 
 ## What it does
 
@@ -51,7 +51,10 @@ flowchart TD
   m1 --> st6
   m2 --> st6
   m3 --> st6[["Step 6: Ready"]]
-  st6 --> e1(["Sign in as the owner, approve phones, start billing"])
+  st6 --> d4{"A device sent with Finish?"}
+  d4 -->|Yes, counter app or phone| a1["App: That device is paired and approved as the owner's"]
+  d4 -->|No| e1
+  a1 --> e1(["Sign in as the owner, approve phones, start billing"])
 ```
 
 1. **Your restaurant:** name, phone, address, PIN code, GSTIN (optional),
@@ -76,7 +79,11 @@ sequenceDiagram
   participant API as /api/v1/setup
   participant SVC as setup.service
   participant DB as SQLite (Prisma)
-  Note over P,UI: The server printed a setup code on the main computer, the owner types it once
+  Note over P,UI: The counter app or box screen reads the code on the internal port, else the owner types the printed one
+  opt On the server's own computer
+    UI->>API: GET 127.0.0.1:3002 /setup/local-code, or /setup/qr
+    API-->>UI: the setup code (and address, server id, fingerprint), 409 setup.done after setup
+  end
   UI->>API: GET /setup/status
   API-->>UI: done false, steps saved so far
   P->>UI: Fills step 1, Next
@@ -90,10 +97,10 @@ sequenceDiagram
   SVC->>DB: Transaction: Business, Branch and Main kitchen station (and Setting, TaxRate, Printer, Staff, Role, sample menu rows by step), AuditLog
   SVC-->>UI: 200 ISetupStatus
   P->>UI: Ready
-  UI->>API: POST /setup/finish
-  API->>SVC: finishSetup()
-  SVC->>DB: Check business, owner and tax exist, mark setup done (Business.setupDoneAt)
-  SVC-->>UI: 200, then the sign in screen
+  UI->>API: POST /setup/finish (optional device)
+  API->>SVC: finishSetup(body)
+  SVC->>DB: Transaction: check business, owner and tax exist, mark setup done (Business.setupDoneAt), add the approved Device, AuditLog, Event device.changed
+  SVC-->>UI: 200 (with deviceToken for a device), then the sign in screen
 ```
 
 ## API
@@ -101,6 +108,8 @@ sequenceDiagram
 | Method | Path                   | Permission                          | Body                                            | Answer                                                                                   |
 | ------ | ---------------------- | ----------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | GET    | `/setup/status`        | none (only before setup is done)    | none                                            | `ISetupStatus`                                                                           |
+| GET    | `/setup/local-code`    | internal port only                  | none                                            | `ISetupLocalCode`                                                                        |
+| GET    | `/setup/qr`            | internal port only                  | none                                            | `ISetupQr`                                                                               |
 | PUT    | `/setup/steps/:step`   | setup code (header `x-setup-code`)  | the step's schema                               | `ISetupStatus`                                                                           |
 | GET    | `/setup/printers/scan` | not built yet (comes with printing) | none                                            | `IFoundPrinter[]`                                                                        |
 | POST   | `/setup/finish`        | setup code                          | optional `{ device: { name, platform, kind } }` | `ISetupStatus`, plus `deviceToken` when a device was sent: it is approved as the owner's |
@@ -117,11 +126,12 @@ Saving `restaurant` also makes the branch's Main kitchen station (decision 175).
 | Printer, Station                         | writes          | Step 3 (a Main kitchen station by default) |
 | Staff, UserAccount, Role, RolePermission | writes          | Step 4 (default roles)                     |
 | Category, MenuItem, ItemVariant          | writes          | Step 5                                     |
-| AuditLog                                 | writes          | Each step                                  |
+| AuditLog                                 | writes          | Each step, finish and the paired device    |
+| Device, Event                            | writes          | Finish, when a device is sent              |
 
 ## Live events
 
-None: no other device is paired yet.
+`device.changed` when Finish pairs a device. The steps send none.
 
 ## Permissions
 
@@ -146,7 +156,12 @@ which steps are saved.
   app or the counter app pairs and approves that device as the owner's (kind
   `owner`, or `counter` for the counter app), because the person holding the
   setup code is the owner. Every other device pairs as usual ([Device
-  pairing](everyday-device-pairing.md)).
+  pairing](everyday-device-pairing.md)). Its token is in that one answer only:
+  if the answer is lost, the owner signs in with the password and pairs the
+  device as usual (decision 181).
+- **The internal setup routes answer only to `127.0.0.1` or `localhost`** as
+  the `Host`, so a web page open on that computer can't read the code by
+  pointing its own name there (decision 181).
 - **The setup QR disappears from the box's screen** as soon as setup is
   finished, and the screen then shows only the Savora logo and the local
   address.
@@ -165,12 +180,13 @@ which steps are saved.
 
 ## Done when
 
-- [ ] The counter app on the server's PC opens setup with the code filled in;
-      `/setup/local-code` and `/setup/qr` are not reachable from the shop
-      network or the tunnel.
+- [x] `/setup/local-code` and `/setup/qr` give the code on the internal port
+      only, not to the shop network or the tunnel, and answer 409 after setup.
+- [ ] The counter app on the server's PC opens setup with the code filled in
+      (10.9).
 - [ ] A phone scanning the box's QR, or opening the email's setup link,
       reaches step 1 without typing an address or code.
-- [ ] The device that finishes setup is paired and approved as the owner's.
+- [x] The device that finishes setup is paired and approved as the owner's.
 - [x] Setup routes work only before setup is done, and 409 after.
 - [x] Each step saves and can be revisited (restaurant, tax and people; the other two wait).
 - [x] Finish refuses until business, tax and owner exist.

@@ -209,6 +209,39 @@ async function audit(
   });
 }
 
+/**
+ * The device that finished first-run setup, approved at once as the owner's (decision 181). Returns
+ * its secret, which is never written down.
+ */
+export async function createOwnerDevice(
+  tx: TTx,
+  input: {
+    branchId: string;
+    ownerStaffId: string;
+    name: string;
+    platform: TJoinDeviceBody['platform'];
+    kind: 'owner' | 'counter';
+  },
+): Promise<string> {
+  const secret = newDeviceSecret();
+  const device = await tx.device.create({
+    data: {
+      branchId: input.branchId,
+      name: input.name,
+      platform: input.platform,
+      kind: input.kind,
+      startsInFocus: startsInFocusByDefault(input.kind),
+      tokenHash: hashDeviceSecret(secret),
+      status: 'approved',
+    },
+  });
+
+  await audit(tx, device, 'device.approve', input.ownerStaffId, null);
+  await announce(tx, device, input.ownerStaffId);
+
+  return secret;
+}
+
 /** A new device asks to join with a code. It stays pending until the owner approves it. */
 export async function requestJoin(
   db: TDb,
