@@ -12,6 +12,7 @@ export const testEnv: Env = {
   NODE_ENV: 'test',
   HOST: '127.0.0.1',
   PORT: 0,
+  INTERNAL_PORT: 3002,
   DATABASE_URL: 'file:./unused.db',
   JWT_SECRET: 'test-secret-test-secret-test-secret-1234',
   TRUST_PROXY: [],
@@ -50,6 +51,8 @@ export async function startTestServer(app: Express): Promise<ITestServer> {
 /** The setup code the test apps accept, for the first-run setup routes. */
 export const TEST_SETUP_CODE = 'SETUP234';
 
+export const TEST_SERVER_ID = '0193f000-0000-7000-8000-000000000001';
+
 export function createTestApp(
   db: TDb,
   setupCode: string | null = null,
@@ -60,6 +63,7 @@ export function createTestApp(
     env: { ...testEnv, ...options.env },
     version: 'test',
     setupCode,
+    serverId: TEST_SERVER_ID,
     now: options.now,
   });
 }

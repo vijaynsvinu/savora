@@ -1,11 +1,13 @@
 import { z } from 'zod';
 
-const envSchema = z.object({
+const fieldsSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'production', 'test'])
     .default('development'),
   HOST: z.string().min(1).default('0.0.0.0'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  // The health check and, later, the updater. Always on 127.0.0.1 only, which the tunnel never uses.
+  INTERNAL_PORT: z.coerce.number().int().min(1).max(65535).default(3002),
   DATABASE_URL: z
     .string()
     .startsWith(
@@ -46,6 +48,12 @@ const envSchema = z.object({
             .filter(Boolean)
         : [],
     ),
+});
+
+// One port cannot serve both: the internal one would take it from the shop
+const envSchema = fieldsSchema.refine((env) => env.PORT !== env.INTERNAL_PORT, {
+  path: ['INTERNAL_PORT'],
+  message: 'INTERNAL_PORT must differ from PORT.',
 });
 
 export type Env = z.infer<typeof envSchema>;

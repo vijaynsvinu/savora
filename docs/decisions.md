@@ -819,3 +819,12 @@ decisions answer the installation questions left open in decision 141, in
      transaction times out and rolls back while that write is saved alone. A
      queued transaction waits up to 10 seconds. The extra connection and its `PRAGMA query_only`
      live in `lib/sqliteAdapter.ts`.
+
+## Who the server is (built in 1.9, Dec 26, 2026)
+
+177. **`server.id` is a business-wide setting row, made at first start,** that
+     no screen can change, so it is in every backup with the data (decision
+     152). Until a phone app is released, `/hello` answers `minAppVersion`
+     `0.0.0` and an empty `features` list. If the internal port is taken,
+     the server logs it and carries on, as billing does not need it (Claude's
+     picks).
