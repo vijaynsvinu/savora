@@ -22,6 +22,7 @@ export const LIVE_EVENT_TYPES = [
   'printer.changed',
   'design.saved',
   'device.changed',
+  'shift.opened',
 ] as const;
 
 export type TLiveEventType = (typeof LIVE_EVENT_TYPES)[number];

@@ -45,6 +45,7 @@ export const ERROR_CODES = [
   'table.in_use',
   'printer.in_use',
   'station.in_use',
+  'shift.already_open',
   'request.not_found',
   'request.conflict',
   'request.id_reused',

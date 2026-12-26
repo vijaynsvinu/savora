@@ -3,10 +3,10 @@
 | Key        | Value                                                                                                    |
 | ---------- | -------------------------------------------------------------------------------------------------------- |
 | Module     | Billing (feature plan, Module 1, item 11); Everyday screens item 3                                       |
-| Build plan | 1.7 `feature/settings-and-setup` (opening cash), 4.9 `feature/shifts-and-day-close`                      |
+| Build plan | 4.1a `feature/shift-opening` (opening), 4.9 `feature/shifts-and-day-close` (day close)                   |
 | Screens    | Start of shift `common-shift`, Day close `common-close`                                                  |
 | Depends on | [Sign in](everyday-sign-in.md), [Payment](billing-payment.md), [Expenses](expenses-add-and-recurring.md) |
-| Status     | Not built                                                                                                |
+| Status     | Part built: opening a shift (4.1a); day close comes with 4.9                                             |
 
 ## What it does
 
@@ -52,6 +52,10 @@ flowchart TD
    the amount and what happened. The owner sees the note.
 3. Tap **Start shift**. Billing opens.
 
+Built so far (4.1a): the server opens a shift with the cash and an optional
+note. There is no last float until day close exists, so comparing with it,
+requiring a note when it differs and telling the owner come with 4.9.
+
 **Day close**
 
 1. Billing, **Day close**. The screen names the counter, the date, who is
@@ -84,17 +88,17 @@ sequenceDiagram
   participant RT as Socket.IO
   participant O as Owner phone, other counters
   UI->>API: GET /shifts/current (on sign in)
-  API-->>UI: null, plus last close's floatLeftPaise
+  API-->>UI: shift null (4.9 adds last close's floatLeftPaise)
   P->>UI: Yes, the amount is there
   UI->>API: openShiftBodySchema (openingCashPaise, note)
   API->>SVC: openShift(staff, body)
   alt A shift is already open
     SVC-->>UI: 409 shift.already_open, screen goes to billing
   end
-  SVC->>DB: Transaction: Shift (openedBy, openingCash, expectedCash = openingCash), Notification if the amount differs, AuditLog, Event
+  SVC->>DB: Transaction: Shift (openedBy, openingCash, expectedCash = openingCash), AuditLog, Event (4.9: Notification if the amount differs)
   SVC-->>UI: 201 IShift
   SVC-)RT: After commit: shift.opened
-  RT-)O: Owner today shows the shift, and the note if any
+  RT-)O: Owner today shows the shift (4.9: the note reaches the owner as a notification)
 ```
 
 ### Close the day
@@ -145,8 +149,20 @@ sequenceDiagram
 ```ts
 openShiftBodySchema = z.object({
   openingCashPaise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
-  note: z.string().max(300).optional(), // required when it differs from last float
+  note: z.string().max(300).optional(), // from 4.9, required when it differs from last float
 });
+
+interface IShift {
+  id: string;
+  openedAt: string;
+  openedBy: { id: string; name: string };
+  openingCashPaise: number;
+  note: string | null;
+}
+
+interface ICurrentShift {
+  shift: IShift | null; // 4.9 adds the last close's float
+}
 
 closeShiftBodySchema = z.object({
   counts: z.array(
@@ -215,7 +231,8 @@ is an open question: no permission key for it exists yet.
   ([Report totals](reports-summary-totals.md)).
 - **No shift, no bill:** creating an order without an open shift gives 409
   `shift.not_open` (see [New bill](billing-new-bill.md)).
-- **One open shift per branch** in this spec, shared by every counter.
+- **One open shift per branch,** shared by every counter: one cash drawer
+  (decision 184).
 - **Expected cash** = opening cash + cash parts of payments − cash expenses −
   cash given back on cancels, all in paise, worked out from the rows, not
   only from the running `expectedCashPaise` column.
@@ -230,7 +247,7 @@ is an open question: no permission key for it exists yet.
 
 ## Done when
 
-- [ ] A second open shift gives 409 `shift.already_open`.
+- [x] A second open shift gives 409 `shift.already_open`.
 - [ ] An order without an open shift gives 409 `shift.not_open`.
 - [ ] Expected cash = opening + cash sales − cash expenses − cash refunds.
 - [ ] Close refuses open or held bills (409) and a difference without a
@@ -246,13 +263,10 @@ is an open question: no permission key for it exists yet.
 - **Who may check a day close count:** add a permission key (for example
   `shift.check`), rather than reuse `bill.cancel`, which would let anyone who
   may cancel bills sign off a count?
-- **One shift per branch or per counter?** The prototype says "Counter 1" on
-  both screens, but `Shift` has no counter or device. With two cash drawers,
-  each needs its own shift.
-- **Missing columns on Shift:** the opening note, the closing reason, the
-  float left in the drawer, who checked and the note counts. Add them in 4.9?
-  (`closedAt` is decided: the feature plan now lists it, and the open shift is
-  the one with no `closedAt`.)
+- **Missing columns on Shift:** the opening note is in (4.1a). The closing
+  reason, the float left in the drawer, who checked and the note counts are
+  still to add in 4.9. (`closedAt` is decided: the open shift is the one with
+  no `closedAt`.)
 - **Business day after midnight:** decided (D12): bills and tokens belong to
   the day the shop opened, up to a cut-off hour each branch sets (4 AM by
   default). The setting itself is still to be placed in Settings.

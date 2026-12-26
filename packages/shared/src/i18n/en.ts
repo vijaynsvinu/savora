@@ -71,6 +71,7 @@ export const en = {
     'A station still prints on this printer. Change the station first.',
   'errors.station.in_use':
     'Dishes are still cooked at this station. Move them to another station first.',
+  'errors.shift.already_open': 'A shift is already open.',
   'errors.request.not_found': 'We could not find that.',
   'errors.request.conflict':
     'Someone else changed this. Please check and try again.',
