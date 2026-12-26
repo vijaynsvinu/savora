@@ -1042,12 +1042,38 @@ describe('changing and removing a line', () => {
       await change(`${path}/${lineId}`, { quantity: 2 });
       await remove(`${path}/${lineId}`);
 
+      const area = await testDb.db.diningArea.create({
+        data: { branchId, name: 'Hall' },
+      });
+      const table = await testDb.db.diningTable.create({
+        data: {
+          branchId,
+          areaId: area.id,
+          label: 'T1',
+          seats: 4,
+          shape: 'square',
+          x: 0,
+          y: 0,
+          width: 140,
+          height: 110,
+        },
+      });
+
+      await post('/orders', {
+        id: newId(),
+        orderType: 'table',
+        tableId: table.id,
+      });
+
       await vi.waitFor(() =>
         expect(events.map((event) => event.type)).toEqual([
           'bill.created',
           'bill.item_added',
           'bill.item_changed',
           'bill.item_changed',
+          'bill.created',
+          'table.seated',
+          'table.status',
         ]),
       );
       expect(JSON.stringify(events)).not.toMatch(/9876543210|Meena|Temple/);
