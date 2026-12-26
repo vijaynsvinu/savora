@@ -319,6 +319,44 @@ describe('a token screen and a check-in kiosk', () => {
   });
 });
 
+describe('bill events', () => {
+  it('reach the counter and the captain, but not the kitchen screen', async () => {
+    const heard: string[] = [];
+
+    for (const kind of ['counter', 'captain', 'kitchen'] as const) {
+      const device = await createDevice(testDb.db, branchA, { kind });
+      const client = connectClient({ deviceToken: device.secret });
+
+      await waitFor(client, 'connect');
+      client.on(SOCKET_EVENTS.event, (event: { type: string }) =>
+        heard.push(`${kind}:${event.type}`),
+      );
+    }
+
+    for (const type of ['bill.item_added', 'table.moved'] as const) {
+      await runInTransaction(testDb.db, (tx) =>
+        saveAndEmitEvent(tx, {
+          branchId: branchA,
+          type,
+          entity: 'test',
+          entityId: 'test',
+          payload: {},
+        }),
+      );
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(heard.sort()).toEqual([
+      'captain:bill.item_added',
+      'captain:table.moved',
+      'counter:bill.item_added',
+      'counter:table.moved',
+      'kitchen:table.moved',
+    ]);
+  });
+});
+
 describe('presence', () => {
   it('tells everyone in the branch who is connected, and updates on leaving', async () => {
     const branchId = await createBranch();
