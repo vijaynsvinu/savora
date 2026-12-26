@@ -13,7 +13,7 @@ import { createDb } from './lib/db';
 import { createSocketAuthenticator } from './lib/deviceAuth';
 import { setEventEmitter } from './lib/events';
 import { listenWithRetry } from './lib/listen';
-import { detectLanAddress } from './lib/localAddress';
+import { chooseAddressDetector, detectLanAddress } from './lib/localAddress';
 import { startLocalName } from './lib/localName';
 import { logger } from './lib/logger';
 import { ensureOwnerPermissions } from './lib/ownerPermissions';
@@ -61,7 +61,19 @@ const shopServer = createHttpsServer(
   },
   app,
 );
-const internalServer = createServer(createInternalApp(db, version));
+const internalServer = createServer(
+  createInternalApp({
+    db,
+    version,
+    setupCode,
+    server: {
+      serverId,
+      certFingerprint: certificate.fingerprint,
+      httpsPort: env.HTTPS_PORT,
+      detectAddress: chooseAddressDetector(env.DETECT_LOCAL_ADDRESS),
+    },
+  }),
+);
 const io = new Server(httpServer, { cors: { origin: env.CORS_ORIGINS } });
 attachLiveUpdates(io, shopServer);
 

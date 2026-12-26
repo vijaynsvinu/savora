@@ -5,6 +5,10 @@
 # The server prints the setup code when it starts. Put it here:
 @setupCode = PUT-THE-CODE-FROM-THE-SERVER-CONSOLE-HERE
 
+### 0. The code, from this computer only (the internal port)
+# /setup/qr there also gives the address, server id and fingerprint. Both 409 after setup
+GET http://127.0.0.1:3002/api/v1/setup/local-code
+
 ### 1. Is setup finished? (open to everyone, needs no code)
 GET {{baseUrl}}/setup/status
 
@@ -48,9 +52,13 @@ x-setup-code: {{setupCode}}
 
 { "template": "south_indian" }
 
-### 7. Finish (closes setup for good)
+### 7. Finish (closes setup for good) and pair this computer
+# The answer has deviceToken once. Leave the body out to pair nothing
 POST {{baseUrl}}/setup/finish
+Content-Type: application/json
 x-setup-code: {{setupCode}}
+
+{ "device": { "name": "Front PC", "platform": "desktop", "kind": "counter" } }
 
 ### 8. REFUSED: any setup call after finish
 # 409 setup.done, even with the right code

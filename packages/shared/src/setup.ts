@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { PIN_PATTERN } from './auth';
 import { saveBranchBodySchema, saveBusinessBodySchema } from './business';
+import { joinDeviceBodySchema } from './devices';
 import { DEFAULT_ROLE_KEYS } from './rules/roles';
 import { phoneSchema, shortCodeSchema } from './schemas/limits';
 import { taxSetupSchema } from './settings';
@@ -64,4 +65,38 @@ export type TPeopleStepBody = z.infer<typeof peopleStepBodySchema>;
 export interface ISetupStatus {
   done: boolean;
   steps: Record<TSetupStep, boolean>;
+}
+
+/**
+ * `POST /setup/finish`. A device sent here is approved as the owner's own: the person holding the
+ * setup code is the owner. The counter app is a `counter`, a phone is an `owner`.
+ */
+// Strict: finishing can't be undone, so a misspelt key is refused and not dropped
+export const finishSetupBodySchema = z.strictObject({
+  device: joinDeviceBodySchema
+    .pick({ name: true, platform: true })
+    .extend({ kind: z.enum(['owner', 'counter']) })
+    .optional(),
+});
+
+export type TFinishSetupBody = z.infer<typeof finishSetupBodySchema>;
+
+/** `deviceToken` is the new device's secret, shown once. */
+export interface ISetupFinishResponse extends ISetupStatus {
+  deviceToken?: string;
+}
+
+/** `GET /setup/local-code`, on the internal port only. */
+export interface ISetupLocalCode {
+  code: string;
+}
+
+/** `GET /setup/qr`, on the internal port only: what a box's screen shows as a QR. */
+export interface ISetupQr {
+  /** Null when this computer has no Wi-Fi address. */
+  localUrl: string | null;
+  serverId: string;
+  /** SHA-256 of the certificate's public key (SPKI DER), 64 lower-case hex characters. */
+  certFingerprint: string;
+  setupCode: string;
 }

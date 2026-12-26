@@ -70,7 +70,7 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
   - Added Dec 25, 2026 (decisions 134 to 141). Build it before M0. Also takes the three ports of decision 147 and the app version fields in `/hello` (decision 162).
 - [x] 1.10 `feature/device-focus-mode`
   - Added Dec 25, 2026 (decision 142). The server side of focus mode. Build it before W0.
-- [ ] 1.11 `feature/setup-from-install`
+- [x] 1.11 `feature/setup-from-install`
   - Added Dec 25, 2026 (decisions 143, 147, 148). The new first-run setup routes, after 1.9 (they use its ports, certificate and `server.id`). Build it before W1 and M0.
 - [x] 1.12 `fix/read-saved-data-only`
   - Found while reviewing 1.8. Build it before billing (Phase 4).

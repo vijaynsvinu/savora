@@ -22,7 +22,19 @@ let internal: ITestServer;
 
 beforeAll(async () => {
   testDb = await createTestDb();
-  internal = await startTestServer(createInternalApp(testDb.db, 'test'));
+  internal = await startTestServer(
+    createInternalApp({
+      db: testDb.db,
+      version: 'test',
+      setupCode: null,
+      server: {
+        serverId: TEST_SERVER_ID,
+        certFingerprint: 'ab'.repeat(32),
+        httpsPort: 3443,
+        detectAddress: async () => null,
+      },
+    }),
+  );
 });
 
 afterAll(async () => {

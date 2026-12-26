@@ -1,4 +1,5 @@
 import {
+  finishSetupBodySchema,
   peopleStepBodySchema,
   sampleMenuBodySchema,
   restaurantStepBodySchema,
@@ -8,6 +9,7 @@ import {
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 
+import { AppError } from '../../lib/AppError';
 import type { TDb } from '../../lib/db';
 import type { IRateLimits } from '../../lib/rateLimit';
 import {
@@ -67,8 +69,21 @@ export function createSetupRouter(
     }
   });
 
-  router.post('/setup/finish', ...guarded, async (_req, res) => {
-    res.json(await finishSetup(db));
+  router.post('/setup/finish', ...guarded, async (req, res) => {
+    // No body at all is fine: nothing to pair. A body that was not read as JSON is not: setup would
+    // close for good without the device it asked for
+    const sentBytes =
+      Number(req.get('content-length') ?? 0) > 0 ||
+      req.get('transfer-encoding') !== undefined;
+
+    if (req.body === undefined && sentBytes) {
+      throw new AppError(400, 'validation.failed', 'Send the body as JSON.');
+    }
+
+    const body = finishSetupBodySchema.parse(req.body ?? {});
+
+    res.set('Cache-Control', 'no-store');
+    res.json(await finishSetup(db, body));
   });
 
   return router;

@@ -897,3 +897,17 @@ decisions answer the installation questions left open in decision 141, in
      - It uses the same PIN check and locks as signing in. A right PIN of
        someone without `device.manage` is refused and not counted as a wrong
        try. Each exit is written to the audit log; no live event is sent.
+
+## Setup from the install, server side (built in 1.11, Dec 26, 2026)
+
+181. **How the server hands out the setup code and pairs the first device**
+     (Claude's picks, under decisions 143 to 148).
+     - `/setup/local-code` and `/setup/qr` are on the internal port only, and
+       answer only when the `Host` is `127.0.0.1` or `localhost`, so a web page
+       on that computer can't read the code by DNS rebinding.
+     - The QR's `localUrl` is null when the computer has no Wi-Fi address.
+     - A device sent with `/setup/finish` can only be `owner` or `counter`, is
+       saved in the same transaction as the finish, and records the owner as
+       who approved it. Its token is never stored: if the answer is lost, it is
+       paired as usual.
+     - Device platforms gain `desktop`, for the counter app.

@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { verifySecret } from '../../src/lib/passwords';
 import { createStaff } from '../helpers/seed';
+import { people, restaurant, tax } from '../helpers/setupBodies';
 import {
   createTestApp,
   readErrorBody,
@@ -59,46 +60,6 @@ async function json<T>(response: Response): Promise<T> {
 
   return (await response.json()) as T;
 }
-
-const restaurant = {
-  business: {
-    name: 'Mane Nanna Hotel',
-    nameOnBills: null,
-    gstin: '29ABCDE1234F1Z5',
-  },
-  branch: {
-    name: 'Main branch',
-    address: '12 Temple Road',
-    city: 'Mysuru',
-    state: 'Karnataka',
-    pinCode: '570001',
-    phone: '9876543210',
-    email: null,
-    fssaiNo: '12345678901234',
-    upiId: null,
-  },
-  branchCode: 'MNH',
-};
-const tax = {
-  tax: {
-    gstScheme: 'regular',
-    priceMode: 'exclusive',
-    roundOff: 'nearest_rupee',
-  },
-};
-const people = {
-  owner: {
-    name: 'Ravi',
-    phone: '9876500000',
-    username: 'ravi',
-    password: 'ravi-password-1',
-    pin: '1111',
-  },
-  staff: [
-    { name: 'Asha', roleKey: 'cashier', pin: '1234' },
-    { name: 'Kumar', roleKey: 'cook', pin: '5678' },
-  ],
-};
 
 const putStep = (step: string, body: unknown, code?: string | null) =>
   call('PUT', `/setup/steps/${step}`, { body, code });

@@ -6,7 +6,10 @@ import { createApiRouter } from './api';
 import type { Env } from './env';
 import type { TDb } from './lib/db';
 import { errorHandler, notFoundHandler } from './lib/errorHandler';
-import { detectLanAddress, type TAddressDetector } from './lib/localAddress';
+import {
+  chooseAddressDetector,
+  type TAddressDetector,
+} from './lib/localAddress';
 import { requestLogger } from './lib/requestLogger';
 
 interface ICreateAppOptions {
@@ -33,9 +36,7 @@ export function createApp({
   setupCode = null,
   serverId,
   certFingerprint,
-  detectAddress = env.DETECT_LOCAL_ADDRESS
-    ? detectLanAddress
-    : async () => null,
+  detectAddress = chooseAddressDetector(env.DETECT_LOCAL_ADDRESS),
   now,
 }: ICreateAppOptions): express.Express {
   const app = express();

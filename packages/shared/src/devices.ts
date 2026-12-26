@@ -9,11 +9,19 @@ export const DEVICE_TOKEN_HEADER = 'x-device-token';
 /** A pairing code works once and only this long. */
 export const PAIRING_CODE_MINUTES = 10;
 
+/** `desktop` is the counter app on a PC. */
+export const devicePlatformSchema = z.enum([
+  'web',
+  'android',
+  'ios',
+  'desktop',
+]);
+
 /** What a new device sends to ask to join. The code comes from the QR on the main computer. */
 export const joinDeviceBodySchema = z.object({
   code: z.string().trim().min(6).max(64),
   name: z.string().trim().min(1).max(40),
-  platform: z.enum(['web', 'android', 'ios']),
+  platform: devicePlatformSchema,
   kind: clientKindSchema,
 });
 
