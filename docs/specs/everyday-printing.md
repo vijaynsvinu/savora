@@ -181,7 +181,8 @@ asked for it.
 - **A printer in use** by a station, as main or backup, can't be deleted (409
   `printer.in_use`). Any printer can be linked, whatever its role.
 - **A USB address** is a Linux printer device or a Windows printer's name,
-  never a path to another file or share.
+  never a path to another file or share. Printing (6.1) must pass a name to the
+  system's printer list and never open it as a file.
 - **Two screens:** the station list has a version; saving an old one is 409
   `request.conflict`.
 - **Stations:** at least one stays; names are unique ignoring letter case; a

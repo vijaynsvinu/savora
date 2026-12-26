@@ -170,7 +170,14 @@ describe('printers', () => {
   });
 
   it('refuse a USB address that is a path to some other file or share', async () => {
-    for (const address of ['/var/lib/savora.db', '\\\\host\\share', '../lp0']) {
+    for (const address of [
+      '/var/lib/savora.db',
+      '\\\\host\\share',
+      '../lp0',
+      '..',
+      '.',
+      'C:savora.db',
+    ]) {
       const response = await call(
         'POST',
         '/printers',

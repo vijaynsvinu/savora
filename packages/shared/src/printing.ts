@@ -12,8 +12,9 @@ export const MAX_PRINTERS = 20;
 export const MAX_STATIONS = 20;
 
 // A printer is on the shop's own network, so the server is never told to connect anywhere else
-// A Linux printer device, or a Windows printer's name: never a path to some other file or share
-const USB_ADDRESS = /^(\/dev\/(usb\/)?lp\d+|[^\\/]+)$/;
+// A Linux printer device, or a Windows printer's name: no slashes, no drive, not `.` or `..`. A name
+// is only ever a name: the print step (6.1) must hand it to the system, never open it as a file
+const USB_ADDRESS = /^(\/dev\/(usb\/)?lp\d+|(?!\.{1,2}$)[^\\/:]+)$/;
 
 const PRIVATE_IPV4 = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 
