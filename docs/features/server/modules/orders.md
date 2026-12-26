@@ -1,8 +1,8 @@
 # Bills: opening one and adding dishes
 
 Every sale starts as a bill for a table, a token, a parcel or a delivery. So
-far the server opens the bill and adds dishes, with their sizes, add-ons and
-combo choices.
+far the server opens the bill, adds dishes with their sizes, add-ons and combo
+choices, and changes or removes a line.
 
 ## Try it
 
@@ -25,6 +25,9 @@ day.
 | 11   | A dosa with extra butter   | Unit price ₹95.00, total ₹320.00         |
 | 12   | A combo with a drink pick  | Unit price ₹120.00, total ₹446.00        |
 | 13   | The combo with no pick     | `400`, a drink must be picked            |
+| 14   | 3 coffees and a new note   | `200`, total ₹473.00                     |
+| 15   | Take the combo off         | `200`, total ₹347.00                     |
+| 16   | Take it off again          | `200`, and nothing changes               |
 
 ## What is refused
 
@@ -38,11 +41,15 @@ day.
 - Picks under a group's minimum or over its maximum, another dish's add-on,
   or a choice on a dish that is not a combo: `400`.
 - A combo with a sold out dish in it: `409 dish.unavailable`.
+- More of a dish that has sold out: `409`. Fewer, or removing it, still works.
+- Fewer than were sent to the kitchen, a new note on a sent dish, or removing
+  it: `409 line.sent`.
 
 ## Tested automatically
 
 `apps/server/tests/modules/orderLines.test.ts` covers the dishes: prices,
-totals, tax settings, add-ons, combos and each refusal.
+totals, tax settings, add-ons, combos, changing and removing, and each
+refusal.
 
 `apps/server/tests/modules/orders.test.ts`: the refusals above, twenty bills at
 once getting different numbers, two bills racing for one table, a bill sent
@@ -50,5 +57,5 @@ twice, branches kept apart, and no customer details in the live event.
 
 ## Not built yet
 
-Changing or removing a line (4.1d), the open bills list (4.2), the service
-style setting (4.1e) and any screen.
+Sending to the kitchen and cancelling a sent dish (5.1), the open bills list
+(4.2), the service style setting (4.1e) and any screen.

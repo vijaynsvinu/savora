@@ -6,7 +6,7 @@
 | Build plan | 4.1b `feature/orders-create`, 4.1c `feature/orders-lines`, 4.1c2 `feature/orders-addons-combos`, 4.1d `feature/orders-line-changes`                               |
 | Screens    | Counter `f-bill`, dish picker dialogs `menu-picker` and `menu-picker-phone`, phone bill `bill-phone`                                                              |
 | Depends on | [Sign in](everyday-sign-in.md), [Start of shift](billing-shift-and-day-close.md), [Menu](menu-items-and-categories.md), [Floor plan](tables-floor-plan-editor.md) |
-| Status     | Part built: opening a bill (4.1b), adding a dish with sizes (4.1c), add-ons and combos (4.1c2)                                                                    |
+| Status     | Part built: opening a bill (4.1b), adding dishes with sizes, add-ons and combos (4.1c, 4.1c2), changing and removing a line (4.1d)                                |
 
 ## What it does
 
@@ -64,14 +64,20 @@ flowchart TD
   q1 -->|Yes| q2
   q3["App: Line added with an amber not sent dot, totals update everywhere"]
   q1 -->|No| q3
-  q4["Change quantity with minus, plus or a typed number, add a note"]
+  q4["Change quantity with minus, plus or a typed number, add a note, or take the line off"]
   q3 --> q4
+  r1{"Already sent to the kitchen, and fewer dishes or another note?"}
+  q4 --> r1
+  r2["App: Refuses, a sent dish is cancelled with a reason"]
+  r1 -->|Yes| r2
   q5(["Next: Send to kitchen, or Take payment"])
-  q4 --> q5
+  r1 -->|No| q5
+  r2 --> q5
 ```
 
-Built so far (4.1b to 4.1c2): the server opens and reads a bill, and adds a
-dish with its sizes, add-ons and combo choices. There is no screen yet and no service style setting, so every
+Built so far (4.1b to 4.1d): the server opens and reads a bill, adds a dish
+with its sizes, add-ons and combo choices, and changes or removes a line.
+There is no screen yet and no service style setting, so every
 order type is allowed.
 
 1. Tap **New bill** (or press F1) on the counter.
@@ -163,9 +169,38 @@ sequenceDiagram
   RT-)O: The line and totals appear in place
 ```
 
-Changing a quantity or note (`PATCH .../lines/:lineId`) and removing an unsent
-line (`DELETE .../lines/:lineId`) follow the same path and send
-`bill.item_changed`.
+#### Change or remove a line
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor P as Cashier
+  participant UI as Counter (f-bill)
+  participant API as PATCH or DELETE /api/v1/orders/:orderId/lines/:lineId
+  participant SVC as orderLineChanges.service
+  participant DB as SQLite (Prisma)
+  participant RT as Socket.IO
+  participant O as Other screens with this bill open
+  P->>UI: Presses plus, types a note, or takes the line off
+  UI->>API: updateOrderLineBodySchema (quantity, note), or no body to remove
+  API->>SVC: updateOrderLine or removeOrderLine
+  SVC->>DB: Read Order and OrderLine
+  alt The line already has these values, or is already removed (a resend)
+    SVC-->>UI: 200 the bill as it is, nothing is written
+  else Order is billed or cancelled
+    SVC-->>UI: 409 order.closed
+  else Fewer than were sent, another note, or removing a sent line
+    SVC-->>UI: 409 line.sent
+  end
+  opt The quantity goes up
+    SVC->>DB: Read ItemVariant, Addon, ItemAddonGroup, ComboChoiceOption, MenuItem, BranchItem, ComboComponent
+    SVC-->>UI: 409 dish.unavailable or dish.not_served_now when it can't be sold
+  end
+  SVC->>DB: Transaction: OrderLine, Order.updatedAt, AuditLog, Event
+  SVC-->>UI: 200 IOrder with new totals
+  SVC-)RT: After commit: bill.item_changed
+  RT-)O: The line and totals change in place
+```
 
 ## API
 
@@ -207,8 +242,8 @@ addOrderLineBodySchema = z.object({
 
 updateOrderLineBodySchema = z.object({
   quantity: z.number().int().min(1).max(999).optional(),
-  note: z.string().max(200).nullable().optional(),
-});
+  note: z.string().max(200).nullable().optional(), // null or empty clears it
+}); // at least one of the two
 
 interface IOrder {
   id: string;
@@ -309,9 +344,14 @@ own feeds are built.
   with its own `lineId`, so a resent POST is recognised and saved once.
 - **Quantity:** whole dishes, 1 to 999. An empty box goes back to the last
   number.
-- **Sent lines:** a line's quantity can't go below `sentQuantity` here.
-  Taking a sent dish off is a cancel with a reason (see
-  [KOT creation](kitchen-kot-creation-and-routing.md), cancelled items).
+- **Sent lines:** a line's quantity can't go below `sentQuantity` here, and
+  its note can't change (409 `line.sent`). Taking a sent dish off is a cancel
+  with a reason (see [KOT creation](kitchen-kot-creation-and-routing.md),
+  cancelled items).
+- **More of a line** is checked like adding the dish: the size, add-ons and
+  combo picks must still be offered, then sold out, hidden and serving times. The line keeps its price.
+  Fewer, a new note or removing it works for a sold out dish too.
+- **Removing the last line** leaves the bill open and the table taken.
 - **One open order per table.** Opening a table that already has one opens
   that order.
 - **Token numbers** come from the `token` series, restarting each business
@@ -345,12 +385,12 @@ own feeds are built.
 - [x] Totals match `calculateBillTotals` for inclusive and exclusive prices.
 - [x] Sending the same order id or line id twice saves it once, including a
       table order (the resend answers 200, not 409 `table.occupied`).
-- [ ] A resent quantity change (PATCH) leaves the quantity as set, never
+- [x] A resent quantity change (PATCH) leaves the quantity as set, never
       added twice.
-- [ ] A billed order refuses every change with 409 `order.closed`.
-- [ ] Each change writes one AuditLog row and one Event, and a failed change
+- [x] A billed order refuses every change with 409 `order.closed`.
+- [x] Each change writes one AuditLog row and one Event, and a failed change
       writes neither.
-- [ ] `bill.created`, `table.seated`, `bill.item_added` and
+- [x] `bill.created`, `table.seated`, `bill.item_added` and
       `bill.item_changed` reach a second connected device with the order, without customer contact or
       address.
 

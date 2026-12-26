@@ -1,13 +1,19 @@
 import {
   DEVICE_TOKEN_HEADER,
   newId,
+  SOCKET_EVENTS,
   WEEKDAYS,
   type IOrder,
   type ISignInResponse,
   type TPermission,
 } from '@savora/shared';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Server } from 'socket.io';
+import { io as connect } from 'socket.io-client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createSocketAuthenticator } from '../../src/lib/deviceAuth';
+import { setEventEmitter } from '../../src/lib/events';
+import { registerRealtime } from '../../src/lib/realtime';
 import { toServingDays } from '../../src/modules/menu/serving';
 import { createBranch, createDevice, createStaff } from '../helpers/seed';
 import {
@@ -698,5 +704,384 @@ describe('add-ons and combos', () => {
     expect(await errorCode(await add(bill.id, coffee.variantIds[0]!))).toBe(
       'dish.not_served_now',
     );
+  });
+});
+
+describe('changing and removing a line', () => {
+  /** A bill with 2 dosas and 1 small coffee. */
+  async function openOrder() {
+    const bill = await openBill();
+    const lineId = newId();
+
+    await added(bill.id, dosa.variantIds[0]!, { lineId, quantity: 2 });
+    await added(bill.id, coffee.variantIds[0]!);
+
+    return { bill, lineId, path: `/orders/${bill.id}/lines/${lineId}` };
+  }
+
+  function change(path: string, body: object, headers = cashier) {
+    return fetch(`${server.baseUrl}/api/v1${path}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify(body),
+    });
+  }
+
+  function remove(path: string, headers = cashier) {
+    return fetch(`${server.baseUrl}/api/v1${path}`, {
+      method: 'DELETE',
+      headers,
+    });
+  }
+
+  async function changes(): Promise<number[]> {
+    return Promise.all([
+      testDb.db.auditLog.count({
+        where: { action: { in: ['order.line.change', 'order.line.remove'] } },
+      }),
+      testDb.db.event.count({ where: { type: 'bill.item_changed' } }),
+    ]);
+  }
+
+  async function setSent(lineId: string, sentQuantity: number) {
+    await testDb.db.orderLine.update({
+      where: { id: lineId },
+      data: { sentQuantity },
+    });
+  }
+
+  it('sets the quantity and note, and a resend changes nothing', async () => {
+    const { path } = await openOrder();
+    const body = { quantity: 3, note: '  no onion  ' };
+
+    await change(path, body);
+
+    const again = await change(path, body);
+    const order = (await again.json()) as IOrder;
+
+    expect(again.status).toBe(200);
+    expect(order.lines[0]).toMatchObject({ quantity: 3, note: 'no onion' });
+    expect(order.unsentCount).toBe(4);
+    expect(order.totals.totalPaise).toBe(28400);
+    expect(await changes()).toEqual([1, 1]);
+
+    const cleared = (await (await change(path, { note: '' })).json()) as IOrder;
+
+    expect(cleared.lines[0]).toMatchObject({ quantity: 3, note: null });
+  });
+
+  it('removes a line once, and adding it again does not bring it back', async () => {
+    const { bill, lineId, path } = await openOrder();
+
+    await remove(path);
+
+    const again = await remove(path);
+    const order = (await again.json()) as IOrder;
+
+    expect(again.status).toBe(200);
+    expect(order.lines.map((line) => line.itemName)).toEqual([
+      'Filter Coffee, Small',
+    ]);
+    expect(order.totals.totalPaise).toBe(3200);
+    expect(await changes()).toEqual([1, 1]);
+
+    const resent = await add(bill.id, dosa.variantIds[0]!, { lineId });
+
+    expect(resent.status).toBe(200);
+    expect(((await resent.json()) as IOrder).lines).toHaveLength(1);
+    expect((await change(path, { quantity: 1 })).status).toBe(404);
+    expect(await testDb.db.orderLine.count()).toBe(2);
+  });
+
+  it('keeps what has gone to the kitchen', async () => {
+    const { lineId, path } = await openOrder();
+
+    await setSent(lineId, 2);
+
+    for (const response of [
+      await change(path, { quantity: 1 }),
+      await change(path, { note: 'spicy' }),
+      await remove(path),
+    ]) {
+      expect(response.status).toBe(409);
+      expect(await errorCode(response)).toBe('line.sent');
+    }
+
+    expect(await changes()).toEqual([0, 0]);
+
+    const more = (await (await change(path, { quantity: 3 })).json()) as IOrder;
+
+    expect(more.lines[0]).toMatchObject({ quantity: 3, sentQuantity: 2 });
+    // Back down to what was sent
+    expect((await change(path, { quantity: 2 })).status).toBe(200);
+  });
+
+  it.each(['billed', 'cancelled'])(
+    'refuses every change to a %s bill',
+    async (status) => {
+      const { bill, path } = await openOrder();
+
+      await testDb.db.order.update({
+        where: { id: bill.id },
+        data: { status },
+      });
+
+      for (const response of [
+        await add(bill.id, dosa.variantIds[0]!),
+        await change(path, { quantity: 5 }),
+        await remove(path),
+      ]) {
+        expect(response.status).toBe(409);
+        expect(await errorCode(response)).toBe('order.closed');
+      }
+
+      expect(await changes()).toEqual([0, 0]);
+      expect(await testDb.db.orderLine.count()).toBe(2);
+    },
+  );
+
+  it('sells no more of a sold out dish, but lets it be lowered or removed', async () => {
+    const { path } = await openOrder();
+
+    await testDb.db.branchItem.create({
+      data: { branchId, itemId: dosa.itemId, isAvailable: false },
+    });
+
+    const more = await change(path, { quantity: 3 });
+
+    expect(await errorCode(more)).toBe('dish.unavailable');
+    expect(await changes()).toEqual([0, 0]);
+    expect((await change(path, { quantity: 1 })).status).toBe(200);
+    expect((await remove(path)).status).toBe(200);
+  });
+
+  it('sells no more of a removed size, and keeps the price it was sold at', async () => {
+    const { path } = await openOrder();
+    const variant = dosa.variantIds[0]!;
+
+    await testDb.db.itemVariant.update({
+      where: { id: variant },
+      data: { pricePaise: 9900 },
+    });
+
+    const more = (await (await change(path, { quantity: 3 })).json()) as IOrder;
+
+    expect(more.lines[0]!.unitPricePaise).toBe(8000);
+
+    await testDb.db.itemVariant.update({
+      where: { id: variant },
+      data: { deletedAt: new Date() },
+    });
+
+    expect(await errorCode(await change(path, { quantity: 4 }))).toBe(
+      'dish.unavailable',
+    );
+  });
+
+  it('CL-02 the last quantity set wins', async () => {
+    const { path } = await openOrder();
+    const captain = await signIn(['bill.edit']);
+
+    await change(path, { quantity: 3 }, captain);
+
+    const order = (await (
+      await change(path, { quantity: 4 })
+    ).json()) as IOrder;
+
+    expect(order.lines[0]!.quantity).toBe(4);
+  });
+
+  it.each(['the add-on is removed', 'the dish no longer offers it'])(
+    'sells no more with an add-on once %s',
+    async (how) => {
+      const group = await testDb.db.addonGroup.create({
+        data: {
+          name: 'Extras',
+          minPick: 0,
+          maxPick: 1,
+          addons: { create: [{ name: 'Extra butter', pricePaise: 1500 }] },
+          items: { create: { itemId: dosa.itemId } },
+        },
+        include: { addons: true },
+      });
+      const bill = await openBill();
+      const lineId = newId();
+      const path = `/orders/${bill.id}/lines/${lineId}`;
+
+      await added(bill.id, dosa.variantIds[0]!, {
+        lineId,
+        addons: [{ addonId: group.addons[0]!.id, quantity: 1 }],
+      });
+      expect((await change(path, { quantity: 2 })).status).toBe(200);
+
+      if (how === 'the add-on is removed') {
+        await testDb.db.addon.updateMany({ data: { deletedAt: new Date() } });
+      } else {
+        await testDb.db.itemAddonGroup.updateMany({
+          data: { deletedAt: new Date() },
+        });
+      }
+
+      expect(await errorCode(await change(path, { quantity: 3 }))).toBe(
+        'dish.unavailable',
+      );
+
+      await remove(path);
+
+      const log = await testDb.db.auditLog.findFirstOrThrow({
+        where: { action: 'order.line.remove' },
+      });
+
+      expect(JSON.stringify(log)).toContain('Extra butter');
+    },
+  );
+
+  it('checks the dish a combo line was sold with, not what its option is now', async () => {
+    const combo = await createDish('Breakfast', [['Regular', 12000]]);
+
+    await testDb.db.menuItem.update({
+      where: { id: combo.itemId },
+      data: { isCombo: true },
+    });
+
+    const group = await testDb.db.comboChoiceGroup.create({
+      data: {
+        comboItemId: combo.itemId,
+        name: 'Drink',
+        minPick: 1,
+        maxPick: 1,
+        options: { create: [{ variantId: coffee.variantIds[0]! }] },
+      },
+      include: { options: true },
+    });
+    const bill = await openBill();
+    const lineId = newId();
+    const option = group.options[0]!.id;
+
+    await added(bill.id, combo.variantIds[0]!, { lineId, choices: [option] });
+    // The owner points the same option at another dish, and the coffee runs out
+    await testDb.db.comboChoiceOption.update({
+      where: { id: option },
+      data: { variantId: dosa.variantIds[0]! },
+    });
+    await testDb.db.branchItem.create({
+      data: { branchId, itemId: coffee.itemId, isAvailable: false },
+    });
+
+    const more = await change(`/orders/${bill.id}/lines/${lineId}`, {
+      quantity: 2,
+    });
+
+    expect(await errorCode(more)).toBe('dish.unavailable');
+  });
+
+  it.each([
+    ['nothing to change', {}],
+    ['a quantity of zero', { quantity: 0 }],
+    ['a quantity over 999', { quantity: 1000 }],
+    ['a price from the device', { quantity: 1, unitPricePaise: 1 }],
+  ])('refuses %s with 400', async (_name, body) => {
+    const { path } = await openOrder();
+
+    expect((await change(path, body)).status).toBe(400);
+    expect(await changes()).toEqual([0, 0]);
+  });
+
+  it("does not reach another bill's or branch's line, and needs bill.edit", async () => {
+    const { lineId, path } = await openOrder();
+    const other = await openBill();
+    const elsewhere = await signIn(
+      ['bill.edit'],
+      await createBranch(testDb.db),
+    );
+    const viewer = await signIn(['bill.create']);
+    const wrongBill = `/orders/${other.id}/lines/${lineId}`;
+
+    expect((await change(wrongBill, { quantity: 5 })).status).toBe(404);
+    expect((await remove(wrongBill)).status).toBe(404);
+    expect((await change(path, { quantity: 5 }, elsewhere)).status).toBe(404);
+    expect((await remove(path, elsewhere)).status).toBe(404);
+    expect((await change(path, { quantity: 5 }, viewer)).status).toBe(403);
+    expect((await remove(path, viewer)).status).toBe(403);
+    expect(await changes()).toEqual([0, 0]);
+  });
+
+  it('tells a second device of every change, without customer details', async () => {
+    const io = new Server(server.httpServer);
+    const realtime = registerRealtime({
+      io,
+      db: testDb.db,
+      authenticate: createSocketAuthenticator(testDb.db),
+    });
+    const device = await createDevice(testDb.db, branchId);
+    const client = connect(server.baseUrl, {
+      auth: { deviceToken: device.secret },
+      reconnection: false,
+    });
+    const events: { type: string }[] = [];
+
+    setEventEmitter(realtime.emitToBranch);
+    client.on(SOCKET_EVENTS.event, (event: { type: string }) =>
+      events.push(event),
+    );
+
+    try {
+      await new Promise<void>((resolve) => client.once('connect', resolve));
+
+      const lineId = newId();
+      const order = await post('/orders', {
+        id: newId(),
+        orderType: 'delivery',
+        customerPhone: '9876543210',
+        customerName: 'Meena',
+        deliveryAddress: '12 Temple Street',
+      });
+      const path = `/orders/${((await order.json()) as IOrder).id}/lines`;
+
+      await post(path, { lineId, variantId: dosa.variantIds[0]!, quantity: 1 });
+      await change(`${path}/${lineId}`, { quantity: 2 });
+      await remove(`${path}/${lineId}`);
+
+      const area = await testDb.db.diningArea.create({
+        data: { branchId, name: 'Hall' },
+      });
+      const table = await testDb.db.diningTable.create({
+        data: {
+          branchId,
+          areaId: area.id,
+          label: 'T1',
+          seats: 4,
+          shape: 'square',
+          x: 0,
+          y: 0,
+          width: 140,
+          height: 110,
+        },
+      });
+
+      await post('/orders', {
+        id: newId(),
+        orderType: 'table',
+        tableId: table.id,
+      });
+
+      await vi.waitFor(() =>
+        expect(events.map((event) => event.type)).toEqual([
+          'bill.created',
+          'bill.item_added',
+          'bill.item_changed',
+          'bill.item_changed',
+          'bill.created',
+          'table.seated',
+          'table.status',
+        ]),
+      );
+      expect(JSON.stringify(events)).not.toMatch(/9876543210|Meena|Temple/);
+    } finally {
+      client.disconnect();
+      setEventEmitter(() => {});
+      realtime.stop();
+      await new Promise<void>((resolve) => io.close(() => resolve()));
+    }
   });
 });

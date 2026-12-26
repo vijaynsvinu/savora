@@ -352,8 +352,13 @@ export async function assertDishAvailable(
   itemId: string,
   now: Date = new Date(),
   pickedOptionIds: readonly string[] = [],
+  /** Dishes picked when the line was sold, whatever its options point at now. */
+  pickedItemIds: readonly string[] = [],
 ): Promise<void> {
-  const itemIds = await readNeededItemIds(db, itemId, pickedOptionIds);
+  const itemIds = [
+    ...(await readNeededItemIds(db, itemId, pickedOptionIds)),
+    ...pickedItemIds,
+  ];
   const [item, rows] = await Promise.all([
     db.menuItem.findFirst({
       where: { id: itemId, deletedAt: null },
