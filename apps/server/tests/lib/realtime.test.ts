@@ -279,6 +279,46 @@ describe('live events', () => {
   });
 });
 
+describe('a token screen and a check-in kiosk', () => {
+  it('get no live events until their own feeds are built', async () => {
+    const heard: string[] = [];
+
+    for (const kind of ['counter', 'token_screen', 'kiosk'] as const) {
+      const device = await createDevice(testDb.db, branchA, { kind });
+      const client = connectClient({ deviceToken: device.secret });
+
+      await waitFor(client, 'connect');
+      client.on(SOCKET_EVENTS.event, (event: { type: string }) =>
+        heard.push(`${kind}:${event.type}`),
+      );
+    }
+
+    for (const type of [
+      'bill.created',
+      'table.seated',
+      'menu.changed',
+    ] as const) {
+      await runInTransaction(testDb.db, (tx) =>
+        saveAndEmitEvent(tx, {
+          branchId: branchA,
+          type,
+          entity: 'test',
+          entityId: 'test',
+          payload: {},
+        }),
+      );
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(heard.sort()).toEqual([
+      'counter:bill.created',
+      'counter:menu.changed',
+      'counter:table.seated',
+    ]);
+  });
+});
+
 describe('presence', () => {
   it('tells everyone in the branch who is connected, and updates on leaving', async () => {
     const branchId = await createBranch();

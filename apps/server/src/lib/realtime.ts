@@ -53,6 +53,16 @@ function getDeviceRoom(deviceId: string): string {
   return `device:${deviceId}`;
 }
 
+/**
+ * Screens that customers or all staff can see. Their limited feeds are not built yet, so until then
+ * they get no live events (docs/specs/everyday-live-updates.md).
+ */
+const NARROW_KINDS: readonly TClientKind[] = ['token_screen', 'kiosk'];
+
+function getNarrowRoom(branchId: string): string {
+  return `narrow:${branchId}`;
+}
+
 export type TDeviceDisconnecter = (deviceId: string) => void;
 
 // Set once at start by index.ts, like the event emitter. Until then (and in tests) nothing is cut.
@@ -150,6 +160,9 @@ export function registerRealtime({
 
     socket.data.connectionNo = ++connectionNo;
     void socket.join(getBranchRoom(identity.branchId));
+    if (NARROW_KINDS.includes(identity.kind)) {
+      void socket.join(getNarrowRoom(identity.branchId));
+    }
     if (identity.deviceId) {
       void socket.join(getDeviceRoom(identity.deviceId));
       void dropIfBlocked(socket, identity.deviceId);
@@ -167,7 +180,9 @@ export function registerRealtime({
 
   return {
     emitToBranch: (branchId, event) => {
-      io.to(getBranchRoom(branchId)).emit(SOCKET_EVENTS.event, event);
+      io.to(getBranchRoom(branchId))
+        .except(getNarrowRoom(branchId))
+        .emit(SOCKET_EVENTS.event, event);
     },
     disconnectDevice: (deviceId) => {
       io.in(getDeviceRoom(deviceId)).disconnectSockets(true);

@@ -72,6 +72,8 @@ export const en = {
   'errors.station.in_use':
     'Dishes are still cooked at this station. Move them to another station first.',
   'errors.shift.already_open': 'A shift is already open.',
+  'errors.shift.not_open': 'Start the shift before making a bill.',
+  'errors.table.occupied': 'This table already has a bill.',
   'errors.request.not_found': 'We could not find that.',
   'errors.request.conflict':
     'Someone else changed this. Please check and try again.',

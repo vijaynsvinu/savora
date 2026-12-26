@@ -18,6 +18,7 @@ export * from './money/discount';
 export * from './money/money';
 export * from './money/quantity';
 export * from './money/tax';
+export * from './orders';
 export * from './permissions';
 export * from './printing';
 export * from './shifts';

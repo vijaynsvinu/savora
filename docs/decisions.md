@@ -960,3 +960,19 @@ decisions answer the installation questions left open in decision 141, in
      - `shift.opened` reaches every device of the branch, so it carries no money
        and no note (Vijay's answer). A counter asks `GET /shifts/current` for the
        cash, which needs `payment.take`; Owner today reloads its own report.
+
+## Opening a bill (built in 4.1b, Dec 26, 2026)
+
+185. **How a new bill is opened** (Claude's picks).
+     - The device makes the bill's id (D6), and the same id sent again answers
+       the saved bill, even after the shift has closed.
+     - Token and parcel bills share one number series. It starts at 1 and
+       starts again at midnight until 4.9 brings the day's cut-off hour; the
+       first number and the daily restart are settings that come with service
+       style.
+     - The dropdown's "Takeaway" is a parcel (decision 86).
+     - `bill.*` events carry no customer phone, name or address, because they
+       reach every screen. Token screens and kiosks get no live event at all until
+       their own narrow streams are built.
+     - A table's `currentOrderId` stays a plain column: making it a link means
+       rebuilding the table, and the order already links to the table.
