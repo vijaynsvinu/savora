@@ -2,10 +2,10 @@ import { z } from 'zod';
 
 import type { IBillTotals } from './money/billTotals';
 import type { TOrderLineStatus } from './rules/lifecycles';
-import { phoneSchema } from './schemas/limits';
+import { dishQuantitySchema, phoneSchema } from './schemas/limits';
 import type { TOrderStatus, TOrderType, TTokenKind } from './status';
 
-// Bills being built (docs/specs/billing-new-bill.md). Adding dishes comes with 4.1c.
+// Bills being built (docs/specs/billing-new-bill.md). Add-ons and combos come with 4.1c2.
 
 /** Made on the device, so sending the same bill again is safe. */
 const id = z.uuid();
@@ -29,6 +29,17 @@ export const createOrderBodySchema = z.discriminatedUnion('orderType', [
 ]);
 
 export type TCreateOrderBody = z.infer<typeof createOrderBodySchema>;
+
+/** One dish onto a bill. Add-ons and combo choices come with their own change. */
+export const addOrderLineBodySchema = z.strictObject({
+  /** Made on the device, so sending the same line again adds it once. */
+  lineId: z.uuid(),
+  variantId: z.uuid(),
+  quantity: dishQuantitySchema,
+  note: z.string().trim().max(200).optional(),
+});
+
+export type TAddOrderLineBody = z.infer<typeof addOrderLineBodySchema>;
 
 export interface IOrderLine {
   id: string;

@@ -10,6 +10,7 @@ import {
   paymentMethodSchema,
   tokenKindSchema,
 } from '../status';
+import { taxSetupSchema } from '../settings';
 import {
   amountPaiseSchema,
   dishQuantitySchema,
@@ -61,6 +62,10 @@ export const orderSchema = z
     customerName: z.string().trim().max(80).nullable(),
     customerPhone: phoneSchema.nullable(),
     deliveryAddress: z.string().trim().max(300).nullable(),
+    /** The tax settings when the bill was opened. */
+    gstScheme: taxSetupSchema.shape.gstScheme,
+    priceMode: taxSetupSchema.shape.priceMode,
+    roundOff: taxSetupSchema.shape.roundOff,
     shiftId: uuidSchema,
     createdById: uuidSchema,
     createdAt: isoTime,
@@ -95,8 +100,11 @@ export const orderLineSchema = z
     id: uuidSchema,
     orderId: uuidSchema,
     variantId: uuidSchema,
+    /** Snapshot, for sales by category. */
+    categoryId: uuidSchema,
     /** Snapshot, with the variant name ("Paneer Butter Masala, Full"). */
-    itemName: z.string().trim().min(1).max(120),
+    // A dish name (80), ", " and a size name (40)
+    itemName: z.string().trim().min(1).max(122),
     /** Snapshot. Add-ons and combo extras are already included. */
     unitPricePaise: amountPaiseSchema,
     taxRateBp: percentBpSchema,

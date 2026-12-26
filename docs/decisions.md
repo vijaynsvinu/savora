@@ -976,3 +976,22 @@ decisions answer the installation questions left open in decision 141, in
        their own narrow streams are built.
      - A table's `currentOrderId` stays a plain column: making it a link means
        rebuilding the table, and the order already links to the table.
+
+## Adding a dish (built in 4.1c, Dec 26, 2026)
+
+186. **Kitchen screens get no bill messages** (Vijay's answer). `bill.*` and,
+     later, `payment.*` events carry amounts, so they go to counter, captain
+     and owner devices, not to kitchen screens, token screens or kiosks. This
+     replaces "they reach every screen" in decision 185.
+187. **How a dish is added** (Claude's picks).
+     - 4.1c is two changes: dishes with sizes first, then add-ons and combos.
+       Until then a combo, or a dish that needs an add-on, is refused.
+     - A dish with one size is named alone; with more, "Filter Coffee, Small".
+     - Without regular GST (composition or not registered) the line's tax rate
+       is 0, so the bill has no tax (rule BE-16).
+     - A bill keeps the GST scheme, price mode and round-off it was opened
+       with, so changing the tax settings only affects new bills.
+     - The answer to adding a dish shows the customer's details only with
+       `bill.create`, as reading a bill does.
+     - A line id sent again answers the bill as it is now, even if the dish has
+       sold out or the bill has closed since.

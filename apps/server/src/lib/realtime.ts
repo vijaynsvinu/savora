@@ -63,6 +63,11 @@ function getNarrowRoom(branchId: string): string {
   return `narrow:${branchId}`;
 }
 
+/** Kitchen screens work from kitchen tickets, so they get no bill, with its amounts (decision 186). */
+function getKitchenRoom(branchId: string): string {
+  return `kitchen:${branchId}`;
+}
+
 export type TDeviceDisconnecter = (deviceId: string) => void;
 
 // Set once at start by index.ts, like the event emitter. Until then (and in tests) nothing is cut.
@@ -163,6 +168,9 @@ export function registerRealtime({
     if (NARROW_KINDS.includes(identity.kind)) {
       void socket.join(getNarrowRoom(identity.branchId));
     }
+    if (identity.kind === 'kitchen') {
+      void socket.join(getKitchenRoom(identity.branchId));
+    }
     if (identity.deviceId) {
       void socket.join(getDeviceRoom(identity.deviceId));
       void dropIfBlocked(socket, identity.deviceId);
@@ -180,8 +188,14 @@ export function registerRealtime({
 
   return {
     emitToBranch: (branchId, event) => {
+      const skipped = [getNarrowRoom(branchId)];
+
+      if (/^(bill|payment)\./.test(event.type)) {
+        skipped.push(getKitchenRoom(branchId));
+      }
+
       io.to(getBranchRoom(branchId))
-        .except(getNarrowRoom(branchId))
+        .except(skipped)
         .emit(SOCKET_EVENTS.event, event);
     },
     disconnectDevice: (deviceId) => {

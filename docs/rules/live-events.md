@@ -44,6 +44,9 @@ where they name an event, this page uses the same name and the same senders.
 | `shift.opened`      | Built  | Start of shift                                     | `{ shiftId, openedByName }`                                   | Counters (billing unlocks), owner today                                                              |
 | `shift.closed`      | New    | Day close                                          | `{ shiftId, expectedCashPaise, countedCashPaise }`            | Counters (billing locks), owner today, cash book                                                     |
 
+Every `bill.*` event, and `payment.taken` when it is built, carries amounts:
+kitchen screens, token screens and kiosks get none of them (decision 186).
+
 ```ts
 // The order as the bill panel shows it. It reaches many devices, so it has no
 // customer contact or address: GET /orders/:orderId answers those.

@@ -222,23 +222,23 @@ Every item has at least one variant (“Regular” when it has no sizes), so pri
 
 An order is the working cart; a bill is the final numbered invoice. A paid bill is never edited or deleted (the only delete is the checked move of a year older than the records window (this financial year and the 7 before) to its archive file, decision 125): a mistake is cancelled (keeping its number and a reason) and a new bill is issued, so GST invoice numbers stay unique and in order within each financial year.
 
-| Table           | Key fields                                                                                                                                                                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| DiningArea      | branchId, name (like Main hall), sortOrder                                                                                                                                                                                                  |
-| DiningTable     | branchId, areaId, label, seats, shape, x, y, width, height (in plan units, not pixels), status (free, ordering, eating, food ready, wants bill, late), currentOrderId                                                                       |
-| Customer        | phone (unique), phoneLast4 (for search), name, visitCount, pointsBalance, lastVisitAt                                                                                                                                                       |
-| CustomerPoints  | customerId, billId (a plain id, no foreign key, so a bill can be archived later), points (plus when earned, minus when used), reason                                                                                                        |
-| Order           | branchId, orderType (table, token, parcel, delivery), status (open, held, billed, cancelled), tableId, guests, tokenNo, tokenKind (eat here, parcel), customerId, customerName, customerPhone, deliveryAddress, shiftId, createdById        |
-| OrderLine       | orderId, variantId, quantity, sentQuantity, note, status, cancelReason; snapshot of item name, categoryId, unit price and tax rate                                                                                                          |
-| OrderLineAddon  | lineId, addonId, quantity; snapshot of name and price                                                                                                                                                                                       |
-| OrderLineChoice | lineId, comboChoiceOptionId; snapshot of name and extra price (the options picked for a combo)                                                                                                                                              |
-| Kot, KotLine    | orderId, stationId, kotNo, type (new, additional, cancel), lane (new, cooking, ready, picked up), printedAt, startedAt, readyAt, pickedUpAt; links to lines, each with a done mark                                                          |
-| Bill            | orderId, branchId, billNo, financialYear (GST year, April to March), billSeq (the counting number), businessDay, invoiceDate (calendar date for GST), subtotal, discount, CGST, SGST, roundOff, total, status, printCount, sentOnWhatsAppAt |
-| BillDiscount    | billId, optional lineId, type (percent, flat), value, amount, reason, approvedById                                                                                                                                                          |
-| Payment         | billId, method (cash, UPI, card), amount, tendered, reference                                                                                                                                                                               |
-| NumberSequence  | branchId, series (bill, KOT, token), financialYear or day, lastNumber; increased in the bill’s transaction                                                                                                                                  |
-| Shift           | branchId, openedBy, closedBy, openedAt, openingCash, openingNote, expectedCash, countedCash, closedAt                                                                                                                                       |
-| AuditLog        | entity, entityId, action, userId, reason, before and after JSON                                                                                                                                                                             |
+| Table           | Key fields                                                                                                                                                                                                                                                           |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DiningArea      | branchId, name (like Main hall), sortOrder                                                                                                                                                                                                                           |
+| DiningTable     | branchId, areaId, label, seats, shape, x, y, width, height (in plan units, not pixels), status (free, ordering, eating, food ready, wants bill, late), currentOrderId                                                                                                |
+| Customer        | phone (unique), phoneLast4 (for search), name, visitCount, pointsBalance, lastVisitAt                                                                                                                                                                                |
+| CustomerPoints  | customerId, billId (a plain id, no foreign key, so a bill can be archived later), points (plus when earned, minus when used), reason                                                                                                                                 |
+| Order           | branchId, orderType (table, token, parcel, delivery), status (open, held, billed, cancelled), tableId, guests, tokenNo, tokenKind (eat here, parcel), customerId, customerName, customerPhone, deliveryAddress, gstScheme, priceMode, roundOff, shiftId, createdById |
+| OrderLine       | orderId, variantId, quantity, sentQuantity, note, status, cancelReason; snapshot of item name, categoryId, unit price and tax rate                                                                                                                                   |
+| OrderLineAddon  | lineId, addonId, quantity; snapshot of name and price                                                                                                                                                                                                                |
+| OrderLineChoice | lineId, comboChoiceOptionId; snapshot of name and extra price (the options picked for a combo)                                                                                                                                                                       |
+| Kot, KotLine    | orderId, stationId, kotNo, type (new, additional, cancel), lane (new, cooking, ready, picked up), printedAt, startedAt, readyAt, pickedUpAt; links to lines, each with a done mark                                                                                   |
+| Bill            | orderId, branchId, billNo, financialYear (GST year, April to March), billSeq (the counting number), businessDay, invoiceDate (calendar date for GST), subtotal, discount, CGST, SGST, roundOff, total, status, printCount, sentOnWhatsAppAt                          |
+| BillDiscount    | billId, optional lineId, type (percent, flat), value, amount, reason, approvedById                                                                                                                                                                                   |
+| Payment         | billId, method (cash, UPI, card), amount, tendered, reference                                                                                                                                                                                                        |
+| NumberSequence  | branchId, series (bill, KOT, token), financialYear or day, lastNumber; increased in the bill’s transaction                                                                                                                                                           |
+| Shift           | branchId, openedBy, closedBy, openedAt, openingCash, openingNote, expectedCash, countedCash, closedAt                                                                                                                                                                |
+| AuditLog        | entity, entityId, action, userId, reason, before and after JSON                                                                                                                                                                                                      |
 
 ### Inventory
 
@@ -509,6 +509,9 @@ erDiagram
         string customerName
         string customerPhone
         string deliveryAddress
+        string gstScheme
+        string priceMode
+        string roundOff
     }
     ORDER_LINE {
         uuid orderId FK

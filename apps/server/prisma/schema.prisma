@@ -569,6 +569,7 @@ model ItemVariant {
   overrides  PriceOverride[]
   inCombos   ComboComponent[]
   asOptions  ComboChoiceOption[]
+  orderLines OrderLine[]
 
   @@index([itemId])
 }
@@ -811,11 +812,41 @@ model Order {
   customerName    String?
   customerPhone   String?
   deliveryAddress String?
+  // The tax settings when the bill was opened, so a later change never alters it
+  gstScheme       String       @default("regular")
+  priceMode       String       @default("exclusive")
+  roundOff        String       @default("nearest_rupee")
   shiftId         String
   shift           Shift        @relation(fields: [shiftId], references: [id])
   createdById     String
   createdBy       Staff        @relation(fields: [createdById], references: [id])
+  lines OrderLine[]
 
   @@index([branchId, status])
   @@index([shiftId])
+}
+
+// One dish on a bill. The name, category, price and tax rate are copied when it is added, so a
+// later menu change never alters the bill. CHECKs in the migration keep the numbers in range.
+model OrderLine {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  orderId        String
+  order          Order       @relation(fields: [orderId], references: [id])
+  variantId      String
+  variant        ItemVariant @relation(fields: [variantId], references: [id])
+  categoryId     String
+  itemName       String
+  unitPricePaise Int
+  taxRateBp      Int
+  quantity       Int
+  sentQuantity   Int         @default(0)
+  note           String?
+  status         String      @default("active")
+  cancelReason   String?
+
+  @@index([orderId])
 }

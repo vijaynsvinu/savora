@@ -74,6 +74,7 @@ export const en = {
   'errors.shift.already_open': 'A shift is already open.',
   'errors.shift.not_open': 'Start the shift before making a bill.',
   'errors.table.occupied': 'This table already has a bill.',
+  'errors.order.closed': 'This bill is already closed.',
   'errors.request.not_found': 'We could not find that.',
   'errors.request.conflict':
     'Someone else changed this. Please check and try again.',

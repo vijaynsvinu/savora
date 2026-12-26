@@ -1,0 +1,99 @@
+import {
+  calculateBillTotals,
+  type IOrder,
+  type IOrderEvent,
+  type IOrderLine,
+  type TOrderStatus,
+  type TOrderType,
+  type TTaxSetup,
+  type TTokenKind,
+} from '@savora/shared';
+
+import type { TDb } from '../../lib/db';
+import type { TTx } from '../../lib/transaction';
+
+// Reads a bill and gives it the shape every screen gets, with its totals.
+
+export async function readOrder(db: TDb | TTx, id: string) {
+  return db.order.findUnique({
+    where: { id },
+    include: {
+      table: { select: { id: true, label: true } },
+      createdBy: { select: { id: true, name: true } },
+      lines: {
+        where: { deletedAt: null },
+        // The device makes the ids, so only the time added gives the order
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      },
+    },
+  });
+}
+
+type TOrderRow = NonNullable<Awaited<ReturnType<typeof readOrder>>>;
+
+function toLine(row: TOrderRow['lines'][number]): IOrderLine {
+  return {
+    id: row.id,
+    variantId: row.variantId,
+    itemName: row.itemName,
+    unitPricePaise: row.unitPricePaise,
+    taxRateBp: row.taxRateBp,
+    quantity: row.quantity,
+    sentQuantity: row.sentQuantity,
+    note: row.note,
+    // The CHECK in the migration keeps it to the two
+    status: row.status as IOrderLine['status'],
+    addons: [],
+    choices: [],
+  };
+}
+
+export function presentOrder(row: TOrderRow): IOrder {
+  const lines = row.lines.map(toLine);
+  // A cancelled dish stays on the list but is not charged or sent
+  const active = lines.filter((line) => line.status === 'active');
+
+  return {
+    id: row.id,
+    // The CHECKs in the migration keep these three to their lists
+    orderType: row.orderType as TOrderType,
+    status: row.status as TOrderStatus,
+    tokenKind: row.tokenKind as TTokenKind | null,
+    table: row.table,
+    guests: row.guests,
+    tokenNo: row.tokenNo,
+    customer: row.customerPhone
+      ? { name: row.customerName, phone: row.customerPhone }
+      : null,
+    deliveryAddress: row.deliveryAddress,
+    lines,
+    totals: calculateBillTotals({
+      // Every line goes in, so lineNetAmountsPaise lines up with the list
+      lines: lines.map((line) => ({
+        unitPricePaise: line.unitPricePaise,
+        quantity: line.status === 'active' ? line.quantity : 0,
+        rateBasisPoints: line.taxRateBp,
+      })),
+      // The CHECKs in the migration keep these to the settings' own values
+      priceMode: row.priceMode as TTaxSetup['priceMode'],
+      roundOffMode: row.roundOff as TTaxSetup['roundOff'],
+    }),
+    unsentCount: active.reduce(
+      (sum, line) => sum + line.quantity - line.sentQuantity,
+      0,
+    ),
+    createdBy: row.createdBy,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+/** The bill without the customer's contact and address, for the live events. */
+export function toSharedOrder(order: IOrder): IOrderEvent['order'] {
+  const shared: Partial<IOrder> = { ...order };
+
+  delete shared.customer;
+  delete shared.deliveryAddress;
+
+  return shared as IOrderEvent['order'];
+}
