@@ -958,5 +958,5 @@ decisions answer the installation questions left open in decision 141, in
        it, the note it then requires and the owner's notification come with
        4.9.
      - `shift.opened` reaches every device of the branch, so it carries no money
-       and no note (Vijay's answer). A screen that may see the opening cash asks
-       `GET /shifts/current`, which needs `payment.take`.
+       and no note (Vijay's answer). A counter asks `GET /shifts/current` for the
+       cash, which needs `payment.take`; Owner today reloads its own report.
