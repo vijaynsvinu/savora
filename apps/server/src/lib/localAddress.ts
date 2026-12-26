@@ -102,7 +102,9 @@ function getSettingHostname(setting: string | null): string | null {
     const { hostname } = new URL(setting);
 
     // The computer's own name for itself would point every phone at the phone
-    return /^(localhost|127\.|\[::1\])/i.test(hostname) ? null : hostname;
+    return /^(localhost|127\.|0\.0\.0\.0$|\[::1?\])/i.test(hostname)
+      ? null
+      : hostname;
   } catch {
     return null;
   }
