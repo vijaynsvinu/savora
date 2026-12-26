@@ -262,6 +262,26 @@ describe('service style', () => {
     expect(await takeToken()).toBe(4);
   });
 
+  it('ignores an old count in the series it switches to', async () => {
+    await testDb.db.numberSequence.create({
+      data: { branchId, series: 'token', periodKey: '', lastNumber: 5000 },
+    });
+
+    // Nothing sold yet today: the first number
+    await save('both', { restartDaily: false });
+
+    expect(await takeToken()).toBe(1);
+
+    await testDb.db.numberSequence.updateMany({
+      where: { periodKey: '' },
+      data: { lastNumber: 5000 },
+    });
+    await save('both', { restartDaily: true });
+
+    // Today's highest, not the other series
+    expect(await takeToken()).toBe(2);
+  });
+
   it.each([
     [true, 1],
     [false, 2],

@@ -84,6 +84,19 @@ export async function raiseNumber(
   });
 }
 
+/** Puts the series at this count, also lower than it was. Only where that repeats nothing. */
+export async function setNumber(
+  tx: TTx,
+  key: INumberKey,
+  lastNumber: number,
+): Promise<void> {
+  await tx.numberSequence.upsert({
+    where: { branchId_series_periodKey: key },
+    create: { ...key, lastNumber },
+    update: { lastNumber },
+  });
+}
+
 /** The number the next `takeNextNumber` will give, without using it. For the settings preview. */
 export async function peekNextNumber(
   db: TDb | TTx,

@@ -29,7 +29,9 @@ flowchart TD
   s2[["Start of shift (common-shift)"]]
   s1 -->|No| s2
   s2 --> n2
-  n2{"What kind of bill?"}
+  n2{"What kind of bill? (only those the service style offers)"}
+  s3["App: Refuses a kind the style has turned off (an out-of-date screen)"]
+  n2 -->|Turned off| s3
   s1 -->|Yes| n2
   n3["Search or pick a free table"]
   n2 -->|Table| n3

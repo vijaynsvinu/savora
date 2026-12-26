@@ -1,7 +1,11 @@
-import { isOrderTypeOffered, type TServiceStyle } from '@savora/shared';
+import {
+  getEndOfBusinessDay,
+  isOrderTypeOffered,
+  type TServiceStyle,
+} from '@savora/shared';
 
 import { AppError } from '../../lib/AppError';
-import { getPeriodKey, peekNextNumber, raiseNumber } from '../../lib/numbering';
+import { getPeriodKey, setNumber } from '../../lib/numbering';
 import type { TTx } from '../../lib/transaction';
 
 // What changing the service style has to check and carry over, inside the save.
@@ -47,24 +51,41 @@ async function assertNoOpenTableBills(tx: TTx, branchId: string) {
   }
 }
 
+/** The highest token given since the branch's midnight, or 0. */
+async function findHighestTokenToday(
+  tx: TTx,
+  branchId: string,
+): Promise<number> {
+  const dayStart = new Date(
+    getEndOfBusinessDay(new Date()).getTime() - 24 * 60 * 60_000,
+  );
+  const { _max } = await tx.order.aggregate({
+    where: { branchId, createdAt: { gte: dayStart } },
+    _max: { tokenNo: true },
+  });
+
+  return _max.tokenNo ?? 0;
+}
+
 export async function applyServiceStyleChange(
   tx: TTx,
   branchId: string,
   was: TServiceStyle,
   next: TServiceStyle,
 ): Promise<void> {
-  if (!isOrderTypeOffered(next.style, 'table')) {
+  if (
+    isOrderTypeOffered(was.style, 'table') &&
+    !isOrderTypeOffered(next.style, 'table')
+  ) {
     await assertNoOpenTableBills(tx, branchId);
   }
 
-  // The other series takes over where this one is, so today's numbers are not given out again
+  // The series switched to may hold an old count, so it is set to where today's tokens are
   if (was.tokens.restartDaily !== next.tokens.restartDaily) {
-    const left = getTokenSeries(branchId, was.tokens);
-
-    await raiseNumber(
+    await setNumber(
       tx,
       getTokenSeries(branchId, next.tokens),
-      (await peekNextNumber(tx, left)) - 1,
+      await findHighestTokenToday(tx, branchId),
     );
   }
 }

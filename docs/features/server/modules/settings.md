@@ -53,7 +53,7 @@ numbered. To try it, send calls 21 to 25 of
 
 - Turning tables off with a table bill open or held is refused, with the list.
 - Raising the first token number works at once; lowering it never repeats one.
-- Switching "restart daily" carries the count over.
+- Switching "restart daily" continues from today's highest token.
 
 ## Tested automatically
 

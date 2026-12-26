@@ -457,7 +457,11 @@ export async function savePeopleStep(
       entity: 'staff',
       entityId: ownerId,
       action: 'setup.people',
-      after: { ownerStaffId: ownerId, staffCount: body.staff.length },
+      after: {
+        ownerStaffId: ownerId,
+        staffCount: body.staff.length,
+        serviceStyle: body.serviceStyle,
+      },
     });
 
     return getSetupStatus(tx);

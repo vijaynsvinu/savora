@@ -69,7 +69,7 @@ sequenceDiagram
     SVC-->>UI: 409 service_style.open_tables with the list
   end
   opt Restart daily was switched
-    SVC->>DB: Carry the token NumberSequence over to the other series
+    SVC->>DB: Set the other token NumberSequence to today's highest token
   end
   SVC->>DB: Transaction: Setting service.style, AuditLog, Event
   SVC-->>UI: 200 ISetting
@@ -103,7 +103,7 @@ settingSchemas['service.style'] = z.object({
 | Table                       | Reads or writes | What changes                                                |
 | --------------------------- | --------------- | ----------------------------------------------------------- |
 | Setting                     | writes          | `service.style`                                             |
-| NumberSequence              | writes          | Carries the token count over when restart daily is switched |
+| NumberSequence              | writes          | Set to today's highest token when restart daily is switched |
 | Order                       | reads           | Open table bills                                            |
 | AuditLog, Event, SyncOutbox | writes          | One each                                                    |
 
@@ -141,7 +141,8 @@ settingSchemas['service.style'] = z.object({
   can still be changed and a resent one is answered.
 - **Token options** change the next token; the numbers already given stay. The
   next token is one after the last, or the first number if that is higher.
-  Switching restart daily carries the count over, so no number is given twice.
+  Switching restart daily continues from the highest token given today, or
+  from the first number when none has been given yet.
 - **Ask for guests:** a token bill then asks how many guests and saves them
   (optional; a parcel never asks). The server accepts the count either way.
 - **Pay first and token screen** are saved now; payment, the kitchen and the

@@ -1032,6 +1032,6 @@ decisions answer the installation questions left open in decision 141, in
        off. Held table bills stop tables being turned off; open token bills do
        not stop tokens being turned off.
      - The next token is one after the last, or the first number if higher.
-       Switching restart daily copies the count to the other series, so a
-       number is not given twice.
+       Switching restart daily continues from the highest token given today
+       (the first number if none), not from an old count in the other series.
      - Pay first and token screen are only saved until their features come.
