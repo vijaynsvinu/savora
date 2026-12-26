@@ -51,6 +51,19 @@ export function chooseLanAddress(
   return best?.address ?? null;
 }
 
+/** The typed setting's address, when it is one of this computer's own. */
+export function getTypedAddress(
+  setting: string | null,
+  interfaces: TInterfaces,
+): string | null {
+  const hostname = getSettingHostname(setting);
+  const isOwn = Object.values(interfaces).some((list) =>
+    list?.some((item) => item.address === hostname && !item.internal),
+  );
+
+  return isOwn ? hostname : null;
+}
+
 // Connecting a UDP socket sends nothing: it only asks the system which address it would send from
 function readRouteAddress(): Promise<string | null> {
   return new Promise((resolve) => {

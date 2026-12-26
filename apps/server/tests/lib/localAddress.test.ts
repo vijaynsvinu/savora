@@ -6,6 +6,7 @@ import {
   chooseLocalUrl,
   detectLanAddress,
   getLocalHostname,
+  getTypedAddress,
 } from '../../src/lib/localAddress';
 
 function adapter(address: string, internal = false): NetworkInterfaceInfo[] {
@@ -170,5 +171,18 @@ describe('chooseLocalUrl', () => {
 
   it('gives nothing when only a public name is known', () => {
     expect(chooseLocalUrl(base)).toBeNull();
+  });
+});
+
+describe('getTypedAddress', () => {
+  const interfaces = { 'Wi-Fi': adapter('192.168.1.20') };
+
+  it('takes the typed address only when it is this computer', () => {
+    expect(getTypedAddress('http://192.168.1.20:3000', interfaces)).toBe(
+      '192.168.1.20',
+    );
+    expect(getTypedAddress('http://192.168.1.99', interfaces)).toBeNull();
+    expect(getTypedAddress('https://savora-pc', interfaces)).toBeNull();
+    expect(getTypedAddress(null, interfaces)).toBeNull();
   });
 });

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   answerQuery,
+  isAnswerable,
   LOCAL_NAME,
   SERVICE_TYPE,
   startLocalName,
@@ -74,6 +75,19 @@ describe('answerQuery', () => {
     expect(ask(LOCAL_NAME, 'AAAA')).toBeNull();
     expect(ask('_http._tcp.local', 'PTR')).toBeNull();
     expect(ask('savora.local.example.com', 'A')).toBeNull();
+  });
+});
+
+describe('isAnswerable', () => {
+  const from = (address: string, port: number) =>
+    ({ address, port }) as RemoteInfo;
+
+  it('takes a sender on the local network that a reply can reach', () => {
+    expect(isAnswerable(from('192.168.1.30', 5353))).toBe(true);
+    expect(isAnswerable(from('169.254.3.4', 40000))).toBe(true);
+    // A reply to port 0 would throw where nothing can catch it
+    expect(isAnswerable(from('192.168.1.30', 0))).toBe(false);
+    expect(isAnswerable(from('8.8.8.8', 5353))).toBe(false);
   });
 });
 
@@ -164,6 +178,34 @@ describe('startLocalName', () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
 
     expect((await askServer(port)).answers[0]?.data).toBe('192.168.1.57');
+  });
+
+  it('repeats only its own names back to a one-off asker', async () => {
+    const port = await findPort();
+    stop = serve(port, async () => '192.168.1.20');
+    client = await startClient();
+    await askServer(port);
+    const to = { address: '127.0.0.1', port } as RemoteInfo;
+    const answered = new Promise<IResponse>((resolve) =>
+      client!.on('response', (response: IResponse) => {
+        if (response.questions?.length === 1) resolve(response);
+      }),
+    );
+
+    client.send(
+      {
+        type: 'query',
+        questions: [
+          { name: 'printer.local', type: 'A' },
+          { name: LOCAL_NAME, type: 'A' },
+        ],
+      },
+      to,
+    );
+
+    expect((await answered).questions?.map((q) => q.name)).toEqual([
+      LOCAL_NAME,
+    ]);
   });
 
   it('lives through a packet it cannot read', async () => {

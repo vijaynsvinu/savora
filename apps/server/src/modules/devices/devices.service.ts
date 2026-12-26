@@ -10,6 +10,7 @@ import {
   type TJoinDeviceBody,
   type TUpdateDeviceBody,
 } from '@savora/shared';
+import { networkInterfaces } from 'node:os';
 
 import { AppError } from '../../lib/AppError';
 import { writeAuditLog } from '../../lib/audit';
@@ -20,7 +21,11 @@ import {
   newDeviceSecret,
   newPairingCode,
 } from '../../lib/deviceSecret';
-import { chooseLocalUrl, type TAddressDetector } from '../../lib/localAddress';
+import {
+  chooseLocalUrl,
+  getTypedAddress,
+  type TAddressDetector,
+} from '../../lib/localAddress';
 import { disconnectDevice } from '../../lib/realtime';
 import { saveAndEmitEvent } from '../../lib/events';
 import { afterCommit, runInTransaction, type TTx } from '../../lib/transaction';
@@ -62,6 +67,26 @@ async function readAddressSetting(
   } catch {
     return null;
   }
+}
+
+/**
+ * The address `savora.local` leads to: the typed one when it is this computer's (decision 178),
+ * else the one found.
+ */
+export async function getAnnouncedAddress(
+  db: TDb,
+  detectAddress: TAddressDetector,
+): Promise<string | null> {
+  const branch = await db.branch.findFirst({
+    where: { deletedAt: null },
+    orderBy: { id: 'asc' },
+    select: { id: true },
+  });
+  const setting = branch
+    ? await readAddressSetting(db, branch.id, 'network.localUrl')
+    : null;
+
+  return getTypedAddress(setting, networkInterfaces()) ?? detectAddress();
 }
 
 /** What phones need to know about this server. Set once at start. */

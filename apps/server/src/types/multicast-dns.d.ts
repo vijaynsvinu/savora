@@ -6,6 +6,7 @@ declare module 'multicast-dns' {
   export interface IQuestion {
     name: string;
     type: string;
+    class?: string;
   }
 
   export interface IRecord {
@@ -42,6 +43,7 @@ declare module 'multicast-dns' {
     ): void;
     query(name: string, type: string, to?: RemoteInfo): void;
     destroy(done?: () => void): void;
+    send(value: IQuery & { type: string }, to: RemoteInfo): void;
   }
 
   export default function createMulticastDns(options?: {

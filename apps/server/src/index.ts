@@ -25,6 +25,7 @@ import {
 } from './lib/realtime';
 import { ensureServerId } from './lib/serverId';
 import { createShutdown } from './lib/shutdown';
+import { getAnnouncedAddress } from './modules/devices/devices.service';
 import { startAvailabilityJob } from './modules/menu/availabilityJob';
 import { isSetupDone } from './modules/setup/setup.service';
 import { newSetupCode } from './modules/setup/setupCode';
@@ -106,11 +107,15 @@ httpServer.listen(env.PORT, env.HOST, () => {
       `Savora server for the shop on https://${env.HTTPS_HOST}:${env.HTTPS_PORT}`,
     );
     // Only now, so the name never leads to a port that isn't open
-    if (env.ANNOUNCE_LOCAL_NAME && env.DETECT_LOCAL_ADDRESS) {
+    if (
+      env.ANNOUNCE_LOCAL_NAME &&
+      env.DETECT_LOCAL_ADDRESS &&
+      env.HTTPS_HOST === '0.0.0.0'
+    ) {
       stopLocalName = startLocalName({
         serverId,
         httpsPort: env.HTTPS_PORT,
-        detectAddress: detectLanAddress,
+        detectAddress: () => getAnnouncedAddress(db, detectLanAddress),
       });
     }
   });

@@ -5,6 +5,7 @@ import type { RemoteInfo } from 'node:dgram';
 import createMulticastDns, {
   type IMulticastDns,
   type IQuery,
+  type IQuestion,
   type IRecord,
   type IResponse,
 } from 'multicast-dns';
@@ -21,7 +22,11 @@ const HOST_TTL = 120;
 const SERVICE_TTL = 4500;
 /** For a sender that only asks once, which must not remember the answer for long. */
 const DIRECT_TTL = 10;
-const CHECK_MS = 30_000;
+const CHECK_MS = 10_000;
+// An adapter that drops and returns can lose the group without the address changing
+const REOPEN_MS = 5 * 60_000;
+/** More than any real asker sends, so a reply stays small. */
+const MAX_QUESTIONS = 8;
 const GOODBYE_MS = 500;
 
 export interface IAnnounced {
@@ -113,6 +118,16 @@ export function answerQuery(
   };
 }
 
+/** The questions we answer, as a reply repeats them. */
+function getOwnQuestions(query: IQuery, announced: IAnnounced): IQuestion[] {
+  return query.questions
+    .filter((question) =>
+      answerQuery({ questions: [question] }, announced, '0.0.0.0'),
+    )
+    .slice(0, MAX_QUESTIONS)
+    .map(({ name, type }) => ({ name, type, class: 'IN' }));
+}
+
 // A query from port 5353 is answered to everyone. Any other sender asked once and waits on its own
 // port, and needs its question and id back
 function reply(
@@ -120,9 +135,11 @@ function reply(
   query: IQuery,
   from: RemoteInfo,
   answer: IResponse,
+  questions: IQuestion[],
+  done: (error?: Error | null) => void,
 ): void {
   if (from.port === MDNS_PORT) {
-    mdns.respond(answer);
+    mdns.respond(answer, done);
 
     return;
   }
@@ -136,16 +153,24 @@ function reply(
   mdns.respond(
     {
       id: query.id,
-      questions: query.questions,
+      questions,
       answers: answer.answers.map(brief),
       additionals: answer.additionals?.map(brief),
     },
     from,
+    done,
   );
 }
 
-function isOnLink(address: string): boolean {
-  return isPrivateAddress(address) || /^(127\.|169\.254\.)/.test(address);
+/**
+ * A sender on the local network that a reply can reach. Nothing can be sent to port 0, and trying
+ * would stop the server from inside the library.
+ */
+export function isAnswerable({ address, port }: RemoteInfo): boolean {
+  const isOnLink =
+    isPrivateAddress(address) || /^(127\.|169\.254\.)/.test(address);
+
+  return port > 0 && isOnLink;
 }
 
 interface ILocalNameOptions extends IAnnounced {
@@ -153,6 +178,7 @@ interface ILocalNameOptions extends IAnnounced {
   /** Tests use a port of their own on this computer, without multicast. */
   network?: { port: number; ip: string; multicast: false };
   checkMs?: number;
+  reopenMs?: number;
 }
 
 /**
@@ -163,12 +189,15 @@ export function startLocalName({
   detectAddress,
   network,
   checkMs = CHECK_MS,
+  reopenMs = REOPEN_MS,
   ...announced
 }: ILocalNameOptions): () => Promise<void> {
-  let open: { mdns: IMulticastDns; address: string } | null = null;
+  let open: { mdns: IMulticastDns; address: string; since: number } | null =
+    null;
   let isStopped = false;
   let isChecking = false;
   let hasFailed = false;
+  let lastAddress: string | null = null;
 
   function close(mdns: IMulticastDns): void {
     try {
@@ -179,35 +208,38 @@ export function startLocalName({
   }
 
   // Said once until it works again, not on every retry
-  function fail(mdns: IMulticastDns | null, error: unknown): void {
+  function report(error: unknown): void {
     if (!hasFailed) {
       logger.error(`Could not answer as ${LOCAL_NAME}. Trying again.`, error);
     }
 
     hasFailed = true;
+  }
+
+  /** Drops a socket that can't be used, so the next check opens another. */
+  function fail(mdns: IMulticastDns | null, error: unknown): void {
+    report(error);
+
     if (mdns && open?.mdns === mdns) {
       open = null;
       close(mdns);
     }
   }
 
-  async function respond(
-    mdns: IMulticastDns,
-    query: IQuery,
-    from: RemoteInfo,
-  ): Promise<void> {
+  const sent = (error?: Error | null) => {
+    if (error) report(error);
+  };
+
+  // Nothing is looked up here, so a flood of questions costs no more than reading them
+  function respond(mdns: IMulticastDns, query: IQuery, from: RemoteInfo): void {
     try {
-      if (!isOnLink(from.address)) return;
-      // Most questions on a network are for other names, so look before asking for the address
-      if (!answerQuery(query, announced, '0.0.0.0')) return;
+      // Nothing can be sent to port 0, and trying would stop the server from inside the library
+      if (open?.mdns !== mdns || !isAnswerable(from)) return;
 
-      const address = await detectAddress();
+      const questions = getOwnQuestions(query, announced);
+      const answer = answerQuery({ questions }, announced, open.address);
 
-      if (!address || open?.mdns !== mdns) return;
-
-      const answer = answerQuery(query, announced, address);
-
-      if (answer) reply(mdns, query, from, answer);
+      if (answer) reply(mdns, query, from, answer, questions, sent);
     } catch {
       // Anyone on the Wi-Fi can send a question, so a bad one is not worth a log line each
     }
@@ -220,20 +252,43 @@ export function startLocalName({
         : // Listens on every address and speaks only through the Wi-Fi adapter
           { bind: '0.0.0.0', interface: address },
     );
+    let isDeaf = false;
 
-    open = { mdns, address };
+    open = { mdns, address, since: Date.now() };
     mdns.on('error', (error) => fail(mdns, error));
-    // Packets that can't be read, and a membership already held
-    mdns.on('warning', () => {});
-    mdns.on('query', (query, from) => void respond(mdns, query, from));
+    // A packet that can't be read is nothing to report. A group that can't be joined is
+    mdns.on('warning', (error) => {
+      if (!('syscall' in error) || error.syscall !== 'addMembership') return;
+
+      isDeaf = true;
+      report(error);
+    });
+    mdns.on('query', (query, from) => respond(mdns, query, from));
     mdns.on('ready', () => {
       if (open?.mdns !== mdns) return;
 
-      hasFailed = false;
-      logger.info(`Answering as ${LOCAL_NAME} (${address})`);
-      mdns.respond({
-        answers: Object.values(getRecords(announced, address)),
-      });
+      const isNews = lastAddress !== address || hasFailed;
+
+      if (!isDeaf) {
+        hasFailed = false;
+        if (isNews) logger.info(`Answering as ${LOCAL_NAME} (${address})`);
+      }
+
+      // Others must forget an address this computer no longer has
+      if (lastAddress && lastAddress !== address) {
+        const old = getRecords(announced, lastAddress);
+
+        mdns.respond(
+          { answers: [old.shared, old.host].map((r) => ({ ...r, ttl: 0 })) },
+          sent,
+        );
+      }
+
+      lastAddress = address;
+      mdns.respond(
+        { answers: Object.values(getRecords(announced, address)) },
+        sent,
+      );
     });
   }
 
@@ -244,7 +299,10 @@ export function startLocalName({
     try {
       const address = await detectAddress();
 
-      if (isStopped || address === open?.address) return;
+      if (isStopped) return;
+      if (open?.address === address && Date.now() - open.since < reopenMs) {
+        return;
+      }
 
       if (open) close(open.mdns);
       open = null;
