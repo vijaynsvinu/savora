@@ -1,7 +1,8 @@
 # Bills: opening one and adding dishes
 
 Every sale starts as a bill for a table, a token, a parcel or a delivery. So
-far the server opens the bill and adds dishes, with their sizes.
+far the server opens the bill and adds dishes, with their sizes, add-ons and
+combo choices.
 
 ## Try it
 
@@ -20,6 +21,10 @@ day.
 | 7    | Load the sample menu       | Dishes added (skipped if already there)  |
 | 8    | 2 Masala Dosa, 2 coffee    | The table bill totals ₹221.00            |
 | 9    | Send the coffee line again | `200`, and still two lines               |
+| 10   | Extra butter, on the dosa  | The group and the dish offering it       |
+| 11   | A dosa with extra butter   | Unit price ₹95.00, total ₹320.00         |
+| 12   | A combo with a drink pick  | Unit price ₹120.00, total ₹446.00        |
+| 13   | The combo with no pick     | `400`, a drink must be picked            |
 
 ## What is refused
 
@@ -30,12 +35,14 @@ day.
 - Anyone without `bill.create`, such as Ravi the cook: `403`.
 - A dish on a paid bill (`409 order.closed`), a sold out dish
   (`409 dish.unavailable`) or one outside its times (`409 dish.not_served_now`).
-- A combo, or a dish that needs an add-on, until 4.1c2: `400`.
+- Picks under a group's minimum or over its maximum, another dish's add-on,
+  or a choice on a dish that is not a combo: `400`.
+- A combo with a sold out dish in it: `409 dish.unavailable`.
 
 ## Tested automatically
 
 `apps/server/tests/modules/orderLines.test.ts` covers the dishes: prices,
-totals, tax settings and each refusal.
+totals, tax settings, add-ons, combos and each refusal.
 
 `apps/server/tests/modules/orders.test.ts`: the refusals above, twenty bills at
 once getting different numbers, two bills racing for one table, a bill sent
@@ -43,6 +50,5 @@ twice, branches kept apart, and no customer details in the live event.
 
 ## Not built yet
 
-Add-ons and combos (4.1c2), changing or removing a line (4.1d), the open bills
-list (4.2), the service style setting
-(4.1e) and any screen.
+Changing or removing a line (4.1d), the open bills list (4.2), the service
+style setting (4.1e) and any screen.

@@ -1,4 +1,5 @@
 import {
+  MAX_AMOUNT_PAISE,
   resolveVariantPricePaise,
   type IOrder,
   type IOrderEvent,
@@ -14,6 +15,7 @@ import { saveAndEmitEvent } from '../../lib/events';
 import { idReused } from '../../lib/ownIds';
 import { runInTransaction, type TTx } from '../../lib/transaction';
 import { assertDishAvailable } from '../menu/availability.service';
+import { readAddonPicks, readComboPicks, toLineName } from './linePicks';
 import { presentOrder, readOrder, toSharedOrder } from './orderReader';
 
 /** The size being sold, with what the line copies from its dish. */
@@ -32,13 +34,6 @@ async function findDish(tx: TTx, variantId: string) {
           isCombo: true,
           taxRate: { select: { rateBp: true } },
           variants: { where: { deletedAt: null }, select: { id: true } },
-          addonGroups: {
-            where: {
-              deletedAt: null,
-              group: { deletedAt: null, minPick: { gt: 0 } },
-            },
-            select: { id: true },
-          },
         },
       },
     },
@@ -49,15 +44,6 @@ async function findDish(tx: TTx, variantId: string) {
       409,
       'dish.unavailable',
       'This dish is no longer on the menu.',
-    );
-  }
-
-  // Refused rather than sold at the wrong price, until picks can be sent
-  if (variant.item.isCombo || variant.item.addonGroups.length > 0) {
-    throw new AppError(
-      400,
-      'validation.failed',
-      'This dish has choices that cannot be added yet.',
     );
   }
 
@@ -127,7 +113,22 @@ export async function addOrderLine(
     const variant = await findDish(tx, body.variantId);
     const { item } = variant;
 
-    await assertDishAvailable(tx, branchId, item.id);
+    const addons = await readAddonPicks(tx, item.id, body.addons);
+    const choices = await readComboPicks(tx, item, body.choices);
+
+    await assertDishAvailable(tx, branchId, item.id, new Date(), body.choices);
+
+    const unitPricePaise =
+      (await readPrice(tx, variant, {
+        branchId,
+        orderType: row.orderType as TOrderType,
+      })) +
+      addons.extraPaise +
+      choices.extraPaise;
+
+    if (unitPricePaise > MAX_AMOUNT_PAISE) {
+      throw new AppError(400, 'validation.failed', 'The price is too high.');
+    }
 
     // Without regular GST the bill is a bill of supply, with no tax (rule BE-16)
     const line = {
@@ -135,18 +136,20 @@ export async function addOrderLine(
       orderId,
       variantId: variant.id,
       categoryId: item.categoryId,
-      itemName:
-        item.variants.length > 1 ? `${item.name}, ${variant.name}` : item.name,
-      unitPricePaise: await readPrice(tx, variant, {
-        branchId,
-        orderType: row.orderType as TOrderType,
-      }),
+      itemName: toLineName(item, variant.name),
+      unitPricePaise,
       taxRateBp: row.gstScheme === 'regular' ? item.taxRate.rateBp : 0,
       quantity: body.quantity,
       note: body.note || null,
     };
 
-    await tx.orderLine.create({ data: line });
+    await tx.orderLine.create({
+      data: {
+        ...line,
+        addons: { create: addons.rows },
+        choices: { create: choices.rows },
+      },
+    });
     // A new child row does not touch the bill's own time
     await tx.order.update({
       where: { id: orderId },
@@ -170,7 +173,7 @@ export async function addOrderLine(
       entityId: orderId,
       action: 'order.line.add',
       userId: staffId,
-      after: line,
+      after: { ...line, addons: addons.rows, choices: choices.rows },
     });
     await saveAndEmitEvent(tx, {
       branchId,

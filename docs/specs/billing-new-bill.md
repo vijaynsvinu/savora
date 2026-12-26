@@ -3,10 +3,10 @@
 | Key        | Value                                                                                                                                                             |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Module     | Billing (feature plan, Module 1, items 1, 3 and 4; combos from Module 2, item 10)                                                                                 |
-| Build plan | 4.1b `feature/orders-create`, 4.1c `feature/orders-lines`, 4.1d `feature/orders-line-changes`                                                                     |
+| Build plan | 4.1b `feature/orders-create`, 4.1c `feature/orders-lines`, 4.1c2 `feature/orders-addons-combos`, 4.1d `feature/orders-line-changes`                               |
 | Screens    | Counter `f-bill`, dish picker dialogs `menu-picker` and `menu-picker-phone`, phone bill `bill-phone`                                                              |
 | Depends on | [Sign in](everyday-sign-in.md), [Start of shift](billing-shift-and-day-close.md), [Menu](menu-items-and-categories.md), [Floor plan](tables-floor-plan-editor.md) |
-| Status     | Part built: opening a bill (4.1b) and adding a dish with sizes (4.1c)                                                                                             |
+| Status     | Part built: opening a bill (4.1b), adding a dish with sizes (4.1c), add-ons and combos (4.1c2)                                                                    |
 
 ## What it does
 
@@ -55,7 +55,7 @@ flowchart TD
   n9["Add dishes: quick key, number key 1 to 0, or search by name or code"]
   o1{"Sizes, add-ons or combo choices?"}
   n9 --> o1
-  o2["Pick them in the dialog"]
+  o2["Pick them in the dialog, within each group's min and max"]
   o1 -->|Yes| o2
   q1{"Dish sold out, not served now, or bill closed elsewhere?"}
   o2 --> q1
@@ -70,9 +70,8 @@ flowchart TD
   q4 --> q5
 ```
 
-Built so far (4.1b, 4.1c): the server opens and reads a bill, and adds a
-dish with its sizes. A combo, or a dish that needs an add-on, is refused
-until 4.1c2. There is no screen yet and no service style setting, so every
+Built so far (4.1b to 4.1c2): the server opens and reads a bill, and adds a
+dish with its sizes, add-ons and combo choices. There is no screen yet and no service style setting, so every
 order type is allowed.
 
 1. Tap **New bill** (or press F1) on the counter.
@@ -148,6 +147,8 @@ sequenceDiagram
   SVC->>DB: Read ItemVariant, PriceOverride, BranchItem, TaxRate, tax settings
   alt Order is billed or cancelled
     SVC-->>UI: 409 order.closed, screen shows who closed it
+  else Picks break a group's min or max, or are not the dish's own
+    SVC-->>UI: 400 validation.failed, the dialog stays open
   else Dish is sold out or hidden
     SVC-->>UI: 409 dish.unavailable
   else Dish is outside its serving times
@@ -200,8 +201,8 @@ addOrderLineBodySchema = z.object({
   ),
   choices: z.array(z.uuid()), // ComboChoiceOption ids
 });
-// Built so far: lineId, variantId, quantity and note. addons and choices
-// arrive with 4.1c2, and are refused until then
+// addons and choices can be left out. Each add-on is listed once (up to 40),
+// and there are up to 40 choices
 
 updateOrderLineBodySchema = z.object({
   quantity: z.number().int().min(1).max(999).optional(),
@@ -221,6 +222,7 @@ interface IOrder {
   lines: IOrderLine[];
   discounts: IOrderDiscount[]; // see billing-discounts
   totals: IBillTotals; // from calculateBillTotals
+  tax: { gstScheme; priceMode; roundOff }; // as when the bill was opened
   unsentCount: number; // items waiting for Send to kitchen
   createdBy: { id: string; name: string };
   createdAt: string;
@@ -288,6 +290,11 @@ own feeds are built.
 - **Prices:** the unit price is the branch and order-type `PriceOverride` if
   there is one, else the variant price, plus add-ons and combo extras. It is
   copied onto the line, so later menu changes never alter this bill.
+- **Add-ons and combo choices:** every add-on group offered on the dish is
+  checked, so a group with a minimum can't be left out; an add-on taken twice
+  counts twice. A combo's choice groups are checked the same way, and a combo
+  with a sold out dish, fixed or picked, is refused. The line keeps the names
+  and prices, and the dish's own tax rate covers them.
 - **Tax settings:** the bill keeps the GST scheme, price mode and round-off
   it was opened with.
 - **Totals:** always `calculateBillTotals` from `packages/shared`, with the
@@ -331,9 +338,9 @@ own feeds are built.
 - [x] The line snapshot keeps the old price after the menu price changes.
 - [x] Parcel price overrides apply to parcel orders only.
 - [x] A sold-out dish gives 409 `dish.unavailable`.
-- [ ] A dish or combo outside its serving times gives 409
+- [x] A dish or combo outside its serving times gives 409
       `dish.not_served_now`.
-- [ ] Add-on and combo picks outside the group's min and max are refused.
+- [x] Add-on and combo picks outside the group's min and max are refused.
 - [x] Totals match `calculateBillTotals` for inclusive and exclusive prices.
 - [x] Sending the same order id or line id twice saves it once, including a
       table order (the resend answers 200, not 409 `table.occupied`).

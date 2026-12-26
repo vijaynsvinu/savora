@@ -135,7 +135,8 @@ export const orderLineChoiceSchema = z.object({
   id: uuidSchema,
   lineId: uuidSchema,
   comboChoiceOptionId: uuidSchema,
-  name: z.string().trim().min(1).max(60),
+  // A dish name (80), ", " and a size name (40)
+  name: z.string().trim().min(1).max(122),
   extraPricePaise: amountPaiseSchema,
 });
 

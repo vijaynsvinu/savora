@@ -622,6 +622,7 @@ model Addon {
   name       String
   pricePaise Int
   sortOrder  Int        @default(0)
+  orderLines OrderLineAddon[]
 
   @@index([groupId])
 }
@@ -742,6 +743,7 @@ model ComboChoiceOption {
   variant         ItemVariant      @relation(fields: [variantId], references: [id])
   extraPricePaise Int              @default(0)
   sortOrder       Int              @default(0)
+  orderLines OrderLineChoice[]
 
   @@index([groupId])
   @@index([variantId])
@@ -847,6 +849,44 @@ model OrderLine {
   note           String?
   status         String      @default("active")
   cancelReason   String?
+  addons  OrderLineAddon[]
+  choices OrderLineChoice[]
 
   @@index([orderId])
+}
+
+// An add-on on one line, with its name and price as they were. The price is for one, and is
+// already part of the line's unit price.
+model OrderLineAddon {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  lineId     String
+  line       OrderLine @relation(fields: [lineId], references: [id])
+  addonId    String
+  addon      Addon     @relation(fields: [addonId], references: [id])
+  quantity   Int
+  name       String
+  pricePaise Int
+
+  @@index([lineId])
+}
+
+// One option picked in a combo line, with its name and extra price as they were.
+model OrderLineChoice {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  lineId              String
+  line                OrderLine         @relation(fields: [lineId], references: [id])
+  comboChoiceOptionId String
+  comboChoiceOption   ComboChoiceOption @relation(fields: [comboChoiceOptionId], references: [id])
+  name                String
+  extraPricePaise     Int
+
+  @@index([lineId])
 }

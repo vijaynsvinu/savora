@@ -100,7 +100,7 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [x] 4.1a `feature/shift-opening`
 - [x] 4.1b `feature/orders-create`
 - [x] 4.1c `feature/orders-lines`
-- [ ] 4.1c2 `feature/orders-addons-combos`
+- [x] 4.1c2 `feature/orders-addons-combos`
 - [ ] 4.1d `feature/orders-line-changes`
 - [ ] 4.1e `feature/service-style`
 - [ ] 4.2 `feature/orders-open-hold`

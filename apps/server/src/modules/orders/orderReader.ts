@@ -24,6 +24,18 @@ export async function readOrder(db: TDb | TTx, id: string) {
         where: { deletedAt: null },
         // The device makes the ids, so only the time added gives the order
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        include: {
+          addons: {
+            where: { deletedAt: null },
+            orderBy: { id: 'asc' },
+            select: { name: true, quantity: true, pricePaise: true },
+          },
+          choices: {
+            where: { deletedAt: null },
+            orderBy: { id: 'asc' },
+            select: { name: true, extraPricePaise: true },
+          },
+        },
       },
     },
   });
@@ -43,8 +55,8 @@ function toLine(row: TOrderRow['lines'][number]): IOrderLine {
     note: row.note,
     // The CHECK in the migration keeps it to the two
     status: row.status as IOrderLine['status'],
-    addons: [],
-    choices: [],
+    addons: row.addons,
+    choices: row.choices,
   };
 }
 
@@ -67,6 +79,11 @@ export function presentOrder(row: TOrderRow): IOrder {
       : null,
     deliveryAddress: row.deliveryAddress,
     lines,
+    tax: {
+      gstScheme: row.gstScheme as TTaxSetup['gstScheme'],
+      priceMode: row.priceMode as TTaxSetup['priceMode'],
+      roundOff: row.roundOff as TTaxSetup['roundOff'],
+    },
     totals: calculateBillTotals({
       // Every line goes in, so lineNetAmountsPaise lines up with the list
       lines: lines.map((line) => ({

@@ -995,3 +995,15 @@ decisions answer the installation questions left open in decision 141, in
        `bill.create`, as reading a bill does.
      - A line id sent again answers the bill as it is now, even if the dish has
        sold out or the bill has closed since.
+
+188. **Add-ons and combo choices on a bill line** (Claude's picks).
+     - Every add-on group offered on the dish is checked, also when nothing is
+       picked from it, so a minimum can't be skipped.
+     - An add-on is listed once with a quantity, and counts that many times
+       towards the group's maximum.
+     - Add-ons and combo extras are part of the line's unit price, so they are
+       multiplied by the quantity and taxed at the dish's rate (BE-09, BE-10).
+     - A picked dish with more than one size is named with the size.
+     - A wrong pick is 400 `validation.failed` with `details.problem`.
+     - A line keeps what was picked. A combo's fixed dishes are not copied; the
+       kitchen ticket work (KOT creation) decides that.

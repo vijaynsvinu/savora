@@ -416,27 +416,6 @@ describe('adding a dish to a bill', () => {
     expect(await countRows()).toEqual([0, 0, 0]);
   });
 
-  it('refuses a dish with a required add-on, and a combo', async () => {
-    const bill = await openBill();
-    const group = await testDb.db.addonGroup.create({
-      data: { name: 'Chutney', minPick: 1, maxPick: 1 },
-    });
-
-    await testDb.db.itemAddonGroup.create({
-      data: { itemId: dosa.itemId, groupId: group.id },
-    });
-    await testDb.db.menuItem.update({
-      where: { id: coffee.itemId },
-      data: { isCombo: true },
-    });
-
-    for (const variantId of [dosa.variantIds[0]!, coffee.variantIds[0]!]) {
-      expect((await add(bill.id, variantId)).status).toBe(400);
-    }
-
-    expect(await countRows()).toEqual([0, 0, 0]);
-  });
-
   it.each([
     ['no quantity', { quantity: undefined }],
     ['a quantity of zero', { quantity: 0 }],
@@ -466,5 +445,249 @@ describe('adding a dish to a bill', () => {
       403,
     );
     expect(await countRows()).toEqual([0, 0, 0]);
+  });
+});
+
+describe('add-ons and combos', () => {
+  /** A group on the dosa: extra butter at 15 rupees, pick within the given limits. */
+  async function createAddons(minPick: number, maxPick: number) {
+    const group = await testDb.db.addonGroup.create({
+      data: {
+        name: 'Extras',
+        minPick,
+        maxPick,
+        addons: { create: [{ name: 'Extra butter', pricePaise: 1500 }] },
+        items: { create: { itemId: dosa.itemId } },
+      },
+      include: { addons: true },
+    });
+
+    return group.addons[0]!.id;
+  }
+
+  /** A 120 rupee combo: the dosa, and a drink that is free or 30 rupees more. */
+  async function createCombo() {
+    const combo = await createDish('Breakfast', [['Regular', 12000]]);
+    const lassi = await createDish('Mango Lassi', [['Regular', 6000]]);
+
+    await testDb.db.menuItem.update({
+      where: { id: combo.itemId },
+      data: { isCombo: true },
+    });
+    await testDb.db.comboComponent.create({
+      data: {
+        comboItemId: combo.itemId,
+        variantId: dosa.variantIds[0]!,
+        quantity: 1,
+      },
+    });
+
+    const group = await testDb.db.comboChoiceGroup.create({
+      data: {
+        comboItemId: combo.itemId,
+        name: 'Drink',
+        minPick: 1,
+        maxPick: 1,
+        options: {
+          create: [
+            { variantId: coffee.variantIds[0]!, sortOrder: 0 },
+            {
+              variantId: lassi.variantIds[0]!,
+              extraPricePaise: 3000,
+              sortOrder: 1,
+            },
+          ],
+        },
+      },
+      include: { options: { orderBy: { sortOrder: 'asc' } } },
+    });
+
+    return {
+      ...combo,
+      lassi,
+      free: group.options[0]!.id,
+      paid: group.options[1]!.id,
+    };
+  }
+
+  it('BE-10 makes add-ons part of the unit price', async () => {
+    const butter = await createAddons(0, 2);
+    const bill = await openBill();
+
+    await added(bill.id, dosa.variantIds[0]!, {
+      quantity: 3,
+      addons: [{ addonId: butter, quantity: 1 }],
+    });
+
+    const order = await added(bill.id, coffee.variantIds[0]!, { quantity: 3 });
+
+    expect(order.lines[0]).toMatchObject({
+      unitPricePaise: 9500,
+      addons: [{ name: 'Extra butter', quantity: 1, pricePaise: 1500 }],
+      choices: [],
+    });
+    expect(order.totals).toMatchObject({
+      subtotalPaise: 37500,
+      cgstPaise: 938,
+      sgstPaise: 938,
+      roundOffPaise: 24,
+      totalPaise: 39400,
+    });
+  });
+
+  it('BE-09 prices a combo with the extra of what was picked', async () => {
+    const combo = await createCombo();
+    const bill = await openBill();
+
+    await added(bill.id, combo.variantIds[0]!, {
+      quantity: 2,
+      choices: [combo.paid],
+    });
+
+    const order = await added(bill.id, combo.variantIds[0]!, {
+      choices: [combo.free],
+    });
+
+    expect(order.lines.map((line) => line.unitPricePaise)).toEqual([
+      15000, 12000,
+    ]);
+    expect(order.lines[0]!.choices).toEqual([
+      { name: 'Mango Lassi', extraPricePaise: 3000 },
+    ]);
+    expect(order.lines[1]!.choices).toEqual([
+      { name: 'Filter Coffee, Small', extraPricePaise: 0 },
+    ]);
+    expect(order.totals.totalPaise).toBe(44100);
+    expect(order.tax).toMatchObject({ priceMode: 'exclusive' });
+  });
+
+  it('keeps the add-on price a line was sold at', async () => {
+    const butter = await createAddons(0, 2);
+    const bill = await openBill();
+    const lineId = newId();
+    const picks = { lineId, addons: [{ addonId: butter, quantity: 2 }] };
+
+    await added(bill.id, dosa.variantIds[0]!, picks);
+    await testDb.db.addon.update({
+      where: { id: butter },
+      data: { pricePaise: 9900, name: 'Butter', deletedAt: new Date() },
+    });
+
+    const again = await add(bill.id, dosa.variantIds[0]!, picks);
+    const order = (await again.json()) as IOrder;
+
+    expect(again.status).toBe(200);
+    expect(order.lines[0]).toMatchObject({
+      unitPricePaise: 11000,
+      addons: [{ name: 'Extra butter', quantity: 2, pricePaise: 1500 }],
+    });
+    expect(await testDb.db.orderLineAddon.count()).toBe(1);
+  });
+
+  it.each([
+    ['too few from a required group', 1, 1, () => []],
+    [
+      'more than the most',
+      0,
+      1,
+      (id: string) => [{ addonId: id, quantity: 2 }],
+    ],
+    ['an add-on of no group', 0, 1, () => [{ addonId: newId(), quantity: 1 }]],
+    [
+      'the same add-on listed twice',
+      0,
+      2,
+      (id: string) => [
+        { addonId: id, quantity: 1 },
+        { addonId: id, quantity: 1 },
+      ],
+    ],
+  ])('refuses %s', async (_name, minPick, maxPick, picks) => {
+    const butter = await createAddons(minPick, maxPick);
+    const bill = await openBill();
+    const response = await add(bill.id, dosa.variantIds[0]!, {
+      addons: picks(butter),
+    });
+
+    expect(response.status).toBe(400);
+    expect(await countRows()).toEqual([0, 0, 0]);
+  });
+
+  it('refuses an add-on of another dish', async () => {
+    const butter = await createAddons(0, 1);
+    const bill = await openBill();
+    const response = await add(bill.id, coffee.variantIds[0]!, {
+      addons: [{ addonId: butter, quantity: 1 }],
+    });
+
+    expect(response.status).toBe(400);
+  });
+
+  it('refuses wrong combo picks, and picks on a plain dish', async () => {
+    const combo = await createCombo();
+    const bill = await openBill();
+    const wrong = [
+      [combo.variantIds[0]!, []],
+      [combo.variantIds[0]!, [combo.free, combo.paid]],
+      [combo.variantIds[0]!, [combo.free, combo.free]],
+      [combo.variantIds[0]!, [newId()]],
+      [dosa.variantIds[0]!, [combo.free]],
+    ] as const;
+
+    for (const [variantId, choices] of wrong) {
+      expect((await add(bill.id, variantId, { choices })).status).toBe(400);
+    }
+
+    expect(await countRows()).toEqual([0, 0, 0]);
+  });
+
+  it('refuses a combo with a sold out dish, fixed or picked', async () => {
+    const combo = await createCombo();
+    const bill = await openBill();
+
+    await testDb.db.branchItem.create({
+      data: { branchId, itemId: combo.lassi.itemId, isAvailable: false },
+    });
+
+    const picked = await add(bill.id, combo.variantIds[0]!, {
+      choices: [combo.paid],
+    });
+
+    expect(await errorCode(picked)).toBe('dish.unavailable');
+    expect(
+      (await add(bill.id, combo.variantIds[0]!, { choices: [combo.free] }))
+        .status,
+    ).toBe(201);
+
+    await testDb.db.branchItem.create({
+      data: { branchId, itemId: dosa.itemId, isAvailable: false },
+    });
+
+    const fixed = await add(bill.id, combo.variantIds[0]!, {
+      choices: [combo.free],
+    });
+
+    expect(await errorCode(fixed)).toBe('dish.unavailable');
+  });
+
+  it('refuses a dish and a combo outside their serving days', async () => {
+    const combo = await createCombo();
+    const bill = await openBill();
+    // Neither today nor yesterday in India
+    const today = new Date(Date.now() + 330 * 60_000).getUTCDay();
+
+    await testDb.db.menuItem.updateMany({
+      where: { id: { in: [combo.itemId, coffee.itemId] } },
+      data: { servingDays: toServingDays([WEEKDAYS[today % 7]!]) },
+    });
+
+    const response = await add(bill.id, combo.variantIds[0]!, {
+      choices: [combo.free],
+    });
+
+    expect(await errorCode(response)).toBe('dish.not_served_now');
+    expect(await errorCode(await add(bill.id, coffee.variantIds[0]!))).toBe(
+      'dish.not_served_now',
+    );
   });
 });

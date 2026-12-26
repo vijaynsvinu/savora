@@ -97,3 +97,50 @@ Authorization: Bearer {{asha.response.body.$.token}}
 Content-Type: application/json
 
 { "lineId": "01a2b000-0000-7000-8000-000000000102", "variantId": "{{menu.response.body.$.items[10].variants[0].id}}", "quantity": 2, "note": "less sugar" }
+
+### 13. The owner makes an add-on group: extra butter, Rs 15
+POST {{baseUrl}}/addon-groups
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000201", "name": "Toppings", "minPick": 0, "maxPick": 1, "addons": [{ "id": "01a2b000-0000-7000-8000-000000000202", "name": "Extra butter", "pricePaise": 1500 }] }
+
+### Offer it on Masala Dosa
+PUT {{baseUrl}}/menu-items/{{menu.response.body.$.items[20].id}}/pricing
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "addonGroupIds": ["01a2b000-0000-7000-8000-000000000201"], "overrides": [], "hiddenInBranchIds": [] }
+
+### 14. A dosa with extra butter: Rs 95, and the bill is Rs 320.00
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000001/lines
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "lineId": "01a2b000-0000-7000-8000-000000000103", "variantId": "{{menu.response.body.$.items[20].variants[0].id}}", "quantity": 1, "addons": [{ "addonId": "01a2b000-0000-7000-8000-000000000202", "quantity": 1 }] }
+
+### 15. A combo: the dosa, and pick the coffee, Rs 120
+POST {{baseUrl}}/combos
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000301", "name": "Tiffin meal", "code": "TFM", "categoryId": "{{menu.response.body.$.items[20].categoryId}}", "pricePaise": 12000, "taxRateId": "00000000-0000-4000-8000-000000000401", "isOnSale": true, "serving": { "times": [], "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] }, "fixedParts": [{ "variantId": "{{menu.response.body.$.items[20].variants[0].id}}", "quantity": 1 }], "choiceGroups": [{ "id": "01a2b000-0000-7000-8000-000000000302", "name": "Drink", "minPick": 1, "maxPick": 1, "options": [{ "id": "01a2b000-0000-7000-8000-000000000303", "variantId": "{{menu.response.body.$.items[10].variants[0].id}}", "extraPricePaise": 0 }] }], "translations": [] }
+
+### The combo itself, for its variant id
+# @name combo
+GET {{baseUrl}}/menu-items/01a2b000-0000-7000-8000-000000000301
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 16. The combo with the coffee: the bill is Rs 446.00
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000001/lines
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "lineId": "01a2b000-0000-7000-8000-000000000104", "variantId": "{{combo.response.body.$.variants[0].id}}", "quantity": 1, "choices": ["01a2b000-0000-7000-8000-000000000303"] }
+
+### 17. REFUSED: the combo with no drink picked, 400
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000001/lines
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "lineId": "01a2b000-0000-7000-8000-000000000105", "variantId": "{{combo.response.body.$.variants[0].id}}", "quantity": 1 }
