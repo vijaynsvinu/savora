@@ -78,7 +78,7 @@ merged.
 | 2.5           | [Combos](menu-combos.md)                                                                                           | Server built (2.5)               |
 | 2.6           | [Menu import and export](menu-import-export.md)                                                                    | Built (2.6, 2.6b, 2.6c, 2.6d)    |
 | 3.1           | [Floor plan editor](tables-floor-plan-editor.md)                                                                   | Server built (3.1)               |
-| 3.2, 6.1, 6.2 | [Printers, stations and printing](everyday-printing.md)                                                            | Not built                        |
+| 3.2, 6.1, 6.2 | [Printers, stations and printing](everyday-printing.md)                                                            | Printers and stations (3.2)      |
 | 4.1           | [New bill and adding dishes](billing-new-bill.md)                                                                  | Not built                        |
 | 4.2           | [Open bills, hold and resume](billing-open-bills-and-hold.md)                                                      | Not built                        |
 | 4.3           | [Tables: floor plan, status and moving a party](tables-floor-plan-and-status.md)                                   | Not built                        |
@@ -143,6 +143,7 @@ Every event the specs use. "Built" ones are already in `LIVE_EVENT_TYPES`.
 | `table.status`, `table.seated`, `table.moved`          | Built        | [Tables](tables-floor-plan-and-status.md)                                                                                           |
 | `layout.saved`                                         | Built        | [Floor plan editor](tables-floor-plan-editor.md)                                                                                    |
 | `menu.changed`                                         | Built        | The menu specs                                                                                                                      |
+| `printer.changed`                                      | Built        | [Printing](everyday-printing.md)                                                                                                    |
 | `dish.availability`                                    | Built        | [Sold out](menu-availability.md)                                                                                                    |
 | `stock.changed`                                        | New          | The inventory specs                                                                                                                 |
 | `purchase.saved`                                       | New          | [Purchases](inventory-purchases-and-suppliers.md)                                                                                   |

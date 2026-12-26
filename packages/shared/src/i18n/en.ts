@@ -67,6 +67,10 @@ export const en = {
   'errors.layout.changed':
     'Someone else changed the floor plan. Reload it and make your changes again.',
   'errors.table.in_use': 'A table with guests cannot be removed.',
+  'errors.printer.in_use':
+    'A station still prints on this printer. Change the station first.',
+  'errors.station.in_use':
+    'Dishes are still cooked at this station. Move them to another station first.',
   'errors.request.not_found': 'We could not find that.',
   'errors.request.conflict':
     'Someone else changed this. Please check and try again.',

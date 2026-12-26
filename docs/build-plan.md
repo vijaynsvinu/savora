@@ -93,7 +93,7 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 **Phase 3: tables, stations and printers (configuration)**
 
 - [x] 3.1 `feature/floor-plan`
-- [ ] 3.2 `feature/stations-and-printers`
+- [x] 3.2 `feature/stations-and-printers`
 
 **Phase 4: billing (the heart of the app, reviewed slowly)**
 

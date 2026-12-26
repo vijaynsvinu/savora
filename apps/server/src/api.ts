@@ -13,6 +13,7 @@ import { createFloorPlanRouter } from './modules/floor/floorPlan.routes';
 import { createHealthRouter } from './modules/health/health.routes';
 import { createHelloRouter } from './modules/hello/hello.routes';
 import { createMenuRouter } from './modules/menu/menu.routes';
+import { createPrintingRouter } from './modules/printing/printing.routes';
 import { createSettingsRouter } from './modules/settings/settings.routes';
 import { createSetupRouter } from './modules/setup/setup.routes';
 
@@ -65,6 +66,7 @@ export function createApiRouter({
   router.use(createBusinessRouter(db, auth));
   router.use(createMenuRouter(db, auth, env.MEDIA_DIR));
   router.use(createFloorPlanRouter(db, auth));
+  router.use(createPrintingRouter(db, auth));
   router.use(createSetupRouter(db, setupCode, limits));
 
   return router;

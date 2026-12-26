@@ -14,6 +14,11 @@ import { runInTransaction, type TTx } from '../lib/transaction';
 export const SAMPLE = {
   businessId: '00000000-0000-4000-8000-000000000001',
   branchId: '00000000-0000-4000-8000-000000000002',
+  // The request file of the printing guide makes printers with these, so seeding still works after
+  printerIds: [
+    '00000000-0000-4000-8000-000000000501',
+    '00000000-0000-4000-8000-000000000502',
+  ],
   owner: {
     staffId: '00000000-0000-4000-8000-000000000101',
     roleId: '00000000-0000-4000-8000-000000000201',
@@ -174,6 +179,14 @@ async function assertOnlySampleData(db: TTx): Promise<void> {
     [
       'device',
       await db.device.count({ where: { id: { not: SAMPLE.device.id } } }),
+    ],
+    [
+      'station',
+      await db.station.count({ where: notSample([SAMPLE.station.id]) }),
+    ],
+    [
+      'printer',
+      await db.printer.count({ where: notSample([...SAMPLE.printerIds]) }),
     ],
     [
       'dining area',

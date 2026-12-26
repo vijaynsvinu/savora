@@ -283,7 +283,7 @@ The cash book is a report built from payments, expenses and shifts, with no tabl
 | ExpenseCategory, Expense | branchId, category, amount, date, method, billPhoto, notes, source link (payroll or supplier payment)                                                                                                                                                            |
 | RecurringExpense         | category, amount, dayOfMonth, isActive                                                                                                                                                                                                                           |
 | Setting                  | optional branchId (none = business default), key, JSON value; keys include service style and token options, bill design, payslip design, theme, customer points rules, payroll.dayBasis                                                                          |
-| Printer                  | branchId, name, connection (USB, network), address, paperWidth                                                                                                                                                                                                   |
+| Printer                  | branchId, name, connection (USB, network), address, paperWidth, role (counter, station)                                                                                                                                                                          |
 | Device                   | branchId, name, platform, kind, tokenHash, status (pending, approved, blocked), lastSeenAt, failedPinCount, pinTriesSince, pinLockedUntil (10 wrong PINs in 15 minutes lock its PIN pad)                                                                         |
 | Notification             | branchId, optional staffId (none = everyone with the right role), kind (kitchen, stock, system, staff), title, body, link, readAt                                                                                                                                |
 | Event                    | seq (always increasing), branchId, type (like kot.created), entity, entityId, payload JSON, deviceId, userId; written in each change’s transaction and pushed to every connected device; a device that reconnects asks for every event after the last seq it saw |
@@ -343,6 +343,7 @@ erDiagram
         string connection "usb or network"
         string address
         int paperWidth "58 or 80"
+        string role "counter or station"
     }
     STATION {
         uuid branchId FK

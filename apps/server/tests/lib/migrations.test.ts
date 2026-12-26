@@ -87,3 +87,48 @@ describe('the device_focus_mode migration', () => {
     }
   });
 });
+
+describe('the printers migration', () => {
+  it('rebuilds Station without losing stations or the dishes that point at them', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'savora-migration-'));
+    const sqlite = new Database(join(folder, 'old.db'));
+
+    try {
+      const names = readdirSync(MIGRATIONS_DIR)
+        .filter((name) => /^\d/.test(name))
+        .sort();
+      const last = names.findIndex((name) => name.endsWith('_printers'));
+
+      expect(last).toBeGreaterThan(0);
+
+      for (const name of names.slice(0, last)) sqlite.exec(migrationSql(name));
+      sqlite.pragma('foreign_keys = ON');
+      sqlite.exec(`
+        INSERT INTO "Business" ("id", "updatedAt", "name") VALUES ('b', CURRENT_TIMESTAMP, 'Hotel');
+        INSERT INTO "Branch" ("id", "updatedAt", "businessId", "name", "code") VALUES ('br', CURRENT_TIMESTAMP, 'b', 'Main', 'MAIN');
+        INSERT INTO "Station" ("id", "updatedAt", "branchId", "name") VALUES ('s', CURRENT_TIMESTAMP, 'br', 'Main kitchen');
+        INSERT INTO "TaxRate" ("id", "updatedAt", "name", "rateBp") VALUES ('t', CURRENT_TIMESTAMP, 'GST', 500);
+        INSERT INTO "Category" ("id", "updatedAt", "name") VALUES ('c', CURRENT_TIMESTAMP, 'Tiffin');
+        INSERT INTO "MenuItem" ("id", "updatedAt", "categoryId", "code", "name", "foodType", "taxRateId", "stationId") VALUES ('m', CURRENT_TIMESTAMP, 'c', 'ID', 'Idli', 'veg', 't', 's');
+      `);
+
+      sqlite.exec(migrationSql(names[last]!));
+
+      expect(
+        sqlite.prepare(`SELECT "stationId" FROM "MenuItem"`).all(),
+      ).toEqual([{ stationId: 's' }]);
+      expect(sqlite.prepare(`SELECT "name" FROM "Station"`).all()).toEqual([
+        { name: 'Main kitchen' },
+      ]);
+      expect(sqlite.pragma('foreign_key_check')).toEqual([]);
+      expect(() =>
+        sqlite.exec(
+          `INSERT INTO "Printer" ("id", "updatedAt", "branchId", "name", "connection", "address", "paperWidth", "role") VALUES ('p', CURRENT_TIMESTAMP, 'br', 'P', 'bluetooth', 'x', 80, 'counter')`,
+        ),
+      ).toThrow(/CHECK/);
+    } finally {
+      sqlite.close();
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+});

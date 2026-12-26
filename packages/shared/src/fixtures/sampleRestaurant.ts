@@ -181,16 +181,22 @@ export const sampleStations: readonly TStation[] = [
     id: sampleId(ID_KIND.station, 1),
     branchId: sampleBranch.id,
     name: 'Main kitchen',
+    printerId: null,
+    backupPrinterId: null,
   },
   {
     id: sampleId(ID_KIND.station, 2),
     branchId: sampleBranch.id,
     name: 'Tandoor',
+    printerId: null,
+    backupPrinterId: null,
   },
   {
     id: sampleId(ID_KIND.station, 3),
     branchId: sampleBranch.id,
     name: 'Beverages',
+    printerId: null,
+    backupPrinterId: null,
   },
 ];
 

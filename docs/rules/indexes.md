@@ -45,9 +45,11 @@ tables need few indexes.
 
 Indexes on small tables that this rule would not add can be dropped in the
 next pull request that changes those tables: `MenuItem.stationId`,
-`MenuItem.taxRateId`, `Staff (branchId, status)`, `Station (branchId)` and
+`MenuItem.taxRateId`, `Staff (branchId, status)`,
 `Category (parentId)`, `MenuItem (code)` and `(categoryId)`. `Translation
 (entity, entityId)` repeats the start of its unique key, so it adds nothing.
+`DiningArea (branchId)` and `DiningTable (branchId)` (3.1) are also more than
+this rule asks, and can be dropped the same way.
 `PairingCode (branchId, expiresAt)` stays: it serves the clean-up of expired
 pairing codes.
 
