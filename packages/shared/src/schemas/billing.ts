@@ -95,6 +95,8 @@ export const orderLineSchema = z
     id: uuidSchema,
     orderId: uuidSchema,
     variantId: uuidSchema,
+    /** Snapshot, for sales by category. */
+    categoryId: uuidSchema,
     /** Snapshot, with the variant name ("Paneer Butter Masala, Full"). */
     itemName: z.string().trim().min(1).max(120),
     /** Snapshot. Add-ons and combo extras are already included. */

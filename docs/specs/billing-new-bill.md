@@ -6,7 +6,7 @@
 | Build plan | 4.1b `feature/orders-create`, 4.1c `feature/orders-lines`, 4.1d `feature/orders-line-changes`                                                                     |
 | Screens    | Counter `f-bill`, dish picker dialogs `menu-picker` and `menu-picker-phone`, phone bill `bill-phone`                                                              |
 | Depends on | [Sign in](everyday-sign-in.md), [Start of shift](billing-shift-and-day-close.md), [Menu](menu-items-and-categories.md), [Floor plan](tables-floor-plan-editor.md) |
-| Status     | Part built: opening a bill (4.1b); adding and changing dishes are 4.1c and 4.1d                                                                                   |
+| Status     | Part built: opening a bill (4.1b) and adding a dish with sizes (4.1c)                                                                                             |
 
 ## What it does
 
@@ -70,8 +70,10 @@ flowchart TD
   q4 --> q5
 ```
 
-Built so far (4.1b): the server opens and reads a bill. There is no screen
-yet, no dishes, and no service style setting, so every order type is allowed.
+Built so far (4.1b, 4.1c): the server opens and reads a bill, and adds a
+dish with its sizes. A combo, or a dish that needs an add-on, is refused
+until 4.1c2. There is no screen yet and no service style setting, so every
+order type is allowed.
 
 1. Tap **New bill** (or press F1) on the counter.
 2. Pick the kind of bill:
@@ -139,7 +141,11 @@ sequenceDiagram
   UI->>UI: Shows the line at once, marked as saving
   UI->>API: addOrderLineBodySchema (lineId, variantId, quantity, note, addons, choices)
   API->>SVC: addOrderLine(staff, orderId, body)
-  SVC->>DB: Read Order, ItemVariant, PriceOverride, BranchItem, TaxRate
+  SVC->>DB: Read Order, then is this line id already saved?
+  alt Line id already on this bill (a resend)
+    SVC-->>UI: 200 the bill as it is, nothing is written
+  end
+  SVC->>DB: Read ItemVariant, PriceOverride, BranchItem, TaxRate, tax settings
   alt Order is billed or cancelled
     SVC-->>UI: 409 order.closed, screen shows who closed it
   else Dish is sold out or hidden
@@ -185,15 +191,8 @@ createOrderBodySchema = z.discriminatedUnion('orderType', [
 ]); // id is made on the device, so a resend is safe (D6)
 
 addOrderLineBodySchema = z.object({
-  lineId: z.uuid(), // made on the device
-  variantId: z.uuid(),
-  quantity: z.number().int().min(1).max(999),
-  note: z.string().max(200).optional(),
-  addons: z.array(
-    z.object({ addonId: z.uuid(), quantity: z.number().int().min(1).max(99) }),
-  ),
-  choices: z.array(z.uuid()), // ComboChoiceOption ids
-});
+$1// Built so far: lineId, variantId, quantity and note. addons and choices
+// arrive with 4.1c2, and are refused until then
 
 updateOrderLineBodySchema = z.object({
   quantity: z.number().int().min(1).max(999).optional(),
@@ -257,6 +256,7 @@ interface IOrderLine {
 | `bill.item_added`   | A line is added                                          | The bill wherever it is open, open bills amount        |
 | `bill.item_changed` | A quantity or note changes, or an unsent line is removed | Same as above                                          |
 
+Kitchen screens get no `bill.*` event (decision 186).
 Every `bill.*` payload is `IOrderEvent` (`{ order, byName }`), so screens
 replace the bill in place. The order in it has no customer contact or address;
 a screen that needs them asks `GET /orders/:orderId`. A table bill also sends
@@ -316,13 +316,13 @@ own feeds are built.
 - [x] A table with an open order gives 409 `table.occupied`.
 - [x] Token numbers count up per calendar day (business day from 4.9) from 1 (the set first number
       comes with service style), with no repeats under 20 orders made at the same moment.
-- [ ] The line snapshot keeps the old price after the menu price changes.
-- [ ] Parcel price overrides apply to parcel orders only.
-- [ ] A sold-out dish gives 409 `dish.unavailable`.
+- [x] The line snapshot keeps the old price after the menu price changes.
+- [x] Parcel price overrides apply to parcel orders only.
+- [x] A sold-out dish gives 409 `dish.unavailable`.
 - [ ] A dish or combo outside its serving times gives 409
       `dish.not_served_now`.
 - [ ] Add-on and combo picks outside the group's min and max are refused.
-- [ ] Totals match `calculateBillTotals` for inclusive and exclusive prices.
+- [x] Totals match `calculateBillTotals` for inclusive and exclusive prices.
 - [ ] Sending the same order id or line id twice saves it once, including a
       table order (the resend answers 200, not 409 `table.occupied`).
 - [ ] A resent quantity change (PATCH) leaves the quantity as set, never

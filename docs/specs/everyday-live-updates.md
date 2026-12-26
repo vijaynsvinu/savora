@@ -148,6 +148,9 @@ Devices with no staff sign in get a narrow stream, never the branch room:
 | `token_screen` | `branch:<id>:tokens` | `kot.created`, `kot.status` and `token.called` for token orders, with only the token number and lane | Reloads its board |
 | `kiosk`        | `branch:<id>:kiosk`  | `staff.checkin`, `staff.checkout`, `staff.changed` with only name, staff code and in or out          | Reloads its list  |
 
+A `kitchen` screen is in the branch room but gets no `bill.*` or `payment.*`
+event, which carry amounts (decision 186).
+
 The server builds these small payloads itself; a full bill, a customer's
 phone, payroll or settings never reach these devices.
 

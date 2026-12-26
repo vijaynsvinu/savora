@@ -54,5 +54,6 @@ That is the live list working: it changes about a second after someone joins or 
 
 - **Live connections need an approved device** (item 1.5). The temporary sign-in is gone, so live updates now also work in production.
 - Token screens and check-in kiosks get no live events yet. Their own narrow stream is built with those screens.
+- Kitchen screens get no bill events, which carry amounts; they still get table and menu events.
 - Event numbers go up across all branches, so one branch sees gaps in its own numbers. This is harmless.
 - "Offline" and the local queue of a phone's own changes are part of the web and phone apps, not the server.

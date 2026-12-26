@@ -57,3 +57,43 @@ Authorization: Bearer {{asha.response.body.$.token}}
 Content-Type: application/json
 
 { "id": "01a2b000-0000-7000-8000-000000000005", "orderType": "table", "tableId": "00000000-0000-4000-8000-220000000001" }
+
+### 8. The owner signs in and loads the sample menu
+# @name owner
+POST {{baseUrl}}/auth/password
+Content-Type: application/json
+
+{ "username": "owner", "password": "owner-password-1" }
+
+### Load it (dishes already there are skipped)
+POST {{baseUrl}}/menu/sample
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "template": "south_indian" }
+
+### 9. The menu. On the sample data, item 20 is Masala Dosa and item 10 is Filter Coffee
+# @name menu
+GET {{baseUrl}}/menu/catalogue?orderType=table
+Authorization: Bearer {{asha.response.body.$.token}}
+
+### 10. 2 Masala Dosa on the table bill
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000001/lines
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "lineId": "01a2b000-0000-7000-8000-000000000101", "variantId": "{{menu.response.body.$.items[20].variants[0].id}}", "quantity": 2 }
+
+### 11. 2 Filter Coffee: the total is now Rs 221.00
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000001/lines
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "lineId": "01a2b000-0000-7000-8000-000000000102", "variantId": "{{menu.response.body.$.items[10].variants[0].id}}", "quantity": 2, "note": "less sugar" }
+
+### 12. The same line again: 200, and still two lines
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000001/lines
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "lineId": "01a2b000-0000-7000-8000-000000000102", "variantId": "{{menu.response.body.$.items[10].variants[0].id}}", "quantity": 2, "note": "less sugar" }

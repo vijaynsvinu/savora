@@ -1,13 +1,10 @@
 import {
-  calculateBillTotals,
-  DEFAULT_TAX_SETUP,
   deriveTableStatus,
   type IOrder,
   type IOrderEvent,
   type IStaffContext,
   type ITableSeated,
   type TCreateOrderBody,
-  type TOrderStatus,
   type TOrderType,
   type TTokenKind,
 } from '@savora/shared';
@@ -20,55 +17,7 @@ import { getPeriodKey, takeNextNumber } from '../../lib/numbering';
 import { idReused } from '../../lib/ownIds';
 import { runInTransaction, type TTx } from '../../lib/transaction';
 import { findOpenShift } from '../shifts/shifts.service';
-
-const ORDER_INCLUDE = {
-  table: { select: { id: true, label: true } },
-  createdBy: { select: { id: true, name: true } },
-} as const;
-
-async function readOrder(db: TDb | TTx, id: string) {
-  return db.order.findUnique({ where: { id }, include: ORDER_INCLUDE });
-}
-
-type TOrderRow = NonNullable<Awaited<ReturnType<typeof readOrder>>>;
-
-function toOrder(row: TOrderRow): IOrder {
-  return {
-    id: row.id,
-    // The CHECKs in the migration keep these three to their lists
-    orderType: row.orderType as TOrderType,
-    status: row.status as TOrderStatus,
-    tokenKind: row.tokenKind as TTokenKind | null,
-    table: row.table,
-    guests: row.guests,
-    tokenNo: row.tokenNo,
-    customer: row.customerPhone
-      ? { name: row.customerName, phone: row.customerPhone }
-      : null,
-    deliveryAddress: row.deliveryAddress,
-    lines: [],
-    // No dishes yet (4.1c), so the tax settings cannot change these zeros
-    totals: calculateBillTotals({
-      lines: [],
-      priceMode: DEFAULT_TAX_SETUP.priceMode,
-      roundOffMode: DEFAULT_TAX_SETUP.roundOff,
-    }),
-    unsentCount: 0,
-    createdBy: row.createdBy,
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
-  };
-}
-
-/** The bill without the customer's contact and address, for the live events. */
-function toSharedOrder(order: IOrder): IOrderEvent['order'] {
-  const shared: Partial<IOrder> = { ...order };
-
-  delete shared.customer;
-  delete shared.deliveryAddress;
-
-  return shared as IOrderEvent['order'];
-}
+import { presentOrder, readOrder, toSharedOrder } from './orderReader';
 
 export async function getOrder(
   db: TDb,
@@ -81,7 +30,7 @@ export async function getOrder(
     throw new AppError(404, 'request.not_found', 'Bill not found.');
   }
 
-  return toOrder(row);
+  return presentOrder(db, row);
 }
 
 /** The table a new bill is for, if it exists and has no bill yet. */
@@ -177,7 +126,7 @@ export async function createOrder(
     if (known) {
       if (known.branchId !== branchId) throw idReused();
 
-      return { order: toOrder(known), isNew: false };
+      return { order: await presentOrder(tx, known), isNew: false };
     }
 
     const shift = await findOpenShift(tx, branchId);
@@ -191,7 +140,7 @@ export async function createOrder(
     }
 
     const tokenKind = TOKEN_KIND_BY_TYPE[body.orderType] ?? null;
-    const row = await tx.order.create({
+    await tx.order.create({
       data: {
         ...body,
         branchId,
@@ -200,9 +149,8 @@ export async function createOrder(
         tokenKind,
         tokenNo: tokenKind ? await takeToken(tx, branchId) : null,
       },
-      include: ORDER_INCLUDE,
     });
-    const order = toOrder(row);
+    const order = await presentOrder(tx, (await readOrder(tx, body.id))!);
     const payload: IOrderEvent = {
       order: toSharedOrder(order),
       byName: order.createdBy.name,

@@ -1097,6 +1097,9 @@ const buildHistory = (): ISampleHistory => {
           id: sampleId(ID_KIND.line, counters.line),
           orderId,
           variantId: variant.id,
+          categoryId: sampleMenuItems.find(
+            (item) => item.id === variant.itemId,
+          )!.categoryId,
           itemName: label,
           unitPricePaise,
           taxRateBp: 500,

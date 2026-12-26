@@ -73,43 +73,42 @@ their own PIN.
 The same actions, grouped as people think of them. "PIN" means a manager PIN
 on the spot works for someone without the key.
 
-| Action                                           | Needs                                                                | Notes                                        |
-| ------------------------------------------------ | -------------------------------------------------------------------- | -------------------------------------------- |
-| Open a new bill (table, token, parcel, delivery) | `bill.create`                                                        | Needs an open shift                          |
-| Add or change dishes, notes, quantities          | `bill.edit`                                                          | Captains too, from the phone                 |
-| Send to kitchen                                  | `bill.edit`                                                          | Refused while held                           |
-| Take a sent dish off                             | `bill.edit`, plus PIN if `billing.rules.sentDishCancelNeedsApproval` | Reason required; Cancelled KOT               |
-| Give a discount within your limit                | `bill.discount` and a limit in `discount.limits`                     | Reason required                              |
-| Give a discount over your limit                  | PIN from someone whose limit covers it                               |                                              |
-| Hold and resume                                  | `bill.edit`                                                          |                                              |
-| Print a pre-bill                                 | `bill.create`                                                        | Table turns "wants bill"                     |
-| Take payment                                     | `payment.take`                                                       | Not offline                                  |
-| Reprint a bill                                   | `bill.reprint`                                                       | Prints "Duplicate"                           |
-| Cancel a paid bill                               | `bill.cancel` or PIN                                                 | Reason, audit log                            |
-| Give money back                                  | `payment.refund` or PIN                                              | V1: only through a bill cancel               |
-| Add a customer's phone to a bill                 | `customer.manage`                                                    |                                              |
-| Seat, move a party, mark served                  | `table.manage`                                                       |                                              |
-| Edit the floor plan                              | `settings.manage`                                                    |                                              |
-| See the kitchen screen                           | `kot.view`                                                           |                                              |
-| Move tickets, tick dishes, call a token          | `kot.update`                                                         |                                              |
-| Mark a dish sold out or back                     | `dish.availability`                                                  | Phone or counter                             |
-| Change the menu, prices, combos                  | `menu.manage`                                                        |                                              |
-| Start of shift, day close                        | `payment.take`                                                       | Who checks a count: open question            |
-| Add an expense                                   | `expense.add`                                                        |                                              |
-| Edit or delete an expense, recurring expenses    | `expense.manage`                                                     |                                              |
-| Purchases, wastage, stock count                  | `inventory.manage`                                                   |                                              |
-| See stock                                        | `inventory.view`                                                     |                                              |
-| Add or change staff, PINs                        | `staff.manage`                                                       |                                              |
-| Approve leave, fix attendance                    | `attendance.manage`                                                  |                                              |
-| Payroll, advances, payslips                      | `payroll.manage`                                                     |                                              |
-| Ask for your own leave, see your own payslips    | signed in                                                            | Only your own                                |
-| Check in and out at the kiosk                    | your own PIN                                                         | Three wrong PINs lock the name for 5 minutes |
-| Reports and the owner's day                      | `report.view`                                                        |                                              |
-| Refresh report totals                            | `report.refresh`                                                     | Without `branch.all`: own branch, a year     |
-| Financial year month, view old records (Later)   | `data.archive`                                                       | Owner only                                   |
-| Settings, printers, service style, designs       | `settings.manage`                                                    |                                              |
-| Approve or block a device                        | `device.manage`                                                      |                                              |
-| Change what a role may do                        | `role.manage`                                                        | Owner only                                   |
+| Action                                           | Needs                                                                | Notes                                                              |
+| ------------------------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Open a new bill (table, token, parcel, delivery) | `bill.create`                                                        | Needs an open shift; a delivery's phone needs no `customer.manage` |
+| Add or change dishes, notes, quantities          | `bill.edit`                                                          | Captains too, from the phone                                       |
+| Send to kitchen                                  | `bill.edit`                                                          | Refused while held                                                 |
+| Take a sent dish off                             | `bill.edit`, plus PIN if `billing.rules.sentDishCancelNeedsApproval` | Reason required; Cancelled KOT                                     |
+| Give a discount within your limit                | `bill.discount` and a limit in `discount.limits`                     | Reason required                                                    |
+| Give a discount over your limit                  | PIN from someone whose limit covers it                               |                                                                    |
+| Hold and resume                                  | `bill.edit`                                                          |                                                                    | $1  | `bill.create` | Table turns "wants bill" |
+| Take payment                                     | `payment.take`                                                       | Not offline                                                        |
+| Reprint a bill                                   | `bill.reprint`                                                       | Prints "Duplicate"                                                 |
+| Cancel a paid bill                               | `bill.cancel` or PIN                                                 | Reason, audit log                                                  |
+| Give money back                                  | `payment.refund` or PIN                                              | V1: only through a bill cancel                                     |
+| Add a customer's phone to a bill                 | `customer.manage`                                                    |                                                                    |
+| Seat, move a party, mark served                  | `table.manage`                                                       |                                                                    |
+| Edit the floor plan                              | `settings.manage`                                                    |                                                                    |
+| See the kitchen screen                           | `kot.view`                                                           |                                                                    |
+| Move tickets, tick dishes, call a token          | `kot.update`                                                         |                                                                    |
+| Mark a dish sold out or back                     | `dish.availability`                                                  | Phone or counter                                                   |
+| Change the menu, prices, combos                  | `menu.manage`                                                        |                                                                    |
+| Start of shift, day close                        | `payment.take`                                                       | Who checks a count: open question                                  |
+| Add an expense                                   | `expense.add`                                                        |                                                                    |
+| Edit or delete an expense, recurring expenses    | `expense.manage`                                                     |                                                                    |
+| Purchases, wastage, stock count                  | `inventory.manage`                                                   |                                                                    |
+| See stock                                        | `inventory.view`                                                     |                                                                    |
+| Add or change staff, PINs                        | `staff.manage`                                                       |                                                                    |
+| Approve leave, fix attendance                    | `attendance.manage`                                                  |                                                                    |
+| Payroll, advances, payslips                      | `payroll.manage`                                                     |                                                                    |
+| Ask for your own leave, see your own payslips    | signed in                                                            | Only your own                                                      |
+| Check in and out at the kiosk                    | your own PIN                                                         | Three wrong PINs lock the name for 5 minutes                       |
+| Reports and the owner's day                      | `report.view`                                                        |                                                                    |
+| Refresh report totals                            | `report.refresh`                                                     | Without `branch.all`: own branch, a year                           |
+| Financial year month, view old records (Later)   | `data.archive`                                                       | Owner only                                                         |
+| Settings, printers, service style, designs       | `settings.manage`                                                    |                                                                    |
+| Approve or block a device                        | `device.manage`                                                      |                                                                    |
+| Change what a role may do                        | `role.manage`                                                        | Owner only                                                         |
 
 ## Discount limits (setting `discount.limits`)
 

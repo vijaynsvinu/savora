@@ -13,6 +13,7 @@ import {
   type IStaffContext,
   type TNumberingSetting,
   type TSaveSettingBody,
+  type TTaxSetup,
   type TSettingKey,
 } from '@savora/shared';
 import type { z } from 'zod';
@@ -123,6 +124,17 @@ export async function listSettings(
   return Object.fromEntries(
     SETTING_KEYS.map((key) => [key, pickSetting(key, branchId, rows)]),
   ) as ISettings;
+}
+
+/** The tax settings that apply to this branch, for working out a bill's totals. */
+export async function readTaxSetup(
+  db: TDb | TTx,
+  branchId: string,
+): Promise<TTaxSetup> {
+  const rows = await findRows(db, branchId, ['tax.setup']);
+
+  // readValue has checked it against the schema, or given the default
+  return pickSetting('tax.setup', branchId, rows).value as TTaxSetup;
 }
 
 /**
