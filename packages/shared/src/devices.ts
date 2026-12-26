@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { pinSignInBodySchema } from './auth';
 import { clientKindSchema, type TClientKind } from './events';
 import type { TDeviceStatus } from './status';
 
@@ -19,7 +20,22 @@ export const joinDeviceBodySchema = z.object({
 export const updateDeviceBodySchema = z.object({
   name: z.string().trim().min(1).max(40),
   kind: clientKindSchema,
+  /** Left out: kept, or the new kind's default when the kind changes. */
+  startsInFocus: z.boolean().optional(),
 });
+
+/** Kitchen and token screens open straight into focus mode unless someone says otherwise. */
+export function startsInFocusByDefault(kind: TClientKind): boolean {
+  return kind === 'kitchen' || kind === 'token_screen';
+}
+
+/** A manager's name and PIN, to let a locked screen leave focus mode. */
+export const focusExitBodySchema = z.object({
+  approverStaffId: pinSignInBodySchema.shape.staffId,
+  approverPin: pinSignInBodySchema.shape.pin,
+});
+
+export type TFocusExitBody = z.infer<typeof focusExitBodySchema>;
 
 export type TJoinDeviceBody = z.infer<typeof joinDeviceBodySchema>;
 export type TUpdateDeviceBody = z.infer<typeof updateDeviceBodySchema>;
@@ -31,6 +47,8 @@ export interface IDevice {
   platform: string;
   kind: TClientKind;
   status: TDeviceStatus;
+  /** Whether it opens straight into focus mode. */
+  startsInFocus: boolean;
   lastSeenAt: string | null;
   createdAt: string;
 }

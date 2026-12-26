@@ -884,3 +884,16 @@ decisions answer the installation questions left open in decision 141, in
      - On in production only (`ANNOUNCE_LOCAL_NAME`), so a developer's computer
        does not claim the name. Off where the server can't find its Wi-Fi
        address (Docker until 10.2).
+
+## Focus mode on the server (built in 1.10, Dec 26, 2026)
+
+180. **How a device's focus mode start and the locked exit behave** (Claude's
+     picks, under decision 142).
+     - `startsInFocus` is on for a new `kitchen` or `token_screen` device.
+       Changing a device without naming it keeps it, unless the kind changes,
+       which brings the new kind's default.
+     - The exit needs an approved device but no sign-in, and any kind of device
+       may call it: the lock belongs to the screen being shown.
+     - It uses the same PIN check and locks as signing in. A right PIN of
+       someone without `device.manage` is refused and not counted as a wrong
+       try. Each exit is written to the audit log; no live event is sent.

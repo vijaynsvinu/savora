@@ -1,4 +1,8 @@
-import { joinDeviceBodySchema, updateDeviceBodySchema } from '@savora/shared';
+import {
+  focusExitBodySchema,
+  joinDeviceBodySchema,
+  updateDeviceBodySchema,
+} from '@savora/shared';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 
@@ -14,6 +18,7 @@ import {
 import {
   approveDevice,
   blockDevice,
+  exitFocusMode,
   getOwnDevice,
   listDevices,
   makePairingCode,
@@ -26,7 +31,7 @@ const deviceIdSchema = z.uuid();
 
 export function createDevicesRouter(
   db: TDb,
-  { requireStaff, requireDeviceEvenIfPending }: IRouteAuth,
+  { requireStaff, requireDevice, requireDeviceEvenIfPending }: IRouteAuth,
   limits: IRateLimits,
   server: IShopServer,
 ): Router {
@@ -77,6 +82,14 @@ export function createDevicesRouter(
         getOrigin(req),
       ),
     );
+  });
+
+  // No sign-in: nobody may be signed in on a token screen. The manager's PIN is the permission
+  router.post('/devices/focus-exit', requireDevice, async (req, res) => {
+    const body = focusExitBodySchema.parse(req.body);
+
+    await exitFocusMode(db, getRequestDevice(req), body);
+    res.status(204).end();
   });
 
   router.get('/devices', ...canManage, async (req, res) => {

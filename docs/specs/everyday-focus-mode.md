@@ -6,7 +6,7 @@
 | Build plan | 1.10 `feature/device-focus-mode` (`Device.startsInFocus`, the exit route), W0 (the focus layout and exit control), M0 (the same on the phone app); each screen gets it in its own item (W3, W4, M2, M3) |
 | Screens    | Counter `f-bill`, tables `f-tables`, owner today `f-owner`, kitchen screen `f-kitchen`, token screen `f-tokens` and `common-token`, Devices `set-devices` (start setting)                               |
 | Depends on | [Device pairing](everyday-device-pairing.md), [Sign in](everyday-sign-in.md), [Empty, loading and error states](everyday-screen-states.md)                                                              |
-| Status     | Not built                                                                                                                                                                                               |
+| Status     | Server built (1.10): `startsInFocus` and the exit route. Screens not built (W0, M0)                                                                                                                     |
 
 ## What it does
 
@@ -33,8 +33,10 @@ flowchart TD
   e1 --> n1(["App: Normal layout back, same screen, same bill, no reload"])
   d1 -->|Yes| e2["Presses Exit for 2 seconds"]
   e2 --> p1["App: Manager PIN pad"]
-  p1 --> d2{"PIN of someone with device.manage?"}
-  d2 -->|No| x1(["App: Wrong PIN, stays in focus mode (counts toward the 5 minute lock)"])
+  p1 --> d3{"Right PIN, and not locked?"}
+  d3 -->|No| x1(["App: Wrong PIN or locked, stays in focus mode (counts toward the 5 minute lock)"])
+  d3 -->|Yes| d2{"Has device.manage?"}
+  d2 -->|No| x2(["App: Not allowed, stays in focus mode (not counted)"])
   d2 -->|Yes| n1
   f1 --> k1{"Locked screen and Esc pressed?"}
   k1 -->|Yes| k2(["App: Leaves the browser's full screen only; focus layout stays, with a Full screen button"])
@@ -65,11 +67,12 @@ sequenceDiagram
   LAY-->>UI: Side menu and header unmounted, screen keeps its state and socket
   P->>LAY: Long press Exit (locked screen)
   LAY->>API: { approverStaffId, approverPin } from the manager PIN pad
-  API->>API: verifyStaffPin (same lock as sign in), approver has device.manage, AuditLog
-  alt Wrong PIN or no device.manage
-    API-->>LAY: 401 auth.invalid_pin or 403 auth.forbidden, stays in focus
+  API->>API: verifyStaffPin (same lock as sign in), then approver has device.manage
+  alt Wrong PIN, locked, or no device.manage
+    API-->>LAY: 401 auth.invalid_pin, 429 auth.pin_locked or auth.device_pin_locked, or 403 auth.forbidden
   end
-  API-->>LAY: 200
+  API->>API: AuditLog (the device, by the approver)
+  API-->>LAY: 204
   LAY->>FS: exitFullscreen or show the bars
   LAY-->>UI: Side menu and header back, same screen
 ```
@@ -132,6 +135,11 @@ and the device applies it the next time it opens.
 
 ## Done when
 
+- [x] `PUT /devices/:deviceId` sets `startsInFocus`, kitchen and token screens
+      start with it on, and `device.changed` carries it.
+- [x] `POST /devices/focus-exit` answers 204 only for the PIN of someone with
+      `device.manage`, counts wrong PINs with the sign-in locks and writes an
+      audit row.
 - [ ] Entering and leaving focus mode on billing keeps the draft bill, its
       lines and the socket connection, with no network request.
 - [ ] Only billing, tables, owner today, the kitchen screen and the token

@@ -57,6 +57,18 @@ Delete `server.crt` alone and a new one is made for the same key. If `server.key
 2. On a phone or another computer on the same Wi-Fi, open `https://savora.local:3443/api/v1/hello` and go past the certificate warning. You see the server id. Some Android browsers do not look up `.local` names; the Savora app will do its own lookup.
 3. Set it back to empty when you are done, so your computer does not keep the name.
 
+## Focus mode on a device (item 1.10)
+
+The screens come with the web and phone apps. Try the server side with [devices.http](../../../api/devices.http), after `pnpm db:seed`.
+
+| Step | Call                                               | You should see                                                        |
+| ---- | -------------------------------------------------- | --------------------------------------------------------------------- |
+| 1    | Change a device to kind `kitchen`                  | `"startsInFocus": true`                                               |
+| 2    | Change it again with `"startsInFocus": false`      | `false`, and it stays `false` when you next rename it                 |
+| 3    | Leave focus mode with the owner's staff id and PIN | **204**                                                               |
+| 4    | The same with a cashier's PIN                      | **403** `auth.forbidden`, and the name is not locked however often    |
+| 5    | The same with a wrong PIN three times              | **401**, **401**, then **429**: the name is locked for signing in too |
+
 ## What it keeps safe
 
 - The **secret** is 32 random bytes. The server saves only a hash of it, so even someone who reads the database cannot use it. It is never sent again after the join.
@@ -82,6 +94,7 @@ Delete `server.crt` alone and a new one is made for the same key. If `server.key
 - the database refuses a device kind that is not in the list
 - the certificate is made once, the key survives a lost certificate, and a lost or damaged key stops the server (`tests/lib/certificate.test.ts`)
 - a server with another key is refused, for both requests and the live connection, and live updates reach devices on both ports (`tests/shopServer.test.ts`)
+- which devices start in focus mode, and who can leave a locked screen (`tests/modules/devices.test.ts`)
 - which address goes into the QR (`tests/lib/localAddress.test.ts`)
 - `savora.local` answers with the current address, follows a change, lives through bad packets and a busy port (`tests/lib/localName.test.ts`)
 

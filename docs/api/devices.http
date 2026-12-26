@@ -60,3 +60,18 @@ Authorization: Bearer {{owner.response.body.$.token}}
 Content-Type: application/json
 
 { "name": "Front counter", "kind": "counter" }
+
+### Make it a kitchen screen that does not start in focus mode (left out: the kind's default)
+PUT {{baseUrl}}/devices/{{joined.response.body.$.deviceId}}
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "name": "Kitchen screen", "kind": "kitchen", "startsInFocus": false }
+
+### Leave focus mode on a locked screen: a manager's staff id (from the PIN pad) and PIN
+# 204. Run this on an approved device, so before the block above, or approve it again first.
+POST {{baseUrl}}/devices/focus-exit
+X-Device-Token: {{joined.response.body.$.secret}}
+Content-Type: application/json
+
+{ "approverStaffId": "{{owner.response.body.$.staff.id}}", "approverPin": "1111" }

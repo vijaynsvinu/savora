@@ -54,10 +54,6 @@ async function startSession(
   now: Date,
   deviceId?: string,
 ): Promise<ISignInResponse> {
-  // A right answer clears the tries. A lock that was set while this check was running stays,
-  // so a right answer cannot undo a lock the guesses just earned.
-  await staffTryCounter(db, staff.id).clearTries();
-
   const permissions = staff.role.permissions
     .map((row) => row.permission)
     .filter(isPermission)
@@ -129,6 +125,22 @@ export async function signInWithPin(
   device: IRequestDevice,
   now: Date = new Date(),
 ): Promise<ISignInResponse> {
+  const staff = await verifyStaffPin(db, device, body, now);
+
+  return startSession(db, jwtSecret, staff, now, device.id);
+}
+
+/**
+ * Checks a person's PIN typed on a device, with the locks above, and returns the person. Also used
+ * where someone approves a step without signing in. Never call it inside a transaction: a wrong PIN
+ * throws, and a rollback would forget that it was tried.
+ */
+export async function verifyStaffPin(
+  db: TDb,
+  device: IRequestDevice,
+  body: TPinSignInBody,
+  now: Date = new Date(),
+): Promise<TStaff> {
   const found = await findActiveStaff(db, body.staffId);
   const staff = found?.branchId === device.branchId ? found : null;
   const deviceTries = deviceTryCounter(db, device.id);
@@ -175,8 +187,11 @@ export async function signInWithPin(
 
   // A right PIN gives back only its own try, so nobody can wipe the device's count with their PIN
   await deviceTries.releaseTry();
+  // A right PIN clears the name's tries. A lock that was set while this check was running stays,
+  // so a right PIN cannot undo a lock the guesses just earned.
+  await staffTryCounter(db, staff.id).clearTries();
 
-  return startSession(db, jwtSecret, staff, now, device.id);
+  return staff;
 }
 
 /**
@@ -206,6 +221,9 @@ export async function signInWithPassword(
       'The username or password is not correct.',
     );
   }
+
+  // Signing in with the password also clears the name's wrong PINs, without undoing a lock
+  await staffTryCounter(db, staff.id).clearTries();
 
   return startSession(db, jwtSecret, staff, now);
 }
