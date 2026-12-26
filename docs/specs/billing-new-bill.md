@@ -6,7 +6,7 @@
 | Build plan | 4.1b `feature/orders-create`, 4.1c `feature/orders-lines`, 4.1d `feature/orders-line-changes`                                                                     |
 | Screens    | Counter `f-bill`, dish picker dialogs `menu-picker` and `menu-picker-phone`, phone bill `bill-phone`                                                              |
 | Depends on | [Sign in](everyday-sign-in.md), [Start of shift](billing-shift-and-day-close.md), [Menu](menu-items-and-categories.md), [Floor plan](tables-floor-plan-editor.md) |
-| Status     | Not built                                                                                                                                                         |
+| Status     | Part built: opening a bill (4.1b); adding and changing dishes are 4.1c and 4.1d                                                                                   |
 
 ## What it does
 
@@ -70,6 +70,9 @@ flowchart TD
   q4 --> q5
 ```
 
+Built so far (4.1b): the server opens and reads a bill. There is no screen
+yet, no dishes, and no service style setting, so every order type is allowed.
+
 1. Tap **New bill** (or press F1) on the counter.
 2. Pick the kind of bill:
    - **Table:** search or pick a free table, then set the number of guests.
@@ -113,10 +116,10 @@ sequenceDiagram
   else Table already has another open order
     SVC-->>UI: 409 table.occupied, screen opens that order instead
   end
-  SVC->>DB: Transaction: Order, DiningTable (currentOrderId, status ordering), NumberSequence for a token, AuditLog, Event, SyncOutbox
+  SVC->>DB: Transaction: Order, DiningTable (currentOrderId, status ordering), NumberSequence for a token, AuditLog, Event
   DB-->>SVC: Saved
   SVC-->>UI: 201 IOrder
-  SVC-)RT: After commit: bill.created, table.seated
+  SVC-)RT: After commit: bill.created (no customer details), table.seated, table.status
   RT-)O: The bill shows in open bills, the table turns sage (ordering)
 ```
 
@@ -172,15 +175,14 @@ billing reads it to draw tiles, quick keys and prices for the order type.
 
 ```ts
 // packages/shared
-createOrderBodySchema = z.object({
-  id: z.uuid(), // made on the device, so a resend is safe (D6)
-  orderType: orderTypeSchema, // table, token, parcel, delivery
-  tableId: z.uuid().optional(), // table only
-  guests: z.number().int().min(1).max(99).optional(), // table only
-  customerPhone: z.string().optional(), // delivery: required
-  customerName: z.string().optional(), // delivery: required
-  deliveryAddress: z.string().optional(), // delivery: required
-});
+// One strict shape for each order type: a field of another type is refused
+createOrderBodySchema = z.discriminatedUnion('orderType', [
+  { id, orderType: 'table', tableId, guests? }, // 1 to 99
+  { id, orderType: 'token' },
+  { id, orderType: 'parcel' },
+  // phone: 10 digits; name up to 80, address up to 300
+  { id, orderType: 'delivery', customerPhone, customerName, deliveryAddress },
+]); // id is made on the device, so a resend is safe (D6)
 
 addOrderLineBodySchema = z.object({
   lineId: z.uuid(), // made on the device
@@ -244,7 +246,7 @@ interface IOrderLine {
 | ItemVariant, MenuItem, TaxRate                         | reads           | Name, price, tax rate                                           |
 | PriceOverride, BranchItem                              | reads           | Price for this branch and order type; sold out or hidden        |
 | AddonGroup, Addon, ComboChoiceGroup, ComboChoiceOption | reads           | Check the picks are allowed (min and max)                       |
-| AuditLog, Event, SyncOutbox                            | writes          | One each per change, in the same transaction                    |
+| AuditLog, Event                                        | writes          | In the same transaction (SyncOutbox comes with branch sync)     |
 
 ## Live events
 
@@ -255,7 +257,11 @@ interface IOrderLine {
 | `bill.item_added`   | A line is added                                          | The bill wherever it is open, open bills amount        |
 | `bill.item_changed` | A quantity or note changes, or an unsent line is removed | Same as above                                          |
 
-Every payload is the whole `IOrder`, so screens replace the bill in place.
+Every `bill.*` payload is `IOrderEvent` (`{ order, byName }`), so screens
+replace the bill in place. The order in it has no customer contact or address;
+a screen that needs them asks `GET /orders/:orderId`. A table bill also sends
+`table.status`. Token screens and check-in kiosks get no `bill.*` or `table.*`
+event.
 
 ## Permissions
 
@@ -304,12 +310,12 @@ Every payload is the whole `IOrder`, so screens replace the bill in place.
 
 ## Done when
 
-- [ ] A table, token, parcel and delivery order can each be opened, with the
+- [x] A table, token, parcel and delivery order can each be opened, with the
       right required fields refused when missing (400).
-- [ ] No open shift gives 409 `shift.not_open`.
-- [ ] A table with an open order gives 409 `table.occupied`.
-- [ ] Token numbers count up per business day from the set first number, with
-      no repeats under 20 orders made at the same moment.
+- [x] No open shift gives 409 `shift.not_open`.
+- [x] A table with an open order gives 409 `table.occupied`.
+- [x] Token numbers count up per business day from 1 (the set first number
+      comes with service style), with no repeats under 20 orders made at the same moment.
 - [ ] The line snapshot keeps the old price after the menu price changes.
 - [ ] Parcel price overrides apply to parcel orders only.
 - [ ] A sold-out dish gives 409 `dish.unavailable`.
@@ -332,14 +338,9 @@ Every payload is the whole `IOrder`, so screens replace the bill in place.
 - **Bill number series per order type.** Feature plan item 1 says "each type
   has its own bill number series", but `NumberSequence` has one `bill`
   series. Separate series per order type, or one series?
-- **"Takeaway" in the bill header.** BUILD-NOTES shows Dine-in, Takeaway and
-  Parcel in the order type dropdown, but the order types are table, token,
-  parcel and delivery. Is Takeaway the same as Parcel?
 - **Changing the order type** of an open bill (the dropdown in the bill
   header): which changes are allowed (table to parcel?), and are the line
   prices worked out again for the new type?
 - **Delivery orders and the kitchen.** BUILD-NOTES sends token, parcel and
   delivery KOTs after payment, but delivery is often paid on arrival. When
   does a delivery KOT go?
-- **D6** (client-made ids for safe resends) is still a proposal in the build
-  plan. This spec assumes yes.

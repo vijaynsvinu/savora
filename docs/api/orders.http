@@ -1,0 +1,59 @@
+@baseUrl = http://localhost:3000/api/v1
+# Needs the REST Client extension for VS Code. Click "Send Request" above a call.
+# Guide: docs/features/server/modules/orders.md
+# Run `pnpm db:seed` and `pnpm dev` first. Send the calls from top to bottom.
+# Each bill has an id made here; sending it again answers the saved bill.
+
+### 1. Asha, the cashier, signs in on the sample counter
+# @name asha
+POST {{baseUrl}}/auth/pin
+X-Device-Token: sample-counter-secret-for-trying-things-out-only
+Content-Type: application/json
+
+{ "staffId": "00000000-0000-4000-8000-000000000102", "pin": "1234" }
+
+### 2. Open the shift (409 shift.already_open is fine)
+POST {{baseUrl}}/shifts
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "openingCashPaise": 453000 }
+
+### 3. A table bill for sample table T1, 3 guests
+POST {{baseUrl}}/orders
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000001", "orderType": "table", "tableId": "00000000-0000-4000-8000-220000000001", "guests": 3 }
+
+### 4. A token bill
+POST {{baseUrl}}/orders
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000002", "orderType": "token" }
+
+### A parcel bill: the next number
+POST {{baseUrl}}/orders
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000003", "orderType": "parcel" }
+
+### 5. A delivery
+POST {{baseUrl}}/orders
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000004", "orderType": "delivery", "customerPhone": "9876543210", "customerName": "Meena", "deliveryAddress": "12 Temple Street" }
+
+### 6. Read the table bill
+GET {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000001
+Authorization: Bearer {{asha.response.body.$.token}}
+
+### 7. REFUSED: T1 already has a bill, 409 table.occupied
+POST {{baseUrl}}/orders
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000005", "orderType": "table", "tableId": "00000000-0000-4000-8000-220000000001" }

@@ -1,0 +1,33 @@
+import { createOrderBodySchema } from '@savora/shared';
+import { Router } from 'express';
+import { z } from 'zod';
+
+import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
+import type { TDb } from '../../lib/db';
+import { requirePermission } from '../../lib/permissions';
+import { createOrder, getOrder } from './orders.service';
+
+const orderIdSchema = z.uuid();
+
+export function createOrdersRouter(
+  db: TDb,
+  { requireStaff }: IRouteAuth,
+): Router {
+  const router = Router();
+  const canBill = [requireStaff, requirePermission('bill.create')];
+
+  router.post('/orders', ...canBill, async (req, res) => {
+    const body = createOrderBodySchema.parse(req.body);
+    const { order, isNew } = await createOrder(db, getSignedInStaff(req), body);
+
+    res.status(isNew ? 201 : 200).json(order);
+  });
+
+  router.get('/orders/:orderId', ...canBill, async (req, res) => {
+    const orderId = orderIdSchema.parse(req.params.orderId);
+
+    res.json(await getOrder(db, getSignedInStaff(req).branchId, orderId));
+  });
+
+  return router;
+}

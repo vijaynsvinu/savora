@@ -79,7 +79,7 @@ merged.
 | 2.6           | [Menu import and export](menu-import-export.md)                                                                    | Built (2.6, 2.6b, 2.6c, 2.6d)    |
 | 3.1           | [Floor plan editor](tables-floor-plan-editor.md)                                                                   | Server built (3.1)               |
 | 3.2, 6.1, 6.2 | [Printers, stations and printing](everyday-printing.md)                                                            | Printers and stations (3.2)      |
-| 4.1b to 4.1d  | [New bill and adding dishes](billing-new-bill.md)                                                                  | Not built                        |
+| 4.1b to 4.1d  | [New bill and adding dishes](billing-new-bill.md)                                                                  | Part built                       |
 | 4.2           | [Open bills, hold and resume](billing-open-bills-and-hold.md)                                                      | Not built                        |
 | 4.3           | [Tables: floor plan, status and moving a party](tables-floor-plan-and-status.md)                                   | Not built                        |
 | 4.4           | [Customers and points](billing-customers-and-points.md)                                                            | Not built                        |

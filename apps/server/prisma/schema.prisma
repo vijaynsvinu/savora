@@ -119,6 +119,7 @@ model Branch {
   staff           Staff[]
   priceOverrides  PriceOverride[]
   branchItems     BranchItem[]
+  orders Order[]
 
   @@unique([businessId, code])
 }
@@ -207,6 +208,7 @@ model DiningTable {
   status   String     @default("free")
   // Becomes a link to Order when billing adds that table.
   currentOrderId String?
+  orders Order[]
 
   @@index([branchId])
 }
@@ -443,6 +445,7 @@ model Staff {
   availabilitySwitches BranchItem[]
   openedShifts  Shift[] @relation("ShiftOpenedBy")
   closedShifts  Shift[] @relation("ShiftClosedBy")
+  orders Order[]
 
   @@unique([branchId, staffCode])
   @@index([branchId, status])
@@ -785,4 +788,34 @@ model Shift {
   openingNote       String?
   expectedCashPaise Int?
   countedCashPaise  Int?
+  orders Order[]
+}
+
+// One bill being built: a table, token, parcel or delivery. Its dishes are OrderLine rows. The
+// CHECKs in the migration keep orderType, status, tokenKind and guests to their lists and range.
+model Order {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  branchId        String
+  branch          Branch       @relation(fields: [branchId], references: [id])
+  orderType       String
+  status          String       @default("open")
+  tableId         String?
+  table           DiningTable? @relation(fields: [tableId], references: [id])
+  guests          Int?
+  tokenNo         Int?
+  tokenKind       String?
+  customerName    String?
+  customerPhone   String?
+  deliveryAddress String?
+  shiftId         String
+  shift           Shift        @relation(fields: [shiftId], references: [id])
+  createdById     String
+  createdBy       Staff        @relation(fields: [createdById], references: [id])
+
+  @@index([branchId, status])
+  @@index([shiftId])
 }
