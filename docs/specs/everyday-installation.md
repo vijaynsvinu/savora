@@ -297,8 +297,9 @@ setup route.
   service hours (6 AM to midnight by default) so Windows doesn't restart during
   service. After any restart the services come back on their own.
 - `savora.local`: the server announces the name and a `_savora._tcp` service
-  with its server id over mDNS. Windows has its own mDNS responder on port 5353;
-  the server shares the port. Proven on a real Windows PC in 10.7.
+  with its server id over mDNS (decision 179). Windows has its own mDNS
+  responder on port 5353; the server shares the port. Seen working on a Windows
+  development PC in 1.9; proven from a phone on a shop-like PC in 10.7.
 - Time zone: taken from Windows; the restaurant's time zone in setup is checked
   against it and the owner is told if they differ.
 

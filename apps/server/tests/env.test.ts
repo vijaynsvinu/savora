@@ -27,6 +27,22 @@ describe('the server settings', () => {
     });
   });
 
+  it('claims the savora.local name in production only, unless told', () => {
+    const read = (settings: Record<string, string>) =>
+      envSchema.parse({ ...base, ...settings }).ANNOUNCE_LOCAL_NAME;
+
+    expect(read({})).toBe(false);
+    expect(read({ NODE_ENV: 'production' })).toBe(true);
+    // As the example .env leaves it
+    expect(read({ NODE_ENV: 'production', ANNOUNCE_LOCAL_NAME: '' })).toBe(
+      true,
+    );
+    expect(read({ NODE_ENV: 'production', ANNOUNCE_LOCAL_NAME: 'false' })).toBe(
+      false,
+    );
+    expect(read({ ANNOUNCE_LOCAL_NAME: 'true' })).toBe(true);
+  });
+
   it('refuses two uses of one port', () => {
     expect(readIssues({ HTTPS_PORT: '3000' })).toEqual(['HTTPS_PORT']);
     expect(readIssues({ HTTPS_PORT: '3002' })).toEqual(['HTTPS_PORT']);

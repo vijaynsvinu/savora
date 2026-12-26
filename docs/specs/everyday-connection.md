@@ -6,7 +6,7 @@
 | Build plan | 1.9 `feature/connection-check` (server), M0 (the phone's connection manager)                                                                                                             |
 | Screens    | App logo (splash), "In shop" or "Remote" marker in the header, offline banner `common-ph-offline`                                                                                        |
 | Depends on | [Device pairing](everyday-device-pairing.md), [Live updates](everyday-live-updates.md), [Remote access](settings-updates-and-remote-access.md), [Installation](everyday-installation.md) |
-| Status     | `server.id`, `/hello`, the internal port, the certificate, HTTPS, the QR fields and `localUrl` built (1.9, two parts). `savora.local` and the phone side not built                       |
+| Status     | `server.id`, `/hello`, the internal port, the certificate, HTTPS, the QR fields and `localUrl` built (1.9, two parts). `savora.local` built (1.9, three parts). The phone side is M0     |
 
 ## What it does
 
@@ -108,6 +108,7 @@ sequenceDiagram
     SVC->>NET: Which Wi-Fi address now?
   end
   SVC-->>O: QR: local https address, tunnel address, server id, fingerprint, code
+  Note over SRV,NET: In production the server also answers mDNS: savora.local and _savora._tcp
 ```
 
 ### When the local address has changed
@@ -216,6 +217,11 @@ decide who gets in and what they may do.
 - **savora.local** is the fallback when the saved IP fails and the internet is
   down too: the phone looks the name up on the Wi-Fi (mDNS), checks the server
   id and saves the address it found.
+- **Finding its own box** (decision 179): two boxes on one network both answer
+  `savora.local`, so the phone looks for `_savora._tcp` and takes the one whose
+  `id` is its saved server id. The name is only a way to an address: anyone on
+  the Wi-Fi can answer it with the same id, so the phone completes the pinned
+  handshake before it saves a found address or sends its secret there.
 - **Retry while Remote on Wi-Fi:** every 45 seconds, only while the app is in
   front; on mobile data there is no local retry.
 - **Counter PCs** use the Savora counter app (decision 153), which picks the
@@ -230,6 +236,9 @@ decide who gets in and what they may do.
 
 ## Done when
 
+- [x] The server answers `savora.local` and `_savora._tcp` on the Wi-Fi with
+      its current address and server id (checked on Windows; from a phone and on
+      Linux still to be tried).
 - [ ] `GET /api/v1/hello` answers without a database call and without
       sign-in, in under 10 ms on the mini PC.
 - [x] The pairing QR holds the local `https://` address, the tunnel address,
