@@ -17,6 +17,7 @@ export const testEnv: Env = {
   HTTPS_PORT: 3443,
   CERT_DIR: './unused-cert',
   DETECT_LOCAL_ADDRESS: false,
+  ANNOUNCE_LOCAL_NAME: false,
   DATABASE_URL: 'file:./unused.db',
   JWT_SECRET: 'test-secret-test-secret-test-secret-1234',
   TRUST_PROXY: [],

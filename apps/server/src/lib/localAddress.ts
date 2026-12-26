@@ -20,6 +20,11 @@ function getRank(address: string): number {
   return PRIVATE_RANGES.findIndex((range) => range.test(address));
 }
 
+/** An address only the local network can reach. */
+export function isPrivateAddress(address: string): boolean {
+  return getRank(address) >= 0;
+}
+
 /**
  * The address of the default route when it is a real adapter's private address, else the best
  * private address of a real adapter. A Hyper-V adapter counts only as the route, or with nothing

@@ -860,3 +860,20 @@ decisions answer the installation questions left open in decision 141, in
        otherwise. Docker keeps `0.0.0.0` until 10.2.
      - The pinning proof on an Android phone moves to M0, which has the app
        (Vijay). 1.9 proves in a test that another key is refused.
+
+## savora.local (built in 1.9, third part, Dec 26, 2026)
+
+179. **The server answers `savora.local` itself, with `multicast-dns`** (Vijay
+     agreed to it in place of `bonjour-service`, which announces every network
+     adapter, does not follow a changed address and can throw on a network
+     error).
+     - It answers with the one Wi-Fi address of decision 178, looked up for each
+       question, on IPv4 only.
+     - The `_savora._tcp` service carries the server id and `HTTPS_PORT` and
+       points to a name of this box alone, `savora-<last 8 of the id>.local`,
+       so two shops' boxes on one network can be told apart.
+     - It answers only senders on the local network. A network error is logged
+       once and tried again every 30 seconds, and never stops the server.
+     - On in production only (`ANNOUNCE_LOCAL_NAME`), so a developer's computer
+       does not claim the name. Off where the server can't find its Wi-Fi
+       address (Docker until 10.2).

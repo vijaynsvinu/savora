@@ -21,6 +21,8 @@ const fieldsSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((v) => v === 'true'),
+  // Answer as savora.local on the shop's Wi-Fi. On in production, off on a developer's computer.
+  ANNOUNCE_LOCAL_NAME: z.enum(['true', 'false', '']).optional(),
   DATABASE_URL: z
     .string()
     .startsWith(
@@ -89,7 +91,13 @@ export const envSchema = fieldsSchema
       path: ['CERT_DIR'],
       message: 'CERT_DIR must not be inside MEDIA_DIR or WEB_DIST_DIR.',
     },
-  );
+  )
+  .transform((env) => ({
+    ...env,
+    ANNOUNCE_LOCAL_NAME: env.ANNOUNCE_LOCAL_NAME
+      ? env.ANNOUNCE_LOCAL_NAME === 'true'
+      : env.NODE_ENV === 'production',
+  }));
 
 export type Env = z.infer<typeof envSchema>;
 

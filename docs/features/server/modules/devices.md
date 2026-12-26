@@ -51,6 +51,12 @@ Also try:
 
 Delete `server.crt` alone and a new one is made for the same key. If `server.key` is lost or damaged the server stops and says so. Do not delete it on a real shop: every device would have to be paired again.
 
+## Finding the server by name (item 1.9)
+
+1. In `apps/server/.env` set `ANNOUNCE_LOCAL_NAME=true` (it is off on a developer's computer), then `pnpm dev`. The log shows `Answering as savora.local (<address>)`. Windows may ask to let Node through the firewall: allow it on your network.
+2. On a phone or another computer on the same Wi-Fi, open `https://savora.local:3443/api/v1/hello` and go past the certificate warning. You see the server id. Some Android browsers do not look up `.local` names; the Savora app will do its own lookup.
+3. Set it back to empty when you are done, so your computer does not keep the name.
+
 ## What it keeps safe
 
 - The **secret** is 32 random bytes. The server saves only a hash of it, so even someone who reads the database cannot use it. It is never sent again after the join.
@@ -77,6 +83,7 @@ Delete `server.crt` alone and a new one is made for the same key. If `server.key
 - the certificate is made once, the key survives a lost certificate, and a lost or damaged key stops the server (`tests/lib/certificate.test.ts`)
 - a server with another key is refused, for both requests and the live connection, and live updates reach devices on both ports (`tests/shopServer.test.ts`)
 - which address goes into the QR (`tests/lib/localAddress.test.ts`)
+- `savora.local` answers with the current address, follows a change, lives through bad packets and a busy port (`tests/lib/localName.test.ts`)
 
 ## Good to know, and not built yet
 

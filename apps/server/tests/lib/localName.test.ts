@@ -1,0 +1,206 @@
+import { createSocket, type RemoteInfo, type Socket } from 'node:dgram';
+import createMulticastDns, {
+  type IMulticastDns,
+  type IRecord,
+  type IResponse,
+} from 'multicast-dns';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import {
+  answerQuery,
+  LOCAL_NAME,
+  SERVICE_TYPE,
+  startLocalName,
+} from '../../src/lib/localName';
+
+const announced = {
+  serverId: '0193f000-0000-7000-8000-00000000abcd',
+  httpsPort: 3444,
+};
+const HOST = 'savora-0000abcd.local';
+const INSTANCE = `savora-0000abcd.${SERVICE_TYPE}`;
+
+function ask(name: string, type: string, address = '192.168.1.20') {
+  return answerQuery({ questions: [{ name, type }] }, announced, address);
+}
+
+const names = (records: IRecord[] = []) =>
+  records.map((record) => `${record.type} ${record.name}`);
+
+describe('answerQuery', () => {
+  it('gives the current address for savora.local, in any case', () => {
+    const answer = ask('Savora.LOCAL', 'A');
+
+    expect(answer?.answers).toEqual([
+      {
+        name: LOCAL_NAME,
+        type: 'A',
+        ttl: 120,
+        // Two shops' boxes may both hold this name, so neither wipes the other
+        flush: false,
+        data: '192.168.1.20',
+      },
+    ]);
+    expect(ask(LOCAL_NAME, 'ANY', '10.0.0.7')?.answers[0]?.data).toBe(
+      '10.0.0.7',
+    );
+  });
+
+  it('leads from the service to this box, with its id and port', () => {
+    const answer = ask(SERVICE_TYPE, 'PTR');
+
+    expect(answer?.answers[0]?.data).toBe(INSTANCE);
+    expect(names(answer?.additionals)).toEqual([
+      `SRV ${INSTANCE}`,
+      `TXT ${INSTANCE}`,
+      `A ${HOST}`,
+    ]);
+    expect(answer?.additionals?.[0]?.data).toEqual({
+      port: 3444,
+      target: HOST,
+    });
+    expect(answer?.additionals?.[1]?.data).toEqual([
+      `id=${announced.serverId}`,
+    ]);
+    expect(names(ask(INSTANCE, 'SRV')?.additionals)).toEqual([`A ${HOST}`]);
+    expect(ask(HOST, 'A')?.answers[0]?.data).toBe('192.168.1.20');
+    expect(ask('_services._dns-sd._udp.local', 'PTR')?.answers[0]?.data).toBe(
+      SERVICE_TYPE,
+    );
+  });
+
+  it('says nothing about other names or record types', () => {
+    expect(ask('printer.local', 'A')).toBeNull();
+    expect(ask(LOCAL_NAME, 'AAAA')).toBeNull();
+    expect(ask('_http._tcp.local', 'PTR')).toBeNull();
+    expect(ask('savora.local.example.com', 'A')).toBeNull();
+  });
+});
+
+// Over this computer only: a build machine may have no multicast
+describe('startLocalName', () => {
+  let stop: (() => Promise<void>) | undefined;
+  let client: IMulticastDns | undefined;
+  let holder: Socket | undefined;
+
+  afterEach(async () => {
+    await stop?.();
+    await new Promise<void>((resolve) =>
+      client ? client.destroy(resolve) : resolve(),
+    );
+    holder?.close();
+    stop = client = holder = undefined;
+  });
+
+  async function bind(port: number): Promise<Socket> {
+    const socket = createSocket('udp4');
+    await new Promise<void>((resolve) =>
+      socket.bind(port, '127.0.0.1', resolve),
+    );
+
+    return socket;
+  }
+
+  async function findPort(): Promise<number> {
+    const socket = await bind(0);
+    const { port } = socket.address();
+    await new Promise<void>((resolve) => socket.close(resolve));
+
+    return port;
+  }
+
+  async function startClient(): Promise<IMulticastDns> {
+    const mdns = createMulticastDns({
+      port: await findPort(),
+      ip: '127.0.0.1',
+      bind: '127.0.0.1',
+      multicast: false,
+    });
+    await new Promise<void>((resolve) => mdns.on('ready', resolve));
+
+    return mdns;
+  }
+
+  /** Asks until answered, as the server may still be opening its socket. */
+  function askServer(port: number, name = LOCAL_NAME): Promise<IResponse> {
+    const to = { address: '127.0.0.1', port } as RemoteInfo;
+
+    return new Promise((resolve) => {
+      const timer = setInterval(() => client!.query(name, 'A', to), 50);
+      client!.on('response', function listen(response: IResponse) {
+        // The server's own announcement carries no question
+        if (!response.questions?.length) return;
+
+        clearInterval(timer);
+        client!.removeListener('response', listen);
+        resolve(response);
+      });
+    });
+  }
+
+  function serve(
+    port: number,
+    detectAddress: () => Promise<string | null>,
+  ): () => Promise<void> {
+    return startLocalName({
+      ...announced,
+      detectAddress,
+      checkMs: 30,
+      network: { port, ip: '127.0.0.1', multicast: false },
+    });
+  }
+
+  it('answers a one-off asker directly, and follows a changed address', async () => {
+    const port = await findPort();
+    let address = '192.168.1.20';
+    stop = serve(port, async () => address);
+    client = await startClient();
+
+    const first = await askServer(port);
+
+    expect(first.answers[0]).toMatchObject({ data: '192.168.1.20', ttl: 10 });
+
+    address = '192.168.1.57';
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect((await askServer(port)).answers[0]?.data).toBe('192.168.1.57');
+  });
+
+  it('lives through a packet it cannot read', async () => {
+    const port = await findPort();
+    stop = serve(port, async () => '192.168.1.20');
+    client = await startClient();
+    await askServer(port);
+
+    holder = await bind(0);
+    holder.send(Buffer.from([1, 2, 3]), port, '127.0.0.1');
+
+    expect((await askServer(port)).answers).toHaveLength(1);
+  });
+
+  it('tries again when the port cannot be used, and answers once it is free', async () => {
+    const port = await findPort();
+    holder = await bind(port);
+    stop = serve(port, async () => '192.168.1.20');
+    client = await startClient();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    await new Promise<void>((resolve) => holder!.close(resolve));
+    holder = undefined;
+
+    expect((await askServer(port)).answers).toHaveLength(1);
+  });
+
+  it('stops quickly, also when it never found an address', async () => {
+    const started = Date.now();
+
+    await serve(await findPort(), async () => null)();
+    const port = await findPort();
+    const running = serve(port, async () => '192.168.1.20');
+    client = await startClient();
+    await askServer(port);
+    await running();
+
+    expect(Date.now() - started).toBeLessThan(3_000);
+  });
+});

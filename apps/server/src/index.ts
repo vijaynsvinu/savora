@@ -13,6 +13,8 @@ import { createDb } from './lib/db';
 import { createSocketAuthenticator } from './lib/deviceAuth';
 import { setEventEmitter } from './lib/events';
 import { listenWithRetry } from './lib/listen';
+import { detectLanAddress } from './lib/localAddress';
+import { startLocalName } from './lib/localName';
 import { logger } from './lib/logger';
 import { ensureOwnerPermissions } from './lib/ownerPermissions';
 import { installProcessGuards } from './lib/processGuards';
@@ -73,6 +75,8 @@ setDeviceDisconnecter(realtime.disconnectDevice);
 
 // Set below, once the job is started; shutdown stops it first
 let stopAvailabilityJob: () => Promise<void> = async () => {};
+// Set once the https port is open
+let stopLocalName: () => Promise<void> = async () => {};
 const shutdown = createShutdown({
   httpServer,
   otherServers: [shopServer, internalServer],
@@ -81,6 +85,7 @@ const shutdown = createShutdown({
   beforeClose: async () => {
     realtime.stop();
     await stopAvailabilityJob();
+    await stopLocalName();
   },
 });
 
@@ -100,6 +105,14 @@ httpServer.listen(env.PORT, env.HOST, () => {
     logger.info(
       `Savora server for the shop on https://${env.HTTPS_HOST}:${env.HTTPS_PORT}`,
     );
+    // Only now, so the name never leads to a port that isn't open
+    if (env.ANNOUNCE_LOCAL_NAME && env.DETECT_LOCAL_ADDRESS) {
+      stopLocalName = startLocalName({
+        serverId,
+        httpsPort: env.HTTPS_PORT,
+        detectAddress: detectLanAddress,
+      });
+    }
   });
   listenWithRetry(shopServer, {
     port: env.HTTPS_PORT,
