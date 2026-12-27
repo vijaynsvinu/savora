@@ -1,6 +1,7 @@
 import {
   addOrderLineBodySchema,
   createOrderBodySchema,
+  listOpenOrdersQuerySchema,
   updateOrderLineBodySchema,
   type IOrder,
   type IStaffContext,
@@ -11,6 +12,7 @@ import { z } from 'zod';
 import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
 import type { TDb } from '../../lib/db';
 import { requirePermission } from '../../lib/permissions';
+import { holdOrder, listOpenOrders, resumeOrder } from './openOrders.service';
 import { toSharedOrder } from './orderReader';
 import { removeOrderLine, updateOrderLine } from './orderLineChanges.service';
 import { addOrderLine } from './orderLines.service';
@@ -39,6 +41,13 @@ export function createOrdersRouter(
     const { order, isNew } = await createOrder(db, getSignedInStaff(req), body);
 
     res.status(isNew ? 201 : 200).json(order);
+  });
+
+  router.get('/orders', ...canBill, async (req, res) => {
+    const { status } = listOpenOrdersQuerySchema.parse(req.query);
+    const { branchId } = getSignedInStaff(req);
+
+    res.json(await listOpenOrders(db, branchId, status));
   });
 
   router.get('/orders/:orderId', ...canBill, async (req, res) => {
@@ -80,6 +89,18 @@ export function createOrdersRouter(
       res.json(toAnswer(staff, order));
     },
   );
+
+  for (const [action, move] of [
+    ['hold', holdOrder],
+    ['resume', resumeOrder],
+  ] as const) {
+    router.post(`/orders/:orderId/${action}`, ...canEdit, async (req, res) => {
+      const orderId = orderIdSchema.parse(req.params.orderId);
+      const staff = getSignedInStaff(req);
+
+      res.json(toAnswer(staff, await move(db, staff, orderId)));
+    });
+  }
 
   return router;
 }

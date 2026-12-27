@@ -9,36 +9,37 @@ import {
   type TTokenKind,
 } from '@savora/shared';
 
+import type { Prisma } from '../../generated/prisma/client';
 import type { TDb } from '../../lib/db';
 import type { TTx } from '../../lib/transaction';
 
 // Reads a bill and gives it the shape every screen gets, with its totals.
 
-export async function readOrder(db: TDb | TTx, id: string) {
-  return db.order.findUnique({
-    where: { id },
+/** What presentOrder needs of a bill. */
+export const ORDER_INCLUDE = {
+  table: { select: { id: true, label: true } },
+  createdBy: { select: { id: true, name: true } },
+  lines: {
+    where: { deletedAt: null },
+    // The device makes the ids, so only the time added gives the order
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     include: {
-      table: { select: { id: true, label: true } },
-      createdBy: { select: { id: true, name: true } },
-      lines: {
+      addons: {
         where: { deletedAt: null },
-        // The device makes the ids, so only the time added gives the order
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-        include: {
-          addons: {
-            where: { deletedAt: null },
-            orderBy: { id: 'asc' },
-            select: { name: true, quantity: true, pricePaise: true },
-          },
-          choices: {
-            where: { deletedAt: null },
-            orderBy: { id: 'asc' },
-            select: { name: true, extraPricePaise: true },
-          },
-        },
+        orderBy: { id: 'asc' },
+        select: { name: true, quantity: true, pricePaise: true },
+      },
+      choices: {
+        where: { deletedAt: null },
+        orderBy: { id: 'asc' },
+        select: { name: true, extraPricePaise: true },
       },
     },
-  });
+  },
+} satisfies Prisma.OrderInclude;
+
+export async function readOrder(db: TDb | TTx, id: string) {
+  return db.order.findUnique({ where: { id }, include: ORDER_INCLUDE });
 }
 
 type TOrderRow = NonNullable<Awaited<ReturnType<typeof readOrder>>>;

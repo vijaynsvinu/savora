@@ -1035,3 +1035,13 @@ decisions answer the installation questions left open in decision 141, in
        Switching restart daily continues from the highest token given today
        (the first number if none), not from an old count in the other series.
      - Pay first and token screen are only saved until their features come.
+
+191. **Open bills, hold and resume** (4.2).
+     - Vijay: a captain can add to a held bill, and the chip shows only
+       "Held".
+     - Claude's picks: a billed or cancelled bill answers 409 `order.closed`,
+       a held one asked to hold 409 `order.not_open`, and one that is not held
+       asked to resume 409 `order.not_held`. A repeated Hold is refused, not
+       accepted quietly.
+     - The list gives the table, token and customer name, not an English
+       label, so each screen words it in its own language.

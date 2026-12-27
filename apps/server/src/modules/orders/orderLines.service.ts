@@ -15,7 +15,7 @@ import { assertDishAvailable } from '../menu/availability.service';
 import {
   assertOrderOpen,
   readBranchOrder,
-  recordLineChange,
+  recordOrderChange,
 } from './billChange';
 import { readAddonPicks, readComboPicks, toLineName } from './linePicks';
 import { presentOrder } from './orderReader';
@@ -146,7 +146,7 @@ export async function addOrderLine(
       },
     });
 
-    const order = await recordLineChange(tx, actor, {
+    const order = await recordOrderChange(tx, actor, {
       orderId,
       action: 'order.line.add',
       event: 'bill.item_added',

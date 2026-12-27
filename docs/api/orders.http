@@ -197,3 +197,26 @@ Authorization: Bearer {{asha.response.body.$.token}}
 Content-Type: application/json
 
 { "id": "01a2b000-0000-7000-8000-000000000007", "orderType": "token", "guests": 2 }
+
+### 26. The open bills, newest first
+GET {{baseUrl}}/orders
+Authorization: Bearer {{asha.response.body.$.token}}
+
+### 27. Hold the table bill
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000001/hold
+Authorization: Bearer {{asha.response.body.$.token}}
+
+### 28. REFUSED: it is held already, 409 order.not_open
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000001/hold
+Authorization: Bearer {{asha.response.body.$.token}}
+
+### 29. A held bill still takes a dish
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000001/lines
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "lineId": "01a2b000-0000-7000-8000-000000000106", "variantId": "{{menu.response.body.$.items[10].variants[0].id}}", "quantity": 1 }
+
+### 30. Resume it
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000001/resume
+Authorization: Bearer {{asha.response.body.$.token}}

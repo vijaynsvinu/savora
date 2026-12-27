@@ -6,7 +6,7 @@ import { saveAndEmitEvent } from '../../lib/events';
 import type { TTx } from '../../lib/transaction';
 import { presentOrder, readOrder, toSharedOrder } from './orderReader';
 
-// What every change to a bill's lines shares.
+// What every change to an open bill shares.
 
 export async function readBranchOrder(
   tx: TTx,
@@ -29,20 +29,25 @@ export function assertOrderOpen(order: { status: string }): void {
   }
 }
 
-interface ILineChange {
+interface IOrderChange {
   orderId: string;
-  action: 'order.line.add' | 'order.line.change' | 'order.line.remove';
-  event: 'bill.item_added' | 'bill.item_changed';
-  /** The line only: the whole bill would copy the customer's details into every row. */
+  action:
+    | 'order.line.add'
+    | 'order.line.change'
+    | 'order.line.remove'
+    | 'order.hold'
+    | 'order.resume';
+  event: 'bill.item_added' | 'bill.item_changed' | 'bill.updated';
+  /** Only what changed: the whole bill would copy the customer's details into every row. */
   before?: unknown;
   after?: unknown;
 }
 
-/** Call after the line is written: marks the bill changed, records it and tells the screens. */
-export async function recordLineChange(
+/** Call after the change is written: marks the bill changed, records it and tells the screens. */
+export async function recordOrderChange(
   tx: TTx,
   actor: IStaffContext,
-  change: ILineChange,
+  change: IOrderChange,
 ): Promise<IOrder> {
   const { branchId, staffId } = actor;
   const { orderId } = change;

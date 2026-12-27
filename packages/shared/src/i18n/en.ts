@@ -75,6 +75,8 @@ export const en = {
   'errors.shift.not_open': 'Start the shift before making a bill.',
   'errors.table.occupied': 'This table already has a bill.',
   'errors.order.closed': 'This bill is already closed.',
+  'errors.order.not_open': 'This bill is already on hold.',
+  'errors.order.not_held': 'This bill is not on hold.',
   'errors.line.sent': 'This dish has already gone to the kitchen.',
   'errors.service_style.not_allowed':
     'The service style does not offer this kind of bill.',

@@ -11,7 +11,7 @@ import { assertDishAvailable } from '../menu/availability.service';
 import {
   assertOrderOpen,
   readBranchOrder,
-  recordLineChange,
+  recordOrderChange,
 } from './billChange';
 import { presentOrder } from './orderReader';
 
@@ -167,7 +167,7 @@ export async function updateOrderLine(
       data: { quantity, note },
     });
 
-    return recordLineChange(tx, actor, {
+    return recordOrderChange(tx, actor, {
       orderId,
       action: 'order.line.change',
       event: 'bill.item_changed',
@@ -199,7 +199,7 @@ export async function removeOrderLine(
       data: { deletedAt: new Date() },
     });
 
-    return recordLineChange(tx, actor, {
+    return recordOrderChange(tx, actor, {
       orderId,
       action: 'order.line.remove',
       event: 'bill.item_changed',
