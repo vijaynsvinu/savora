@@ -67,7 +67,7 @@ merged.
 | 1.6, 4.6      | [Bill, GST and numbering](billing-bill-and-tax.md)                                                                 | Numbering helper built (1.6)     |
 | 1.6, 8.6      | [Activity log](staff-activity-log.md)                                                                              | Not built                        |
 | 1.7           | [Business details, tax setup and numbering](settings-business-tax-numbering.md) (also how every setting is stored) | Business built (1.7b)            |
-| 1.7           | [Service style](settings-service-style.md)                                                                         | Not built                        |
+| 1.7           | [Service style](settings-service-style.md)                                                                         | Server built (4.1e)              |
 | 10.3a         | [Limits on wrong tries from outside](everyday-rate-limits.md)                                                      | Built (rate limits part of 10.3) |
 | 1.7           | [First-run setup](everyday-first-run-setup.md)                                                                     | Built so far (1.7c, 1.11)        |
 | 4.1a, 4.9     | [Start of shift and day close](billing-shift-and-day-close.md)                                                     | Part built                       |

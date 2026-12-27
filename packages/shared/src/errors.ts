@@ -50,6 +50,8 @@ export const ERROR_CODES = [
   'table.occupied',
   'order.closed',
   'line.sent',
+  'service_style.not_allowed',
+  'service_style.open_tables',
   'request.not_found',
   'request.conflict',
   'request.id_reused',

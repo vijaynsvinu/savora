@@ -130,8 +130,9 @@ stateDiagram-v2
 ```
 
 A token with dishes at two stations has two KOTs and is ready only when both
-are (`deriveTokenBoardStatus`). Numbers restart each business day from
-`service.style.tokens.firstNumber`. With pay first on, the KOT is sent when
+are (`deriveTokenBoardStatus`). The next number is one after the last, or
+`service.style.tokens.firstNumber` if that is higher; with restart daily on,
+the count starts again each business day. With pay first on, the KOT is sent when
 the token is paid.
 
 ## Bill (the numbered invoice)

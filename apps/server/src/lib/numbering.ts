@@ -65,6 +65,38 @@ export async function takeNextNumber(
   return row.lastNumber;
 }
 
+/** Makes sure the series has got at least this far, so the next number is higher. */
+export async function raiseNumber(
+  tx: TTx,
+  key: INumberKey,
+  atLeast: number,
+): Promise<void> {
+  if (atLeast < 1) return;
+
+  await tx.numberSequence.upsert({
+    where: { branchId_series_periodKey: key },
+    create: { ...key, lastNumber: atLeast },
+    update: {},
+  });
+  await tx.numberSequence.updateMany({
+    where: { ...key, lastNumber: { lt: atLeast } },
+    data: { lastNumber: atLeast },
+  });
+}
+
+/** Puts the series at this count, also lower than it was. Only where that repeats nothing. */
+export async function setNumber(
+  tx: TTx,
+  key: INumberKey,
+  lastNumber: number,
+): Promise<void> {
+  await tx.numberSequence.upsert({
+    where: { branchId_series_periodKey: key },
+    create: { ...key, lastNumber },
+    update: { lastNumber },
+  });
+}
+
 /** The number the next `takeNextNumber` will give, without using it. For the settings preview. */
 export async function peekNextNumber(
   db: TDb | TTx,

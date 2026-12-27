@@ -29,7 +29,9 @@ flowchart TD
   s2[["Start of shift (common-shift)"]]
   s1 -->|No| s2
   s2 --> n2
-  n2{"What kind of bill?"}
+  n2{"What kind of bill? (only those the service style offers)"}
+  s3["App: Refuses a kind the style has turned off (an out-of-date screen)"]
+  n2 -->|Turned off| s3
   s1 -->|Yes| n2
   n3["Search or pick a free table"]
   n2 -->|Table| n3
@@ -39,7 +41,7 @@ flowchart TD
   t1 -->|Yes| t2
   n4["Set the number of guests"]
   t1 -->|No| n4
-  n5["App: Next token number is given"]
+  n5["App: Next token number is given (guests asked if set)"]
   n2 -->|Token| n5
   n6["App: Token given, marked parcel"]
   n2 -->|Parcel| n6
@@ -77,8 +79,8 @@ flowchart TD
 
 Built so far (4.1b to 4.1d): the server opens and reads a bill, adds a dish
 with its sizes, add-ons and combo choices, and changes or removes a line.
-There is no screen yet and no service style setting, so every
-order type is allowed.
+There is no screen yet. The server refuses a kind of bill the service style
+does not offer.
 
 1. Tap **New bill** (or press F1) on the counter.
 2. Pick the kind of bill:
@@ -118,6 +120,8 @@ sequenceDiagram
   SVC->>DB: First: is this order id already saved?
   alt Order id already saved (a resend)
     SVC-->>UI: 200 the saved IOrder, nothing new is written
+  else Service style does not offer this kind of bill
+    SVC-->>UI: 409 service_style.not_allowed
   else No open shift
     SVC-->>UI: 409 shift.not_open, screen opens Start of shift
   else Table already has another open order
@@ -221,7 +225,7 @@ billing reads it to draw tiles, quick keys and prices for the order type.
 // One strict shape for each order type: a field of another type is refused
 createOrderBodySchema = z.discriminatedUnion('orderType', [
   { id, orderType: 'table', tableId, guests? }, // 1 to 99
-  { id, orderType: 'token' },
+  { id, orderType: 'token', guests? },
   { id, orderType: 'parcel' },
   // phone: 10 digits; name up to 80, address up to 300
   { id, orderType: 'delivery', customerPhone, customerName, deliveryAddress },
@@ -282,17 +286,17 @@ interface IOrderLine {
 
 ## Data
 
-| Table                                                  | Reads or writes | What changes                                                    |
-| ------------------------------------------------------ | --------------- | --------------------------------------------------------------- |
-| Order                                                  | writes          | New row; `updatedAt` on every line change                       |
-| OrderLine, OrderLineAddon, OrderLineChoice             | writes          | New lines with name, price and tax snapshots                    |
-| DiningTable                                            | writes          | `currentOrderId` and status `ordering` (table bills)            |
-| NumberSequence                                         | writes          | `token` series, period = business date (token and parcel bills) |
-| Shift                                                  | reads           | The open shift; its id goes on the order                        |
-| ItemVariant, MenuItem, TaxRate, ComboComponent         | reads           | Name, price, tax rate                                           |
-| PriceOverride, BranchItem                              | reads           | Price for this branch and order type; sold out or hidden        |
-| AddonGroup, Addon, ComboChoiceGroup, ComboChoiceOption | reads           | Check the picks are allowed (min and max)                       |
-| AuditLog, Event                                        | writes          | In the same transaction (SyncOutbox comes with branch sync)     |
+| Table                                                  | Reads or writes | What changes                                                          |
+| ------------------------------------------------------ | --------------- | --------------------------------------------------------------------- |
+| Order                                                  | writes          | New row; `updatedAt` on every line change                             |
+| OrderLine, OrderLineAddon, OrderLineChoice             | writes          | New lines with name, price and tax snapshots                          |
+| DiningTable                                            | writes          | `currentOrderId` and status `ordering` (table bills)                  |
+| NumberSequence                                         | writes          | `token` series, a period for each day, or one if restart daily is off |
+| Shift                                                  | reads           | The open shift; its id goes on the order                              |
+| ItemVariant, MenuItem, TaxRate, ComboComponent         | reads           | Name, price, tax rate                                                 |
+| PriceOverride, BranchItem                              | reads           | Price for this branch and order type; sold out or hidden              |
+| AddonGroup, Addon, ComboChoiceGroup, ComboChoiceOption | reads           | Check the picks are allowed (min and max)                             |
+| AuditLog, Event                                        | writes          | In the same transaction (SyncOutbox comes with branch sync)           |
 
 ## Live events
 
@@ -354,8 +358,9 @@ own feeds are built.
 - **Removing the last line** leaves the bill open and the table taken.
 - **One open order per table.** Opening a table that already has one opens
   that order.
-- **Token numbers** come from the `token` series, restarting each business
-  day from the first number in Service style. A cancelled order keeps its
+- **Token numbers** come from the `token` series: one after the last, or the
+  first number in Service style if that is higher. With restart daily on, the
+  count starts again each day. A cancelled order keeps its
   token number (tokens are not tax invoices).
 - **Two people on one bill:** every route is one small change (add a line,
   change a quantity), never "save the whole cart", so the server applies
@@ -374,8 +379,8 @@ own feeds are built.
       right required fields refused when missing (400).
 - [x] No open shift gives 409 `shift.not_open`.
 - [x] A table with an open order gives 409 `table.occupied`.
-- [x] Token numbers count up per calendar day (business day from 4.9) from 1 (the set first number
-      comes with service style), with no repeats under 20 orders made at the same moment.
+- [x] Token numbers count up per calendar day (business day from 4.9) from the
+      first number in Service style (1 until changed), with no repeats under 20 orders made at the same moment.
 - [x] The line snapshot keeps the old price after the menu price changes.
 - [x] Parcel price overrides apply to parcel orders only.
 - [x] A sold-out dish gives 409 `dish.unavailable`.

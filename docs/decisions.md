@@ -1023,3 +1023,15 @@ decisions answer the installation questions left open in decision 141, in
        line already on the bill. It keeps the price it was sold at.
      - Lowering, a note or removing works also when the dish has sold out.
      - Removing the last line leaves the bill open and the table taken.
+
+190. **Service style** (4.1e).
+     - Vijay: delivery bills are offered in all three styles. "Ask for guests"
+       means a token bill asks the guest count and saves it.
+     - Claude's picks: until saved, the style is Both, so nothing is refused.
+       The server takes a guest count on a token bill also when the option is
+       off. Held table bills stop tables being turned off; open token bills do
+       not stop tokens being turned off.
+     - The next token is one after the last, or the first number if higher.
+       Switching restart daily continues from the highest token given today
+       (the first number if none), not from an old count in the other series.
+     - Pay first and token screen are only saved until their features come.

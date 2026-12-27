@@ -5,7 +5,7 @@ import { saveBranchBodySchema, saveBusinessBodySchema } from './business';
 import { joinDeviceBodySchema } from './devices';
 import { DEFAULT_ROLE_KEYS } from './rules/roles';
 import { phoneSchema, shortCodeSchema } from './schemas/limits';
-import { taxSetupSchema } from './settings';
+import { serviceStyleSchema, taxSetupSchema } from './settings';
 
 // First-run setup (docs/specs/everyday-first-run-setup.md). The server prints a setup code on the
 // main computer when it starts, and every setup save carries it in this header, so nobody on the
@@ -55,6 +55,8 @@ export const peopleStepBodySchema = z.object({
       }),
     )
     .max(MAX_SETUP_STAFF),
+  /** Left out, the shop keeps the style it has (both, until someone changes it). */
+  serviceStyle: serviceStyleSchema.optional(),
 });
 
 export type TRestaurantStepBody = z.infer<typeof restaurantStepBodySchema>;

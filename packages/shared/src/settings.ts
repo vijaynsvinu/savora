@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { isBillNumberFormatAllowed } from './billNumber';
 import { RULE_SETTINGS } from './rules/ruleSettings';
+import type { TOrderType } from './status';
 
 // One schema per setting key, so the server and every screen agree on what a value looks like
 // (docs/specs/settings-business-tax-numbering.md). A setting holds JSON text in the database, so
@@ -67,6 +68,43 @@ export const DEFAULT_NUMBERING: TNumberingSetting = {
   kot: { prefix: 'K', restart: 'day' },
 };
 
+export const serviceStyleSchema = z.object({
+  /** `table`: captains serve tables. `counter_token`: pay at the counter. `both`: everything. */
+  style: z.enum(['table', 'counter_token', 'both']),
+  tokens: z.object({
+    firstNumber: z.number().int().min(1).max(9999),
+    restartDaily: z.boolean(),
+    screenOn: z.boolean(),
+    payFirst: z.boolean(),
+    /** A token bill asks for the number of guests. */
+    askGuests: z.boolean(),
+  }),
+});
+
+export type TServiceStyle = z.infer<typeof serviceStyleSchema>;
+
+export const DEFAULT_SERVICE_STYLE: TServiceStyle = {
+  style: 'both',
+  tokens: {
+    firstNumber: 1,
+    restartDaily: true,
+    screenOn: true,
+    payFirst: true,
+    askGuests: false,
+  },
+};
+
+/** Which kinds of bill a style offers. Delivery is in every style. */
+export function isOrderTypeOffered(
+  style: TServiceStyle['style'],
+  orderType: TOrderType,
+): boolean {
+  if (orderType === 'delivery') return true;
+  if (orderType === 'table') return style !== 'counter_token';
+
+  return style !== 'table';
+}
+
 /** The address part of a web address (`http://192.168.1.5:3000`), or undefined when it is not a plain http(s) address. */
 function toOrigin(text: string): string | undefined {
   if (/\s/.test(text)) return undefined;
@@ -99,6 +137,10 @@ export const SETTING_DEFINITIONS = {
   numbering: {
     schema: numberingSettingSchema,
     defaultValue: DEFAULT_NUMBERING,
+  },
+  'service.style': {
+    schema: serviceStyleSchema,
+    defaultValue: DEFAULT_SERVICE_STYLE,
   },
   'network.localUrl': { schema: addressSchema, defaultValue: '' },
   'network.tunnelUrl': { schema: addressSchema, defaultValue: '' },

@@ -114,8 +114,8 @@ sequenceDiagram
 | GET    | `/setup/printers/scan` | not built yet (comes with printing) | none                                            | `IFoundPrinter[]`                                                                        |
 | POST   | `/setup/finish`        | setup code                          | optional `{ device: { name, platform, kind } }` | `ISetupStatus`, plus `deviceToken` when a device was sent: it is approved as the owner's |
 
-Steps: `restaurant`, `tax`, `people` (owner and staff; the service style comes
-with its own feature) and `menu` (`{ "template": "south_indian" }`, decision 174) are built. `printers` comes with printing. Finish needs the first three.
+Steps: `restaurant`, `tax`, `people` (owner and staff, and optionally
+`serviceStyle`) and `menu` (`{ "template": "south_indian" }`, decision 174) are built. `printers` comes with printing. Finish needs the first three.
 Saving `restaurant` also makes the branch's Main kitchen station (decision 175). Each step's schema reuses the matching settings schema.
 
 ## Data

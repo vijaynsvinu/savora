@@ -20,7 +20,11 @@ export const createOrderBodySchema = z.discriminatedUnion('orderType', [
     tableId: z.uuid(),
     guests: z.number().int().min(1).max(99).optional(),
   }),
-  z.strictObject({ id, orderType: z.literal('token') }),
+  z.strictObject({
+    id,
+    orderType: z.literal('token'),
+    guests: z.number().int().min(1).max(99).optional(),
+  }),
   z.strictObject({ id, orderType: z.literal('parcel') }),
   z.strictObject({
     id,

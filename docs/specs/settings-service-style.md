@@ -3,10 +3,10 @@
 | Key        | Value                                                                             |
 | ---------- | --------------------------------------------------------------------------------- |
 | Module     | Settings (feature plan, Module 7, item 2)                                         |
-| Build plan | 1.7 `feature/settings-and-setup`, W1 (screen)                                     |
+| Build plan | 4.1e `feature/service-style`, W1 (screen)                                         |
 | Screens    | Service style `f-service`                                                         |
 | Depends on | [Business and tax settings](settings-business-tax-numbering.md) (setting storage) |
-| Status     | Not built                                                                         |
+| Status     | Server built (4.1e); the screen comes with W1                                     |
 
 ## What it does
 
@@ -38,6 +38,7 @@ flowchart TD
   t1 --> d1
   d1 -->|Yes| w1["App: Refuses, lists the open table bills to close first"]
   d1 -->|No| s1["Save"]
+  w1 --> n0
   n5(["Menus and New bill choices change on every device"])
   s1 --> n5
 ```
@@ -63,9 +64,12 @@ sequenceDiagram
   P->>UI: Counter and token, first token 1, restart daily, pay first, Save
   UI->>API: value, version
   API->>SVC: saveSetting(staff, 'service.style', body)
-  SVC->>DB: Read open table orders when tables would turn off
+  SVC->>DB: Read open and held table bills when tables would turn off
   alt Open table bills exist
     SVC-->>UI: 409 service_style.open_tables with the list
+  end
+  opt Restart daily was switched
+    SVC->>DB: Set the other token NumberSequence to today's highest token
   end
   SVC->>DB: Transaction: Setting service.style, AuditLog, Event
   SVC-->>UI: 200 ISetting
@@ -76,7 +80,10 @@ sequenceDiagram
 ## API
 
 Uses `PUT /settings/service.style` (see
-[Business and tax settings](settings-business-tax-numbering.md)).
+[Business and tax settings](settings-business-tax-numbering.md)); everyone
+signed in reads it with `GET /settings`. First-run setup can send it as
+`serviceStyle` with the people step. Until it is saved it is Both, first
+number 1, restart daily, screen on, pay first, no guest count.
 
 ```ts
 settingSchemas['service.style'] = z.object({
@@ -93,11 +100,12 @@ settingSchemas['service.style'] = z.object({
 
 ## Data
 
-| Table                       | Reads or writes | What changes     |
-| --------------------------- | --------------- | ---------------- |
-| Setting                     | writes          | `service.style`  |
-| Order                       | reads           | Open table bills |
-| AuditLog, Event, SyncOutbox | writes          | One each         |
+| Table                       | Reads or writes | What changes                                                |
+| --------------------------- | --------------- | ----------------------------------------------------------- |
+| Setting                     | writes          | `service.style`                                             |
+| NumberSequence              | writes          | Set to today's highest token when restart daily is switched |
+| Order                       | reads           | Open table bills                                            |
+| AuditLog, Event, SyncOutbox | writes          | One each                                                    |
 
 ## Live events
 
@@ -127,18 +135,27 @@ settingSchemas['service.style'] = z.object({
 - **The server also checks the style:** creating a table order when tables are
   off gives 409 `service_style.not_allowed`, so an out-of-date screen can't
   get round it.
-- **Token options** change the next token; the number already given today
-  stays.
+- **Held bills are open:** a held table bill also stops tables being turned
+  off. Tokens can be turned off while token bills are open.
+- **The style is checked only when a bill is opened,** so bills already open
+  can still be changed and a resent one is answered.
+- **Token options** change the next token; the numbers already given stay. The
+  next token is one after the last, or the first number if that is higher.
+  Switching restart daily continues from the highest token given today, or
+  from the first number when none has been given yet.
+- **Ask for guests:** a token bill then asks how many guests and saves them
+  (optional; a parcel never asks). The server accepts the count either way.
+- **Pay first and token screen** are saved now; payment, the kitchen and the
+  token screen act on them.
 
 ## Done when
 
 - [ ] Each style shows and hides exactly the screens in the table.
-- [ ] Turning tables off with open table bills gives 409 with the list.
-- [ ] A table order with tables off is refused by the server.
+- [x] Turning tables off with open table bills gives 409 with the list.
+- [x] A table order with tables off is refused by the server.
 - [ ] `setting.changed` changes the menus on another device.
 
 ## Open questions
 
-- **Delivery** in every style is this spec's reading; confirm.
-- **"Ask for guests"** for tokens: does it mean asking the guest count on
-  token bills?
+None. Delivery is in every style, and "Ask for guests" saves a guest count on
+token bills (decision 190).

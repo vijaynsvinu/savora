@@ -337,6 +337,11 @@ export async function savePeopleStep(
   return runInTransaction(db, async (tx) => {
     const branch = await requireBranch(tx);
     const roleIds = await ensureDefaultRoles(tx);
+
+    if (body.serviceStyle) {
+      await writeSetting(tx, branch.id, 'service.style', body.serviceStyle);
+    }
+
     const ownerRoleId = roleIds.get('owner')!;
     let counter = await tx.staff.count({ where: { branchId: branch.id } });
     const nextStaffCode = () => `S${String(++counter).padStart(3, '0')}`;
@@ -452,7 +457,11 @@ export async function savePeopleStep(
       entity: 'staff',
       entityId: ownerId,
       action: 'setup.people',
-      after: { ownerStaffId: ownerId, staffCount: body.staff.length },
+      after: {
+        ownerStaffId: ownerId,
+        staffCount: body.staff.length,
+        serviceStyle: body.serviceStyle,
+      },
     });
 
     return getSetupStatus(tx);

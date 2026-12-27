@@ -159,3 +159,41 @@ Authorization: Bearer {{asha.response.body.$.token}}
 ### 20. Take it off again: 200, and nothing changes
 DELETE {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000001/lines/01a2b000-0000-7000-8000-000000000104
 Authorization: Bearer {{asha.response.body.$.token}}
+
+# 21 to 25 change the service style. Their "version" numbers fit a database
+# where it was never saved; else use the one GET /settings shows.
+
+### 21. REFUSED: T1 has a bill open, so tables stay on, 409
+PUT {{baseUrl}}/settings/service.style
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "version": 0, "value": { "style": "counter_token", "tokens": { "firstNumber": 1, "restartDaily": true, "screenOn": true, "payFirst": true, "askGuests": true } } }
+
+### 22. Table service only
+PUT {{baseUrl}}/settings/service.style
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "version": 0, "value": { "style": "table", "tokens": { "firstNumber": 1, "restartDaily": true, "screenOn": true, "payFirst": true, "askGuests": true } } }
+
+### 23. REFUSED: no token bills now, 409
+POST {{baseUrl}}/orders
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000006", "orderType": "token" }
+
+### 24. Both again, tokens from 101
+PUT {{baseUrl}}/settings/service.style
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "version": 1, "value": { "style": "both", "tokens": { "firstNumber": 101, "restartDaily": true, "screenOn": true, "payFirst": true, "askGuests": true } } }
+
+### 25. A token bill for 2 guests: number 101
+POST {{baseUrl}}/orders
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000007", "orderType": "token", "guests": 2 }
