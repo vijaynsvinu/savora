@@ -3,6 +3,7 @@ import {
   type IOrder,
   type IOrderEvent,
   type IOrderLine,
+  type IStaffContext,
   type TOrderStatus,
   type TOrderType,
   type TTaxSetup,
@@ -114,4 +115,11 @@ export function toSharedOrder(order: IOrder): IOrderEvent['order'] {
   delete shared.deliveryAddress;
 
   return shared as IOrderEvent['order'];
+}
+
+/** The customer's details are for bill.create, as on GET. */
+export function answerFor(staff: IStaffContext, order: IOrder) {
+  return staff.permissions.includes('bill.create')
+    ? order
+    : toSharedOrder(order);
 }

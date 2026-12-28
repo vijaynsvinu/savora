@@ -1,6 +1,6 @@
 # Safe resends
 
-**Code:** `apps/server/src/lib/clientRequests.ts` (`runOnce`) and the `ClientRequest` table. **Built in:** the API review PR. **Used by:** the send to the kitchen, cancelling a sent dish and the captain's send, once they are built.
+**Code:** `apps/server/src/lib/clientRequests.ts` (`runOnce`) and the `ClientRequest` table. **Built in:** the API review PR. **Used by:** moving a party; then the send to the kitchen, cancelling a sent dish and the captain's send, once they are built.
 
 ## What it does
 
@@ -15,7 +15,7 @@ So a device makes an id for each change it sends (decision D6, rule 3 in [clashe
 
 ## What you can try by hand today, and what you cannot
 
-- ❌ No route uses it yet. The send to the kitchen (build plan 4.x) is the first. Until then it is proven only by the automatic tests below.
+- Moving a party uses it: in [tables.http](../../../api/tables.http), send call 6 again and nothing changes.
 
 ## Tested automatically
 

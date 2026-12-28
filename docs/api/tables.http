@@ -1,0 +1,53 @@
+@baseUrl = http://localhost:3000/api/v1
+# Needs the REST Client extension for VS Code. Click "Send Request" above a call.
+# Guide: docs/features/server/modules/tables.md
+# Run `pnpm db:seed` and `pnpm dev` first. Send the calls from top to bottom.
+# Use a freshly seeded database: a second run finds the party still at T4.
+# Sample tables T3 and T4 are used, so orders.http (T1) can run before or after.
+
+@t3 = 00000000-0000-4000-8000-220000000003
+@t4 = 00000000-0000-4000-8000-220000000004
+
+### 1. Asha, the cashier, signs in on the sample counter
+# @name asha
+POST {{baseUrl}}/auth/pin
+X-Device-Token: sample-counter-secret-for-trying-things-out-only
+Content-Type: application/json
+
+{ "staffId": "00000000-0000-4000-8000-000000000102", "pin": "1234" }
+
+### 2. Open the shift (409 shift.already_open is fine)
+POST {{baseUrl}}/shifts
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "openingCashPaise": 453000 }
+
+### 3. The table plan and its counts
+GET {{baseUrl}}/tables
+Authorization: Bearer {{asha.response.body.$.token}}
+
+### 4. Seat 3 guests at T3
+POST {{baseUrl}}/tables/{{t3}}/seat
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "orderId": "01a2b000-0000-7000-8000-000000000101", "guests": 3 }
+
+### 5. REFUSED: another party at T3, 409 table.occupied
+POST {{baseUrl}}/tables/{{t3}}/seat
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "orderId": "01a2b000-0000-7000-8000-000000000102", "guests": 2 }
+
+### 6. Move the party to T4
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000101/move
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "requestId": "01a2b000-0000-7000-8000-000000000103", "fromTableId": "{{t3}}", "toTableId": "{{t4}}" }
+
+### 7. T3 is free again and T4 has the party
+GET {{baseUrl}}/tables
+Authorization: Bearer {{asha.response.body.$.token}}
