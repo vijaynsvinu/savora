@@ -1059,3 +1059,18 @@ decisions answer the installation questions left open in decision 141, in
        another device's move. A held bill can move. A bill with no table answers 409
        `order.no_table`. In the counts, "busy" is ordering, eating or food
        ready, apart from wants bill and late.
+
+193. **Customers on a bill** (4.4).
+     - Vijay: 4.4 builds the customer part; visits and points come with
+       payment (4.7), using them with discounts (4.5), reversing them with
+       cancel (4.8). One point per ₹100 of the total with GST, off until the
+       owner turns it on. Points are used as a discount, ₹1 each. The name is
+       optional.
+     - Claude's picks: the customer and the guest name on the table plan show
+       only with `customer.manage`, so a captain does not see them; a
+       delivery's details also show with `bill.create`. A typed name never
+       replaces a saved one. A delivery's phone can be changed, not removed
+       (409 `order.delivery_needs_phone`). Events and audit rows carry the
+       customer's id only. The usual dish counts bills, not plates, and a tie
+       goes to the latest. The seed guard does not count customers, so the
+       sample can be seeded again after trying a delivery.

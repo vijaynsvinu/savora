@@ -76,6 +76,8 @@ export const en = {
   'errors.table.occupied': 'This table already has a bill.',
   'errors.order.no_table': 'This bill is not at a table.',
   'errors.order.moved': 'This party has already moved to another table.',
+  'errors.order.delivery_needs_phone':
+    'A delivery bill keeps its phone number. Change it instead.',
   'errors.order.closed': 'This bill is already closed.',
   'errors.order.not_open': 'This bill is already on hold.',
   'errors.order.not_held': 'This bill is not on hold.',

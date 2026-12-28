@@ -215,6 +215,7 @@ interface ITableView {
     id: string;
     guests: number | null; // a bill opened without a guest count
     totalPaise: number;
+    guestName: string | null; // only with customer.manage
     captainName: string;
     openedAt: string;
     lateSince: string | null; // added with late detection (5.3)
@@ -276,7 +277,6 @@ carries the customer's details only for `bill.create`.
 | Eating on the first KOT, and back from wants bill          | 5.1  |
 | Food ready, Served and `POST /tables/:tableId/served`      | 5.2  |
 | Late and `lateSince`                                       | 5.3  |
-| Search by guest name (needs it in `ITableView`)            | 4.4  |
 
 ## Rules and edge cases
 

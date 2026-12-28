@@ -136,7 +136,8 @@ export interface IOrder {
   guests: number | null;
   tokenNo: number | null;
   tokenKind: TTokenKind | null;
-  customer: { name: string | null; phone: string } | null;
+  /** For customer.manage, or bill.create on a delivery. Never on a live event. */
+  customer: { id: string | null; name: string | null; phone: string } | null;
   deliveryAddress: string | null;
   lines: IOrderLine[];
   totals: IBillTotals;

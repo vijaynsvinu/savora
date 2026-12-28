@@ -812,6 +812,9 @@ model Order {
   guests          Int?
   tokenNo         Int?
   tokenKind       String?
+  customerId      String?
+  customer        Customer? @relation(fields: [customerId], references: [id])
+  // What this bill shows: a later change to the customer never alters it
   customerName    String?
   customerPhone   String?
   deliveryAddress String?
@@ -826,7 +829,26 @@ model Order {
   lines OrderLine[]
 
   @@index([branchId, status])
+  @@index([customerId])
   @@index([shiftId])
+}
+
+// One per phone number, shared by every branch. A CHECK keeps visitCount from going below zero.
+model Customer {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  phone         String    @unique
+  phoneLast4    String
+  name          String?
+  visitCount    Int       @default(0)
+  pointsBalance Int       @default(0)
+  lastVisitAt   DateTime?
+  orders        Order[]
+
+  @@index([phoneLast4])
 }
 
 // One dish on a bill. The name, category, price and tax rate are copied when it is added, so a

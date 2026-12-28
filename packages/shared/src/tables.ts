@@ -43,6 +43,8 @@ export interface ITableView {
     /** Empty when the bill was opened without saying how many. */
     guests: number | null;
     totalPaise: number;
+    /** The customer on the bill, for those who manage customers. */
+    guestName: string | null;
     captainName: string;
     openedAt: string;
   } | null;

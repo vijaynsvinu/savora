@@ -29,9 +29,10 @@ export function createOrdersRouter(
 
   router.post('/orders', ...canBill, async (req, res) => {
     const body = createOrderBodySchema.parse(req.body);
-    const { order, isNew } = await createOrder(db, getSignedInStaff(req), body);
+    const staff = getSignedInStaff(req);
+    const { order, isNew } = await createOrder(db, staff, body);
 
-    res.status(isNew ? 201 : 200).json(order);
+    res.status(isNew ? 201 : 200).json(answerFor(staff, order));
   });
 
   router.get('/orders', ...canBill, async (req, res) => {
@@ -44,7 +45,9 @@ export function createOrdersRouter(
   router.get('/orders/:orderId', ...canBill, async (req, res) => {
     const orderId = orderIdSchema.parse(req.params.orderId);
 
-    res.json(await getOrder(db, getSignedInStaff(req).branchId, orderId));
+    const staff = getSignedInStaff(req);
+
+    res.json(answerFor(staff, await getOrder(db, staff.branchId, orderId)));
   });
 
   router.post('/orders/:orderId/lines', ...canEdit, async (req, res) => {

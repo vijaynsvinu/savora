@@ -49,6 +49,8 @@ function countTables(tables: ITableView[]): IFloorPlanView['counts'] {
 export async function listTables(
   db: TDb,
   branchId: string,
+  /** Guests' names are for customer.manage. */
+  showGuests: boolean,
 ): Promise<IFloorPlanView> {
   const where = { branchId, deletedAt: null };
   const areas = await db.diningArea.findMany({
@@ -88,6 +90,7 @@ export async function listTables(
             id: order.id,
             guests: order.guests,
             totalPaise: order.totals.totalPaise,
+            guestName: showGuests ? (order.customer?.name ?? null) : null,
             captainName: order.createdBy.name,
             openedAt: order.createdAt,
           }

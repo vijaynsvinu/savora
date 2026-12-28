@@ -77,7 +77,11 @@ export function presentOrder(row: TOrderRow): IOrder {
     guests: row.guests,
     tokenNo: row.tokenNo,
     customer: row.customerPhone
-      ? { name: row.customerName, phone: row.customerPhone }
+      ? {
+          id: row.customerId,
+          name: row.customerName,
+          phone: row.customerPhone,
+        }
       : null,
     deliveryAddress: row.deliveryAddress,
     lines,
@@ -117,9 +121,15 @@ export function toSharedOrder(order: IOrder): IOrderEvent['order'] {
   return shared as IOrderEvent['order'];
 }
 
-/** The customer's details are for bill.create, as on GET. */
+/**
+ * The customer's details are for customer.manage. A delivery's are also for bill.create, which
+ * opens it and needs the phone and address to deliver it.
+ */
 export function answerFor(staff: IStaffContext, order: IOrder) {
-  return staff.permissions.includes('bill.create')
-    ? order
-    : toSharedOrder(order);
+  const canSee =
+    staff.permissions.includes('customer.manage') ||
+    (order.orderType === 'delivery' &&
+      staff.permissions.includes('bill.create'));
+
+  return canSee ? order : toSharedOrder(order);
 }
