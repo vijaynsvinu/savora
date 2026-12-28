@@ -193,7 +193,11 @@ export async function createOrder(
       entityId: order.id,
       action: 'order.create',
       userId: staffId,
-      after: order,
+      // The customer by id only: their name, phone and address stay out of the log
+      after: {
+        ...toSharedOrder(order),
+        customerId: order.customer?.id ?? null,
+      },
     });
     await saveAndEmitEvent(tx, {
       branchId,

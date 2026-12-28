@@ -108,7 +108,7 @@ interface ICustomerCard {
   name: string | null;
   visitCount: number; // paid visits, so this one is the next: "6th visit"
   pointsBalance: number;
-  usualDish: string | null; // the dish on most of their last 10 paid bills
+  usualDish: string | null; // the dish (any size) on most of their last 10 paid bills
   lastVisitAt: string | null;
 }
 
@@ -151,7 +151,8 @@ bill or table. A delivery's name, phone and address also show to
 - **Phone is the key:** one Customer per phone number, shared by every
   branch (Customer has no `branchId`).
 - **Names:** optional. A typed name fills an empty one on the Customer and
-  never replaces a saved one; the bill keeps what was typed for it.
+  never replaces a saved one. The bill keeps its own name while the phone is
+  the same, and a delivery keeps it when its phone is corrected.
 - **Delivery:** the phone typed in New bill makes the customer. It can be
   changed, not removed.
 - **Privacy:** the phone number is shown in full only on the bill it belongs

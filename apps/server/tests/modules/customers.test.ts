@@ -335,15 +335,17 @@ describe('adding a customer to a bill', () => {
   it('keeps the phone and name out of events and audit rows', async () => {
     const order = await openBill();
 
+    await openBill(DELIVERY);
+
     await setCustomer(order.id, PHONE, 'Arjun K');
     await removeCustomer(order.id);
 
     const events = await testDb.db.event.findMany();
-    const audits = await testDb.db.auditLog.findMany({
-      where: { action: { startsWith: 'order.customer.' } },
-    });
+    const audits = await testDb.db.auditLog.findMany();
 
-    expect(JSON.stringify([events, audits])).not.toMatch(/9876543210|Arjun/);
+    expect(JSON.stringify([events, audits])).not.toMatch(
+      /9876543210|Arjun|Meena|Temple/,
+    );
   });
 
   it('works on a held bill and not on a closed one', async () => {
@@ -425,6 +427,43 @@ describe('a delivery customer', () => {
       customer: { name: 'Meena', phone: '9812345678' },
       deliveryAddress: '12 Temple Street',
     });
+  });
+});
+
+describe('the name on a bill', () => {
+  it('stays when the same phone is sent again without one', async () => {
+    await openBill(DELIVERY);
+    const order = await openBill();
+
+    await setCustomer(order.id, PHONE, 'Arjun K');
+
+    const response = await setCustomer(order.id);
+
+    expect(await response.json()).toMatchObject({
+      customer: { name: 'Arjun K' },
+    });
+  });
+
+  it('goes to a new customer when a delivery phone is corrected', async () => {
+    const order = await openBill(DELIVERY);
+
+    await setCustomer(order.id, '9812345678');
+
+    expect((await lookup('9812345678'))!.name).toBe('Meena');
+  });
+
+  it('does not rename a customer the corrected phone belongs to', async () => {
+    const other = await openBill();
+
+    await setCustomer(other.id, '9812345678');
+
+    const order = await openBill(DELIVERY);
+    const response = await setCustomer(order.id, '9812345678');
+
+    expect(await response.json()).toMatchObject({
+      customer: { name: 'Meena' },
+    });
+    expect((await lookup('9812345678'))!.name).toBeNull();
   });
 });
 

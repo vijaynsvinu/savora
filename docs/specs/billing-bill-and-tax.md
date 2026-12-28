@@ -134,7 +134,7 @@ interface IBill {
   totals: IBillTotals; // with gstByRate for the tax lines
   discounts: IOrderDiscount[];
   payments: IPayment[];
-  customer: IOrderCustomer | null;
+  customer: TOrderCustomer;
   printCount: number;
   issuedAt: string;
   issuedBy: { id: string; name: string };

@@ -30,23 +30,30 @@ async function findUsualDish(
       lines: {
         where: { deletedAt: null, status: 'active' },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-        select: { itemName: true },
+        // By dish, so its sizes count as one; the line's own name carries the size
+        select: {
+          variant: { select: { item: { select: { id: true, name: true } } } },
+        },
       },
     },
   });
   // Newest bills first, so a tie stays with the dish seen first
-  const bills = new Map<string, number>();
+  const bills = new Map<string, { name: string; count: number }>();
 
   for (const order of orders) {
-    for (const name of new Set(order.lines.map((line) => line.itemName))) {
-      bills.set(name, (bills.get(name) ?? 0) + 1);
+    const dishes = new Map(
+      order.lines.map(({ variant }) => [variant.item.id, variant.item.name]),
+    );
+
+    for (const [id, name] of dishes) {
+      bills.set(id, { name, count: (bills.get(id)?.count ?? 0) + 1 });
     }
   }
 
   let usual: string | null = null;
   let most = 0;
 
-  for (const [name, count] of bills) {
+  for (const { name, count } of bills.values()) {
     if (count > most) {
       usual = name;
       most = count;
@@ -79,19 +86,20 @@ export async function lookupCustomer(
 
 /**
  * The one customer with this phone, made if new. A name typed now fills an empty one and never
- * replaces a saved one.
+ * replaces a saved one. `nameIfNew` names only a customer made now.
  */
 export async function findOrCreateCustomer(
   tx: TTx,
   phone: string,
   name: string | null,
+  nameIfNew: string | null = name,
 ): Promise<{ id: string; name: string | null }> {
   const known = await tx.customer.findUnique({ where: { phone } });
   const select = { id: true, name: true } as const;
 
   if (!known) {
     return tx.customer.create({
-      data: { phone, phoneLast4: phone.slice(-4), name },
+      data: { phone, phoneLast4: phone.slice(-4), name: nameIfNew },
       select,
     });
   }
@@ -117,12 +125,19 @@ export async function setOrderCustomer(
     assertOrderOpen(row);
 
     const typed = name || null;
-    const customer = await findOrCreateCustomer(tx, phone, typed);
-    // A delivery was opened with a name, which stays if there is no other
-    const keepsName =
-      row.orderType === 'delivery' || row.customerPhone === phone;
-    const billName =
-      typed ?? customer.name ?? (keepsName ? row.customerName : null);
+    // What this bill already says stays for the same phone, and on a delivery, which is for the
+    // person named when it was opened
+    const keptName =
+      row.orderType === 'delivery' || row.customerPhone === phone
+        ? row.customerName
+        : null;
+    const customer = await findOrCreateCustomer(
+      tx,
+      phone,
+      typed,
+      typed ?? (row.orderType === 'delivery' ? row.customerName : null),
+    );
+    const billName = typed ?? keptName ?? customer.name;
 
     if (
       row.customerId === customer.id &&

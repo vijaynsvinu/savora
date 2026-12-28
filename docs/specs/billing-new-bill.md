@@ -257,7 +257,7 @@ interface IOrder {
   guests: number | null;
   tokenNo: number | null;
   tokenKind: TTokenKind | null; // eat_here, parcel
-  customer: IOrderCustomer | null; // see billing-customers-and-points
+  customer: TOrderCustomer; // see billing-customers-and-points
   deliveryAddress: string | null;
   lines: IOrderLine[];
   discounts: IOrderDiscount[]; // see billing-discounts

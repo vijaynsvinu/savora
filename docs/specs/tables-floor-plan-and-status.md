@@ -111,6 +111,8 @@ sequenceDiagram
   SVC-->>UI: IFloorPlanView
   RT-)UI: table.status, table.seated, table.moved
   UI->>UI: Recolour or move that table in place
+  RT-)UI: bill.updated, bill.item_added, bill.item_changed (a table bill)
+  UI->>UI: Read the plan again (guest name, amount)
   RT-)UI: layout.saved
   UI->>UI: Reload the plan (tables added, moved or removed)
 ```
@@ -263,7 +265,7 @@ interface IFloorPlanView {
 
 `table.manage` to seat, move and mark served (seating also needs
 `bill.create`). Anyone with `bill.create` can see the plan. A move's answer
-carries the customer's details only for `bill.create`.
+carries the customer's details only for `customer.manage`.
 
 ## Built in 4.3, and what is left
 

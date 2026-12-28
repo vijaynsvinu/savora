@@ -131,5 +131,5 @@ export function answerFor(staff: IStaffContext, order: IOrder) {
     (order.orderType === 'delivery' &&
       staff.permissions.includes('bill.create'));
 
-  return canSee ? order : toSharedOrder(order);
+  return canSee ? order : { ...order, customer: null, deliveryAddress: null };
 }
