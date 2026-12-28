@@ -16,6 +16,7 @@ Mirrors `apps/server/`. Each guide sits where its code sits, so to read about a 
 | `src/modules/floor/`                                                 | [modules/floor-plan.md](modules/floor-plan.md)           | Dining areas, tables and where they sit                    |
 | `src/modules/printing/`                                              | [modules/printing.md](modules/printing.md)               | Printers and kitchen stations                              |
 | `src/modules/orders/`                                                | [modules/orders.md](modules/orders.md)                   | Bills: opening one, adding and changing its dishes         |
+| `src/modules/tables/`                                                | [modules/tables.md](modules/tables.md)                   | The table plan, seating and moving a party                 |
 | `src/modules/shifts/`                                                | [modules/shifts.md](modules/shifts.md)                   | Start of shift with the cash in the drawer                 |
 | `src/modules/setup/`                                                 | [modules/setup.md](modules/setup.md)                     | First-run setup with the setup code, steps and finish      |
 | `src/modules/health/`                                                | [modules/health.md](modules/health.md)                   | The health check                                           |

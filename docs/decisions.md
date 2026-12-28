@@ -1045,3 +1045,14 @@ decisions answer the installation questions left open in decision 141, in
        accepted quietly.
      - The list gives the table, token and customer name, not an English
        label, so each screen words it in its own language.
+
+192. **Table plan, seating and moving** (4.3).
+     - Vijay: 4.3 builds the plan, seating and moving; each other colour comes
+       with the item that causes it (4.6 to 5.3). A table turns eating on the
+       first KOT sent. Served is a button that marks ready food picked up.
+       Joining tables is not in V1.
+     - Claude's picks: a move carries the old table's colour with it. Moving
+       to the table the bill is already at changes nothing, so a resend is
+       safe. A held bill can move. A bill with no table answers 409
+       `order.no_table`. In the counts, "busy" is ordering, eating or food
+       ready, apart from wants bill and late.

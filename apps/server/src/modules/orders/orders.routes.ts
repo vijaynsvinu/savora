@@ -3,8 +3,6 @@ import {
   createOrderBodySchema,
   listOpenOrdersQuerySchema,
   updateOrderLineBodySchema,
-  type IOrder,
-  type IStaffContext,
 } from '@savora/shared';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -13,20 +11,13 @@ import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
 import type { TDb } from '../../lib/db';
 import { requirePermission } from '../../lib/permissions';
 import { holdOrder, listOpenOrders, resumeOrder } from './openOrders.service';
-import { toSharedOrder } from './orderReader';
+import { answerFor } from './orderReader';
 import { removeOrderLine, updateOrderLine } from './orderLineChanges.service';
 import { addOrderLine } from './orderLines.service';
 import { createOrder, getOrder } from './orders.service';
 
 const orderIdSchema = z.uuid();
 const linePathSchema = z.object({ orderId: z.uuid(), lineId: z.uuid() });
-
-/** The customer's details are for bill.create, as on GET. */
-function toAnswer(staff: IStaffContext, order: IOrder) {
-  return staff.permissions.includes('bill.create')
-    ? order
-    : toSharedOrder(order);
-}
 
 export function createOrdersRouter(
   db: TDb,
@@ -62,7 +53,7 @@ export function createOrdersRouter(
     const staff = getSignedInStaff(req);
     const { order, isNew } = await addOrderLine(db, staff, orderId, body);
 
-    res.status(isNew ? 201 : 200).json(toAnswer(staff, order));
+    res.status(isNew ? 201 : 200).json(answerFor(staff, order));
   });
 
   router.patch(
@@ -74,7 +65,7 @@ export function createOrdersRouter(
       const staff = getSignedInStaff(req);
       const order = await updateOrderLine(db, staff, orderId, lineId, body);
 
-      res.json(toAnswer(staff, order));
+      res.json(answerFor(staff, order));
     },
   );
 
@@ -86,7 +77,7 @@ export function createOrdersRouter(
       const staff = getSignedInStaff(req);
       const order = await removeOrderLine(db, staff, orderId, lineId);
 
-      res.json(toAnswer(staff, order));
+      res.json(answerFor(staff, order));
     },
   );
 
@@ -98,7 +89,7 @@ export function createOrdersRouter(
       const orderId = orderIdSchema.parse(req.params.orderId);
       const staff = getSignedInStaff(req);
 
-      res.json(toAnswer(staff, await move(db, staff, orderId)));
+      res.json(answerFor(staff, await move(db, staff, orderId)));
     });
   }
 

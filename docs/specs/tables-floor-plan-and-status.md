@@ -6,7 +6,7 @@
 | Build plan | 4.3 `feature/tables-status`                                                                                                  |
 | Screens    | Tables `f-tables` (floor plan and list), New bill table picker, captain table picker in `f-captain`                          |
 | Depends on | [Floor plan editor](tables-floor-plan-editor.md), [New bill](billing-new-bill.md), [Kitchen screen](kitchen-screen-lanes.md) |
-| Status     | Not built                                                                                                                    |
+| Status     | Partly built (4.3): the plan, seating and moving. Colours: 4.6 to 5.3                                                        |
 
 ## What it does
 
@@ -46,8 +46,12 @@ flowchart TD
   d1 -->|No| b1
   m1["Move: pick a free table"]
   b1 --> m1
+  d3{"Still free?"}
+  m1 --> d3
+  m3["App: Says the table already has a bill, nothing changes"]
+  d3 -->|No| m3
   m2["App: Bill and guests move, both tables change on every device"]
-  m1 --> m2
+  d3 -->|Yes| m2
   c1["App: Colours change by themselves: eating, food ready, wants bill, late, free when paid"]
   n5 --> c1
   b1 --> c1
@@ -109,6 +113,29 @@ sequenceDiagram
   UI->>UI: Reload the plan (tables added, moved or removed)
 ```
 
+### Seat a party
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant UI as Tables (f-tables)
+  participant API as POST /api/v1/tables/:tableId/seat
+  participant SVC as orders.service
+  participant DB as SQLite (Prisma)
+  participant RT as Socket.IO
+  UI->>API: seatTableBodySchema (orderId, guests)
+  API->>SVC: createOrder(staff, table bill)
+  alt This orderId is saved already
+    SVC-->>UI: 200 IOrder, nothing written
+  else Tables off, no open shift or table taken
+    SVC-->>UI: 409 (table.occupied names the bill there)
+  else
+    SVC->>DB: Order, DiningTable status and currentOrderId, AuditLog, Events
+    SVC-->>UI: 201 IOrder
+    SVC-)RT: After commit: bill.created, table.seated, table.status
+  end
+```
+
 ### Move a party
 
 ```mermaid
@@ -124,15 +151,22 @@ sequenceDiagram
   P->>UI: Move T4 to T9
   UI->>API: moveOrderBodySchema (toTableId)
   API->>SVC: moveOrder(staff, orderId, body)
-  SVC->>DB: Begin one transaction: claim T9 with a conditional update (only where status is free and no current order)
-  alt No row changed: T9 is not free (or was just taken)
-    SVC-->>UI: 409 table.occupied, rolled back
-  else T9 claimed
-    SVC->>DB: Order.tableId = T9, T9 takes the status and currentOrderId, T4 free and currentOrderId cleared, AuditLog, Event, commit
+  SVC->>DB: Begin one transaction and read the bill
+  alt Billed, cancelled or not at a table
+    SVC-->>UI: 409 order.closed or order.no_table
+  else The bill is at T9 already (a resend)
+    SVC-->>UI: 200 IOrder, nothing written
+  else
+    SVC->>DB: Claim T9 with a conditional update (only where status is free and no current order), with T4's status
+    alt No row changed: T9 is not free (or was just taken)
+      SVC-->>UI: 409 table.occupied, rolled back
+    else T9 claimed
+      SVC->>DB: T4 free and currentOrderId cleared, Order.tableId = T9, AuditLog, Events, commit
+      SVC-->>UI: 200 IOrder
+      SVC-)RT: After commit: table.moved, table.status for T4 and T9
+      RT-)O: T4 turns free and T9 shows the party
+    end
   end
-  SVC-->>UI: 200 IOrder
-  SVC-)RT: After commit: table.moved
-  RT-)O: T4 turns free and T9 shows the party, open KOTs show T9
 ```
 
 ## API
@@ -169,11 +203,11 @@ interface ITableView {
   status: TTableStatus;
   order: {
     id: string;
-    guests: number;
+    guests: number | null; // a bill opened without a guest count
     totalPaise: number;
     captainName: string;
     openedAt: string;
-    lateSince: string | null;
+    lateSince: string | null; // added with late detection (5.3)
   } | null;
 }
 
@@ -186,7 +220,7 @@ interface IFloorPlanView {
   }[];
   counts: {
     free: number;
-    busy: number;
+    busy: number; // ordering, eating or food ready
     wantsBill: number;
     late: number;
     seatsUsed: number;
@@ -197,13 +231,13 @@ interface IFloorPlanView {
 
 ## Data
 
-| Table                       | Reads or writes | What changes                      |
-| --------------------------- | --------------- | --------------------------------- |
-| DiningTable                 | reads, writes   | `status`, `currentOrderId`        |
-| DiningArea                  | reads           | Area tabs                         |
-| Order                       | reads, writes   | `tableId` on move, `guests`       |
-| Kot                         | reads           | Food ready and late               |
-| AuditLog, Event, SyncOutbox | writes          | One each per seat, move or served |
+| Table           | Reads or writes | What changes                |
+| --------------- | --------------- | --------------------------- |
+| DiningTable     | reads, writes   | `status`, `currentOrderId`  |
+| DiningArea      | reads           | Area tabs                   |
+| Order           | reads, writes   | `tableId` on move, `guests` |
+| Kot             | reads           | Food ready and late         |
+| AuditLog, Event | writes          | Each seat, move or served   |
 
 ## Live events
 
@@ -215,8 +249,23 @@ interface IFloorPlanView {
 
 ## Permissions
 
-`table.manage` to seat, move and mark served. Anyone with `bill.create` can
-see the plan.
+`table.manage` to seat, move and mark served (seating also needs
+`bill.create`). Anyone with `bill.create` can see the plan. A move's answer
+carries the customer's details only for `bill.create`.
+
+## Built in 4.3, and what is left
+
+4.3 gives the plan, seating and moving, so a table is free or ordering.
+
+| Left for later                                        | Item |
+| ----------------------------------------------------- | ---- |
+| Pre-bill, wants the bill                              | 4.6  |
+| Payment frees the table                               | 4.7  |
+| Cancelling an open or paid bill frees the table       | 4.8  |
+| Eating on the first KOT, and back from wants bill     | 5.1  |
+| Food ready, Served and `POST /tables/:tableId/served` | 5.2  |
+| Late and `lateSince`                                  | 5.3  |
+| Search by guest name (needs it in `ITableView`)       | 4.4  |
 
 ## Rules and edge cases
 
@@ -241,20 +290,16 @@ see the plan.
 ## Done when
 
 - [ ] Each transition in the diagram happens from the action named, and from
-      no other.
+      no other. (Seat and move are built; the rest come with their items.)
 - [ ] Late shows when a KOT passes the late time and clears when it is ready.
-- [ ] Move to a busy table gives 409; move to a free one frees the old table.
-- [ ] Two moves to the same free table at the same moment: one wins, the other
+- [x] Move to a busy table gives 409; move to a free one frees the old table.
+- [x] Two moves to the same free table at the same moment: one wins, the other
       gets 409.
 - [ ] Payment frees the table from any busy status, with or without a pre-bill.
-- [ ] Two seats of one table at the same moment make one order.
-- [ ] `table.*` events reach other devices and the counts band matches.
+- [x] Two seats of one table at the same moment make one order.
+- [x] `table.*` events reach other devices and the counts band matches.
 
 ## Open questions
 
-- **When a table turns eating:** this spec says on the first KOT sent. The
-  live updates flow says "Table turns to Eating" when the captain sends. Same
-  thing? Confirm.
-- **Does Served exist as a button?** The prototype shows it for ready and late
-  tables; the plan does not mention it. This spec keeps it.
-- **Joining tables** for a big party: not in V1?
+None. Answered by Vijay on Dec 28, 2026 (decision 192): a table turns eating on
+the first KOT sent, Served is a button, and joining tables is not in V1.

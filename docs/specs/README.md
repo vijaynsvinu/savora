@@ -81,7 +81,7 @@ merged.
 | 3.2, 6.1, 6.2 | [Printers, stations and printing](everyday-printing.md)                                                            | Printers and stations (3.2)      |
 | 4.1b to 4.1d  | [New bill and adding dishes](billing-new-bill.md)                                                                  | Server built (to 4.1d)           |
 | 4.2           | [Open bills, hold and resume](billing-open-bills-and-hold.md)                                                      | Server built (4.2)               |
-| 4.3           | [Tables: floor plan, status and moving a party](tables-floor-plan-and-status.md)                                   | Not built                        |
+| 4.3           | [Tables: floor plan, status and moving a party](tables-floor-plan-and-status.md)                                   | Partly built (4.3)               |
 | 4.4           | [Customers and points](billing-customers-and-points.md)                                                            | Not built                        |
 | 4.5           | [Discounts](billing-discounts.md)                                                                                  | Not built                        |
 | 4.6           | [Bills today](billing-bills-today.md)                                                                              | Not built                        |
