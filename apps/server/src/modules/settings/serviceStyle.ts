@@ -1,6 +1,7 @@
 import {
   getEndOfBusinessDay,
   isOrderTypeOffered,
+  OPEN_ORDER_STATUSES,
   type TServiceStyle,
 } from '@savora/shared';
 
@@ -29,7 +30,7 @@ async function assertNoOpenTableBills(tx: TTx, branchId: string) {
     where: {
       branchId,
       orderType: 'table',
-      status: { in: ['open', 'held'] },
+      status: { in: [...OPEN_ORDER_STATUSES] },
       deletedAt: null,
     },
     orderBy: { createdAt: 'asc' },

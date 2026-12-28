@@ -1,8 +1,10 @@
-import type {
-  IOrder,
-  IOrderSummary,
-  IStaffContext,
-  TOpenOrderStatus,
+import {
+  orderLifecycle,
+  type IOrder,
+  type IOrderSummary,
+  type IStaffContext,
+  type TOpenOrderStatus,
+  type TOrderStatus,
 } from '@savora/shared';
 
 import { AppError } from '../../lib/AppError';
@@ -55,7 +57,6 @@ export async function listOpenOrders(
 }
 
 interface IMove {
-  from: TOpenOrderStatus;
   to: TOpenOrderStatus;
   action: 'order.hold' | 'order.resume';
   refusal: AppError;
@@ -72,7 +73,9 @@ async function moveOrder(
 
     assertOrderOpen(row);
 
-    if (row.status !== move.from) throw move.refusal;
+    const from = row.status as TOrderStatus;
+
+    if (!orderLifecycle.canMove(from, move.to)) throw move.refusal;
 
     await tx.order.update({
       where: { id: orderId },
@@ -83,7 +86,7 @@ async function moveOrder(
       orderId,
       action: move.action,
       event: 'bill.updated',
-      before: { status: move.from },
+      before: { status: from },
       after: { status: move.to },
     });
   });
@@ -96,7 +99,6 @@ export async function holdOrder(
   orderId: string,
 ): Promise<IOrder> {
   return moveOrder(db, actor, orderId, {
-    from: 'open',
     to: 'held',
     action: 'order.hold',
     refusal: new AppError(
@@ -113,7 +115,6 @@ export async function resumeOrder(
   orderId: string,
 ): Promise<IOrder> {
   return moveOrder(db, actor, orderId, {
-    from: 'held',
     to: 'open',
     action: 'order.resume',
     refusal: new AppError(409, 'order.not_held', 'This bill is not on hold.'),

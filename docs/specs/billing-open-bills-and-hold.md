@@ -125,16 +125,16 @@ interface IOrderSummary {
 
 ## Data
 
-| Table                       | Reads or writes | What changes                |
-| --------------------------- | --------------- | --------------------------- |
-| Order                       | reads, writes   | `status` open and held      |
-| AuditLog, Event, SyncOutbox | writes          | One each per hold or resume |
+| Table           | Reads or writes | What changes                                             |
+| --------------- | --------------- | -------------------------------------------------------- |
+| Order           | reads, writes   | `status` open and held                                   |
+| AuditLog, Event | writes          | One each per hold or resume (SyncOutbox comes with sync) |
 
 ## Live events
 
-| Event                | Sent when                                                                       | Screens that update                           |
-| -------------------- | ------------------------------------------------------------------------------- | --------------------------------------------- |
-| `bill.updated` (new) | A bill's header changes: hold, resume, discount, customer, guests or order type | Open bills strip, the bill panel, owner today |
+| Event          | Sent when                                                                       | Screens that update                           |
+| -------------- | ------------------------------------------------------------------------------- | --------------------------------------------- |
+| `bill.updated` | A bill's header changes: hold, resume, discount, customer, guests or order type | Open bills strip, the bill panel, owner today |
 
 The strip also listens to the events in [New bill](billing-new-bill.md),
 [Payment](billing-payment.md) and [Bill changes](billing-bill-changes.md).
