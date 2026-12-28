@@ -151,12 +151,14 @@ sequenceDiagram
   participant RT as Socket.IO
   participant O as Every other device
   P->>UI: Move T4 to T9
-  UI->>API: moveOrderBodySchema (fromTableId, toTableId)
+  UI->>API: moveOrderBodySchema (requestId, fromTableId, toTableId)
   API->>SVC: moveOrder(staff, orderId, body)
   SVC->>DB: Begin one transaction and read the bill
-  alt Billed, cancelled or not at a table
+  alt This requestId is saved already (a resend)
+    SVC-->>UI: 200 IOrder as it is now, nothing written
+  else Billed, cancelled or not at a table
     SVC-->>UI: 409 order.closed or order.no_table
-  else The bill is at T9 already (a resend)
+  else The bill is at T9 already (moved by someone else)
     SVC-->>UI: 200 IOrder, nothing written
   else The bill is no longer at T4 (moved by someone else)
     SVC-->>UI: 409 order.moved, nothing written
@@ -192,7 +194,11 @@ seatTableBodySchema = z.object({
   orderId: z.uuid(), // made on the device
   guests: z.number().int().min(1).max(99),
 });
-moveOrderBodySchema = z.object({ fromTableId: z.uuid(), toTableId: z.uuid() });
+moveOrderBodySchema = z.object({
+  requestId: z.uuid(), // made on the device for this move
+  fromTableId: z.uuid(),
+  toTableId: z.uuid(),
+});
 
 interface ITableView {
   id: string;
@@ -242,6 +248,7 @@ interface IFloorPlanView {
 | Order           | reads, writes   | `tableId` on move, `guests` |
 | Kot             | reads           | Food ready and late         |
 | AuditLog, Event | writes          | Each seat, move or served   |
+| ClientRequest   | reads, writes   | The request id of each move |
 
 ## Live events
 

@@ -1051,9 +1051,11 @@ decisions answer the installation questions left open in decision 141, in
        with the item that causes it (4.6 to 5.3). A table turns eating on the
        first KOT sent. Served is a button that marks ready food picked up.
        Joining tables is not in V1.
-     - Claude's picks: a move carries the old table's colour with it. It names
-       the table left and the table taken. A bill already at the new table is
-       answered as it is; a bill no longer at the old one answers 409
-       `order.moved`, so a late resend can't undo another device's move. A held bill can move. A bill with no table answers 409
+     - Claude's picks: a move carries the old table's colour with it. It
+       sends a request id, so a resend moves nothing and answers the bill as
+       it is now. It names the table left and the table taken: a bill already
+       at the new table is answered as it is, and a bill no longer at the old
+       one answers 409 `order.moved`, so an out-of-date screen can't undo
+       another device's move. A held bill can move. A bill with no table answers 409
        `order.no_table`. In the counts, "busy" is ordering, eating or food
        ready, apart from wants bill and late.

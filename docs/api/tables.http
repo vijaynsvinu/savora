@@ -46,7 +46,7 @@ POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000101/move
 Authorization: Bearer {{asha.response.body.$.token}}
 Content-Type: application/json
 
-{ "fromTableId": "{{t3}}", "toTableId": "{{t4}}" }
+{ "requestId": "01a2b000-0000-7000-8000-000000000103", "fromTableId": "{{t3}}", "toTableId": "{{t4}}" }
 
 ### 7. T3 is free again and T4 has the party
 GET {{baseUrl}}/tables

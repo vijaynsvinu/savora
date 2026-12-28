@@ -13,13 +13,14 @@ import {
 
 import { AppError } from '../../lib/AppError';
 import { writeAuditLog } from '../../lib/audit';
+import { runOnce } from '../../lib/clientRequests';
 import type { TDb } from '../../lib/db';
 import { saveAndEmitEvent } from '../../lib/events';
 import { idReused } from '../../lib/ownIds';
-import { runInTransaction, type TTx } from '../../lib/transaction';
+import type { TTx } from '../../lib/transaction';
 import { assertOrderOpen, readBranchOrder } from '../orders/billChange';
-import { ORDER_INCLUDE, presentOrder, readOrder } from '../orders/orderReader';
-import { createOrder } from '../orders/orders.service';
+import { ORDER_INCLUDE, presentOrder } from '../orders/orderReader';
+import { createOrder, getOrder } from '../orders/orders.service';
 
 function countTables(tables: ITableView[]): IFloorPlanView['counts'] {
   const counts = {
@@ -160,93 +161,118 @@ async function claimTable(
   });
 }
 
-/** Moves a party: its bill goes to a free table and the old table is free again. */
+async function moveParty(
+  tx: TTx,
+  actor: IStaffContext,
+  orderId: string,
+  { fromTableId, toTableId }: Omit<TMoveOrderBody, 'requestId'>,
+): Promise<void> {
+  const { branchId, staffId } = actor;
+  const row = await readBranchOrder(tx, orderId, branchId);
+
+  assertOrderOpen(row);
+
+  if (!row.tableId) {
+    throw new AppError(409, 'order.no_table', 'This bill is not at a table.');
+  }
+
+  // Someone else has made this move already
+  if (row.tableId === toTableId) return;
+
+  if (row.tableId !== fromTableId) {
+    throw new AppError(
+      409,
+      'order.moved',
+      'This party has already moved to another table.',
+      { tableId: row.tableId },
+    );
+  }
+
+  const from = await tx.diningTable.findUniqueOrThrow({
+    where: { id: fromTableId },
+    select: { status: true },
+  });
+  // The colour goes with the party: it comes from the bill, not from the table
+  const status = tableStatusSchema.parse(from.status);
+
+  const toTableLabel = await claimTable(tx, branchId, toTableId, {
+    currentOrderId: orderId,
+    status,
+  });
+  await tx.diningTable.updateMany({
+    where: { id: fromTableId, currentOrderId: orderId },
+    data: { currentOrderId: null, status: 'free' },
+  });
+  await tx.order.update({
+    where: { id: orderId },
+    data: { tableId: toTableId },
+  });
+  await writeAuditLog(tx, {
+    branchId,
+    entity: 'order',
+    entityId: orderId,
+    action: 'order.move',
+    userId: staffId,
+    before: { tableId: fromTableId },
+    after: { tableId: toTableId },
+  });
+
+  const moved: ITableMoved = {
+    fromTableId,
+    toTableId,
+    toTableLabel,
+    orderId,
+  };
+  const changes: ITableStatusChange[] = [
+    { tableId: fromTableId, status: 'free', orderId: null },
+    { tableId: toTableId, status, orderId },
+  ];
+  const event = { branchId, entity: 'table', userId: staffId };
+
+  await saveAndEmitEvent(tx, {
+    ...event,
+    type: 'table.moved',
+    entityId: toTableId,
+    payload: moved,
+  });
+
+  for (const change of changes) {
+    await saveAndEmitEvent(tx, {
+      ...event,
+      type: 'table.status',
+      entityId: change.tableId,
+      payload: change,
+    });
+  }
+}
+
+/**
+ * Moves a party: its bill goes to a free table and the old table is free again. A request id
+ * already used moves nothing, even if the party has since come back to the table it left.
+ */
 export async function moveOrder(
   db: TDb,
   actor: IStaffContext,
   orderId: string,
-  { fromTableId, toTableId }: TMoveOrderBody,
+  { requestId, ...move }: TMoveOrderBody,
 ): Promise<IOrder> {
-  const { branchId, staffId } = actor;
+  const { branchId } = actor;
 
-  return runInTransaction(db, async (tx) => {
-    const row = await readBranchOrder(tx, orderId, branchId);
-
-    assertOrderOpen(row);
-
-    if (!row.tableId) {
-      throw new AppError(409, 'order.no_table', 'This bill is not at a table.');
-    }
-
-    // Sending the same move again, after a lost answer, changes nothing
-    if (row.tableId === toTableId) return presentOrder(row);
-
-    if (row.tableId !== fromTableId) {
-      throw new AppError(
-        409,
-        'order.moved',
-        'This party has already moved to another table.',
-        { tableId: row.tableId },
-      );
-    }
-
-    const from = await tx.diningTable.findUniqueOrThrow({
-      where: { id: fromTableId },
-      select: { status: true },
-    });
-    // The colour goes with the party: it comes from the bill, not from the table
-    const status = tableStatusSchema.parse(from.status);
-
-    const toTableLabel = await claimTable(tx, branchId, toTableId, {
-      currentOrderId: orderId,
-      status,
-    });
-    await tx.diningTable.updateMany({
-      where: { id: fromTableId, currentOrderId: orderId },
-      data: { currentOrderId: null, status: 'free' },
-    });
-    await tx.order.update({
-      where: { id: orderId },
-      data: { tableId: toTableId },
-    });
-    await writeAuditLog(tx, {
+  await runOnce(
+    db,
+    {
+      id: requestId,
       branchId,
-      entity: 'order',
-      entityId: orderId,
-      action: 'order.move',
-      userId: staffId,
-      before: { tableId: fromTableId },
-      after: { tableId: toTableId },
-    });
+      kind: 'order.move',
+      body: { orderId, ...move },
+    },
+    async (tx) => {
+      await moveParty(tx, actor, orderId, move);
 
-    const moved: ITableMoved = {
-      fromTableId,
-      toTableId,
-      toTableLabel,
-      orderId,
-    };
-    const changes: ITableStatusChange[] = [
-      { tableId: fromTableId, status: 'free', orderId: null },
-      { tableId: toTableId, status, orderId },
-    ];
-    const event = { branchId, entity: 'table', userId: staffId };
+      // The answer is read afresh, so no copy of the bill is kept
+      return null;
+    },
+  );
 
-    await saveAndEmitEvent(tx, {
-      ...event,
-      type: 'table.moved',
-      entityId: toTableId,
-      payload: moved,
-    });
-
-    for (const change of changes) {
-      await saveAndEmitEvent(tx, {
-        ...event,
-        type: 'table.status',
-        entityId: change.tableId,
-        payload: change,
-      });
-    }
-
-    return presentOrder((await readOrder(tx, orderId))!);
-  });
+  return getOrder(db, branchId, orderId);
 }

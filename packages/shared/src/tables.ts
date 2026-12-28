@@ -13,10 +13,12 @@ export const seatTableBodySchema = z.strictObject({
 });
 
 /**
- * The table the party is leaving is sent too, so a move sent again can't undo a later one made
- * on another device.
+ * The request id makes a resend move nothing, and the table left refuses a move from a screen
+ * that is out of date.
  */
 export const moveOrderBodySchema = z.strictObject({
+  /** Made on the device for this move. */
+  requestId: z.uuid(),
   fromTableId: z.uuid(),
   toTableId: z.uuid(),
 });

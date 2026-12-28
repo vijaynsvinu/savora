@@ -100,13 +100,14 @@ async function move(
   toTableId: string,
   headers = cashier,
   fromTableId?: string,
+  requestId = newId(),
 ) {
   const order = await testDb.db.order.findUnique({ where: { id: orderId } });
 
   return call(
     'POST',
     `/orders/${orderId}/move`,
-    { fromTableId: fromTableId ?? order?.tableId ?? t1, toTableId },
+    { requestId, fromTableId: fromTableId ?? order?.tableId ?? t1, toTableId },
     headers,
   );
 }
@@ -417,9 +418,11 @@ describe('moving a party', () => {
   it('changes nothing when the same move is sent again', async () => {
     const order = await seated(t1);
 
-    await move(order.id, t2);
+    const requestId = newId();
 
-    const again = await move(order.id, t2, cashier, t1);
+    await move(order.id, t2, cashier, t1, requestId);
+
+    const again = await move(order.id, t2, cashier, t1, requestId);
 
     expect(again.status).toBe(200);
     expect(await countEvents('table.moved')).toBe(1);
@@ -439,6 +442,21 @@ describe('moving a party', () => {
     expect(await errorCode(stale)).toBe('order.moved');
     expect((await readTable(t3)).currentOrderId).toBe(order.id);
     expect(await readTable(t2)).toEqual(FREE);
+  });
+
+  it('does not repeat a move after the party has come back', async () => {
+    const order = await seated(t1);
+    const requestId = newId();
+
+    await move(order.id, t2, cashier, t1, requestId);
+    await move(order.id, t1);
+
+    const late = await move(order.id, t2, cashier, t1, requestId);
+
+    expect(late.status).toBe(200);
+    expect(await late.json()).toMatchObject({ table: { id: t1 } });
+    expect(await readTable(t2)).toEqual(FREE);
+    expect(await countEvents('table.moved')).toBe(2);
   });
 
   it('moves a held bill', async () => {
