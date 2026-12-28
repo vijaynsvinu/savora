@@ -49,6 +49,8 @@ export const ERROR_CODES = [
   'shift.not_open',
   'table.occupied',
   'order.closed',
+  'order.not_open',
+  'order.not_held',
   'line.sent',
   'service_style.not_allowed',
   'service_style.open_tables',

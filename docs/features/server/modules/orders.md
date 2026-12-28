@@ -1,8 +1,8 @@
-# Bills: opening one and adding dishes
+# Bills: opening, dishes and hold
 
 Every sale starts as a bill for a table, a token, a parcel or a delivery. So
 far the server opens the bill, adds dishes with their sizes, add-ons and combo
-choices, and changes or removes a line.
+choices, changes or removes a line, lists the running bills and holds one.
 
 ## Try it
 
@@ -31,6 +31,10 @@ day.
 | 17   | Turn tables off            | `409`, T1 has a bill open                |
 | 18   | Table service only         | `200`, then a token bill is `409`        |
 | 19   | Both, first token 101      | `200`, and the next token is 101         |
+| 20   | List the open bills        | Every running bill, newest first         |
+| 21   | Hold T1, then hold again   | `200`, then `409`                        |
+| 22   | A dish on the held bill    | `201`                                    |
+| 23   | Resume it                  | `200`, open again                        |
 
 ## What is refused
 
@@ -38,6 +42,8 @@ day.
 - A kind of bill the service style does not offer:
   `409 service_style.not_allowed`.
 - A second bill for a taken table: `409 table.occupied`.
+- Holding a held bill (`409 order.not_open`), resuming one that is not held
+  (`409 order.not_held`), or either on a paid bill (`409 order.closed`).
 - A field of another order type, or a delivery without phone, name and
   address: `400`.
 - Anyone without `bill.create`, such as Ravi the cook: `403`.
@@ -60,7 +66,10 @@ refusal.
 once getting different numbers, two bills racing for one table, a bill sent
 twice, branches kept apart, and no customer details in the live event.
 
+`apps/server/tests/modules/openOrders.test.ts`: the list, hold and resume, two
+devices at the same moment, and what the other screens are told.
+
 ## Not built yet
 
-Sending to the kitchen and cancelling a sent dish (5.1), the open bills list
-(4.2), and any screen.
+Sending to the kitchen and cancelling a sent dish (5.1), payment (4.7), and any
+screen. Both 5.1 and 4.7 must refuse a held bill.

@@ -83,6 +83,37 @@ export type TAddOrderLineBody = z.infer<typeof addOrderLineBodySchema>;
 /** What a screen sends: add-ons and choices can be left out. */
 export type TAddOrderLineRequest = z.input<typeof addOrderLineBodySchema>;
 
+export const OPEN_ORDER_STATUSES = ['open', 'held'] as const;
+
+/** `?status=open,held`, which is also what leaving it out means. */
+export const listOpenOrdersQuerySchema = z.strictObject({
+  status: z
+    .string()
+    .default(OPEN_ORDER_STATUSES.join(','))
+    .transform((text) => text.split(','))
+    .pipe(z.array(z.enum(OPEN_ORDER_STATUSES)).min(1)),
+});
+
+export type TOpenOrderStatus = (typeof OPEN_ORDER_STATUSES)[number];
+
+/** One chip of the open bills strip. The screen words it, in its own language. */
+export interface IOrderSummary {
+  id: string;
+  orderType: TOrderType;
+  status: TOpenOrderStatus;
+  table: { id: string; label: string } | null;
+  tokenNo: number | null;
+  tokenKind: TTokenKind | null;
+  /** Delivery only. Live events carry no customer, so the list is where a screen gets it. */
+  customerName: string | null;
+  totalPaise: number;
+  /** Dishes on the bill, and how many of them the kitchen has not had. */
+  itemCount: number;
+  unsentCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface IOrderLine {
   id: string;
   variantId: string;
