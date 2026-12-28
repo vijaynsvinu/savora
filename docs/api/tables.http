@@ -2,6 +2,7 @@
 # Needs the REST Client extension for VS Code. Click "Send Request" above a call.
 # Guide: docs/features/server/modules/tables.md
 # Run `pnpm db:seed` and `pnpm dev` first. Send the calls from top to bottom.
+# Use a freshly seeded database: a second run finds the party still at T4.
 # Sample tables T3 and T4 are used, so orders.http (T1) can run before or after.
 
 @t3 = 00000000-0000-4000-8000-220000000003
@@ -45,7 +46,7 @@ POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000101/move
 Authorization: Bearer {{asha.response.body.$.token}}
 Content-Type: application/json
 
-{ "toTableId": "{{t4}}" }
+{ "fromTableId": "{{t3}}", "toTableId": "{{t4}}" }
 
 ### 7. T3 is free again and T4 has the party
 GET {{baseUrl}}/tables

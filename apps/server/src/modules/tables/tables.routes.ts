@@ -6,8 +6,7 @@ import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
 import type { TDb } from '../../lib/db';
 import { requirePermission } from '../../lib/permissions';
 import { answerFor } from '../orders/orderReader';
-import { createOrder } from '../orders/orders.service';
-import { listTables, moveOrder } from './tables.service';
+import { listTables, moveOrder, seatParty } from './tables.service';
 
 const idSchema = z.uuid();
 
@@ -30,14 +29,9 @@ export function createTablesRouter(
     requirePermission('bill.create'),
     async (req, res) => {
       const tableId = idSchema.parse(req.params.tableId);
-      const { orderId, guests } = seatTableBodySchema.parse(req.body);
+      const body = seatTableBodySchema.parse(req.body);
       const staff = getSignedInStaff(req);
-      const { order, isNew } = await createOrder(db, staff, {
-        id: orderId,
-        orderType: 'table',
-        tableId,
-        guests,
-      });
+      const { order, isNew } = await seatParty(db, staff, tableId, body);
 
       res.status(isNew ? 201 : 200).json(order);
     },

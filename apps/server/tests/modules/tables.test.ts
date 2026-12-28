@@ -94,8 +94,22 @@ const seat = (
   headers = cashier,
 ) => call('POST', `/tables/${tableId}/seat`, { orderId, guests }, headers);
 
-const move = (orderId: string, toTableId: string, headers = cashier) =>
-  call('POST', `/orders/${orderId}/move`, { toTableId }, headers);
+/** Moves from the table the bill is at now, unless a stale one is given. */
+async function move(
+  orderId: string,
+  toTableId: string,
+  headers = cashier,
+  fromTableId?: string,
+) {
+  const order = await testDb.db.order.findUnique({ where: { id: orderId } });
+
+  return call(
+    'POST',
+    `/orders/${orderId}/move`,
+    { fromTableId: fromTableId ?? order?.tableId ?? t1, toTableId },
+    headers,
+  );
+}
 
 async function seated(tableId: string, guests = 3): Promise<IOrder> {
   const response = await seat(tableId, newId(), guests);
@@ -299,6 +313,15 @@ describe('seating a party', () => {
     });
   });
 
+  it('refuses the id of a bill that is not a table bill', async () => {
+    const id = newId();
+
+    await call('POST', '/orders', { id, orderType: 'parcel' });
+
+    expect((await seat(t1, id)).status).toBe(409);
+    expect(await readTable(t1)).toEqual(FREE);
+  });
+
   it('runs the checks of a new bill', async () => {
     await testDb.db.shift.updateMany({ data: { closedAt: new Date() } });
 
@@ -396,13 +419,26 @@ describe('moving a party', () => {
 
     await move(order.id, t2);
 
-    const again = await move(order.id, t2);
+    const again = await move(order.id, t2, cashier, t1);
 
     expect(again.status).toBe(200);
     expect(await countEvents('table.moved')).toBe(1);
     expect(
       await testDb.db.auditLog.count({ where: { action: 'order.move' } }),
     ).toBe(1);
+  });
+
+  it('cannot undo a later move when an old one is sent again', async () => {
+    const order = await seated(t1);
+
+    await move(order.id, t2);
+    await move(order.id, t3);
+
+    const stale = await move(order.id, t2, cashier, t1);
+
+    expect(await errorCode(stale)).toBe('order.moved');
+    expect((await readTable(t3)).currentOrderId).toBe(order.id);
+    expect(await readTable(t2)).toEqual(FREE);
   });
 
   it('moves a held bill', async () => {
@@ -511,6 +547,14 @@ describe('moving a party', () => {
 
       await vi.waitFor(() => expect(tableEvents(counter)).toEqual(expected));
       await vi.waitFor(() => expect(tableEvents(kitchen)).toEqual(expected));
+      expect(
+        kitchen.find((event) => event.type === 'table.moved')?.payload,
+      ).toEqual({
+        fromTableId: t1,
+        toTableId: t2,
+        toTableLabel: 'T2',
+        orderId: order.id,
+      });
       expect(
         counter
           .filter((event) => event.type === 'table.status')

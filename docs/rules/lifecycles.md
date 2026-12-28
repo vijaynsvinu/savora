@@ -108,12 +108,15 @@ stateDiagram-v2
   eating --> free: Paid, cancelled, or the party moved away
   food_ready --> free: Paid
   late --> free: Paid or cancelled
+  ordering --> free: The party moved away (also from any other busy colour)
+  free --> ordering: A party moved here (takes the colour it had)
 ```
 
 `deriveTableStatus` works the colour out, strongest first: **late, wants bill,
 food ready, eating, ordering, free**. It runs in the transaction of whatever
-changed (a seat, a send, a KOT move, a pre-bill, a payment, a move) and saves
-the result on `DiningTable.status` so the plan loads fast. Every path back to
+changed (a seat, a send, a KOT move, a pre-bill, a payment) and saves the
+result on `DiningTable.status` so the plan loads fast. A move carries the
+colour over to the new table. Every path back to
 free goes through payment, an order cancel, or a move, so a paid table can't
 stay occupied.
 

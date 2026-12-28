@@ -8,15 +8,18 @@ import {
   type ITableStatusChange,
   type ITableView,
   type TMoveOrderBody,
+  type TSeatTableBody,
 } from '@savora/shared';
 
 import { AppError } from '../../lib/AppError';
 import { writeAuditLog } from '../../lib/audit';
 import type { TDb } from '../../lib/db';
 import { saveAndEmitEvent } from '../../lib/events';
+import { idReused } from '../../lib/ownIds';
 import { runInTransaction, type TTx } from '../../lib/transaction';
 import { assertOrderOpen, readBranchOrder } from '../orders/billChange';
 import { ORDER_INCLUDE, presentOrder, readOrder } from '../orders/orderReader';
+import { createOrder } from '../orders/orders.service';
 
 function countTables(tables: ITableView[]): IFloorPlanView['counts'] {
   const counts = {
@@ -91,13 +94,38 @@ export async function listTables(
     };
   });
 
+  const plan = areas.map((area) => ({
+    ...area,
+    tables: tables.filter((table) => table.areaId === area.id),
+  }));
+
   return {
-    areas: areas.map((area) => ({
-      ...area,
-      tables: tables.filter((table) => table.areaId === area.id),
-    })),
-    counts: countTables(tables),
+    areas: plan,
+    // Only what is shown: a layout saved between the reads can't skew them
+    counts: countTables(plan.flatMap((area) => area.tables)),
   };
+}
+
+/**
+ * Opens the table's bill for a party. The table is not compared on a resend, since the party may
+ * have moved since; a saved bill of another kind means the id was used before.
+ */
+export async function seatParty(
+  db: TDb,
+  actor: IStaffContext,
+  tableId: string,
+  { orderId, guests }: TSeatTableBody,
+): Promise<{ order: IOrder; isNew: boolean }> {
+  const result = await createOrder(db, actor, {
+    id: orderId,
+    orderType: 'table',
+    tableId,
+    guests,
+  });
+
+  if (result.order.orderType !== 'table') throw idReused();
+
+  return result;
 }
 
 /**
@@ -109,23 +137,23 @@ async function claimTable(
   branchId: string,
   tableId: string,
   data: { currentOrderId: string; status: string },
-): Promise<void> {
+): Promise<string> {
   const where = { id: tableId, branchId, deletedAt: null };
   const claimed = await tx.diningTable.updateMany({
     where: { ...where, status: 'free', currentOrderId: null },
     data,
   });
 
-  if (claimed.count === 1) return;
-
   const table = await tx.diningTable.findFirst({
     where,
-    select: { currentOrderId: true },
+    select: { label: true, currentOrderId: true },
   });
 
   if (!table) {
     throw new AppError(404, 'request.not_found', 'Table not found.');
   }
+
+  if (claimed.count === 1) return table.label;
 
   throw new AppError(409, 'table.occupied', 'This table already has a bill.', {
     orderId: table.currentOrderId,
@@ -137,7 +165,7 @@ export async function moveOrder(
   db: TDb,
   actor: IStaffContext,
   orderId: string,
-  { toTableId }: TMoveOrderBody,
+  { fromTableId, toTableId }: TMoveOrderBody,
 ): Promise<IOrder> {
   const { branchId, staffId } = actor;
 
@@ -146,14 +174,21 @@ export async function moveOrder(
 
     assertOrderOpen(row);
 
-    const fromTableId = row.tableId;
-
-    if (!fromTableId) {
+    if (!row.tableId) {
       throw new AppError(409, 'order.no_table', 'This bill is not at a table.');
     }
 
     // Sending the same move again, after a lost answer, changes nothing
-    if (fromTableId === toTableId) return presentOrder(row);
+    if (row.tableId === toTableId) return presentOrder(row);
+
+    if (row.tableId !== fromTableId) {
+      throw new AppError(
+        409,
+        'order.moved',
+        'This party has already moved to another table.',
+        { tableId: row.tableId },
+      );
+    }
 
     const from = await tx.diningTable.findUniqueOrThrow({
       where: { id: fromTableId },
@@ -162,7 +197,7 @@ export async function moveOrder(
     // The colour goes with the party: it comes from the bill, not from the table
     const status = tableStatusSchema.parse(from.status);
 
-    await claimTable(tx, branchId, toTableId, {
+    const toTableLabel = await claimTable(tx, branchId, toTableId, {
       currentOrderId: orderId,
       status,
     });
@@ -184,7 +219,12 @@ export async function moveOrder(
       after: { tableId: toTableId },
     });
 
-    const moved: ITableMoved = { fromTableId, toTableId, orderId };
+    const moved: ITableMoved = {
+      fromTableId,
+      toTableId,
+      toTableLabel,
+      orderId,
+    };
     const changes: ITableStatusChange[] = [
       { tableId: fromTableId, status: 'free', orderId: null },
       { tableId: toTableId, status, orderId },

@@ -87,6 +87,8 @@ stateDiagram-v2
   food_ready --> free: Paid
   late --> free: Paid
   late --> wants_bill: Print bill
+  ordering --> free: Party moved away (also from any other busy colour)
+  free --> ordering: Party moved here (takes the colour it had)
   ordering --> free: Bill cancelled
   eating --> free: Bill cancelled
 ```
@@ -149,13 +151,15 @@ sequenceDiagram
   participant RT as Socket.IO
   participant O as Every other device
   P->>UI: Move T4 to T9
-  UI->>API: moveOrderBodySchema (toTableId)
+  UI->>API: moveOrderBodySchema (fromTableId, toTableId)
   API->>SVC: moveOrder(staff, orderId, body)
   SVC->>DB: Begin one transaction and read the bill
   alt Billed, cancelled or not at a table
     SVC-->>UI: 409 order.closed or order.no_table
   else The bill is at T9 already (a resend)
     SVC-->>UI: 200 IOrder, nothing written
+  else The bill is no longer at T4 (moved by someone else)
+    SVC-->>UI: 409 order.moved, nothing written
   else
     SVC->>DB: Claim T9 with a conditional update (only where status is free and no current order), with T4's status
     alt No row changed: T9 is not free (or was just taken)
@@ -188,7 +192,7 @@ seatTableBodySchema = z.object({
   orderId: z.uuid(), // made on the device
   guests: z.number().int().min(1).max(99),
 });
-moveOrderBodySchema = z.object({ toTableId: z.uuid() });
+moveOrderBodySchema = z.object({ fromTableId: z.uuid(), toTableId: z.uuid() });
 
 interface ITableView {
   id: string;

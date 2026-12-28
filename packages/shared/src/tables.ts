@@ -12,7 +12,14 @@ export const seatTableBodySchema = z.strictObject({
   guests: z.number().int().min(1).max(99),
 });
 
-export const moveOrderBodySchema = z.strictObject({ toTableId: z.uuid() });
+/**
+ * The table the party is leaving is sent too, so a move sent again can't undo a later one made
+ * on another device.
+ */
+export const moveOrderBodySchema = z.strictObject({
+  fromTableId: z.uuid(),
+  toTableId: z.uuid(),
+});
 
 export type TSeatTableBody = z.infer<typeof seatTableBodySchema>;
 export type TMoveOrderBody = z.infer<typeof moveOrderBodySchema>;
@@ -66,5 +73,7 @@ export interface ITableStatusChange {
 export interface ITableMoved {
   fromTableId: string;
   toTableId: string;
+  /** For screens that hold the bill but not the plan, like the kitchen's. */
+  toTableLabel: string;
   orderId: string;
 }

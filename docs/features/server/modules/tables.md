@@ -20,8 +20,8 @@ Run `pnpm db:migrate`, `pnpm db:seed` and `pnpm dev`, then send the calls in
 | 6    | Move the party to T4 | `200`, the bill now says T4                  |
 | 7    | The plan again       | T3 free, T4 ordering with 3 guests           |
 
-To run it again, start from a fresh database or use the Tables screen once it
-exists: the party stays at T4, so call 4 answers the saved bill (`200`).
+Run it once on a freshly seeded database. On a second run the party is still at
+T4, and call 5 seats a new party at T3 instead of being refused.
 
 ## What is refused
 
@@ -31,5 +31,6 @@ exists: the party stays at T4, so call 4 answers the saved bill (`200`).
 | `404 request.not_found` | The table or bill is not in your branch, or removed |
 | `409 table.occupied`    | The table already has a bill                        |
 | `409 order.no_table`    | Moving a token, parcel or delivery bill             |
+| `409 order.moved`       | The party is no longer at the table it leaves       |
 | `409 order.closed`      | Moving a billed or cancelled bill                   |
 | `409 shift.not_open`    | Seating before the shift is opened                  |
