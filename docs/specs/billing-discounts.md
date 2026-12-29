@@ -172,8 +172,8 @@ interface IOrderDiscount {
   When a dish is lowered or removed, the other discounts are also compared
   without that dish's own, so it can't hide them. So someone who may give no discount, such as a captain, can't
   make such a change; a cashier within their limit can.
-  More of a dish with its own percent may still reach that percent. A change
-  within that person's limit is always allowed. For anyone else, the other
+  More of a dish with its own percent may still reach that percent. Apart from a flat
+  amount left over, a change within that person's limit is allowed. For anyone else, the other
   discounts must not become a bigger share either, even when the total share
   falls. A removed
   dish takes its own discount with it, and the audit log of the removal keeps
@@ -212,6 +212,8 @@ interface IOrderDiscount {
       PIN (the route does not refuse them).
 - [x] Removing a discount brings the totals back; the person who gave it, or
       a manager's PIN, can remove it.
+- [x] Raising, lowering or removing a dish gives 409 `discount.remove_first`
+      when the discounts would become more than the person may give.
 - [x] Each change writes AuditLog with before and after, and sends
       `bill.updated`.
 

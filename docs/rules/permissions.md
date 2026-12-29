@@ -124,8 +124,8 @@ may give without help. The starting values (`DEFAULT_DISCOUNT_LIMITS`):
 
 The limit covers all the discounts of a bill together (decision 194). A flat discount must also fit inside the percent limit of the bill, so typing
 rupees can't get round the percent cap (₹100 off a ₹150 bill is 67%, which a
-cashier may not give alone). `isDiscountWithinLimit` takes the bill subtotal for
-this.
+cashier may not give alone). `isDiscountWithinLimit` takes the bill's totals and
+all its discounts for this.
 
 A role with `bill.discount` but no row may give no discount without a PIN.
 `isDiscountWithinLimit` does the check; the server runs it, the screen uses it
