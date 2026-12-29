@@ -171,11 +171,18 @@ export function toSharedOrder(order: IOrder): IOrderEvent['order'] {
  * The customer's details are for customer.manage. A delivery's are also for bill.create, which
  * opens it and needs the phone and address to deliver it.
  */
-export function answerFor(staff: IStaffContext, order: IOrder) {
-  const canSee =
+export function canSeeCustomer(
+  staff: IStaffContext,
+  { orderType }: { orderType: TOrderType },
+): boolean {
+  return (
     staff.permissions.includes('customer.manage') ||
-    (order.orderType === 'delivery' &&
-      staff.permissions.includes('bill.create'));
+    (orderType === 'delivery' && staff.permissions.includes('bill.create'))
+  );
+}
 
-  return canSee ? order : { ...order, customer: null, deliveryAddress: null };
+export function answerFor(staff: IStaffContext, order: IOrder) {
+  return canSeeCustomer(staff, order)
+    ? order
+    : { ...order, customer: null, deliveryAddress: null };
 }

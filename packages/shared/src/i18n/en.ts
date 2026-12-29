@@ -87,6 +87,10 @@ export const en = {
   'errors.order.closed': 'This bill is already closed.',
   'errors.order.not_open': 'This bill is already on hold.',
   'errors.order.not_held': 'This bill is not on hold.',
+  'errors.order.held': 'Resume this bill first.',
+  'errors.order.empty': 'This bill has no dishes.',
+  'errors.branch.fssai_missing':
+    'Add the FSSAI number in the business settings first.',
   'errors.line.sent': 'This dish has already gone to the kitchen.',
   'errors.service_style.not_allowed':
     'The service style does not offer this kind of bill.',

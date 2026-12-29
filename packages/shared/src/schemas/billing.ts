@@ -170,6 +170,10 @@ export const billSchema = z
     branchId: uuidSchema,
     /** Formatted and at most 16 characters, unique in the financial year (GST rule 46). */
     billNo: z.string().regex(/^[A-Za-z0-9/-]{1,16}$/),
+    financialYear: z.string().regex(/^\d{4}-\d{2}$/),
+    billSeq: z.number().int().positive(),
+    businessDay: z.iso.date(),
+    invoiceDate: z.iso.date(),
     subtotalPaise: amountPaiseSchema,
     discountPaise: amountPaiseSchema,
     taxableValuePaise: amountPaiseSchema,

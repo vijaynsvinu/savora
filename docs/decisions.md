@@ -1091,7 +1091,7 @@ decisions answer the installation questions left open in decision 141, in
        may give; an earlier approval does not count. More of a dish with its own
        percent may still reach that percent. First-run setup saves the limits; a
        shop set up earlier saves the setting once.
-195. **A large percent discount stays at its rupees** (Vijay, Dec 30, 2026).
+195. **A large percent discount stays at its rupees** (Vijay, Dec 29, 2026).
      A percent above the smallest percent limit of any role (the cashier's,
      10%) takes off no more than it did when it was given.
      The same cap applies to a
@@ -1101,3 +1101,10 @@ decisions answer the installation questions left open in decision 141, in
      update keep their uncapped discounts (no shop runs it yet). Dishes added later
      are never refused; a manager's PIN gives the discount again on the new
      total. A percent within that limit keeps covering new dishes.
+196. **Bills** (Vijay, Dec 29, 2026). The GST bill number is given at payment;
+     a copy printed before that has none. All order types share one number
+     series. A late bill counts in the day its shift opened (the
+     `billing.rules.businessDate` default), which replaces the 4 AM cut-off of
+     D12 for bills; the invoice date and GST year stay the calendar's. Built
+     with it: the bill keeps the table's label, each discount keeps what it took
+     off, and a branch needs its FSSAI number before its first bill.

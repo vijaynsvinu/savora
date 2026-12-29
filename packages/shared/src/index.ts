@@ -10,6 +10,7 @@ export * from './ids';
 export * from './menu';
 export * from './combos';
 export * from './customers';
+export * from './bills';
 export * from './discounts';
 export * from './connection';
 export * from './menuSheet';

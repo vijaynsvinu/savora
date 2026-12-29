@@ -6,7 +6,7 @@
 | Build plan | 1.6 `feature/audit-and-numbering`, 4.6 `feature/bills-and-tax`                                                                      |
 | Screens    | Counter `f-bill` (totals), Take payment `f-pay` (Print bill), Tables `f-tables` (Print bill), printed bill `common-prints`          |
 | Depends on | [New bill](billing-new-bill.md), [Discounts](billing-discounts.md), [Business and tax settings](settings-business-tax-numbering.md) |
-| Status     | Not built                                                                                                                           |
+| Status     | Issue, read and reprint built. Pre-bill and printing not built                                                                      |
 
 ## What it does
 
@@ -93,12 +93,16 @@ sequenceDiagram
   participant NUM as lib/numbering
   participant DB as SQLite (Prisma)
   PAY->>SVC: issueBill(tx, staff, orderId)
-  SVC->>DB: Read Order, active lines, discounts, tax settings
+  SVC->>DB: Read Order (with the tax settings saved when it was opened), active lines, discounts, open shift, FSSAI number
+  alt Held, closed or empty order, no open shift, or no FSSAI number
+    SVC-->>PAY: 409, nothing saved
+  end
   SVC->>SVC: calculateBillTotals (same helper as the screen)
   SVC->>NUM: takeNextNumber(tx, branchId, series bill, getPeriodKey(restart, invoiceDate))
   NUM->>DB: NumberSequence for that period: lastNumber + 1 (one statement)
   NUM-->>SVC: 18343
   SVC->>SVC: formatBillNumber(format, invoiceDate, 18343) = MN/26-27/18343
+  SVC->>DB: BillDiscount.amountPaise, AuditLog bill.issue
   SVC->>DB: Bill (billNo, financialYear (GST, April to March), billSeq, businessDay, invoiceDate, subtotal, discount, CGST, SGST, roundOff, total)
   SVC->>DB: BillDiscount.billId set, Order.status = billed
   SVC->>DB: Stock deduction and customer points (their own specs)
@@ -111,11 +115,11 @@ the same.
 
 ## API
 
-| Method | Path                        | Permission     | Body | Answer   |
-| ------ | --------------------------- | -------------- | ---- | -------- |
-| POST   | `/orders/:orderId/pre-bill` | `bill.create`  | none | `IOrder` |
-| GET    | `/bills/:billId`            | `bill.create`  | none | `IBill`  |
-| POST   | `/bills/:billId/reprint`    | `bill.reprint` | none | `IBill`  |
+| Method | Path                        | Permission     | Body                                  | Answer   |
+| ------ | --------------------------- | -------------- | ------------------------------------- | -------- |
+| POST   | `/orders/:orderId/pre-bill` | `bill.create`  | none                                  | `IOrder` |
+| GET    | `/bills/:billId`            | `bill.create`  | none                                  | `IBill`  |
+| POST   | `/bills/:billId/reprint`    | `bill.reprint` | `reprintBillBodySchema` (`requestId`) | `IBill`  |
 
 There is no "create bill" route of its own: a bill is issued by
 [payment](billing-payment.md), in the same transaction, so a numbered bill
@@ -133,9 +137,11 @@ interface IBill {
   lines: IOrderLine[]; // the active lines, as snapshotted
   totals: IBillTotals; // with gstByRate for the tax lines
   discounts: IOrderDiscount[];
-  payments: IPayment[];
+  // payments are added with the payment spec (build plan 4.7)
   customer: TOrderCustomer;
   printCount: number;
+  invoiceDate: string; // calendar date in India
+  businessDay: string; // the day it counts in
   issuedAt: string;
   issuedBy: { id: string; name: string };
 }
@@ -170,7 +176,13 @@ interface IBill {
   is split equally into CGST and SGST for each rate (`calculateGst`). The odd
   paisa rule is the shared helper's, never re-written here.
 - **Prices with or without tax** and **round-off** (none, or nearest rupee)
-  come from the tax setup setting, read at issue time.
+  are the tax setup saved on the order when it was opened.
+- **Refused:** a held order (409 `order.held`), one with no dishes (409
+  `order.empty`), a billed or cancelled one (409 `order.closed`), no open
+  shift (409 `shift.not_open`) and a branch with no FSSAI number (409
+  `branch.fssai_missing`).
+- **Business day** (Vijay, decision 196): the date the open shift started,
+  unless `billing.rules.businessDate` is `calendar`.
 - **Bill numbers:** from `lib/numbering`, increased inside the payment
   transaction, never `count + 1`. They restart on 1 April when the setting
   says so (GST needs bill numbers unique within a financial year, so they
@@ -180,8 +192,8 @@ interface IBill {
   (UTC + 5:30) when the bill is issued; the bill number's period, the year in
   the printed number and `Bill.financialYear` (GST, April to March) all come
   from it, so a bill at 00:40 on 1 April starts the new GST year. The business
-  date (`getBusinessDate`, with the branch's cut-off hour, D12) is saved as
-  `Bill.businessDay` and is used only for day close, tokens and report totals.
+  day is saved as `Bill.businessDay` and is used only for day close and
+  report totals.
 - **Locked:** an issued bill and its lines are never updated or deleted. The
   only later changes are `printCount`, `sentOnWhatsAppAt` and cancelling.
 - **Reprints** increase `printCount` and print "Duplicate" at the top.
@@ -194,13 +206,13 @@ interface IBill {
 
 ## Done when
 
-- [ ] Bill numbers count up with no gaps or repeats, including 20 payments
+- [x] Bill numbers count up with no gaps or repeats, including 20 payments
       at the same moment and a payment that fails halfway.
-- [ ] The series restarts on 1 April when set to, and never otherwise.
-- [ ] Saved totals equal `calculateBillTotals` for the same lines, for
+- [x] The series restarts on 1 April when set to, and never otherwise.
+- [x] Saved totals equal `calculateBillTotals` for the same lines, for
       inclusive and exclusive prices and both round-off modes.
-- [ ] CGST plus SGST equals the GST for each rate.
-- [ ] An issued bill refuses every edit.
+- [x] CGST plus SGST equals the GST for each rate.
+- [x] An issued bill refuses every edit.
 - [ ] A reprint increases `printCount` and the print says "Duplicate".
 - [ ] A pre-bill with unsent lines gives 409 `order.unsent_items`.
 - [ ] A pre-bill turns the table `wants_bill` and sends `table.status`.
@@ -209,13 +221,10 @@ interface IBill {
 
 ## Open questions
 
-- **When the bill gets its number.** The data model's `Bill.status` is only
-  paid or cancelled, so this spec issues the numbered bill at payment and
-  prints an unnumbered pre-bill before it. BUILD-NOTES lists bill statuses
-  open, held, printed and paid, which suggests a numbered bill printed before
-  payment. Which one?
+Answered by Vijay (decision 196): the number is given at payment, and all
+order types share one series.
+
 - **Pre-bill wording and UPI QR.** Is "Not a tax invoice" on the pre-bill
   right, and should the UPI QR only appear on the pre-bill?
-- **Separate series per order type** (see [New bill](billing-new-bill.md)).
 - **Bill of supply** for a business without a GSTIN is this spec's
   assumption; confirm the wording.

@@ -2,6 +2,7 @@ import {
   formatBillNumber,
   formatKotNumber,
   getBusinessDate,
+  type TBillingRulesSetting,
   isSettingKey,
   numberingSettingSchema,
   SETTING_DEFINITIONS,
@@ -138,6 +139,25 @@ export async function readTaxSetup(
 
   // readValue has checked it against the schema, or given the default
   return pickSetting('tax.setup', branchId, rows).value as TTaxSetup;
+}
+
+export async function readNumbering(
+  db: TDb | TTx,
+  branchId: string,
+): Promise<TNumberingSetting> {
+  const rows = await findRows(db, branchId, ['numbering']);
+
+  return pickSetting('numbering', branchId, rows).value as TNumberingSetting;
+}
+
+export async function readBillingRules(
+  db: TDb | TTx,
+  branchId: string,
+): Promise<TBillingRulesSetting> {
+  const rows = await findRows(db, branchId, ['billing.rules']);
+
+  return pickSetting('billing.rules', branchId, rows)
+    .value as TBillingRulesSetting;
 }
 
 export async function readDiscountLimits(
