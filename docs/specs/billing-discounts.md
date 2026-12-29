@@ -6,7 +6,7 @@
 | Build plan | 4.5 `feature/discounts`                                                                    |
 | Screens    | Counter `f-bill` (Discount in the row above the totals), discount dialog in `bill-dialogs` |
 | Depends on | [New bill](billing-new-bill.md), [Sign in](everyday-sign-in.md) (PIN check)                |
-| Status     | Not built                                                                                  |
+| Status     | Built, server only (4.5)                                                                   |
 
 ## What it does
 
@@ -21,8 +21,11 @@ gave it and who approved it.
 flowchart TD
   s1[["Bill panel (f-bill)"]] --> a1["Tap Discount (on a line, or the whole bill)"]
   a1 --> a2["Percent or Flat, value, reason"]
-  a2 --> a3["App: Preview of the new totals"]
-  a3 --> d1{"Within the cashier's limit?"}
+  a2 --> d0{"A flat amount above the dish or bill?"}
+  d0 -->|Yes| e0["App: That is more than it comes off"]
+  e0 --> a2
+  d0 -->|No| a3["App: Preview of the new totals"]
+  a3 --> d1{"All the bill's discounts within the cashier's limit?"}
   d1 -->|Yes| ok1["App: Applies, totals change on every device"]
   d1 -->|No| m1["App: This needs a manager, shows the PIN pad"]
   m1 --> m2["Manager picks their name, types their PIN"]
@@ -64,8 +67,10 @@ sequenceDiagram
   UI->>UI: Preview with calculateBillTotals
   UI->>API: addDiscountBodySchema (id, lineId?, type, value, reason)
   API->>SVC: addDiscount(staff, orderId, body)
-  SVC->>DB: Read Order, lines, Setting discount.limits for the role
-  alt Over the cashier's limit and no approver
+  SVC->>DB: Read Order, lines, discounts, Setting discount.limits for the role
+  alt This id is saved already (a resend)
+    SVC-->>UI: 200 IOrder, no PIN asked
+  else Over the cashier's limit and no approver
     SVC-->>UI: 403 discount.needs_approval with the limit
     UI->>M: Shows the manager PIN pad
     M->>UI: Picks name, types PIN
@@ -76,7 +81,7 @@ sequenceDiagram
       SVC-->>UI: 401 auth.invalid_pin, or 403 discount.over_limit
     end
   end
-  SVC->>DB: Transaction: BillDiscount (orderId, approvedById), AuditLog, Event
+  SVC->>DB: Transaction: check the bill and limit again, BillDiscount (orderId, approvedById), AuditLog, Event
   SVC-->>UI: 201 IOrder with new totals
   SVC-)RT: After commit: bill.updated
   RT-)O: Totals change in place
@@ -114,7 +119,7 @@ interface IOrderDiscount {
   lineId: string | null;
   type: 'percent' | 'flat';
   value: number;
-  amountPaise: number; // worked out by calculateBillTotals
+  amountPaise: number; // worked out from the lines each time, not stored
   reason: string;
   givenBy: { id: string; name: string };
   approvedBy: { id: string; name: string } | null;
@@ -123,13 +128,13 @@ interface IOrderDiscount {
 
 ## Data
 
-| Table                       | Reads or writes | What changes                                                            |
-| --------------------------- | --------------- | ----------------------------------------------------------------------- |
-| BillDiscount                | writes          | One row per discount; `amountPaise` is set again whenever totals change |
-| Order, OrderLine            | reads           | The amounts the discount is taken from                                  |
-| Setting                     | reads           | `discount.limits` per role                                              |
-| Staff                       | reads, writes   | The approver's PIN hash, wrong-PIN count and lock                       |
-| AuditLog, Event, SyncOutbox | writes          | One each                                                                |
+| Table            | Reads or writes | What changes                                              |
+| ---------------- | --------------- | --------------------------------------------------------- |
+| BillDiscount     | writes          | One row per discount, with `orderId`; no amount is stored |
+| Order, OrderLine | reads           | The amounts the discount is taken from                    |
+| Setting          | reads           | `discount.limits` per role                                |
+| Staff            | reads, writes   | The approver's PIN hash, wrong-PIN count and lock         |
+| AuditLog, Event  | writes          | One each, never the PIN                                   |
 
 ## Live events
 
@@ -150,13 +155,40 @@ interface IOrderDiscount {
 
 ## Rules and edge cases
 
+- **The limit covers the bill:** every percent is within the percent limit,
+  the flat discounts together are within the flat limit, and all discounts are
+  within the percent limit of the subtotal (a paisa of rounding per percent
+  discount aside).
+- **A flat amount** is never more than the dish, or the bill, it comes off, so
+  it can't be given on an empty bill and take effect later. A discount that
+  would leave another flat amount partly unused is refused the same way (400
+  `discount.too_large`).
+- **A percent discount stays** when dishes or quantity are added later: it
+  covers them too, with no new approval.
+- **Changing dishes on a discounted bill** (raising, lowering or removing) is
+  refused with 409 `discount.remove_first` if a flat amount would be more than
+  what is left, or if the discounts become a bigger share of the bill than the
+  person making the change may give. An approval given earlier does not count.
+  When a dish is lowered or removed, the other discounts are also compared
+  without that dish's own, so it can't hide them. So someone who may give no discount, such as a captain, can't
+  make such a change; a cashier within their limit can.
+  More of a dish with its own percent may still reach that percent. Apart from a flat
+  amount left over, a change within that person's limit is allowed. For anyone else, the other
+  discounts must not become a bigger share either, even when the total share
+  falls. A removed
+  dish takes its own discount with it, and the audit log of the removal keeps
+  it.
+- **Approval** can be typed on any approved device. A password sign-in with no
+  device can't take a manager's PIN.
+- **Limits are saved** by first-run setup: owner any, manager 50% or ₹1,000,
+  cashier 10% or ₹100.
 - **Maths:** `calculateDiscountPaise` and `calculateBillTotals` from
   `packages/shared`. Line discounts come off their line first; the bill
   discount is shared over the lines by their amounts; GST is worked out after
   discounts. A discount never takes a line or the bill below zero.
 - **Percent values are basis points** (10% = 1000); flat values are paise.
 - **One bill discount at a time.** Adding a second bill discount replaces the
-  first (and is audited as a change). Each line may have one line discount.
+  first, and the audit log keeps the old one. Each line may have one line discount.
 - **Reason is required**, and the screen offers the last five reasons used.
 - **Wrong manager PIN** counts toward that manager's 5 minute lock, the same
   as sign in.
@@ -167,28 +199,26 @@ interface IOrderDiscount {
 
 ## Done when
 
-- [ ] Percent and flat discounts on a line and on the bill give the same
+- [x] Percent and flat discounts on a line and on the bill give the same
       totals as `calculateBillTotals`.
-- [ ] A discount over the role's limit without an approver gives 403
+- [x] A discount over the role's limit without an approver gives 403
       `discount.needs_approval`.
-- [ ] A right manager PIN applies it with `approvedById`; a wrong one gives
+- [x] A right manager PIN applies it with `approvedById`; a wrong one gives
       401 and counts toward the lock.
-- [ ] An approver whose own limit is too low gives 403 `discount.over_limit`.
-- [ ] A missing reason gives 400; a percent over 10000 or an amount over the
+- [x] An approver whose own limit is too low gives 403 `discount.over_limit`.
+- [x] A missing reason gives 400; a percent over 10000 or an amount over the
       limit gives 400.
-- [ ] A cashier without `bill.discount` can give a discount with a manager's
+- [x] A cashier without `bill.discount` can give a discount with a manager's
       PIN (the route does not refuse them).
-- [ ] Removing a discount brings the totals back; the person who gave it, or
+- [x] Removing a discount brings the totals back; the person who gave it, or
       a manager's PIN, can remove it.
-- [ ] Each change writes AuditLog with before and after, and sends
+- [x] Raising, lowering or removing a dish gives 409 `discount.remove_first`
+      when the discounts would become more than the person may give.
+- [x] Each change writes AuditLog with before and after, and sends
       `bill.updated`.
 
 ## Open questions
 
-- **Where a discount lives before the bill exists.** The data model has
-  `BillDiscount.billId`, but discounts are given on the open order, before
-  the Bill row is made at payment. Proposal: give `BillDiscount` an `orderId`
-  too (and fill `billId` when the bill is issued). Confirm.
-- **The limits themselves.** No default limits per role are written down.
-  Proposal: cashier up to 10% or ₹100, manager up to 50%, owner no limit.
-- **Can a manager PIN be typed on a captain phone**, or only at the counter?
+None. Answered by Vijay on Dec 29, 2026 (decision 194): the limits above, one
+limit for all the discounts of a bill, and a manager PIN on any approved
+device.

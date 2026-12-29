@@ -1,0 +1,88 @@
+@baseUrl = http://localhost:3000/api/v1
+# Needs the REST Client extension for VS Code. Click "Send Request" above a call.
+# Guide: docs/features/server/modules/discounts.md
+# Run `pnpm db:migrate`, `pnpm db:generate`, `pnpm db:seed` and `pnpm dev` first.
+# Send the calls from top to bottom, on a freshly seeded database.
+
+### 1. Asha, the cashier, signs in on the sample counter
+# @name asha
+POST {{baseUrl}}/auth/pin
+X-Device-Token: sample-counter-secret-for-trying-things-out-only
+Content-Type: application/json
+
+{ "staffId": "00000000-0000-4000-8000-000000000102", "pin": "1234" }
+
+### 2. Open the shift (409 shift.already_open is fine)
+POST {{baseUrl}}/shifts
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "openingCashPaise": 453000 }
+
+### 3. The owner signs in, to load the sample menu
+# @name owner
+POST {{baseUrl}}/auth/password
+Content-Type: application/json
+
+{ "username": "owner", "password": "owner-password-1" }
+
+### 4. Load it (dishes already there are skipped)
+POST {{baseUrl}}/menu/sample
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "template": "south_indian" }
+
+### 5. The menu
+# @name menu
+GET {{baseUrl}}/menu/catalogue?orderType=token
+Authorization: Bearer {{asha.response.body.$.token}}
+
+### 6. A token bill
+POST {{baseUrl}}/orders
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000301", "orderType": "token" }
+
+### 7. 4 Masala Dosa on it
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000301/lines
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "lineId": "01a2b000-0000-7000-8000-000000000302", "variantId": "{{menu.response.body.$.items[20].variants[0].id}}", "quantity": 4 }
+
+### 8. 10% off the bill: within the cashier's limit
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000301/discounts
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000303", "type": "percent", "value": 1000, "reason": "Regular customer" }
+
+### 9. REFUSED: 20% needs a manager, 403 discount.needs_approval
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000301/discounts
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000304", "type": "percent", "value": 2000, "reason": "Late food" }
+
+### 10. The owner types their PIN on the same counter: it replaces the 10%
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000301/discounts
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000304", "type": "percent", "value": 2000, "reason": "Late food", "approverStaffId": "00000000-0000-4000-8000-000000000101", "approverPin": "1111" }
+
+### 11. Remove it
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000301/discounts/01a2b000-0000-7000-8000-000000000304/remove
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{}
+
+### 12. REFUSED: more than the bill, 400 discount.too_large
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000301/discounts
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000305", "type": "flat", "value": 5000000, "reason": "Too much" }

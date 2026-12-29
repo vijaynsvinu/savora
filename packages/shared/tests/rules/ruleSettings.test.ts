@@ -37,69 +37,54 @@ describe('rule settings', () => {
 
 describe('isDiscountWithinLimit', () => {
   const cashier = DEFAULT_DISCOUNT_LIMITS.cashier;
+  const percent = (value: number, amountPaise: number) =>
+    ({ type: 'percent', value, amountPaise }) as const;
+  const flat = (amountPaise: number) =>
+    ({ type: 'flat', value: amountPaise, amountPaise }) as const;
+  const check = (
+    subtotalPaise: number,
+    ...discounts: ReturnType<typeof flat | typeof percent>[]
+  ) =>
+    isDiscountWithinLimit(cashier, {
+      subtotalPaise,
+      discountPaise: discounts.reduce((sum, each) => sum + each.amountPaise, 0),
+      discounts,
+    });
 
   it('lets a cashier give 10% but not 15%', () => {
-    expect(
-      isDiscountWithinLimit(
-        cashier,
-        { type: 'percent', value: 1000 },
-        3000,
-        30000,
-      ),
-    ).toBe(true);
-    expect(
-      isDiscountWithinLimit(
-        cashier,
-        { type: 'percent', value: 1500 },
-        4500,
-        30000,
-      ),
-    ).toBe(false);
+    expect(check(30_000, percent(1000, 3000))).toBe(true);
+    expect(check(30_000, percent(1500, 4500))).toBe(false);
   });
 
   it('lets a cashier give ₹100 flat but not ₹150', () => {
-    expect(
-      isDiscountWithinLimit(
-        cashier,
-        { type: 'flat', value: 10000 },
-        10000,
-        100000,
-      ),
-    ).toBe(true);
-    expect(
-      isDiscountWithinLimit(
-        cashier,
-        { type: 'flat', value: 15000 },
-        15000,
-        200000,
-      ),
-    ).toBe(false);
+    expect(check(100_000, flat(10_000))).toBe(true);
+    expect(check(100_000, flat(15_000))).toBe(false);
   });
 
-  it('stops a flat discount that is more than the percent limit of the bill', () => {
-    // ₹100 off a ₹150 bill is 67%: inside the ₹100 flat cap, outside 10%
-    expect(
-      isDiscountWithinLimit(
-        cashier,
-        { type: 'flat', value: 10000 },
-        10000,
-        15000,
-      ),
-    ).toBe(false);
+  it('keeps rupees within the percent limit', () => {
+    expect(check(15_000, flat(10_000))).toBe(false);
   });
 
-  it('gives the owner no flat limit, and a role with no limit row nothing', () => {
+  it('adds up the discounts of a bill', () => {
+    expect(check(200_000, flat(6000), flat(6000))).toBe(false);
+    expect(check(20_000, percent(1000, 1000), percent(500, 500))).toBe(true);
+    expect(check(20_000, percent(1000, 2000), flat(100))).toBe(false);
+  });
+
+  it('allows a paisa of rounding, and no percent above the limit', () => {
+    expect(check(2010, percent(1000, 101), percent(1000, 101))).toBe(true);
+    expect(check(0, percent(5000, 0))).toBe(false);
+  });
+
+  it('gives nothing without a limit, but needs none for no discount', () => {
+    const bill = { subtotalPaise: 1000, discountPaise: 100 };
+
     expect(
-      isDiscountWithinLimit(
-        DEFAULT_DISCOUNT_LIMITS.owner,
-        { type: 'flat', value: 999_999 },
-        999_999,
-        999_999,
-      ),
-    ).toBe(true);
-    expect(
-      isDiscountWithinLimit(undefined, { type: 'flat', value: 100 }, 100, 1000),
+      isDiscountWithinLimit(undefined, { ...bill, discounts: [flat(100)] }),
     ).toBe(false);
+    expect(isDiscountWithinLimit(undefined, { ...bill, discounts: [] })).toBe(
+      true,
+    );
   });
 });
 

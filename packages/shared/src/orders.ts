@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { IOrderDiscount } from './discounts';
+
 import { MAX_COMBO_GROUPS } from './combos';
 import { MAX_ADDON_GROUPS_PER_ITEM } from './menu';
 import type { IBillTotals } from './money/billTotals';
@@ -140,6 +142,7 @@ export interface IOrder {
   customer: { id: string | null; name: string | null; phone: string } | null;
   deliveryAddress: string | null;
   lines: IOrderLine[];
+  discounts: IOrderDiscount[];
   totals: IBillTotals;
   /** The tax settings the bill was opened with, for a screen's own preview. */
   tax: TTaxSetup;

@@ -76,6 +76,12 @@ export const en = {
   'errors.table.occupied': 'This table already has a bill.',
   'errors.order.no_table': 'This bill is not at a table.',
   'errors.order.moved': 'This party has already moved to another table.',
+  'errors.discount.needs_approval': 'This needs a manager.',
+  'errors.discount.over_limit': 'This is more than they can give.',
+  'errors.discount.too_large':
+    'The discount is more than the amount it comes off.',
+  'errors.discount.remove_first':
+    'The discount would be too large. Remove it first.',
   'errors.order.delivery_needs_phone':
     'A delivery bill keeps its phone number. Change it instead.',
   'errors.order.closed': 'This bill is already closed.',

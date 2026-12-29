@@ -993,6 +993,7 @@ decisions answer the installation questions left open in decision 141, in
        with, so changing the tax settings only affects new bills.
      - The answer to adding a dish shows the customer's details only with
        `bill.create`, as reading a bill does.
+       (Replaced by decision 193.)
      - A line id sent again answers the bill as it is now, even if the dish has
        sold out or the bill has closed since.
 
@@ -1062,8 +1063,7 @@ decisions answer the installation questions left open in decision 141, in
 
 193. **Customers on a bill** (4.4).
      - Vijay: 4.4 builds the customer part; visits and points come with
-       payment (4.7), using them with discounts (4.5), reversing them with
-       cancel (4.8). One point per ₹100 of the total with GST, off until the
+       payment (4.7), with using them, and reversing them with cancel (4.8). One point per ₹100 of the total with GST, off until the
        owner turns it on. Points are used as a discount, ₹1 each. The name is
        optional.
      - Claude's picks: the customer and the guest name on the table plan show
@@ -1074,3 +1074,20 @@ decisions answer the installation questions left open in decision 141, in
        customer's id only. The usual dish counts bills, not plates, and a tie
        goes to the latest. The seed guard does not count customers, so the
        sample can be seeded again after trying a delivery.
+
+194. **Discounts** (4.5).
+     - Vijay: without a PIN, the owner may give anything, a manager 50% or
+       ₹1,000, a cashier 10% or ₹100. A person's limit covers all the
+       discounts of a bill together. A manager may type their PIN on any
+       approved device. Using points moves to payment (4.7), where the points
+       are first kept.
+     - Claude's picks: a discount belongs to the order, and its amount is
+       worked out from the lines, not stored (the bill saves it when issued).
+       A percent discount, once given, also covers dishes or quantity added
+       later.
+       A flat amount above what it comes off is refused. Raising, lowering or
+       removing a dish is refused (409 `discount.remove_first`) if the discounts
+       would become a bigger share of the bill than the person making the change
+       may give; an earlier approval does not count. More of a dish with its own
+       percent may still reach that percent. First-run setup saves the limits; a
+       shop set up earlier saves the setting once.

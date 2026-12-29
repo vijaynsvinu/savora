@@ -23,6 +23,7 @@ Mirrors `apps/server/`. Each guide sits where its code sits, so to read about a 
 | `src/modules/health/`                                                | [modules/health.md](modules/health.md)                   | The health check                                           |
 | `src/modules/auth/`, `src/lib/auth.ts`, `jwt.ts`, `passwords.ts`     | [modules/auth.md](modules/auth.md)                       | PIN and password sign-in, the 5 minute lock, permissions   |
 | `src/modules/devices/`, `src/lib/deviceAuth.ts`, `permissions.ts`    | [modules/devices.md](modules/devices.md)                 | Pairing, approving and blocking devices, the PIN pad       |
+| `src/modules/discounts/`                                             | [modules/discounts.md](modules/discounts.md)             | Money off a dish or a bill, with limits and a manager PIN  |
 
 Request files for trying calls by hand are in [docs/api/](../../api/), one per module (`auth.http`, `devices.http`, `health.http`).
 

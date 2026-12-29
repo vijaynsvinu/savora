@@ -7,6 +7,7 @@ import type {
 import { AppError } from '../../lib/AppError';
 import type { TDb } from '../../lib/db';
 import { runInTransaction, type TTx } from '../../lib/transaction';
+import { assertDiscountsStillCovered } from '../discounts/discounts.service';
 import { assertDishAvailable } from '../menu/availability.service';
 import {
   assertOrderOpen,
@@ -167,6 +168,13 @@ export async function updateOrderLine(
       data: { quantity, note },
     });
 
+    if (quantity !== line.quantity) {
+      await assertDiscountsStillCovered(tx, actor, presentOrder(row), {
+        lineId,
+        isRaised: quantity > line.quantity,
+      });
+    }
+
     return recordOrderChange(tx, actor, {
       orderId,
       action: 'order.line.change',
@@ -198,12 +206,23 @@ export async function removeOrderLine(
       where: { id: lineId },
       data: { deletedAt: new Date() },
     });
+    // The dish's own discount goes with it
+    const discounts = row.discounts.filter((each) => each.lineId === lineId);
+
+    await tx.billDiscount.updateMany({
+      where: { lineId, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+    await assertDiscountsStillCovered(tx, actor, presentOrder(row), {
+      lineId,
+      isRaised: false,
+    });
 
     return recordOrderChange(tx, actor, {
       orderId,
       action: 'order.line.remove',
       event: 'bill.item_changed',
-      before: line,
+      before: { ...line, discounts },
     });
   });
 }

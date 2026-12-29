@@ -35,6 +35,8 @@ interface IOrderChange {
     | 'order.line.add'
     | 'order.line.change'
     | 'order.line.remove'
+    | 'order.discount.add'
+    | 'order.discount.remove'
     | 'order.customer.set'
     | 'order.customer.remove'
     | 'order.hold'
