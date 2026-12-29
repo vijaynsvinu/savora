@@ -408,6 +408,36 @@ describe('limits and the manager', () => {
     expect(fine.status).toBe(200);
   });
 
+  it('leaves no flat amount waiting on an emptied bill', async () => {
+    const bill = await billWith(10);
+
+    await given(await give(bill.id, flat(10_000)));
+
+    const emptied = await call(
+      'DELETE',
+      `/orders/${bill.id}/lines/${bill.lines[0]!.id}`,
+    );
+
+    expect(await errorCode(emptied)).toBe('discount.remove_first');
+  });
+
+  it('still allows a change that leaves the share alone', async () => {
+    const bill = await billWith(2, 1);
+
+    await given(await give(bill.id, percent(1000)));
+    await testDb.db.setting.updateMany({
+      where: { key: 'discount.limits' },
+      data: { value: '{}' },
+    });
+
+    const response = await call(
+      'DELETE',
+      `/orders/${bill.id}/lines/${bill.lines[1]!.id}`,
+    );
+
+    expect(response.status).toBe(200);
+  });
+
   it('takes a dish discount away with its dish', async () => {
     const bill = await billWith(1, 1);
     const lineId = bill.lines[0]!.id;
@@ -419,6 +449,12 @@ describe('limits and the manager', () => {
     expect(((await response.json()) as IOrder).discounts).toEqual([]);
     expect(await countDiscounts()).toBe(0);
     expect((await give(bill.id, percent(1000, { lineId }))).status).toBe(404);
+
+    const audit = await testDb.db.auditLog.findFirstOrThrow({
+      where: { action: 'order.line.remove' },
+    });
+
+    expect(audit.before).toContain('Regular customer');
   });
 });
 
@@ -530,6 +566,20 @@ describe('removing a discount', () => {
 });
 
 describe('what is recorded', () => {
+  it('keeps the replaced discount in the audit log', async () => {
+    const bill = await billWith(2);
+
+    await given(await give(bill.id, percent(4000, approvedBy(manager))));
+    await given(await give(bill.id, percent(500)));
+
+    const audits = await testDb.db.auditLog.findMany({
+      where: { action: 'order.discount.add' },
+      orderBy: { id: 'asc' },
+    });
+
+    expect(audits[1]!.before).toContain('4000');
+  });
+
   it('audits and announces each change, and keeps no PIN', async () => {
     const bill = await billWith(2);
     const order = await given(

@@ -1083,6 +1083,8 @@ decisions answer the installation questions left open in decision 141, in
        are first kept.
      - Claude's picks: a discount belongs to the order, and its amount is
        worked out from the lines, not stored (the bill saves it when issued).
+       A percent discount, once given, also covers dishes or quantity added
+       later.
        A flat amount above what it comes off is refused. Taking dishes off is
        refused (409 `discount.remove_first`) if what is left would be above
        every giver's and approver's limit. First-run setup saves the limits; a

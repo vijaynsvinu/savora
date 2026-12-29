@@ -33,29 +33,44 @@ export const DEFAULT_DISCOUNT_LIMITS = {
   cashier: { maxPercentBp: 1000, maxFlatPaise: 10_000 },
 } as const satisfies Record<string, TDiscountLimit>;
 
+/** What the limit is checked against: the bill's totals and the discounts on it. */
+export interface IDiscountedBill {
+  subtotalPaise: number;
+  discountPaise: number;
+  discounts: readonly {
+    type: 'percent' | 'flat';
+    value: number;
+    amountPaise: number;
+  }[];
+}
+
 /**
- * True when a role may give this discount without a manager PIN.
- * A percent discount is checked against the percent limit. A flat discount is
- * checked against the flat limit and also against the percent limit, so typing
- * rupees can't get round the percent cap (₹100 off a ₹150 bill is 67%).
- * `basePaise` is the amount the discount comes off (the bill subtotal).
+ * True when one person's limit covers every discount on the bill together, so discounting dish
+ * after dish can't get past it. Each percent is within the percent limit, the flat amounts are
+ * within the flat limit, and all of it is within the percent limit of the bill, so typing rupees
+ * can't get round the percent cap (₹100 off a ₹150 bill is 67%).
  */
 export const isDiscountWithinLimit = (
   limit: TDiscountLimit | undefined,
-  discount: { type: 'percent' | 'flat'; value: number },
-  discountPaise: number,
-  basePaise: number,
+  bill: IDiscountedBill,
 ): boolean => {
+  if (bill.discounts.length === 0) return true;
   if (!limit) return false;
 
-  if (discount.type === 'percent') return discount.value <= limit.maxPercentBp;
+  const percents = bill.discounts.filter((each) => each.type === 'percent');
+  const flatPaise = bill.discounts
+    .filter((each) => each.type === 'flat')
+    .reduce((sum, each) => sum + each.amountPaise, 0);
+  // Each percent discount rounds on its own, by up to a paisa
+  const allowedPaise =
+    Math.round((bill.subtotalPaise * limit.maxPercentBp) / 10_000) +
+    percents.length;
 
-  const withinFlatLimit =
-    limit.maxFlatPaise === null || discountPaise <= limit.maxFlatPaise;
-  const withinPercentLimit =
-    discountPaise * 10_000 <= basePaise * limit.maxPercentBp;
-
-  return withinFlatLimit && withinPercentLimit;
+  return (
+    percents.every((each) => each.value <= limit.maxPercentBp) &&
+    (limit.maxFlatPaise === null || flatPaise <= limit.maxFlatPaise) &&
+    bill.discountPaise <= allowedPaise
+  );
 };
 
 // ---- customer.points ----

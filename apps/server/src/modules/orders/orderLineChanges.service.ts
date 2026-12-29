@@ -169,7 +169,7 @@ export async function updateOrderLine(
     });
 
     if (quantity < line.quantity) {
-      await assertDiscountsStillCovered(tx, branchId, orderId);
+      await assertDiscountsStillCovered(tx, branchId, presentOrder(row));
     }
 
     return recordOrderChange(tx, actor, {
@@ -204,17 +204,19 @@ export async function removeOrderLine(
       data: { deletedAt: new Date() },
     });
     // The dish's own discount goes with it
+    const discounts = row.discounts.filter((each) => each.lineId === lineId);
+
     await tx.billDiscount.updateMany({
       where: { lineId, deletedAt: null },
       data: { deletedAt: new Date() },
     });
-    await assertDiscountsStillCovered(tx, actor.branchId, orderId);
+    await assertDiscountsStillCovered(tx, actor.branchId, presentOrder(row));
 
     return recordOrderChange(tx, actor, {
       orderId,
       action: 'order.line.remove',
       event: 'bill.item_changed',
-      before: line,
+      before: { ...line, discounts },
     });
   });
 }

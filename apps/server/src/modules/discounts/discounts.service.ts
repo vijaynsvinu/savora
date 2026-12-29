@@ -1,9 +1,11 @@
-import type {
-  IOrder,
-  IStaffContext,
-  TAddDiscountBody,
-  TDiscountLimit,
-  TRemoveDiscountBody,
+import {
+  isDiscountWithinLimit,
+  type IOrder,
+  type IOrderDiscount,
+  type IStaffContext,
+  type TAddDiscountBody,
+  type TDiscountLimit,
+  type TRemoveDiscountBody,
 } from '@savora/shared';
 
 import { AppError } from '../../lib/AppError';
@@ -17,9 +19,26 @@ import {
   recordOrderChange,
 } from '../orders/billChange';
 import { presentOrder, readOrder } from '../orders/orderReader';
-import { isBillWithinLimit, readLimitsOf } from './discountLimits';
+import { readLimitsOf } from './discountLimits';
 
 const PERMISSION = 'bill.discount';
+
+function isCovered(limit: TDiscountLimit | undefined, order: IOrder): boolean {
+  return isDiscountWithinLimit(limit, {
+    ...order.totals,
+    discounts: order.discounts,
+  });
+}
+
+/**
+ * A flat amount above what it comes off would take effect later, on dishes nobody had added when
+ * it was checked.
+ */
+function hasFlatWaiting(order: IOrder): boolean {
+  return order.discounts.some(
+    (each) => each.type === 'flat' && each.amountPaise < each.value,
+  );
+}
 
 /** The bill if this id was used on it already, which makes this a resend. */
 async function findResend(
@@ -46,7 +65,7 @@ async function tryDiscount(
   actor: IStaffContext,
   orderId: string,
   body: TAddDiscountBody,
-): Promise<{ order: IOrder; replacedId: string | null }> {
+): Promise<{ order: IOrder; replaced: IOrderDiscount | undefined }> {
   const row = await readBranchOrder(tx, orderId, actor.branchId);
 
   assertOrderOpen(row);
@@ -68,28 +87,6 @@ async function tryDiscount(
     ...row,
     discounts: row.discounts.filter((each) => each.id !== replaced?.id),
   };
-  const before = presentOrder(without);
-  // What this discount comes off: the dish, or the bill after the dishes' own discounts
-  const basePaise = line
-    ? before.totals.subtotalPaise -
-      presentOrder({
-        ...without,
-        lines: without.lines.filter((each) => each.id !== line.id),
-        discounts: [],
-      }).totals.subtotalPaise
-    : before.totals.subtotalPaise -
-      before.discounts
-        .filter((each) => each.lineId !== null)
-        .reduce((sum, each) => sum + each.amountPaise, 0);
-
-  // Or it would take effect later, on dishes nobody had added when it was checked
-  if (body.type === 'flat' && body.value > basePaise) {
-    throw new AppError(
-      400,
-      'discount.too_large',
-      'The discount is more than the amount it comes off.',
-    );
-  }
 
   const person = { id: actor.staffId, name: '' };
   const order = presentOrder({
@@ -108,7 +105,15 @@ async function tryDiscount(
     ],
   });
 
-  return { order, replacedId: replaced?.id ?? null };
+  if (hasFlatWaiting(order)) {
+    throw new AppError(
+      400,
+      'discount.too_large',
+      'The discount is more than the amount it comes off.',
+    );
+  }
+
+  return { order, replaced };
 }
 
 /** Who needs no one's help: they may give discounts, and their limit covers the whole bill's. */
@@ -119,7 +124,7 @@ async function canGiveAlone(
 ): Promise<{ covered: boolean; limit: TDiscountLimit | undefined }> {
   const [limit] = await readLimitsOf(tx, actor.branchId, [actor.staffId]);
   const covered =
-    actor.permissions.includes(PERMISSION) && isBillWithinLimit(limit, order);
+    actor.permissions.includes(PERMISSION) && isCovered(limit, order);
 
   return { covered, limit };
 }
@@ -197,12 +202,12 @@ export async function addDiscount(
   return runInTransaction(db, async (tx) => {
     if (await findResend(tx, orderId, body.id)) return resent(tx);
 
-    const { order, replacedId } = await tryDiscount(tx, actor, orderId, body);
+    const { order, replaced } = await tryDiscount(tx, actor, orderId, body);
 
     if (approvedById) {
       const [limit] = await readLimitsOf(tx, actor.branchId, [approvedById]);
 
-      if (!isBillWithinLimit(limit, order)) {
+      if (!isCovered(limit, order)) {
         throw new AppError(
           403,
           'discount.over_limit',
@@ -215,9 +220,9 @@ export async function addDiscount(
       if (!covered) throw needsApproval(limit);
     }
 
-    if (replacedId) {
+    if (replaced) {
       await tx.billDiscount.update({
-        where: { id: replacedId },
+        where: { id: replaced.id },
         data: { deletedAt: new Date() },
       });
     }
@@ -242,9 +247,7 @@ export async function addDiscount(
       orderId,
       action: 'order.discount.add',
       event: 'bill.updated',
-      before: replacedId
-        ? order.discounts.find((each) => each.id === replacedId)
-        : undefined,
+      before: replaced,
       after: { id, lineId, type, value, reason, approvedById },
     });
 
@@ -272,7 +275,11 @@ export async function removeDiscount(
 
     return { row, discount };
   };
-  const { discount } = await find(db);
+  const { row: first, discount } = await find(db);
+
+  // Before anyone is asked for a PIN
+  if (!discount.deletedAt) assertOrderOpen(first);
+
   const isOwn =
     discount.givenById === actor.staffId ||
     actor.permissions.includes(PERMISSION);
@@ -308,24 +315,30 @@ export async function removeDiscount(
 }
 
 /**
- * After dishes are taken off or lowered: refuses the change if the discounts left are now more
- * than anyone who gave or approved one may give.
+ * After dishes are taken off or lowered. Refuses the change if a flat amount would be left
+ * waiting for later dishes, or if the discounts become a bigger share of the bill than anyone
+ * who gave or approved one may give.
  */
 export async function assertDiscountsStillCovered(
   tx: TTx,
   branchId: string,
-  orderId: string,
+  before: IOrder,
 ): Promise<void> {
-  const order = presentOrder((await readOrder(tx, orderId))!);
-  const people = order.discounts.map(
+  const after = presentOrder((await readOrder(tx, before.id))!);
+  const people = after.discounts.map(
     (each) => (each.approvedBy ?? each.givenBy).id,
   );
   const limits = await readLimitsOf(tx, branchId, people);
+  // A limit lowered since must not stop a change that leaves the share as it was
+  const isBigger =
+    after.totals.discountPaise * before.totals.subtotalPaise >
+    (before.totals.discountPaise + after.discounts.length) *
+      after.totals.subtotalPaise;
+  const isCoveredByOne =
+    after.discounts.length === 0 ||
+    limits.some((limit) => isCovered(limit, after));
 
-  if (
-    order.discounts.length > 0 &&
-    !limits.some((limit) => isBillWithinLimit(limit, order))
-  ) {
+  if (hasFlatWaiting(after) || (isBigger && !isCoveredByOne)) {
     throw new AppError(
       409,
       'discount.remove_first',

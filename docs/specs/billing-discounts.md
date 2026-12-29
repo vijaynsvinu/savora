@@ -160,10 +160,17 @@ interface IOrderDiscount {
   within the percent limit of the subtotal (a paisa of rounding per percent
   discount aside).
 - **A flat amount** is never more than the dish, or the bill, it comes off, so
-  it can't be given on an empty bill and take effect later.
+  it can't be given on an empty bill and take effect later. A discount that
+  would leave another flat amount partly unused is refused the same way (400
+  `discount.too_large`).
+- **A percent discount stays** when dishes or quantity are added later: it
+  covers them too, with no new approval.
 - **Taking dishes off** (lowering or removing) is refused with 409
-  `discount.remove_first` if no one who gave or approved a discount could give
-  what would be left. A removed dish takes its own discount with it.
+  `discount.remove_first` if a flat amount would be more than what is left, or
+  if the discounts become a bigger share of the bill than anyone who gave or
+  approved one may give. A limit lowered since does not stop a change that
+  leaves the share as it was. A removed dish takes its own discount with it,
+  and the audit log of the removal keeps it.
 - **Approval** can be typed on any approved device. A password sign-in with no
   device can't take a manager's PIN.
 - **Limits are saved** by first-run setup: owner any, manager 50% or ₹1,000,
@@ -174,7 +181,7 @@ interface IOrderDiscount {
   discounts. A discount never takes a line or the bill below zero.
 - **Percent values are basis points** (10% = 1000); flat values are paise.
 - **One bill discount at a time.** Adding a second bill discount replaces the
-  first (and is audited as a change). Each line may have one line discount.
+  first, and the audit log keeps the old one. Each line may have one line discount.
 - **Reason is required**, and the screen offers the last five reasons used.
 - **Wrong manager PIN** counts toward that manager's 5 minute lock, the same
   as sign in.
