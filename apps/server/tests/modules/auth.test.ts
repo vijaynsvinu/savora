@@ -6,6 +6,7 @@ import {
   type IStaffContext,
   type ISignInResponse,
   type TApiErrorBody,
+  type TPermission,
 } from '@savora/shared';
 import {
   afterAll,
@@ -106,7 +107,10 @@ describe('POST /auth/pin', () => {
       await post('/auth/pin', pinBody(staff.id, '1234'))
     ).json()) as ISignInResponse;
     const me = await fetch(`${server.baseUrl}/api/v1/auth/me`, {
-      headers: { Authorization: `Bearer ${signIn.token}` },
+      headers: {
+        Authorization: `Bearer ${signIn.token}`,
+        'X-Device-Token': device.secret,
+      },
     });
 
     expect(await me.json()).toEqual({
@@ -767,5 +771,160 @@ describe('GET /auth/me', () => {
         'auth.unauthorized',
       );
     }
+  });
+});
+
+// Security review, 29 Dec 2026 (M1)
+describe('a PIN sign-in token', () => {
+  async function pinSession(permissions: TPermission[] = ['bill.create']) {
+    const staff = await createStaff(testDb.db, { branchId, permissions });
+    const session = (await (
+      await post('/auth/pin', pinBody(staff.id, '1234'))
+    ).json()) as ISignInResponse;
+
+    return { staff, token: session.token };
+  }
+
+  function me(token: string, deviceSecret?: string) {
+    return fetch(`${server.baseUrl}/api/v1/auth/me`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(deviceSecret ? { 'X-Device-Token': deviceSecret } : {}),
+      },
+    });
+  }
+
+  it('works only with the secret of the device it was made on', async () => {
+    const { token } = await pinSession();
+    const other = await createDevice(testDb.db, branchId);
+
+    expect((await me(token, device.secret)).status).toBe(200);
+
+    for (const answer of [
+      await me(token),
+      await me(token, other.secret),
+      await me(token, 'not-a-real-secret'),
+    ]) {
+      expect(answer.status).toBe(401);
+      expect((await readErrorBody(answer)).error.code).toBe(
+        'auth.unauthorized',
+      );
+    }
+  });
+
+  it('stops working the moment the device is blocked', async () => {
+    const { token } = await pinSession();
+
+    await testDb.db.device.update({
+      where: { id: device.id },
+      data: { status: 'blocked' },
+    });
+
+    const answer = await me(token, device.secret);
+
+    expect(answer.status).toBe(403);
+    expect((await readErrorBody(answer)).error.code).toBe(
+      'device.not_approved',
+    );
+  });
+});
+
+describe('POST /auth/sign-out', () => {
+  function signOut(headers: Record<string, string>) {
+    return fetch(`${server.baseUrl}/api/v1/auth/sign-out`, {
+      method: 'POST',
+      headers,
+    });
+  }
+
+  it('ends this token and every other token of the person, and writes it down', async () => {
+    const staff = await createStaff(testDb.db, { branchId });
+    const first = (await (
+      await post('/auth/pin', pinBody(staff.id, '1234'))
+    ).json()) as ISignInResponse;
+    const firstDevice = device;
+
+    device = await createDevice(testDb.db, branchId);
+
+    const second = (await (
+      await post('/auth/pin', pinBody(staff.id, '1234'))
+    ).json()) as ISignInResponse;
+    const headersOf = (token: string, secret: string) => ({
+      Authorization: `Bearer ${token}`,
+      'X-Device-Token': secret,
+    });
+
+    expect(
+      (await signOut(headersOf(first.token, firstDevice.secret))).status,
+    ).toBe(204);
+
+    for (const [token, secret] of [
+      [first.token, firstDevice.secret],
+      [second.token, device.secret],
+    ] as const) {
+      const answer = await fetch(`${server.baseUrl}/api/v1/auth/me`, {
+        headers: headersOf(token, secret),
+      });
+
+      expect(answer.status).toBe(401);
+    }
+
+    const audit = await testDb.db.auditLog.findFirst({
+      where: { entityId: staff.id, action: 'auth.sign_out' },
+    });
+
+    expect(audit?.userId).toBe(staff.id);
+    expect(audit?.after).not.toContain(first.token);
+  });
+
+  it('lets the person sign in again at once, with a token that works', async () => {
+    const staff = await createStaff(testDb.db, { branchId });
+    const before = (await (
+      await post('/auth/pin', pinBody(staff.id, '1234'))
+    ).json()) as ISignInResponse;
+
+    await signOut({
+      Authorization: `Bearer ${before.token}`,
+      'X-Device-Token': device.secret,
+    });
+
+    const after = (await (
+      await post('/auth/pin', pinBody(staff.id, '1234'))
+    ).json()) as ISignInResponse;
+    const answer = await fetch(`${server.baseUrl}/api/v1/auth/me`, {
+      headers: {
+        Authorization: `Bearer ${after.token}`,
+        'X-Device-Token': device.secret,
+      },
+    });
+
+    expect(answer.status).toBe(200);
+  });
+
+  it('ends a password sign-in too, which needs no device', async () => {
+    await createStaff(testDb.db, {
+      branchId,
+      account: { username: 'signout-owner', password: 'owner-password-1' },
+    });
+
+    const session = (await (
+      await post('/auth/password', {
+        username: 'signout-owner',
+        password: 'owner-password-1',
+      })
+    ).json()) as ISignInResponse;
+    const headers = { Authorization: `Bearer ${session.token}` };
+
+    expect(
+      (await fetch(`${server.baseUrl}/api/v1/auth/me`, { headers })).status,
+    ).toBe(200);
+    expect((await signOut(headers)).status).toBe(204);
+    expect(
+      (await fetch(`${server.baseUrl}/api/v1/auth/me`, { headers })).status,
+    ).toBe(401);
+  });
+
+  it('needs a sign-in', async () => {
+    expect((await signOut({})).status).toBe(401);
   });
 });

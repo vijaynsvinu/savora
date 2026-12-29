@@ -214,12 +214,15 @@ afterAll(async () => {
 });
 
 describe('add-on groups', () => {
-  it('needs a sign-in, menu.view to read and menu.manage to change', async () => {
+  it('needs a sign-in, and menu.manage to read and to change', async () => {
     const group = await addGroup('Access');
 
     expect((await call('GET', '/addon-groups')).status).toBe(401);
     expect(
       (await call('GET', '/addon-groups', { token: viewerToken })).status,
+    ).toBe(403);
+    expect(
+      (await call('GET', '/addon-groups', { token: ownerToken })).status,
     ).toBe(200);
 
     for (const [method, path, body] of [
@@ -241,7 +244,7 @@ describe('add-on groups', () => {
     });
     const group = (await created.json()) as IAddonGroup;
     const list = await json<IAddonGroup[]>(
-      await call('GET', '/addon-groups', { token: viewerToken }),
+      await call('GET', '/addon-groups', { token: ownerToken }),
     );
 
     expect(created.status).toBe(201);
@@ -325,7 +328,7 @@ describe('add-on groups', () => {
       body: { ...groupBody('Clash one'), addons: [other.addons[0]] },
     });
     const after = await json<IAddonGroup[]>(
-      await call('GET', '/addon-groups', { token: viewerToken }),
+      await call('GET', '/addon-groups', { token: ownerToken }),
     );
 
     expect(missing.status).toBe(404);
@@ -363,11 +366,11 @@ describe('add-on groups', () => {
       token: ownerToken,
     });
     const detail = await json<IMenuItemDetail>(
-      await call('GET', `/menu-items/${item.id}`, { token: viewerToken }),
+      await call('GET', `/menu-items/${item.id}`, { token: ownerToken }),
     );
     const catalogue = await catalogueFor(viewerToken, 'table');
     const list = await json<IAddonGroup[]>(
-      await call('GET', '/addon-groups', { token: viewerToken }),
+      await call('GET', '/addon-groups', { token: ownerToken }),
     );
 
     expect(removed.status).toBe(204);
@@ -412,7 +415,7 @@ describe("saving a dish's pricing", () => {
     });
     const saved = await json<IMenuItemDetail>(await savePricing(item.id, body));
     const again = await json<IMenuItemDetail>(
-      await call('GET', `/menu-items/${item.id}`, { token: viewerToken }),
+      await call('GET', `/menu-items/${item.id}`, { token: ownerToken }),
     );
 
     expect(saved.addonGroupIds).toEqual([second.id, first.id]);
@@ -868,7 +871,7 @@ describe('a branch manager works on their own branch only', () => {
     }
 
     const after = await json<IMenuItemDetail>(
-      await call('GET', `/menu-items/${item.id}`, { token: viewerToken }),
+      await call('GET', `/menu-items/${item.id}`, { token: ownerToken }),
     );
 
     expect(after.overrides).toEqual([]);

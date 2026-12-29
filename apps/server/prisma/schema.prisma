@@ -437,6 +437,9 @@ model Staff {
   pinHash          String?
   failedPinCount   Int         @default(0)
   pinLockedUntil   DateTime?
+  // Goes up on sign-out (and later on a PIN or password change), which ends every sign-in token
+  // made before it. The token carries the number it was made with.
+  tokenVersion     Int         @default(0)
 
   account              UserAccount?
   events               Event[]

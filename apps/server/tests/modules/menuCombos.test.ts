@@ -228,14 +228,15 @@ afterAll(async () => {
 });
 
 describe('who may work with combos', () => {
-  it('needs a sign-in, menu.view to read and menu.manage to change', async () => {
+  it('needs a sign-in, and menu.manage to read and to change', async () => {
     const { combo, body } = await addBreakfast();
     const asViewer = (method: string, path: string, sent?: unknown) =>
       call(method, path, { token: viewerToken, body: sent });
 
     expect((await call('GET', '/combos')).status).toBe(401);
-    expect((await asViewer('GET', '/combos')).status).toBe(200);
-    expect((await asViewer('GET', `/combos/${combo.id}`)).status).toBe(200);
+    // The editor's reads hold every branch's prices: menu.manage only (security review, 29 Dec 2026)
+    expect((await asViewer('GET', '/combos')).status).toBe(403);
+    expect((await asViewer('GET', `/combos/${combo.id}`)).status).toBe(403);
     expect((await asViewer('POST', '/combos', body)).status).toBe(403);
     expect((await asViewer('PUT', `/combos/${combo.id}`, body)).status).toBe(
       403,

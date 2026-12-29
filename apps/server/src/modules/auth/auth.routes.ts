@@ -13,6 +13,7 @@ import {
   listPinPadStaff,
   signInWithPassword,
   signInWithPin,
+  signOut,
 } from './auth.service';
 
 export function createAuthRouter(
@@ -53,6 +54,12 @@ export function createAuthRouter(
   // Who the token says you are. Handy for a screen that has only the token.
   router.get('/auth/me', requireStaff, (req, res) => {
     res.json(getSignedInStaff(req));
+  });
+
+  // Ends the person's sign-in everywhere: this token, any other they hold, and their live connections
+  router.post('/auth/sign-out', requireStaff, async (req, res) => {
+    await signOut(db, getSignedInStaff(req));
+    res.status(204).end();
   });
 
   return router;

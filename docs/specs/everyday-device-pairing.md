@@ -32,7 +32,8 @@ flowchart TD
   b4 --> a2["Owner sees the request in Devices"]
   a2 --> d2{"Approve?"}
   d2 -->|Decline| b8(["App: The phone is told, start again"])
-  d2 -->|Approve| b5["App: The phone gets its device token, then sign in with a PIN"]
+  d2 -->|Approve| k1["Confirm or change the kind of device"]
+  k1 --> b5["App: The phone gets its device token, then sign in with a PIN"]
   b5 --> b6["App: Picks the local or tunnel address at each start (Connecting in the shop or from outside)"]
   a2 --> x1["Later: Block a lost phone"]
   x1 --> x2(["App: Its connections are cut at once, every call refused"])
@@ -62,10 +63,10 @@ sequenceDiagram
   SVC-->>PH: 201 deviceId and the secret (shown once, kept in secure storage)
   SVC-)RT: device.changed
   RT-)MC: The request appears in the list
-  O->>MC: Approve
-  MC->>API: POST /devices/:deviceId/approve
-  API->>SVC: approve(staff, deviceId)
-  SVC->>DB: Transaction: Device approved, AuditLog, Event
+  O->>MC: Approve, confirming or changing the kind the phone asked for
+  MC->>API: POST /devices/:deviceId/approve (kind)
+  API->>SVC: approve(staff, deviceId, kind)
+  SVC->>DB: Transaction: Device approved with the approver's kind, AuditLog, Event
   SVC-)RT: device.changed
   PH->>API: GET /devices/me (polling every 3 seconds while waiting)
   API-->>PH: approved, with the current local address (IDeviceSelf.localUrl), the phone moves on to sign in
@@ -80,7 +81,7 @@ sequenceDiagram
 | POST   | `/devices/join`              | none (needs a code) | `joinDeviceBodySchema`           | `201 { deviceId, secret }` |
 | GET    | `/devices/me`                | device secret       | none                             | `IDeviceSelf`              |
 | GET    | `/devices`                   | `device.manage`     | none                             | `IDevice[]`                |
-| POST   | `/devices/:deviceId/approve` | `device.manage`     | none                             | `IDevice`                  |
+| POST   | `/devices/:deviceId/approve` | `device.manage`     | `approveDeviceBodySchema` (kind) | `IDevice`                  |
 | POST   | `/devices/:deviceId/block`   | `device.manage`     | none                             | `IDevice`                  |
 | PUT    | `/devices/:deviceId`         | `device.manage`     | `{ name, kind, startsInFocus? }` | `IDevice`                  |
 
@@ -101,7 +102,18 @@ interface IPairingCode {
 Every later request sends the device secret in `X-Device-Token` and, after
 sign in, the staff token in `Authorization: Bearer`. A blocked device is
 refused (403 `device.not_approved`) even when the staff token on it is still
-valid, because the token carries the device id and the server checks it.
+valid, because the token carries the device id and the server checks it. A
+PIN sign-in token works only with the secret of the device it was made on
+(security review, 29 Dec 2026): without it, or with another device's, the
+answer is 401 ([Sign in](everyday-sign-in.md)).
+
+**The approver sets the kind** (security review, 29 Dec 2026). The `kind` a
+phone sends with `/devices/join` is only what it asks to be, and does nothing
+while it waits. `POST /devices/:deviceId/approve` needs `{ kind }`: the Devices
+screen fills in the kind the phone asked for, shows it clearly next to the
+name, and the approver confirms or changes it. The kind decides what the device
+hears live and whether it opens in focus mode, so a phone that calls itself
+"Kitchen" cannot make itself the owner's phone.
 
 ## Data
 
@@ -160,6 +172,8 @@ valid, because the token carries the device id and the server checks it.
 - [x] A pending or blocked device is refused on every route and socket
       (403 `device.not_approved`).
 - [x] Approve lets the device sign in; block disconnects it within a second.
+- [x] Approving needs the kind, set by the approver; what the phone asked for
+      has no effect (security review, 29 Dec 2026).
 - [x] The secret is never stored or returned in plain form after the join.
 - [x] `devSocketAuth.ts` is removed.
 - [ ] The Devices screen and the pairing screens (web W1, phone M0).

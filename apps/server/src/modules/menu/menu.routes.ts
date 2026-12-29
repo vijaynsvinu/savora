@@ -87,6 +87,10 @@ export function createMenuRouter(
   const imports: TImportStore = new Map();
   const canView = [requireStaff, requirePermission('menu.view')];
   const canManage = [requireStaff, requirePermission('menu.manage')];
+  // The menu editor's own reads: every branch's prices and hidden lists, codes, translations and the
+  // whole menu as a file. Billing, captains and the kitchen read the catalogue and availability on
+  // menu.view instead (security review, 29 Dec 2026).
+  const canEdit = canManage;
 
   router.get('/menu/catalogue', ...canView, async (req, res) => {
     const query = catalogueQuerySchema.parse(req.query);
@@ -97,7 +101,7 @@ export function createMenuRouter(
     );
   });
 
-  router.get('/menu/export', ...canView, async (req, res) => {
+  router.get('/menu/export', ...canEdit, async (req, res) => {
     const query = menuExportQuerySchema.parse(req.query);
     const file = await exportMenu(db, getSignedInStaff(req), query);
 
@@ -160,7 +164,7 @@ export function createMenuRouter(
     res.json(await loadSampleMenu(db, getSignedInStaff(req)));
   });
 
-  router.get('/categories', ...canView, async (_req, res) => {
+  router.get('/categories', ...canEdit, async (_req, res) => {
     res.json(await listCategories(db));
   });
 
@@ -191,11 +195,11 @@ export function createMenuRouter(
     res.status(204).end();
   });
 
-  router.get('/menu-items', ...canView, async (req, res) => {
+  router.get('/menu-items', ...canEdit, async (req, res) => {
     res.json(await listMenuItems(db, menuItemListQuerySchema.parse(req.query)));
   });
 
-  router.get('/menu-items/:itemId', ...canView, async (req, res) => {
+  router.get('/menu-items/:itemId', ...canEdit, async (req, res) => {
     res.json(await getMenuItem(db, idSchema.parse(req.params.itemId)));
   });
 
@@ -219,11 +223,11 @@ export function createMenuRouter(
     res.status(204).end();
   });
 
-  router.get('/combos', ...canView, async (_req, res) => {
+  router.get('/combos', ...canEdit, async (_req, res) => {
     res.json(await listCombos(db));
   });
 
-  router.get('/combos/:comboId', ...canView, async (req, res) => {
+  router.get('/combos/:comboId', ...canEdit, async (req, res) => {
     res.json(await getCombo(db, idSchema.parse(req.params.comboId)));
   });
 
@@ -254,7 +258,7 @@ export function createMenuRouter(
     res.status(204).end();
   });
 
-  router.get('/addon-groups', ...canView, async (_req, res) => {
+  router.get('/addon-groups', ...canEdit, async (_req, res) => {
     res.json(await listAddonGroups(db));
   });
 

@@ -17,13 +17,27 @@ export const devicePlatformSchema = z.enum([
   'desktop',
 ]);
 
-/** What a new device sends to ask to join. The code comes from the QR on the main computer. */
+/**
+ * What a new device sends to ask to join. The code comes from the QR on the main computer. `kind` is
+ * only what the device asks to be: it has no effect while the device waits, and the person who
+ * approves it sets the kind (security review, 29 Dec 2026).
+ */
 export const joinDeviceBodySchema = z.object({
   code: z.string().trim().min(6).max(64),
   name: z.string().trim().min(1).max(40),
   platform: devicePlatformSchema,
   kind: clientKindSchema,
 });
+
+/**
+ * Approving a device. The approver sets its kind, which decides what it may hear live and how its
+ * screen opens. The Devices screen fills in the kind the device asked for, to be confirmed or changed.
+ */
+export const approveDeviceBodySchema = z.object({
+  kind: clientKindSchema,
+});
+
+export type TApproveDeviceBody = z.infer<typeof approveDeviceBodySchema>;
 
 export const updateDeviceBodySchema = z.object({
   name: z.string().trim().min(1).max(40),

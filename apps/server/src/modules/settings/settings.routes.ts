@@ -7,7 +7,7 @@ import type { TDb } from '../../lib/db';
 import { requirePermission } from '../../lib/permissions';
 import {
   getNumberingPreview,
-  listSettings,
+  listSettingsFor,
   saveSetting,
 } from './settings.service';
 
@@ -19,9 +19,9 @@ export function createSettingsRouter(
 ): Router {
   const router = Router();
 
-  // Everyone signed in reads the settings their screens need
+  // Everyone signed in reads the settings their screens need, and only the parts their role may see
   router.get('/settings', requireStaff, async (req, res) => {
-    res.json(await listSettings(db, getSignedInStaff(req).branchId));
+    res.json(await listSettingsFor(db, getSignedInStaff(req)));
   });
 
   router.put(

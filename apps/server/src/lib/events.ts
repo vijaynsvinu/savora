@@ -3,7 +3,12 @@ import type { ILiveEvent, TLiveEventType } from '@savora/shared';
 import { clearCatalogueCache } from './catalogueCache';
 import { afterCommit, type TTx } from './transaction';
 
-export type TEventEmitter = (branchId: string, event: ILiveEvent) => void;
+/** Sends an event to a branch. `entityId` is the changed record, for events that also go to it (a device's own room). */
+export type TEventEmitter = (
+  branchId: string,
+  event: ILiveEvent,
+  entityId: string,
+) => void;
 
 // Set once at start by index.ts. Until then (and in tests) nothing is sent to any device.
 let emitToBranch: TEventEmitter = () => {};
@@ -59,7 +64,7 @@ export async function saveAndEmitEvent(
     afterCommit(tx, () => clearCatalogueCache(input.branchId));
   }
 
-  afterCommit(tx, () => emitToBranch(input.branchId, event));
+  afterCommit(tx, () => emitToBranch(input.branchId, event, input.entityId));
 
   return event;
 }

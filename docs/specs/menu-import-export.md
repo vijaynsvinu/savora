@@ -230,7 +230,7 @@ least doubles or halves, a changed food type, a renamed size
 
 | Method | Path                           | Permission    | Body                                             | Answer          |
 | ------ | ------------------------------ | ------------- | ------------------------------------------------ | --------------- |
-| GET    | `/menu/export`                 | `menu.view`   | query: `variants`, `prices` (on), `translations` | Excel file      |
+| GET    | `/menu/export`                 | `menu.manage` | query: `variants`, `prices` (on), `translations` | Excel file      |
 | GET    | `/menu/import/template`        | `menu.manage` | query: `part` (1); header `X-Template-Parts`     | Excel file      |
 | POST   | `/menu/import/check`           | `menu.manage` | the .xlsx file itself as the body, up to 1 MB    | `IImportCheck`  |
 | POST   | `/menu/import/:importId/apply` | `menu.manage` | none                                             | `IImportResult` |
@@ -296,8 +296,8 @@ interface IImportResult {
 
 ## Permissions
 
-`menu.manage` to import and for the template, `menu.view` to export. The export
-holds every branch's prices, which `menu.view` can already read on a dish.
+`menu.manage` to import, for the template and to export. The export holds every
+branch's names and prices, which only the menu editor reads (security review, 29 Dec 2026).
 
 ## Rules and edge cases
 
@@ -326,7 +326,7 @@ holds every branch's prices, which `menu.view` can already read on a dish.
 ## Done when
 
 - [x] Template download holds the current menu.
-- [x] The template needs `menu.manage` and the export `menu.view`.
+- [x] The template and the export need `menu.manage`.
 - [x] The export's ticks leave out or add their sheets and columns.
 - [x] A code like 007 stays text, and a name starting with `=` is not a formula.
 - [x] The check finds empty prices, unknown stations, repeated codes and bad

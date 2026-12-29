@@ -37,9 +37,12 @@ X-Device-Token: {{joined.response.body.$.secret}}
 GET {{baseUrl}}/devices
 Authorization: Bearer {{owner.response.body.$.token}}
 
-###
+### The approver sets the kind (the Devices screen fills in what the phone asked for)
 POST {{baseUrl}}/devices/{{joined.response.body.$.deviceId}}/approve
 Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "kind": "captain" }
 
 ### 7. Now the phone sees the names on the PIN pad
 GET {{baseUrl}}/auth/pin-pad

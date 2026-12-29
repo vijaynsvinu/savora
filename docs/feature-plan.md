@@ -261,18 +261,18 @@ Stock is a ledger: every change is a StockMovement row, and StockBalance is a ca
 
 Login accounts are separate from staff, since cooks and helpers may only need a PIN for attendance. Salary for absent days uses the branch setting payroll.dayBasis (fixed 30, or days in the month), and each payroll run saves the value it used. ID proof is stored as a photo plus the last 4 digits of an Aadhaar number.
 
-| Table                      | Key fields                                                                                                                                                                                            |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Staff                      | branchId, name, phone, photo, address, emergency contact, joining and exit dates, status, payType (monthly default), roleId, staffCode (searchable staff ID), pinHash, failedPinCount, pinLockedUntil |
-| UserAccount                | staffId, username, passwordHash, isActive                                                                                                                                                             |
-| Role, RolePermission       | role name; permission keys like bill.cancel, discount.give                                                                                                                                            |
-| SalaryRevision             | staffId, effectiveFrom, monthly amount                                                                                                                                                                |
-| ShiftTemplate, RosterEntry | shift names and times; staff, date and shift                                                                                                                                                          |
-| Attendance                 | staffId, date, checkIn, checkOut, status, lateMinutes, overtimeMinutes, source (PIN, selfie, manual), editedById                                                                                      |
-| LeaveType, LeaveRequest    | yearly quota, isPaid; dates, days, status, approver                                                                                                                                                   |
-| Advance                    | staffId, amount, date, givenBy, monthly recovery                                                                                                                                                      |
-| PayrollRun                 | branchId, month, status (draft, final, paid), dayBasis used                                                                                                                                           |
-| Payslip, PayslipLine       | day and pay totals; labelled earning and deduction lines; finalising records the salary as an expense                                                                                                 |
+| Table                      | Key fields                                                                                                                                                                                                                                                 |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Staff                      | branchId, name, phone, photo, address, emergency contact, joining and exit dates, status, payType (monthly default), roleId, staffCode (searchable staff ID), pinHash, failedPinCount, pinLockedUntil, tokenVersion (raised on sign out, ends every token) |
+| UserAccount                | staffId, username, passwordHash, isActive                                                                                                                                                                                                                  |
+| Role, RolePermission       | role name; permission keys like bill.cancel, discount.give                                                                                                                                                                                                 |
+| SalaryRevision             | staffId, effectiveFrom, monthly amount                                                                                                                                                                                                                     |
+| ShiftTemplate, RosterEntry | shift names and times; staff, date and shift                                                                                                                                                                                                               |
+| Attendance                 | staffId, date, checkIn, checkOut, status, lateMinutes, overtimeMinutes, source (PIN, selfie, manual), editedById                                                                                                                                           |
+| LeaveType, LeaveRequest    | yearly quota, isPaid; dates, days, status, approver                                                                                                                                                                                                        |
+| Advance                    | staffId, amount, date, givenBy, monthly recovery                                                                                                                                                                                                           |
+| PayrollRun                 | branchId, month, status (draft, final, paid), dayBasis used                                                                                                                                                                                                |
+| Payslip, PayslipLine       | day and pay totals; labelled earning and deduction lines; finalising records the salary as an expense                                                                                                                                                      |
 
 ### Expenses, settings and sync
 
@@ -755,6 +755,7 @@ erDiagram
         string pinHash
         int failedPinCount
         datetime pinLockedUntil
+        int tokenVersion
     }
     USER_ACCOUNT {
         uuid staffId FK

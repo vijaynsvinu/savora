@@ -9,6 +9,7 @@ import {
   type IPairingCode,
   type IPairingQrPayload,
   type TFocusExitBody,
+  type TApproveDeviceBody,
   type TJoinDeviceBody,
   type TUpdateDeviceBody,
 } from '@savora/shared';
@@ -355,11 +356,16 @@ interface IActor {
   branchId: string;
 }
 
-/** A waiting device is approved, and a blocked one can be approved again (a phone that was found). */
+/**
+ * A waiting device is approved, and a blocked one can be approved again (a phone that was found).
+ * The approver sets its kind: a phone cannot make itself a counter or the owner's phone by what it
+ * asked for when it joined. A new kind gets that kind's focus default.
+ */
 export async function approveDevice(
   db: TDb,
   actor: IActor,
   deviceId: string,
+  body: TApproveDeviceBody,
 ): Promise<IDevice> {
   return runInTransaction(db, async (tx) => {
     const before = await findInBranch(tx, actor.branchId, deviceId);
@@ -375,7 +381,14 @@ export async function approveDevice(
     // Only if it still has the status we just read, so two owners acting together cannot clash
     const changed = await tx.device.updateMany({
       where: { id: deviceId, status: before.status },
-      data: { status: 'approved' },
+      data: {
+        status: 'approved',
+        kind: body.kind,
+        startsInFocus:
+          before.kind === body.kind
+            ? before.startsInFocus
+            : startsInFocusByDefault(body.kind),
+      },
     });
 
     if (changed.count !== 1) {

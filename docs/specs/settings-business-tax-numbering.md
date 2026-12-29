@@ -80,7 +80,7 @@ Business details save to the `Business` and `Branch` tables through
 
 | Method | Path                  | Permission        | Body                                                                                                   | Answer                                                                                     |
 | ------ | --------------------- | ----------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| GET    | `/settings`           | signed in         | none                                                                                                   | `ISettings`                                                                                |
+| GET    | `/settings`           | signed in         | none                                                                                                   | `ISettings`, as the person may see them (see Permissions)                                  |
 | PUT    | `/settings/:key`      | `settings.manage` | `{ value, version }` (the version the screen showed; 0 for the first save). Saves the branch's own row | `ISetting`, or 409 `setting.changed_elsewhere` with the current setting in `error.details` |
 | GET    | `/business`           | signed in         | none                                                                                                   | `IBusiness`                                                                                |
 | PUT    | `/business`           | `settings.manage` | `saveBusinessBodySchema`                                                                               | `IBusiness`                                                                                |
@@ -168,7 +168,15 @@ saveTaxRatesBodySchema = z.object({
 ## Permissions
 
 `settings.manage` (owner, manager). Everyone signed in can read settings
-their screens need.
+their screens need, and only those parts (security review, 29 Dec 2026):
+
+- `discount.limits`: in full only with `role.manage` (the owner). Anyone else
+  gets only their own role's limit (`{ <their roleId>: limit }`, or `{}`).
+- `network.localUrl`, `network.tunnelUrl`: only with `settings.manage` or
+  `device.manage`. Anyone else gets the default (`''`) with `hidden: true`.
+- The `setting.changed` event for these keys (`LIMITED_SETTING_KEYS`) carries
+  the key and version but no value, so a screen reads `GET /settings` again;
+  the saved event row holds no value either. The audit row keeps the value.
 
 ## Rules and edge cases
 
@@ -186,6 +194,9 @@ their screens need.
 ## Done when
 
 - [x] Every setting key has a shared schema; a wrong value gives 400.
+- [x] A person without `role.manage` sees only their own role's discount
+      limit; without `settings.manage` or `device.manage`, the network
+      addresses are hidden; their `setting.changed` carries no value.
 - [ ] Two business-default rows for one key can't be created (no route writes one until branches exist, decision 30).
 - [x] An old version gives 409 with the current value.
 - [ ] A tax rate used by an item can't be removed (waits for the menu, decisions 37 and 47).

@@ -857,7 +857,9 @@ decisions answer the installation questions left open in decision 141, in
      - Virtual and VPN adapters are passed over by name. A Hyper-V adapter counts
        when it is how the PC reaches the network.
      - The plain http port now listens on `127.0.0.1` unless `HOST` says
-       otherwise. Docker keeps `0.0.0.0` until 10.2.
+       otherwise. Docker keeps `0.0.0.0` inside the container until 10.2, but
+       the compose file publishes port 3000 on the box's `127.0.0.1` only, so
+       the shop Wi-Fi never reaches plain http (security review, 29 Dec 2026).
      - The pinning proof on an Android phone moves to M0, which has the app
        (Vijay). 1.9 proves in a test that another key is refused.
 
@@ -1091,7 +1093,8 @@ decisions answer the installation questions left open in decision 141, in
        may give; an earlier approval does not count. More of a dish with its own
        percent may still reach that percent. First-run setup saves the limits; a
        shop set up earlier saves the setting once.
-195. **A large percent discount stays at its rupees** (Vijay, Dec 29, 2026).
+
+195. **A large percent discount stays at its rupees** (Vijay, Dec 30, 2026).
      A percent above the smallest percent limit of any role (the cashier's,
      10%) takes off no more than it did when it was given.
      The same cap applies to a
@@ -1101,9 +1104,45 @@ decisions answer the installation questions left open in decision 141, in
      update keep their uncapped discounts (no shop runs it yet). Dishes added later
      are never refused; a manager's PIN gives the discount again on the new
      total. A percent within that limit keeps covering new dishes.
+
 196. **Bills** (Vijay, Dec 29, 2026). The GST bill number is given at payment;
      a copy printed before that has none. All order types share one number
      series. A bill before 4 AM counts in the day before (D12 and decision 119
      stand); `billing.rules.businessDate` is not used and goes with 4.9. Built
      with it: the bill keeps the table's label, each discount keeps what it took
      off, and a branch needs its FSSAI number before its first bill.
+
+197. **Security fixes before bills and tax** (from the security review of
+     29 Dec 2026, the checklist's "before 4.6" group). Vijay asked for them in
+     one pull request. Where his docs left a choice, Claude took the safer one,
+     marked below.
+     - Docker publishes the plain http port only on the box's `127.0.0.1`
+       (decision 178).
+     - A PIN sign-in token works only with the `X-Device-Token` of the device
+       it was made on (401 otherwise). The owner's password token names no
+       device and works from anywhere, as before.
+     - Sign out (`POST /auth/sign-out`) raises `Staff.tokenVersion`, which
+       every token carries. Claude's pick: one number per person, so sign out
+       ends every token of that person on every device, not only the one on
+       this screen. It is simpler than a list of ended tokens and the same call
+       later ends tokens on a PIN or password change.
+     - A counter, captain or owner phone connects live only with a signed-in
+       person's token, as the live updates spec already said; kitchen screens
+       stay device-only. Claude's pick for the rooms: `bill.*` and `payment.*`
+       go to `bill.create`, `device.changed` to `device.manage` and the device
+       itself, the rest to the whole branch. The connection is cut when the
+       token ends or the person signs out. A role change reaches a connection
+       when it reconnects (role editing, 8.x, will cut it).
+     - `GET /settings` answers what the person may see: every role's discount
+       limits only with `role.manage`, others their own role's; network
+       addresses only with `settings.manage` or `device.manage` (others get the
+       default and `hidden: true`). Their `setting.changed` carries no value.
+     - The menu editor's reads (`/categories`, `/menu-items`, `/menu-items/:id`,
+       `/combos`, `/combos/:id`, `/addon-groups`) and `/menu/export` need
+       `menu.manage`; billing, captains and the kitchen read
+       `/menu/catalogue` and `/menu/availability` on `menu.view`.
+     - The person approving a device sets its kind (`POST
+/devices/:id/approve` needs `{ kind }`); what a phone asked for when it
+       joined is only shown as a suggestion. Claude's pick: no new column, the
+       asked-for kind is kept in `kind` while the device waits, since a waiting
+       device can do nothing with it.

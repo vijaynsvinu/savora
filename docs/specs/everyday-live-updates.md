@@ -78,8 +78,9 @@ sequenceDiagram
   SVC->>EV: saveAndEmitEvent(tx, branchId, type, payload)
   EV->>DB: Event row (seq goes up)
   TX-->>SVC: Committed
-  EV-)RT: After commit: emit event to branch room
-  RT-)B: event (seq, type, payload, createdAt)
+  Note over B,RT: A staff screen connects with its device secret and sign-in token, checked again once joined
+  EV-)RT: After commit: emit event
+  RT-)B: event (bills and payments only to people who may make bills, device changes to managers and that device)
   B->>B: Apply in place
   RT->>PS: A device joins or leaves
   PS->>PS: Wait for a quiet second (5 seconds at most)
@@ -129,6 +130,7 @@ Socket.IO messages (built, in `packages/shared/src/events.ts`):
 | Event      | writes          | One row per change, append only                 |
 | SyncOutbox | writes          | One row per change, for later branch sync (D11) |
 | Device     | reads           | Which branch room a socket joins (from 1.5)     |
+| Staff      | reads           | The signed-in person and their token version    |
 
 ## Live events
 
@@ -139,7 +141,31 @@ there and to the BUILD-NOTES table in the same pull request.
 ## Permissions
 
 A socket joins only its own branch's room, after the device secret (1.5)
-and, for staff screens, a staff token are checked.
+and, for staff screens, a staff token are checked (built in the security fix
+branch, 29 Dec 2026):
+
+- **Counter, captain and owner phone** (`STAFF_SCREEN_KINDS`): the handshake
+  sends `{ deviceToken, token }`. The token is checked like on every request
+  (`checkStaffSession`): the person is still active, the token version is
+  current, and a PIN token was made on this same device. With nobody signed in
+  the connection is refused, so a lost phone that hasn't been blocked hears
+  nothing. The screen connects after sign in, and again after each sign in.
+- **The connection ends with the sign-in:** it is cut when the token's 12
+  hours run out, and at once when the person signs out (`staff:<id>` room) or
+  the device is blocked.
+- **Events by permission:** the socket also joins `perm:<branch>:<permission>`
+  for each permission the person's role held when it connected.
+  - `bill.*` and `payment.*` go only to `perm:<branch>:bill.create` (they carry
+    dishes, amounts, discounts and who gave them).
+  - `device.changed` goes only to `perm:<branch>:device.manage` and to the
+    changed device's own room (`device:<id>`).
+  - `setting.changed` for `discount.limits` and `network.*` carries only the
+    key and version, with no value; screens read `GET /settings` again, which
+    answers what the person may see.
+  - Every other event goes to the whole branch room, as before.
+- A role whose permissions change while it is connected keeps its rooms until
+  it reconnects. When role editing is built (8.x), saving a role cuts the
+  connections of its people, like sign-out does.
 
 Devices with no staff sign in get a narrow stream, never the branch room:
 
@@ -216,6 +242,13 @@ phone, payroll or settings never reach these devices.
       event the reload already holds never shows a record twice.
 - [ ] The outbox keeps offline changes in order, survives an app restart on
       phones, and stops on a 409 to ask the person.
+- [x] A counter, captain or owner device with no sign-in token, an ended one,
+      or one made on another device is refused; a kitchen screen connects with
+      its device secret alone (security review, 29 Dec 2026).
+- [x] The connection is cut when the person signs out and when the token ends.
+- [x] `bill.*` and `payment.*` reach only people with `bill.create`;
+      `device.changed` reaches only `device.manage` and the device itself; a
+      `setting.changed` for discount limits or addresses carries no value.
 - [ ] A `token_screen` or `kiosk` device never receives `bill.*`,
       `payment.taken`, `payroll.changed` or customer data, and its reload
       holds only its own data.

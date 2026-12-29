@@ -15,10 +15,12 @@ Content-Type: application/json
 ### 2. Is a shift open? A fresh database answers { "shift": null }
 GET {{baseUrl}}/shifts/current
 Authorization: Bearer {{asha.response.body.$.token}}
+X-Device-Token: sample-counter-secret-for-trying-things-out-only
 
 ### 3. Open the shift with Rs 4,530 (453000 paise) in the drawer
 POST {{baseUrl}}/shifts
 Authorization: Bearer {{asha.response.body.$.token}}
+X-Device-Token: sample-counter-secret-for-trying-things-out-only
 Content-Type: application/json
 
 { "openingCashPaise": 453000, "note": "Counted twice" }
@@ -26,10 +28,12 @@ Content-Type: application/json
 ### 4. The open shift
 GET {{baseUrl}}/shifts/current
 Authorization: Bearer {{asha.response.body.$.token}}
+X-Device-Token: sample-counter-secret-for-trying-things-out-only
 
 ### 5. REFUSED: a second shift, 409 shift.already_open
 POST {{baseUrl}}/shifts
 Authorization: Bearer {{asha.response.body.$.token}}
+X-Device-Token: sample-counter-secret-for-trying-things-out-only
 Content-Type: application/json
 
 { "openingCashPaise": 100000 }
