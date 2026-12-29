@@ -1,4 +1,5 @@
 import {
+  getUncappedPercentBp,
   isDiscountWithinLimit,
   type IOrder,
   type IOrderDiscount,
@@ -19,6 +20,7 @@ import {
   recordOrderChange,
 } from '../orders/billChange';
 import { presentOrder, readOrder } from '../orders/orderReader';
+import { readDiscountLimits } from '../settings/settings.service';
 import { readLimitsOf } from './discountLimits';
 
 const PERMISSION = 'bill.discount';
@@ -65,7 +67,11 @@ async function tryDiscount(
   actor: IStaffContext,
   orderId: string,
   body: TAddDiscountBody,
-): Promise<{ order: IOrder; replaced: IOrderDiscount | undefined }> {
+): Promise<{
+  order: IOrder;
+  replaced: IOrderDiscount | undefined;
+  capPaise: number | null;
+}> {
   const row = await readBranchOrder(tx, orderId, actor.branchId);
 
   assertOrderOpen(row);
@@ -98,6 +104,7 @@ async function tryDiscount(
         lineId,
         type: body.type,
         value: body.value,
+        capPaise: null,
         reason: body.reason,
         givenBy: person,
         approvedBy: null,
@@ -105,15 +112,31 @@ async function tryDiscount(
     ],
   });
 
-  if (hasFlatWaiting(order)) {
+  if (hasFlatWaiting(order)) throw tooLarge();
+
+  // A percent that is large, alone or with the others, is for the dishes there now: what is
+  // added later needs a new approval
+  const limits = await readDiscountLimits(tx, actor.branchId);
+  const uncappedBp = getUncappedPercentBp(limits);
+  const isCapped =
+    body.type === 'percent' &&
+    (body.value > uncappedBp ||
+      !isCovered({ maxPercentBp: uncappedBp, maxFlatPaise: null }, order));
+
+  if (!isCapped) return { order, replaced, capPaise: null };
+
+  const { amountPaise } = order.discounts.find((each) => each.id === body.id)!;
+
+  // It would stay at nothing
+  if (amountPaise === 0) {
     throw new AppError(
       400,
       'discount.too_large',
-      'The discount is more than the amount it comes off.',
+      'There is nothing left on the bill to discount.',
     );
   }
 
-  return { order, replaced };
+  return { order, replaced, capPaise: amountPaise };
 }
 
 /** Who needs no one's help: they may give discounts, and their limit covers the whole bill's. */
@@ -127,6 +150,14 @@ async function canGiveAlone(
     actor.permissions.includes(PERMISSION) && isCovered(limit, order);
 
   return { covered, limit };
+}
+
+function tooLarge(): AppError {
+  return new AppError(
+    400,
+    'discount.too_large',
+    'The discount is more than the amount it comes off.',
+  );
 }
 
 function removeFirst(): AppError {
@@ -191,11 +222,11 @@ export async function addDiscount(
     if (await findResend(tx, orderId, body.id))
       return { resend: true as const };
 
-    const { order } = await tryDiscount(tx, actor, orderId, body);
+    const { order, capPaise } = await tryDiscount(tx, actor, orderId, body);
 
     const alone = await canGiveAlone(tx, actor, order);
 
-    return { resend: false as const, ...alone };
+    return { resend: false as const, capPaise, ...alone };
   });
 
   if (first.resend) return resent(db);
@@ -210,7 +241,11 @@ export async function addDiscount(
   return runInTransaction(db, async (tx) => {
     if (await findResend(tx, orderId, body.id)) return resent(tx);
 
-    const { order, replaced } = await tryDiscount(tx, actor, orderId, body);
+    const tried = await tryDiscount(tx, actor, orderId, body);
+    const { order, replaced } = tried;
+    // Dishes added while the PIN was checked must not raise the cap
+    const caps = [first.capPaise, tried.capPaise].filter((cap) => cap !== null);
+    const capPaise = caps.length ? Math.min(...caps) : null;
 
     if (approvedById) {
       const [limit] = await readLimitsOf(tx, actor.branchId, [approvedById]);
@@ -245,6 +280,7 @@ export async function addDiscount(
         lineId,
         type,
         value,
+        capPaise,
         reason,
         givenById: actor.staffId,
         approvedById,
@@ -256,7 +292,7 @@ export async function addDiscount(
       action: 'order.discount.add',
       event: 'bill.updated',
       before: replaced,
-      after: { id, lineId, type, value, reason, approvedById },
+      after: { id, lineId, type, value, capPaise, reason, approvedById },
     });
 
     return { order: saved, isNew: true };
@@ -310,16 +346,59 @@ export async function removeDiscount(
       data: { deletedAt: new Date() },
     });
 
-    const { lineId, type, value, reason } = current;
+    const { lineId, type, value, capPaise, reason } = current;
 
     return recordOrderChange(tx, actor, {
       orderId,
       action: 'order.discount.remove',
       event: 'bill.updated',
-      before: { id: discountId, lineId, type, value, reason },
+      before: { id: discountId, lineId, type, value, capPaise, reason },
       after: { approvedById },
     });
   });
+}
+
+/**
+ * The bill without its capped discounts. Each was approved in percent and rupees and can pass
+ * neither, so a dish change need not compare them. Together they are checked by
+ * `isPastApprover`.
+ */
+function withoutCapped(order: IOrder): IOrder {
+  const discounts = order.discounts.filter((each) => each.capPaise === null);
+  const discountPaise = discounts.reduce(
+    (sum, each) => sum + each.amountPaise,
+    0,
+  );
+
+  return { ...order, discounts, totals: { ...order.totals, discountPaise } };
+}
+
+/**
+ * True when capped discounts, though each within what was approved, now take a bigger share of
+ * the bill together than any of their approvers may give.
+ */
+async function isPastApprover(
+  tx: TTx,
+  branchId: string,
+  order: IOrder,
+): Promise<boolean> {
+  const people = order.discounts
+    .filter((each) => each.capPaise !== null)
+    .map((each) => (each.approvedBy ?? each.givenBy).id);
+
+  if (people.length === 0) return false;
+
+  const limits = await readLimitsOf(tx, branchId, people);
+  const percentBp = Math.max(
+    0,
+    ...limits.map((limit) => limit?.maxPercentBp ?? 0),
+  );
+  const { subtotalPaise, discountPaise } = order.totals;
+
+  return (
+    discountPaise >
+    Math.round((subtotalPaise * percentBp) / 10_000) + order.discounts.length
+  );
 }
 
 /**
@@ -335,12 +414,26 @@ export async function removeDiscount(
 export async function assertDiscountsStillCovered(
   tx: TTx,
   actor: IStaffContext,
-  before: IOrder,
+  beforeChange: IOrder,
   change: { lineId: string; isRaised: boolean },
 ): Promise<void> {
-  const after = presentOrder((await readOrder(tx, before.id))!);
+  const changed = presentOrder((await readOrder(tx, beforeChange.id))!);
 
-  if (hasFlatWaiting(after)) throw removeFirst();
+  if (hasFlatWaiting(changed)) throw removeFirst();
+
+  const isWholeBigger =
+    changed.totals.discountPaise * beforeChange.totals.subtotalPaise >
+    (beforeChange.totals.discountPaise + changed.discounts.length) *
+      changed.totals.subtotalPaise;
+
+  if (isWholeBigger && (await isPastApprover(tx, actor.branchId, changed))) {
+    const { covered } = await canGiveAlone(tx, actor, changed);
+
+    if (!covered) throw removeFirst();
+  }
+
+  const before = withoutCapped(beforeChange);
+  const after = withoutCapped(changed);
 
   const rounding = after.discounts.length;
   const grew = (beforePaise: number, afterPaise: number) =>

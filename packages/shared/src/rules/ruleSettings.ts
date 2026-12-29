@@ -33,6 +33,18 @@ export const DEFAULT_DISCOUNT_LIMITS = {
   cashier: { maxPercentBp: 1000, maxFlatPaise: 10_000 },
 } as const satisfies Record<string, TDiscountLimit>;
 
+/**
+ * A percent up to this keeps covering dishes added later. Above it, the discount stays at the
+ * rupees it was given for. It is the smallest percent of any saved limit, so the cashier's.
+ */
+export const getUncappedPercentBp = (
+  limits: Readonly<Record<string, TDiscountLimit>>,
+): number => {
+  const percents = Object.values(limits).map((limit) => limit.maxPercentBp);
+
+  return percents.length ? Math.min(...percents) : 0;
+};
+
 /** What the limit is checked against: the bill's totals and the discounts on it. */
 export interface IDiscountedBill {
   subtotalPaise: number;

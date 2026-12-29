@@ -214,6 +214,7 @@ export const billDiscountSchema = z
     type: z.enum(['percent', 'flat']),
     /** Basis points for percent, paise for flat. */
     value: z.number().int().min(0).max(1_000_000_000),
+    capPaise: amountPaiseSchema.nullable().default(null),
     amountPaise: amountPaiseSchema,
     reason: z.string().trim().min(1).max(200),
     givenById: uuidSchema,

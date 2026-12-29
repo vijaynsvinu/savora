@@ -24,7 +24,10 @@ flowchart TD
   a2 --> d0{"A flat amount above the dish or bill?"}
   d0 -->|Yes| e0["App: That is more than it comes off"]
   e0 --> a2
-  d0 -->|No| a3["App: Preview of the new totals"]
+  d0 -->|No| d3{"A percent above the cashier's limit on a bill with nothing on it?"}
+  d3 -->|Yes| e2["App: There is nothing to discount yet"]
+  e2 --> a2
+  d3 -->|No| a3["App: Preview of the new totals"]
   a3 --> d1{"All the bill's discounts within the cashier's limit?"}
   d1 -->|Yes| ok1["App: Applies, totals change on every device"]
   d1 -->|No| m1["App: This needs a manager, shows the PIN pad"]
@@ -35,6 +38,7 @@ flowchart TD
   d2 -->|Over their limit too| m4["App: Even a manager can't give this much, ask the owner"]
   d2 -->|Yes| ok2["App: Applies with the manager as approver"]
   ok1 --> e1(["Discount shows with a cross to remove it until payment"])
+  e1 -.->|Dishes added later| c1["App: Above the cashier's percent, the rupees stay the same"]
   ok2 --> e1
 ```
 
@@ -81,7 +85,7 @@ sequenceDiagram
       SVC-->>UI: 401 auth.invalid_pin, or 403 discount.over_limit
     end
   end
-  SVC->>DB: Transaction: check the bill and limit again, BillDiscount (orderId, approvedById), AuditLog, Event
+  SVC->>DB: Transaction: check the bill and limit again, BillDiscount (orderId, approvedById, capPaise for a large percent), AuditLog, Event
   SVC-->>UI: 201 IOrder with new totals
   SVC-)RT: After commit: bill.updated
   RT-)O: Totals change in place
@@ -119,6 +123,7 @@ interface IOrderDiscount {
   lineId: string | null;
   type: 'percent' | 'flat';
   value: number;
+  capPaise: number | null; // a large percent takes off no more than this
   amountPaise: number; // worked out from the lines each time, not stored
   reason: string;
   givenBy: { id: string; name: string };
@@ -128,13 +133,13 @@ interface IOrderDiscount {
 
 ## Data
 
-| Table            | Reads or writes | What changes                                              |
-| ---------------- | --------------- | --------------------------------------------------------- |
-| BillDiscount     | writes          | One row per discount, with `orderId`; no amount is stored |
-| Order, OrderLine | reads           | The amounts the discount is taken from                    |
-| Setting          | reads           | `discount.limits` per role                                |
-| Staff            | reads, writes   | The approver's PIN hash, wrong-PIN count and lock         |
-| AuditLog, Event  | writes          | One each, never the PIN                                   |
+| Table            | Reads or writes | What changes                                                    |
+| ---------------- | --------------- | --------------------------------------------------------------- |
+| BillDiscount     | writes          | One row per discount, with `orderId`, and a large percent's cap |
+| Order, OrderLine | reads           | The amounts the discount is taken from                          |
+| Setting          | reads           | `discount.limits` per role                                      |
+| Staff            | reads, writes   | The approver's PIN hash, wrong-PIN count and lock               |
+| AuditLog, Event  | writes          | One each, never the PIN                                         |
 
 ## Live events
 
@@ -163,8 +168,12 @@ interface IOrderDiscount {
   it can't be given on an empty bill and take effect later. A discount that
   would leave another flat amount partly unused is refused the same way (400
   `discount.too_large`).
-- **A percent discount stays** when dishes or quantity are added later: it
-  covers them too, with no new approval.
+- **Dishes added later.** A percent up to the cashier's limit (the smallest
+  percent any role may give) covers them too. A percent that is larger, or takes the bill's discounts together past that
+  limit, takes off no more than the rupees it took off when it was given (`BillDiscount.capPaise`), and adding
+  dishes is never refused; giving it again, with a manager's PIN, covers the
+  new total. A larger percent on a bill with nothing to take off is 400
+  `discount.too_large`.
 - **Changing dishes on a discounted bill** (raising, lowering or removing) is
   refused with 409 `discount.remove_first` if a flat amount would be more than
   what is left, or if the discounts become a bigger share of the bill than the
@@ -172,7 +181,11 @@ interface IOrderDiscount {
   When a dish is lowered or removed, the other discounts are also compared
   without that dish's own, so it can't hide them. So someone who may give no discount, such as a captain, can't
   make such a change; a cashier within their limit can.
-  More of a dish with its own percent may still reach that percent. Apart from a flat
+  More of a dish with its own percent may still reach that percent. A
+  capped discount is left out of these comparisons, since it can pass neither
+  its percent nor its rupees, so a dish added by mistake comes off again. But
+  a change is refused if capped discounts together would take a bigger share
+  than their approvers may give, and the person making it may not give it. Apart from a flat
   amount left over, a change within that person's limit is allowed. For anyone else, the other
   discounts must not become a bigger share either, even when the total share
   falls. A removed
@@ -214,6 +227,8 @@ interface IOrderDiscount {
       a manager's PIN, can remove it.
 - [x] Raising, lowering or removing a dish gives 409 `discount.remove_first`
       when the discounts would become more than the person may give.
+- [x] After dishes are added, a percent above the cashier's limit takes off
+      no more rupees than before until it is given again; one within it grows.
 - [x] Each change writes AuditLog with before and after, and sends
       `bill.updated`.
 
