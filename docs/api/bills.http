@@ -11,7 +11,7 @@ Content-Type: application/json
 
 { "username": "owner", "password": "owner-password-1" }
 
-### Pre-bill: every dish must be sent to the kitchen first (5.1), so today it answers 409
+### Pre-bill: put a real running order id here. A table bill with unsent dishes answers 409
 @orderId = 00000000-0000-7000-8000-000000000000
 POST {{baseUrl}}/orders/{{orderId}}/pre-bill
 Authorization: Bearer {{owner.response.body.$.token}}

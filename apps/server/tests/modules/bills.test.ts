@@ -452,7 +452,7 @@ describe('printing a pre-bill', () => {
     expect(await countAudits()).toBe(0);
   });
 
-  it('turns the table wants_bill and sends table.status once', async () => {
+  it('NU-04: takes no number, turns the table wants_bill and sends table.status once', async () => {
     const { order, tableId } = await seat();
 
     await sendAll(order.id);
@@ -486,21 +486,32 @@ describe('printing a pre-bill', () => {
     expect((await readTable(tableId)).status).toBe('late');
   });
 
-  it('touches no table for a token order, and needs no FSSAI number', async () => {
-    const order = await openOrderOfType({ orderType: 'token' });
+  it.each([
+    { orderType: 'token' },
+    { orderType: 'parcel' },
+    {
+      orderType: 'delivery',
+      customerPhone: '9800000002',
+      customerName: 'Meera',
+      deliveryAddress: '1 MG Road',
+    },
+  ])(
+    'touches no table for an unsent $orderType order, and needs no FSSAI number',
+    async (body) => {
+      const order = await openOrderOfType(body);
 
-    await sendAll(order.id);
-    await testDb.db.branch.update({
-      where: { id: branchId },
-      data: { fssaiNo: null },
-    });
+      await testDb.db.branch.update({
+        where: { id: branchId },
+        data: { fssaiNo: null },
+      });
 
-    const response = await preBill(order.id);
+      const response = await preBill(order.id);
 
-    expect(response.status).toBe(200);
-    expect(await countStatusEvents()).toBe(0);
-    expect(await countAudits()).toBe(1);
-  });
+      expect(response.status).toBe(200);
+      expect(await countStatusEvents()).toBe(0);
+      expect(await countAudits()).toBe(1);
+    },
+  );
 
   it('refuses a held, empty or billed order', async () => {
     const held = await openOrder(1);

@@ -24,7 +24,7 @@ flowchart TD
   s1[["Bill panel (f-bill)"]] --> a1["App: Subtotal, discount, CGST, SGST, round-off, total, worked out live"]
   a1 --> d1{"Table bill, guest wants to check it?"}
   d1 -->|Yes| p1["Print bill"]
-  p1 --> d2{"Dishes not yet sent to the kitchen?"}
+  p1 --> d2{"Table dishes not yet sent to the kitchen?"}
   d2 -->|Yes| p2["App: Send to kitchen first"]
   p2 --> p1
   d2 -->|No| p3["App: Pre-bill prints, no bill number, UPI QR, table turns yellow"]
@@ -70,7 +70,7 @@ sequenceDiagram
   UI->>API: no body
   API->>SVC: printPreBill(staff, orderId)
   SVC->>DB: Read Order (with its saved tax setup), lines, discounts
-  alt Held, closed or empty order, or lines not yet sent to the kitchen
+  alt Held, closed or empty order, or table lines not yet sent to the kitchen
     SVC-->>UI: 409, nothing saved (order.unsent_items offers Send to kitchen first)
   end
   SVC->>SVC: calculateBillTotals
@@ -186,7 +186,9 @@ interface IBill {
   `branch.fssai_missing`).
 - **Pre-bill refused:** a held order (409 `order.held`), one with no dishes
   (409 `order.empty`), a billed or cancelled one (409 `order.closed`) and one
-  with dishes not yet sent (409 `order.unsent_items`). It needs no FSSAI
+  at a table with dishes not yet sent (409 `order.unsent_items`). A token,
+  parcel or delivery order is not held back for that, as one paid first goes to
+  the kitchen only when paid (decision 198). It needs no FSSAI
   number. A late table stays red, as late shows before wants bill. Printing it
   again writes another audit row and no event.
 - **Business day** (D12): a bill before 4 AM counts in the day before. The
@@ -222,10 +224,10 @@ interface IBill {
 - [x] CGST plus SGST equals the GST for each rate.
 - [x] An issued bill refuses every edit.
 - [ ] A reprint increases `printCount` and the print says "Duplicate".
-- [x] A pre-bill with unsent lines gives 409 `order.unsent_items`.
+- [x] A table pre-bill with unsent lines gives 409 `order.unsent_items`.
 - [x] A pre-bill turns the table `wants_bill` and sends `table.status`.
-- [x] A pre-bill of a token, parcel or delivery order only prints, and touches
-      no table.
+- [x] A pre-bill of a token, parcel or delivery order touches no table (its
+      print comes with 6.1).
 
 ## Open questions
 

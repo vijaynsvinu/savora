@@ -2,8 +2,9 @@
 
 The numbered GST bill. It is made by payment, which is not built yet (4.7), so
 today there is no way to make one by hand. The pre-bill, the bill a guest checks
-before paying, needs every dish sent to the kitchen, which comes with 5.1. So by
-hand it answers `409 order.unsent_items` for now. The tests in
+before paying, can be tried on a token, parcel or delivery order. A table bill
+needs every dish sent to the kitchen, which comes with 5.1, so by hand it answers
+`409 order.unsent_items` for now. The tests in
 `apps/server/tests/modules/bills.test.ts` cover it.
 
 ## What it does
@@ -29,7 +30,7 @@ hand it answers `409 order.unsent_items` for now. The tests in
 | Answer                     | When                                     |
 | -------------------------- | ---------------------------------------- |
 | `404 request.not_found`    | No such bill or order in your branch     |
-| `409 order.unsent_items`   | A pre-bill with dishes not yet sent      |
+| `409 order.unsent_items`   | A table pre-bill with dishes not sent    |
 | `409 order.held`           | A bill or pre-bill from a held order     |
 | `409 order.empty`          | The order has no dishes                  |
 | `409 order.closed`         | Already billed or cancelled              |

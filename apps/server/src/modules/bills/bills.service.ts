@@ -177,8 +177,9 @@ export async function printPreBill(
 
     assertBillable(order);
 
-    // The kitchen must have every dish the guest is asked to pay for
-    if (order.unsentCount > 0) {
+    // A table's dishes must all be in the kitchen, as for payment. A token or parcel paid first
+    // goes there only when paid, so it can't be asked to send first
+    if (row.tableId && order.unsentCount > 0) {
       throw new AppError(
         409,
         'order.unsent_items',

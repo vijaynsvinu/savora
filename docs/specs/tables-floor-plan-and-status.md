@@ -86,7 +86,6 @@ stateDiagram-v2
   eating --> free: Paid (no pre-bill printed)
   food_ready --> free: Paid
   late --> free: Paid
-  late --> wants_bill: Print bill
   ordering --> free: Party moved away (also from any other busy colour)
   free --> ordering: Party moved here (takes the colour it had)
   ordering --> free: Bill cancelled
@@ -272,13 +271,14 @@ carries the customer's details only for `customer.manage`.
 4.3 gives the plan, seating and moving, so a table is free or ordering, and 4.6
 adds wants the bill.
 
-| Left for later                                             | Item |
-| ---------------------------------------------------------- | ---- |
-| Payment frees the table                                    | 4.7  |
-| Cancelling an open bill frees its table (never a paid one) | 4.8  |
-| Eating on the first KOT, and back from wants bill          | 5.1  |
-| Food ready, Served and `POST /tables/:tableId/served`      | 5.2  |
-| Late and `lateSince`                                       | 5.3  |
+| Left for later                                                                                | Item       |
+| --------------------------------------------------------------------------------------------- | ---------- |
+| Payment frees the table                                                                       | 4.7        |
+| Cancelling an open bill frees its table (never a paid one)                                    | 4.8        |
+| Save that a pre-bill was printed, so a late table turns wants bill once the late KOT is ready | 5.1 to 5.3 |
+| Eating on the first KOT, and back from wants bill                                             | 5.1        |
+| Food ready, Served and `POST /tables/:tableId/served`                                         | 5.2        |
+| Late and `lateSince`                                                                          | 5.3        |
 
 ## Rules and edge cases
 
