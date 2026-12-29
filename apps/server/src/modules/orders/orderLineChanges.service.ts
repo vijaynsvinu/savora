@@ -169,9 +169,10 @@ export async function updateOrderLine(
     });
 
     if (quantity !== line.quantity) {
-      const raised = quantity > line.quantity ? lineId : undefined;
-
-      await assertDiscountsStillCovered(tx, actor, presentOrder(row), raised);
+      await assertDiscountsStillCovered(tx, actor, presentOrder(row), {
+        lineId,
+        isRaised: quantity > line.quantity,
+      });
     }
 
     return recordOrderChange(tx, actor, {
@@ -212,7 +213,10 @@ export async function removeOrderLine(
       where: { lineId, deletedAt: null },
       data: { deletedAt: new Date() },
     });
-    await assertDiscountsStillCovered(tx, actor, presentOrder(row));
+    await assertDiscountsStillCovered(tx, actor, presentOrder(row), {
+      lineId,
+      isRaised: false,
+    });
 
     return recordOrderChange(tx, actor, {
       orderId,

@@ -328,25 +328,35 @@ export async function removeDiscount(
  * person making the change may give. Someone else's approval does not count: they approved the
  * bill as it was.
  *
- * More of a discounted dish may still reach that dish's own percent, which was already checked.
+ * When a line is lowered or removed, the other discounts are compared on their own too, so that
+ * a dish with a big approved discount can't hide them and then be taken off. More of a
+ * discounted dish may still reach that dish's own percent, which was already checked.
  */
 export async function assertDiscountsStillCovered(
   tx: TTx,
   actor: IStaffContext,
   before: IOrder,
-  raisedLineId?: string,
+  change: { lineId: string; isRaised: boolean },
 ): Promise<void> {
   const after = presentOrder((await readOrder(tx, before.id))!);
 
   if (hasFlatWaiting(after)) throw removeFirst();
 
   const rounding = after.discounts.length;
+  const grew = (beforePaise: number, afterPaise: number) =>
+    afterPaise * before.totals.subtotalPaise >
+    (beforePaise + rounding) * after.totals.subtotalPaise;
+  const others = (order: IOrder) =>
+    order.discounts
+      .filter((each) => each.lineId !== change.lineId)
+      .reduce((sum, each) => sum + each.amountPaise, 0);
   const isBigger =
-    after.totals.discountPaise * before.totals.subtotalPaise >
-    (before.totals.discountPaise + rounding) * after.totals.subtotalPaise;
+    grew(before.totals.discountPaise, after.totals.discountPaise) ||
+    (!change.isRaised && grew(others(before), others(after)));
 
   if (!isBigger) return;
 
+  const raisedLineId = change.isRaised ? change.lineId : undefined;
   const own = after.discounts.find(
     (each) => each.lineId === raisedLineId && each.type === 'percent',
   );

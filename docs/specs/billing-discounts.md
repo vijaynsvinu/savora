@@ -168,7 +168,9 @@ interface IOrderDiscount {
 - **Changing dishes on a discounted bill** (raising, lowering or removing) is
   refused with 409 `discount.remove_first` if a flat amount would be more than
   what is left, or if the discounts become a bigger share of the bill than the
-  person making the change may give. An approval given earlier does not count. So someone who may give no discount, such as a captain, can't
+  person making the change may give. An approval given earlier does not count.
+  When a dish is lowered or removed, the other discounts are also compared
+  without that dish's own, so it can't hide them. So someone who may give no discount, such as a captain, can't
   make such a change; a cashier within their limit can.
   More of a dish with its own percent may still reach that percent. A change
   that leaves the share as it was, or smaller, is always allowed. A removed

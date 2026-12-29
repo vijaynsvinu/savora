@@ -479,6 +479,38 @@ describe('limits and the manager', () => {
     ).toBe('discount.remove_first');
   });
 
+  it('cannot hide discounts behind an approved dish and remove it', async () => {
+    const bill = await billWith(2, 8, 20);
+    const [, plain, dear] = bill.lines;
+    const path = (lineId: string) => `/orders/${bill.id}/lines/${lineId}`;
+
+    // The flat is within 10% of the first two lines; the third comes after
+    await call('DELETE', path(dear!.id));
+    await given(await give(bill.id, flat(10_000)));
+
+    const added = await call('POST', `/orders/${bill.id}/lines`, {
+      lineId: newId(),
+      variantId,
+      quantity: 100,
+    });
+    const big = ((await added.json()) as IOrder).lines.at(-1)!;
+
+    expect((await call('DELETE', path(plain!.id))).status).toBe(200);
+    await given(
+      await give(
+        bill.id,
+        percent(5000, { lineId: big.id, ...approvedBy(manager) }),
+      ),
+    );
+
+    expect(await errorCode(await call('DELETE', path(big.id)))).toBe(
+      'discount.remove_first',
+    );
+    expect(await errorCode(await setQuantity(bill.id, big.id, 1))).toBe(
+      'discount.remove_first',
+    );
+  });
+
   it('takes a dish discount away with its dish', async () => {
     const bill = await billWith(1, 1);
     const lineId = bill.lines[0]!.id;
