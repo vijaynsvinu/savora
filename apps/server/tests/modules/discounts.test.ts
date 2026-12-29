@@ -492,6 +492,43 @@ describe('limits and the manager', () => {
     expect((await call('DELETE', path, undefined, captain)).status).toBe(200);
   });
 
+  it('caps a small percent that stacks past the cashier limit', async () => {
+    const bill = await billWith(1);
+    const lineId = bill.lines[0]!.id;
+
+    await given(await give(bill.id, percent(1000, { lineId })));
+    await given(await give(bill.id, percent(1000, approvedBy(manager))));
+
+    const more = (await (
+      await setQuantity(bill.id, lineId, 50)
+    ).json()) as IOrder;
+
+    // 10% of the dishes, and the ₹9 the manager approved
+    expect(more.totals?.discountPaise).toBe(50_900);
+  });
+
+  it('keeps capped discounts together within the approver limit', async () => {
+    const bill = await billWith(10, 14);
+    const [big, small] = bill.lines;
+
+    await given(
+      await give(
+        bill.id,
+        percent(4000, { lineId: big!.id, ...approvedBy(manager) }),
+      ),
+    );
+    await given(await give(bill.id, percent(4000, approvedBy(manager))));
+
+    const response = await call(
+      'DELETE',
+      `/orders/${bill.id}/lines/${small!.id}`,
+      undefined,
+      captain,
+    );
+
+    expect(await errorCode(response)).toBe('discount.remove_first');
+  });
+
   it('lets a percent within the cashier limit cover added dishes', async () => {
     const bill = await billWith(1);
 

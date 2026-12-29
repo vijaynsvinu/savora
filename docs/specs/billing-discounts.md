@@ -169,8 +169,8 @@ interface IOrderDiscount {
   would leave another flat amount partly unused is refused the same way (400
   `discount.too_large`).
 - **Dishes added later.** A percent up to the cashier's limit (the smallest
-  percent any role may give) covers them too. A larger percent takes off
-  no more than the rupees it took off when it was given (`BillDiscount.capPaise`), and adding
+  percent any role may give) covers them too. A percent that is larger, or takes the bill's discounts together past that
+  limit, takes off no more than the rupees it took off when it was given (`BillDiscount.capPaise`), and adding
   dishes is never refused; giving it again, with a manager's PIN, covers the
   new total. A larger percent on a bill with nothing to take off is 400
   `discount.too_large`.
@@ -183,7 +183,9 @@ interface IOrderDiscount {
   make such a change; a cashier within their limit can.
   More of a dish with its own percent may still reach that percent. A
   capped discount is left out of these comparisons, since it can pass neither
-  its percent nor its rupees, so a dish added by mistake comes off again. Apart from a flat
+  its percent nor its rupees, so a dish added by mistake comes off again. But
+  a change is refused if capped discounts together would take a bigger share
+  than their approvers may give, and the person making it may not give it. Apart from a flat
   amount left over, a change within that person's limit is allowed. For anyone else, the other
   discounts must not become a bigger share either, even when the total share
   falls. A removed
