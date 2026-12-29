@@ -137,7 +137,7 @@ export async function signInWithPin(
  */
 export async function verifyStaffPin(
   db: TDb,
-  device: IRequestDevice,
+  device: Pick<IRequestDevice, 'id' | 'branchId'>,
   body: TPinSignInBody,
   now: Date = new Date(),
 ): Promise<TStaff> {

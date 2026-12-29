@@ -446,6 +446,8 @@ model Staff {
   openedShifts  Shift[] @relation("ShiftOpenedBy")
   closedShifts  Shift[] @relation("ShiftClosedBy")
   orders Order[]
+  discountsGiven    BillDiscount[] @relation("discountGivenBy")
+  discountsApproved BillDiscount[] @relation("discountApprovedBy")
 
   @@unique([branchId, staffCode])
   @@index([branchId, status])
@@ -827,6 +829,7 @@ model Order {
   createdById     String
   createdBy       Staff        @relation(fields: [createdById], references: [id])
   lines OrderLine[]
+  discounts       BillDiscount[]
 
   @@index([branchId, status])
   @@index([customerId])
@@ -874,6 +877,7 @@ model OrderLine {
   cancelReason   String?
   addons  OrderLineAddon[]
   choices OrderLineChoice[]
+  discounts BillDiscount[]
 
   @@index([orderId])
 }
@@ -915,4 +919,27 @@ model OrderLineChoice {
   extraPricePaise     Int
 
   @@index([lineId])
+}
+
+// Money off a dish (lineId) or the whole bill. CHECKs in the migration keep type and value in
+// range. The amount is worked out from the bill's lines, so it is not stored.
+model BillDiscount {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  orderId      String
+  order        Order      @relation(fields: [orderId], references: [id])
+  lineId       String?
+  line         OrderLine? @relation(fields: [lineId], references: [id])
+  type         String
+  value        Int
+  reason       String
+  givenById    String
+  givenBy      Staff      @relation("discountGivenBy", fields: [givenById], references: [id])
+  approvedById String?
+  approvedBy   Staff?     @relation("discountApprovedBy", fields: [approvedById], references: [id])
+
+  @@index([orderId])
 }

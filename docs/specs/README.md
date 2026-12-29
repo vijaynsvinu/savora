@@ -83,7 +83,7 @@ merged.
 | 4.2           | [Open bills, hold and resume](billing-open-bills-and-hold.md)                                                      | Server built (4.2)               |
 | 4.3           | [Tables: floor plan, status and moving a party](tables-floor-plan-and-status.md)                                   | Partly built (4.3)               |
 | 4.4           | [Customers and points](billing-customers-and-points.md)                                                            | Partly built (4.4)               |
-| 4.5           | [Discounts](billing-discounts.md)                                                                                  | Not built                        |
+| 4.5           | [Discounts](billing-discounts.md)                                                                                  | Built, server only (4.5)         |
 | 4.6           | [Bills today](billing-bills-today.md)                                                                              | Not built                        |
 | 4.7           | [Take payment](billing-payment.md)                                                                                 | Not built                        |
 | 4.8           | [Cancel or change a bill](billing-bill-changes.md)                                                                 | Not built                        |

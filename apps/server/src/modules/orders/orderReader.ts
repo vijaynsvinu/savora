@@ -1,8 +1,10 @@
 import {
   calculateBillTotals,
+  calculateDiscountPaise,
   type IOrder,
   type IOrderEvent,
   type IOrderLine,
+  type TDiscountType,
   type IStaffContext,
   type TOrderStatus,
   type TOrderType,
@@ -20,6 +22,19 @@ import type { TTx } from '../../lib/transaction';
 export const ORDER_INCLUDE = {
   table: { select: { id: true, label: true } },
   createdBy: { select: { id: true, name: true } },
+  discounts: {
+    where: { deletedAt: null },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      lineId: true,
+      type: true,
+      value: true,
+      reason: true,
+      givenBy: { select: { id: true, name: true } },
+      approvedBy: { select: { id: true, name: true } },
+    },
+  },
   lines: {
     where: { deletedAt: null },
     // The device makes the ids, so only the time added gives the order
@@ -66,6 +81,45 @@ export function presentOrder(row: TOrderRow): IOrder {
   const lines = row.lines.map(toLine);
   // A cancelled dish stays on the list but is not charged or sent
   const active = lines.filter((line) => line.status === 'active');
+  // The CHECK in the migration keeps the type to its list
+  const rows = row.discounts.map((each) => ({
+    ...each,
+    type: each.type as TDiscountType,
+  }));
+  const ofLine = (lineId: string | null) =>
+    rows.find((each) => each.lineId === lineId);
+  const priced = lines.map((line) => ({
+    unitPricePaise: line.unitPricePaise,
+    quantity: line.status === 'active' ? line.quantity : 0,
+    rateBasisPoints: line.taxRateBp,
+    discount: ofLine(line.id),
+  }));
+  const totals = calculateBillTotals({
+    // Every line goes in, so lineNetAmountsPaise lines up with the list
+    lines: priced,
+    billDiscount: ofLine(null),
+    // The CHECKs in the migration keep these to the settings' own values
+    priceMode: row.priceMode as TTaxSetup['priceMode'],
+    roundOffMode: row.roundOff as TTaxSetup['roundOff'],
+  });
+  // A dish's discount comes off its own amount; what is left of the total is the bill's
+  const lineAmounts = new Map(
+    lines.map((line, index) => {
+      const { discount, unitPricePaise, quantity } = priced[index]!;
+      const amount = discount
+        ? calculateDiscountPaise(discount, unitPricePaise * quantity)
+        : 0;
+
+      return [line.id, amount] as const;
+    }),
+  );
+  const billPaise =
+    totals.discountPaise -
+    [...lineAmounts.values()].reduce((sum, amount) => sum + amount, 0);
+  const discounts = rows.map((each) => ({
+    ...each,
+    amountPaise: each.lineId ? (lineAmounts.get(each.lineId) ?? 0) : billPaise,
+  }));
 
   return {
     id: row.id,
@@ -90,17 +144,8 @@ export function presentOrder(row: TOrderRow): IOrder {
       priceMode: row.priceMode as TTaxSetup['priceMode'],
       roundOff: row.roundOff as TTaxSetup['roundOff'],
     },
-    totals: calculateBillTotals({
-      // Every line goes in, so lineNetAmountsPaise lines up with the list
-      lines: lines.map((line) => ({
-        unitPricePaise: line.unitPricePaise,
-        quantity: line.status === 'active' ? line.quantity : 0,
-        rateBasisPoints: line.taxRateBp,
-      })),
-      // The CHECKs in the migration keep these to the settings' own values
-      priceMode: row.priceMode as TTaxSetup['priceMode'],
-      roundOffMode: row.roundOff as TTaxSetup['roundOff'],
-    }),
+    discounts,
+    totals,
     unsentCount: active.reduce(
       (sum, line) => sum + line.quantity - line.sentQuantity,
       0,

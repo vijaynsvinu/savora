@@ -13,6 +13,7 @@ import {
   type IStaffContext,
   type TNumberingSetting,
   type TSaveSettingBody,
+  type TDiscountLimit,
   type TServiceStyle,
   type TTaxSetup,
   type TSettingKey,
@@ -137,6 +138,18 @@ export async function readTaxSetup(
 
   // readValue has checked it against the schema, or given the default
   return pickSetting('tax.setup', branchId, rows).value as TTaxSetup;
+}
+
+export async function readDiscountLimits(
+  db: TDb | TTx,
+  branchId: string,
+): Promise<Record<string, TDiscountLimit>> {
+  const rows = await findRows(db, branchId, ['discount.limits']);
+
+  return pickSetting('discount.limits', branchId, rows).value as Record<
+    string,
+    TDiscountLimit
+  >;
 }
 
 export async function readServiceStyle(

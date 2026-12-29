@@ -1,5 +1,6 @@
 import {
   DEFAULT_NUMBERING,
+  DEFAULT_DISCOUNT_LIMITS,
   DEFAULT_ROLES,
   DEFAULT_TAX_SETUP,
   newId,
@@ -343,6 +344,19 @@ export async function savePeopleStep(
     }
 
     const ownerRoleId = roleIds.get('owner')!;
+
+    // Without a saved limit nobody may give any discount
+    await writeSetting(
+      tx,
+      branch.id,
+      'discount.limits',
+      Object.fromEntries(
+        Object.entries(DEFAULT_DISCOUNT_LIMITS).map(([key, limit]) => [
+          roleIds.get(key)!,
+          limit,
+        ]),
+      ),
+    );
     let counter = await tx.staff.count({ where: { branchId: branch.id } });
     const nextStaffCode = () => `S${String(++counter).padStart(3, '0')}`;
 

@@ -6,7 +6,7 @@
 | Build plan | 4.4 `feature/customers-and-points`                                                       |
 | Screens    | Counter `f-bill` ("Add customer phone for points and a WhatsApp bill" in the bill panel) |
 | Depends on | [New bill](billing-new-bill.md), [Payment](billing-payment.md)                           |
-| Status     | Partly built (4.4): the customer on a bill. Visits and points: 4.5, 4.7, 4.8             |
+| Status     | Partly built (4.4): the customer on a bill. Visits and points: 4.7, 4.8                  |
 
 ## What it does
 
@@ -172,7 +172,7 @@ bill or table. A delivery's name, phone and address also show to
 
 | Left for later                                      | Item |
 | --------------------------------------------------- | ---- |
-| Using points as a discount                          | 4.5  |
+| Using points as a discount                          | 4.7  |
 | Visit count, `CustomerPoints`, earning, points list | 4.7  |
 | Reversing a cancelled bill's points                 | 4.8  |
 

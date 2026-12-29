@@ -1,4 +1,8 @@
-import { PERMISSIONS, type TPermission } from '@savora/shared';
+import {
+  DEFAULT_DISCOUNT_LIMITS,
+  PERMISSIONS,
+  type TPermission,
+} from '@savora/shared';
 import {
   sampleAreas,
   sampleCustomers,
@@ -59,6 +63,7 @@ export const SAMPLE = {
 const CASHIER_PERMISSIONS: TPermission[] = [
   'bill.create',
   'bill.edit',
+  'bill.discount',
   'bill.reprint',
   'payment.take',
   'table.manage',
@@ -356,6 +361,25 @@ async function writeSampleData(db: TTx): Promise<void> {
   await saveRole(db, SAMPLE.owner.roleId, 'Owner', PERMISSIONS);
   await saveRole(db, SAMPLE.cashier.roleId, 'Cashier', CASHIER_PERMISSIONS);
   await saveRole(db, SAMPLE.cook.roleId, 'Cook', COOK_PERMISSIONS);
+
+  // Kept if the owner changed it, like a table's status
+  const limits = JSON.stringify({
+    [SAMPLE.owner.roleId]: DEFAULT_DISCOUNT_LIMITS.owner,
+    [SAMPLE.cashier.roleId]: DEFAULT_DISCOUNT_LIMITS.cashier,
+  });
+  const saved = await db.setting.findFirst({
+    where: { branchId: SAMPLE.branchId, key: 'discount.limits' },
+  });
+
+  if (!saved) {
+    await db.setting.create({
+      data: {
+        branchId: SAMPLE.branchId,
+        key: 'discount.limits',
+        value: limits,
+      },
+    });
+  }
 
   await saveStaff(db, {
     id: SAMPLE.owner.staffId,

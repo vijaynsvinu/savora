@@ -130,12 +130,12 @@ describe('the server, start to finish', () => {
 
     branchId = owner.staff.branchId;
 
-    // 2. A setting is saved, and read back with its next version
+    // 2. A setting is saved, and read back with its next version. Setup saved the first one
     const saved = await json<ISetting>(
       await call('PUT', '/settings/discount.limits', {
         token,
         body: {
-          version: 0,
+          version: 1,
           value: {},
         },
       }),
@@ -144,8 +144,8 @@ describe('the server, start to finish', () => {
       await call('GET', '/settings', { token }),
     );
 
-    expect(saved.version).toBe(1);
-    expect(settings['discount.limits']?.version).toBe(1);
+    expect(saved.version).toBe(2);
+    expect(settings['discount.limits']?.version).toBe(2);
 
     // 3. The business, the branch and the GST rates
     await json(
