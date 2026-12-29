@@ -128,7 +128,7 @@ async function tryDiscount(
     throw new AppError(
       400,
       'discount.too_large',
-      'There is nothing on the bill to discount yet.',
+      'There is nothing left on the bill to discount.',
     );
   }
 
