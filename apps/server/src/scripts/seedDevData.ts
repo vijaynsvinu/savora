@@ -311,8 +311,14 @@ async function writeSampleData(db: TTx): Promise<void> {
       name: 'Main branch',
       code: 'MAIN',
       isMain: true,
+      // Made up. A branch needs one before it can make a bill
+      fssaiNo: '11223344556677',
     },
-    update: { name: 'Main branch', deletedAt: null },
+    update: {
+      name: 'Main branch',
+      fssaiNo: '11223344556677',
+      deletedAt: null,
+    },
   });
 
   await db.station.upsert({
