@@ -7,6 +7,7 @@ import {
   DEFAULT_DISCOUNT_LIMITS,
   DEFAULT_LEAVE_RULES,
   discountLimitSchema,
+  getUncappedPercentBp,
   isDiscountWithinLimit,
   RULE_SETTINGS,
 } from '../../src/rules/ruleSettings';
@@ -116,5 +117,16 @@ describe('calculatePointsEarned', () => {
     expect(
       calculatePointsEarned(on, { totalPaise: 9900, taxableValuePaise: 9429 }),
     ).toBe(0);
+  });
+});
+
+describe('getUncappedPercentBp', () => {
+  it('is the smallest percent saved, and nothing when that is zero', () => {
+    const none = { maxPercentBp: 0, maxFlatPaise: 0 };
+    const { manager, cashier } = DEFAULT_DISCOUNT_LIMITS;
+
+    expect(getUncappedPercentBp({ manager, cashier })).toBe(1000);
+    expect(getUncappedPercentBp({ manager, cashier: none })).toBe(0);
+    expect(getUncappedPercentBp({})).toBe(0);
   });
 });

@@ -1085,8 +1085,8 @@ decisions answer the installation questions left open in decision 141, in
        are first kept.
      - Claude's picks: a discount belongs to the order, and its amount is
        worked out from the lines, not stored (the bill saves it when issued).
-       A percent discount, once given, also covers dishes or quantity added
-       later.
+       Dishes added
+       after a percent discount: decision 195.
        A flat amount above what it comes off is refused. Raising, lowering or
        removing a dish is refused (409 `discount.remove_first`) if the discounts
        would become a bigger share of the bill than the person making the change
@@ -1094,7 +1094,18 @@ decisions answer the installation questions left open in decision 141, in
        percent may still reach that percent. First-run setup saves the limits; a
        shop set up earlier saves the setting once.
 
-195. **Security fixes before bills and tax** (from the security review of
+195. **A large percent discount stays at its rupees** (Vijay, Dec 30, 2026).
+     A percent above the smallest percent limit of any role (the cashier's,
+     10%) takes off no more than it did when it was given.
+     The same cap applies to a
+     small percent that takes the bill's discounts together past that limit,
+     and capped discounts together may not pass their approver's limit when
+     dishes are removed. A limit of 0% for any role caps every percent. Bills already open at the
+     update keep their uncapped discounts (no shop runs it yet). Dishes added later
+     are never refused; a manager's PIN gives the discount again on the new
+     total. A percent within that limit keeps covering new dishes.
+
+196. **Security fixes before bills and tax** (from the security review of
      29 Dec 2026, the checklist's "before 4.6" group). Vijay asked for them in
      one pull request. Where his docs left a choice, Claude took the safer one,
      marked below.

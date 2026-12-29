@@ -30,6 +30,7 @@ export const ORDER_INCLUDE = {
       lineId: true,
       type: true,
       value: true,
+      capPaise: true,
       reason: true,
       givenBy: { select: { id: true, name: true } },
       approvedBy: { select: { id: true, name: true } },

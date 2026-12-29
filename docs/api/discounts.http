@@ -95,3 +95,19 @@ X-Device-Token: sample-counter-secret-for-trying-things-out-only
 Content-Type: application/json
 
 { "id": "01a2b000-0000-7000-8000-000000000305", "type": "flat", "value": 5000000, "reason": "Too much" }
+
+### 13. The owner approves 20%: it takes ₹64 off the 4 dosa
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000301/discounts
+Authorization: Bearer {{asha.response.body.$.token}}
+X-Device-Token: sample-counter-secret-for-trying-things-out-only
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000306", "type": "percent", "value": 2000, "reason": "Late food", "approverStaffId": "00000000-0000-4000-8000-000000000101", "approverPin": "1111" }
+
+### 14. 4 more dosa: the discount stays at ₹64
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000301/lines
+Authorization: Bearer {{asha.response.body.$.token}}
+X-Device-Token: sample-counter-secret-for-trying-things-out-only
+Content-Type: application/json
+
+{ "lineId": "01a2b000-0000-7000-8000-000000000307", "variantId": "{{menu.response.body.$.items[20].variants[0].id}}", "quantity": 4 }

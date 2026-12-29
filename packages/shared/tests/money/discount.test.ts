@@ -28,3 +28,12 @@ describe('calculateDiscountPaise', () => {
     expect(calculateDiscountPaise({ type: 'flat', value: -500 }, 5000)).toBe(0);
   });
 });
+
+describe('a capped percent discount', () => {
+  const half = { type: 'percent', value: 5000, capPaise: 5000 } as const;
+
+  it('grows no further than its cap, and shrinks with the amount', () => {
+    expect(calculateDiscountPaise(half, 500_000)).toBe(5000);
+    expect(calculateDiscountPaise(half, 6000)).toBe(3000);
+  });
+});

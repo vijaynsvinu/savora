@@ -938,6 +938,7 @@ model BillDiscount {
   line         OrderLine? @relation(fields: [lineId], references: [id])
   type         String
   value        Int
+  capPaise     Int?
   reason       String
   givenById    String
   givenBy      Staff      @relation("discountGivenBy", fields: [givenById], references: [id])
