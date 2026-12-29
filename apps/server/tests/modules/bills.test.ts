@@ -191,11 +191,7 @@ describe('issuing a bill', () => {
     expect((await issue(order.id)).billNo).toMatch(/\/00001$/);
   });
 
-  it('starts the GST year on 1 April, and counts a late bill in the shift day', async () => {
-    await testDb.db.shift.updateMany({
-      data: { openedAt: new Date('2027-03-31T12:00:00Z') },
-    });
-
+  it('starts the GST year on 1 April, and counts a late bill in the day before', async () => {
     const before = await issue(
       (await openOrder(1)).id,
       new Date('2027-03-31T18:00:00Z'),
@@ -214,25 +210,20 @@ describe('issuing a bill', () => {
     });
   });
 
-  it('counts by the calendar when the shop says so', async () => {
-    await saveSetting('billing.rules', {
-      sentDishCancelNeedsApproval: true,
-      billCancelMaxDaysBack: 0,
-      cancelledBillMoney: 'given_back',
-      businessDate: 'calendar',
-      cardNeedsReference: false,
-      cancelReasons: ['Wrong order'],
+  it('says so when the number outgrows its format', async () => {
+    await saveSetting('numbering', {
+      bill: { prefix: 'ABCD', yearPart: 'date', digits: 4, restart: 'never' },
+      kot: { prefix: 'K', restart: 'day' },
     });
-    await testDb.db.shift.updateMany({
-      data: { openedAt: new Date('2027-01-01T06:00:00Z') },
+    await testDb.db.numberSequence.create({
+      data: { branchId, series: 'bill', periodKey: '', lastNumber: 9999 },
     });
 
-    const bill = await issue(
-      (await openOrder(1)).id,
-      new Date('2027-01-01T19:10:00Z'),
-    );
+    const order = await openOrder(1);
 
-    expect(bill.businessDay).toBe('2027-01-02');
+    await expect(issue(order.id)).rejects.toMatchObject({
+      code: 'bill.number_too_long',
+    });
   });
 
   it('never restarts the number when set not to', async () => {
@@ -261,35 +252,33 @@ describe('issuing a bill', () => {
   });
 
   it('keeps what each discount took off', async () => {
-    const order = await openOrder(2);
-    const discountId = newId();
+    const order = await openOrder(2, 1);
 
-    await call('POST', `/orders/${order.id}/discounts`, {
-      id: discountId,
-      type: 'flat',
-      value: 500,
-      reason: 'Regular customer',
+    await saveSetting('discount.limits', {
+      [actor.roleId]: { maxPercentBp: 2000, maxFlatPaise: 10_000 },
     });
-    await testDb.db.setting.deleteMany();
-    await testDb.db.billDiscount.create({
-      data: {
+
+    for (const body of [
+      { type: 'percent', value: 1000, lineId: order.lines[0]!.id },
+      { type: 'flat', value: 500 },
+    ]) {
+      const response = await call('POST', `/orders/${order.id}/discounts`, {
         id: newId(),
-        orderId: order.id,
-        lineId: null,
-        type: 'flat',
-        value: 500,
         reason: 'Regular customer',
-        givenById: actor.staffId,
-      },
-    });
+        ...body,
+      });
+
+      expect(response.status).toBe(201);
+    }
 
     const bill = await issue(order.id);
     const saved = await testDb.db.billDiscount.findMany({
       where: { billId: bill.id },
+      orderBy: { id: 'asc' },
     });
 
-    expect(saved.map((each) => each.amountPaise)).toEqual([500]);
-    expect(bill.totals.discountPaise).toBe(500);
+    expect(saved.map((each) => each.amountPaise)).toEqual([1998, 500]);
+    expect(bill.totals.discountPaise).toBe(2498);
   });
 
   it('refuses a held, empty or already billed order', async () => {
@@ -309,7 +298,7 @@ describe('issuing a bill', () => {
     });
   });
 
-  it('refuses a branch with no FSSAI number, or no open shift', async () => {
+  it('refuses a branch with no FSSAI number', async () => {
     const order = await openOrder(1);
 
     await testDb.db.branch.update({
@@ -318,15 +307,6 @@ describe('issuing a bill', () => {
     });
     await expect(issue(order.id)).rejects.toMatchObject({
       code: 'branch.fssai_missing',
-    });
-
-    await testDb.db.branch.update({
-      where: { id: branchId },
-      data: { fssaiNo: '11223344556677' },
-    });
-    await testDb.db.shift.updateMany({ data: { closedAt: new Date() } });
-    await expect(issue(order.id)).rejects.toMatchObject({
-      code: 'shift.not_open',
     });
   });
 

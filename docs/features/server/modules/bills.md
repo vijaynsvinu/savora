@@ -21,11 +21,11 @@ today there is no way to make one by hand. The tests in
 
 ## What is refused
 
-| Answer                     | When                               |
-| -------------------------- | ---------------------------------- |
-| `404 request.not_found`    | No such bill in your branch        |
-| `409 order.held`           | Making a bill from a held order    |
-| `409 order.empty`          | The order has no dishes            |
-| `409 order.closed`         | Already billed or cancelled        |
-| `409 shift.not_open`       | No shift is open                   |
-| `409 branch.fssai_missing` | The branch has no FSSAI number yet |
+| Answer                     | When                                     |
+| -------------------------- | ---------------------------------------- |
+| `404 request.not_found`    | No such bill in your branch              |
+| `409 order.held`           | Making a bill from a held order          |
+| `409 order.empty`          | The order has no dishes                  |
+| `409 order.closed`         | Already billed or cancelled              |
+| `409 bill.number_too_long` | The numbering format has run out of room |
+| `409 branch.fssai_missing` | The branch has no FSSAI number yet       |

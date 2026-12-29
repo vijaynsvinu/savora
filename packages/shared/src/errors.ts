@@ -60,6 +60,7 @@ export const ERROR_CODES = [
   'order.not_held',
   'order.held',
   'order.empty',
+  'bill.number_too_long',
   'branch.fssai_missing',
   'line.sent',
   'service_style.not_allowed',

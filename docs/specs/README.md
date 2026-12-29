@@ -189,7 +189,7 @@ the data model, so they are worth answering first.
    before it (this set of specs), or when the bill is printed before payment?
    ([Bill, GST and numbering](billing-bill-and-tax.md))
 2. **Bill number series per order type** or one series?
-   ([New bill](billing-new-bill.md))
+   ([New bill](billing-new-bill.md)) **Decided (decision 196):** one series.
 3. **How customers earn and use points.**
    ([Customers and points](billing-customers-and-points.md))
 4. **Default permissions for manager, captain and helper** (table above).

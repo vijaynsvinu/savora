@@ -1,6 +1,8 @@
 import {
   formatBillNumber,
   getBusinessDate,
+  getBusinessDay,
+  fitsBillNumber,
   orderLifecycle,
   type IBill,
   type IOrder,
@@ -18,7 +20,7 @@ import { getPeriodKey, takeNextNumber } from '../../lib/numbering';
 import type { TTx } from '../../lib/transaction';
 import { assertOrderOpen, readBranchOrder } from '../orders/billChange';
 import { presentOrder, readOrder } from '../orders/orderReader';
-import { readBillingRules, readNumbering } from '../settings/settings.service';
+import { readNumbering } from '../settings/settings.service';
 
 /** An issued bill and its dishes are locked, so its order is read back as it was sold. */
 export async function readBill(
@@ -28,7 +30,10 @@ export async function readBill(
 ): Promise<IBill> {
   const bill = await db.bill.findFirst({
     where: { id: billId, branchId, deletedAt: null },
-    include: { issuedBy: { select: { id: true, name: true } } },
+    include: {
+      issuedBy: { select: { id: true, name: true } },
+      discounts: { select: { id: true, amountPaise: true } },
+    },
   });
 
   if (!bill) {
@@ -36,6 +41,11 @@ export async function readBill(
   }
 
   const order = presentOrder((await readOrder(db, bill.orderId))!);
+  // A cancelled dish is not on the bill, so its place in the net amounts goes too
+  const charged = order.lines.map((line) => line.status === 'active');
+  const savedPaise = new Map(
+    bill.discounts.map((each) => [each.id, each.amountPaise]),
+  );
 
   return {
     id: bill.id,
@@ -46,10 +56,13 @@ export async function readBill(
     orderType: order.orderType,
     tableLabel: bill.tableLabel,
     tokenNo: order.tokenNo,
-    lines: order.lines.filter((line) => line.status === 'active'),
+    lines: order.lines.filter((_line, index) => charged[index]),
     // The saved amounts are the invoice. The rest is worked out again for the tax lines
     totals: {
       ...order.totals,
+      lineNetAmountsPaise: order.totals.lineNetAmountsPaise.filter(
+        (_amount, index) => charged[index],
+      ),
       subtotalPaise: bill.subtotalPaise,
       discountPaise: bill.discountPaise,
       taxableValuePaise: bill.taxableValuePaise,
@@ -58,7 +71,10 @@ export async function readBill(
       roundOffPaise: bill.roundOffPaise,
       totalPaise: bill.totalPaise,
     },
-    discounts: order.discounts,
+    discounts: order.discounts.map((each) => ({
+      ...each,
+      amountPaise: savedPaise.get(each.id) ?? each.amountPaise,
+    })),
     customer: order.customer,
     printCount: bill.printCount,
     invoiceDate: bill.invoiceDate,
@@ -115,21 +131,7 @@ export async function issueBill(
 
   await assertCanBill(tx, branchId, order.status, order);
 
-  const shift = await tx.shift.findFirst({
-    where: { branchId, closedAt: null, deletedAt: null },
-    select: { openedAt: true },
-  });
-
-  if (!shift) {
-    throw new AppError(
-      409,
-      'shift.not_open',
-      'Start the shift before making a bill.',
-    );
-  }
-
   const numbering = await readNumbering(tx, branchId);
-  const rules = await readBillingRules(tx, branchId);
   // The GST invoice date, year and number go by the calendar in India, never by the shift
   const invoiceDate = getBusinessDate(now);
   const financialYear = getPeriodKey('financial_year', now);
@@ -138,6 +140,15 @@ export async function issueBill(
     series: 'bill',
     periodKey: getPeriodKey(numbering.bill.restart, now),
   });
+  // A format saved long ago can run out of room: say so, rather than fail every payment unexplained
+  if (!fitsBillNumber(numbering.bill, invoiceDate, billSeq)) {
+    throw new AppError(
+      409,
+      'bill.number_too_long',
+      'The bill number is too long. Shorten its format in Settings.',
+    );
+  }
+
   const { totals } = order;
   const bill = await tx.bill.create({
     data: {
@@ -146,10 +157,7 @@ export async function issueBill(
       billNo: formatBillNumber(numbering.bill, invoiceDate, billSeq),
       financialYear,
       billSeq,
-      businessDay:
-        rules.businessDate === 'shift_opened'
-          ? getBusinessDate(shift.openedAt)
-          : invoiceDate,
+      businessDay: getBusinessDay(now),
       invoiceDate,
       tableLabel: order.table?.label ?? null,
       subtotalPaise: totals.subtotalPaise,
@@ -206,11 +214,13 @@ export async function reprintBill(
     db,
     { id: requestId, branchId, kind: 'bill.reprint', body: { billId } },
     async (tx) => {
-      const { printCount } = await readBill(tx, branchId, billId);
+      // 404s for another branch before anything is written
+      await readBill(tx, branchId, billId);
 
-      await tx.bill.update({
+      const { printCount } = await tx.bill.update({
         where: { id: billId },
-        data: { printCount: printCount + 1 },
+        data: { printCount: { increment: 1 } },
+        select: { printCount: true },
       });
       await writeAuditLog(tx, {
         branchId,
@@ -218,8 +228,8 @@ export async function reprintBill(
         entityId: billId,
         action: 'bill.reprint',
         userId: staffId,
-        before: { printCount },
-        after: { printCount: printCount + 1 },
+        before: { printCount: printCount - 1 },
+        after: { printCount },
       });
 
       // The answer is read afresh, so no copy of the bill is kept

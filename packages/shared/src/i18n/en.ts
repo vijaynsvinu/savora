@@ -89,6 +89,8 @@ export const en = {
   'errors.order.not_held': 'This bill is not on hold.',
   'errors.order.held': 'Resume this bill first.',
   'errors.order.empty': 'This bill has no dishes.',
+  'errors.bill.number_too_long':
+    'The bill number is too long. Shorten its format in Settings.',
   'errors.branch.fssai_missing':
     'Add the FSSAI number in the business settings first.',
   'errors.line.sent': 'This dish has already gone to the kitchen.',

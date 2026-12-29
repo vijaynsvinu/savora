@@ -30,7 +30,9 @@ flowchart TD
   d2 -->|No| p3["App: Pre-bill prints, no bill number, UPI QR, table turns yellow"]
   d1 -->|No| pay
   p3 --> pay[["Take payment (f-pay)"]]
-  pay --> b1["App: Bill number given, totals saved, tax bill prints"]
+  pay --> d4{"Dishes on it, not on hold, FSSAI number set?"}
+  d4 -->|No| e4(["App: Says what is missing, nothing is billed"])
+  d4 -->|Yes| b1["App: Bill number given, totals saved, tax bill prints"]
   b1 --> d3{"Printer down?"}
   d3 -->|Yes| b2["App: Bill is still saved, backup printer or alert"]
   d3 -->|No| b3(["Bill is locked: reprint (Duplicate) or cancel only"])
@@ -93,8 +95,8 @@ sequenceDiagram
   participant NUM as lib/numbering
   participant DB as SQLite (Prisma)
   PAY->>SVC: issueBill(tx, staff, orderId)
-  SVC->>DB: Read Order (with the tax settings saved when it was opened), active lines, discounts, open shift, FSSAI number
-  alt Held, closed or empty order, no open shift, or no FSSAI number
+  SVC->>DB: Read Order (with the tax settings saved when it was opened), active lines, discounts, FSSAI number
+  alt Held, closed or empty order, no FSSAI number, or number too long
     SVC-->>PAY: 409, nothing saved
   end
   SVC->>SVC: calculateBillTotals (same helper as the screen)
@@ -179,10 +181,11 @@ interface IBill {
   are the tax setup saved on the order when it was opened.
 - **Refused:** a held order (409 `order.held`), one with no dishes (409
   `order.empty`), a billed or cancelled one (409 `order.closed`), no open
-  shift (409 `shift.not_open`) and a branch with no FSSAI number (409
+  bill number that fits (409
+  `bill.number_too_long`) and a branch with no FSSAI number (409
   `branch.fssai_missing`).
-- **Business day** (Vijay, decision 196): the date the open shift started,
-  unless `billing.rules.businessDate` is `calendar`.
+- **Business day** (D12): a bill before 4 AM counts in the day before. The
+  hour becomes a branch setting with day close (4.9).
 - **Bill numbers:** from `lib/numbering`, increased inside the payment
   transaction, never `count + 1`. They restart on 1 April when the setting
   says so (GST needs bill numbers unique within a financial year, so they
@@ -192,7 +195,7 @@ interface IBill {
   (UTC + 5:30) when the bill is issued; the bill number's period, the year in
   the printed number and `Bill.financialYear` (GST, April to March) all come
   from it, so a bill at 00:40 on 1 April starts the new GST year. The business
-  day is saved as `Bill.businessDay` and is used only for day close and
+  day (the calendar date, with a 4 AM cut-off, D12) is saved as `Bill.businessDay` and is used only for day close and
   report totals.
 - **Locked:** an issued bill and its lines are never updated or deleted. The
   only later changes are `printCount`, `sentOnWhatsAppAt` and cancelling.

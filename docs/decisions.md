@@ -1103,8 +1103,7 @@ decisions answer the installation questions left open in decision 141, in
      total. A percent within that limit keeps covering new dishes.
 196. **Bills** (Vijay, Dec 29, 2026). The GST bill number is given at payment;
      a copy printed before that has none. All order types share one number
-     series. A late bill counts in the day its shift opened (the
-     `billing.rules.businessDate` default), which replaces the 4 AM cut-off of
-     D12 for bills; the invoice date and GST year stay the calendar's. Built
+     series. A bill before 4 AM counts in the day before (D12 and decision 119
+     stand); `billing.rules.businessDate` is not used and goes with 4.9. Built
      with it: the bill keeps the table's label, each discount keeps what it took
      off, and a branch needs its FSSAI number before its first bill.
