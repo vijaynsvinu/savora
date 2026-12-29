@@ -158,19 +158,42 @@ async function errorCodeOf(response: Response): Promise<string> {
 }
 
 describe('who may use the menu', () => {
-  it('needs a sign-in, menu.view to read and menu.manage to change', async () => {
+  it('needs a sign-in, menu.view to read the catalogue and menu.manage for the editor and changes', async () => {
     const category = await addCategory('Access check');
+    const item = await json<IMenuItemDetail>(
+      await call('POST', '/menu-items', {
+        token: ownerToken,
+        body: itemBody(category.id, 'ACC1'),
+      }),
+    );
 
     expect((await call('GET', '/categories')).status).toBe(401);
     expect(
-      (await call('GET', '/categories', { token: cashierToken })).status,
+      (await call('GET', '/menu/catalogue', { token: cashierToken })).status,
     ).toBe(403);
-    expect(
-      (await call('GET', '/categories', { token: viewerToken })).status,
-    ).toBe(200);
     expect(
       (await call('GET', '/menu/catalogue', { token: viewerToken })).status,
     ).toBe(200);
+    expect(
+      (await call('GET', '/menu/availability', { token: viewerToken })).status,
+    ).toBe(200);
+
+    // The editor's reads hold every branch's prices and hidden lists: menu.manage only (security
+    // review, 29 Dec 2026)
+    for (const path of [
+      '/categories',
+      '/menu-items',
+      `/menu-items/${item.id}`,
+    ]) {
+      expect(
+        (await call('GET', path, { token: viewerToken })).status,
+        path,
+      ).toBe(403);
+      expect(
+        (await call('GET', path, { token: ownerToken })).status,
+        path,
+      ).toBe(200);
+    }
 
     const forbidden = await call('POST', '/categories', {
       token: viewerToken,
@@ -207,7 +230,7 @@ describe('categories', () => {
     expect(thali).toMatchObject({ parentId: meals.id, sortOrder: 0 });
 
     const list = await json<ICategory[]>(
-      await call('GET', '/categories', { token: viewerToken }),
+      await call('GET', '/categories', { token: ownerToken }),
     );
 
     expect(list.map((c) => c.id)).toEqual(
@@ -379,7 +402,7 @@ describe('categories', () => {
       token: ownerToken,
     });
     const list = await json<ICategory[]>(
-      await call('GET', '/categories', { token: viewerToken }),
+      await call('GET', '/categories', { token: ownerToken }),
     );
 
     expect(removed.status).toBe(204);
@@ -436,7 +459,7 @@ describe('saving a dish', () => {
     expect(detail.translations).toHaveLength(2);
 
     const again = await json<IMenuItemDetail>(
-      await call('GET', `/menu-items/${body.id}`, { token: viewerToken }),
+      await call('GET', `/menu-items/${body.id}`, { token: ownerToken }),
     );
 
     expect(again).toEqual(detail);
@@ -652,7 +675,7 @@ describe('saving a dish', () => {
       },
     });
     const after = await json<IMenuItemDetail>(
-      await call('GET', `/menu-items/${mine.id}`, { token: viewerToken }),
+      await call('GET', `/menu-items/${mine.id}`, { token: ownerToken }),
     );
 
     expect(response.status).toBe(409);
@@ -685,7 +708,7 @@ describe('saving a dish', () => {
       token: ownerToken,
     });
     const rows = await json<IMenuItemRow[]>(
-      await call('GET', '/menu-items', { token: viewerToken }),
+      await call('GET', '/menu-items', { token: ownerToken }),
     );
     const variant = await testDb.db.itemVariant.findUniqueOrThrow({
       where: { id: created.variants[0]!.id },
@@ -699,7 +722,7 @@ describe('saving a dish', () => {
     expect(variant.deletedAt).not.toBeNull();
     expect(translations).toBe(0);
     expect(
-      (await call('GET', `/menu-items/${created.id}`, { token: viewerToken }))
+      (await call('GET', `/menu-items/${created.id}`, { token: ownerToken }))
         .status,
     ).toBe(404);
   });
@@ -723,7 +746,7 @@ describe('the dish list', () => {
     const ids = async (query: string) =>
       (
         await json<IMenuItemRow[]>(
-          await call('GET', `/menu-items?${query}`, { token: viewerToken }),
+          await call('GET', `/menu-items?${query}`, { token: ownerToken }),
         )
       )
         .map((row) => row.id)
@@ -745,7 +768,7 @@ describe('the dish list', () => {
     for (const q of ['%', '_']) {
       const rows = await json<IMenuItemRow[]>(
         await call('GET', `/menu-items?q=${encodeURIComponent(q)}`, {
-          token: viewerToken,
+          token: ownerToken,
         }),
       );
 
@@ -763,7 +786,7 @@ describe('the dish list', () => {
     });
     const rows = await json<IMenuItemRow[]>(
       await call('GET', `/menu-items?categoryId=${category.id}`, {
-        token: viewerToken,
+        token: ownerToken,
       }),
     );
 

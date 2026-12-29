@@ -3,6 +3,7 @@ import {
   formatKotNumber,
   getBusinessDate,
   isSettingKey,
+  LIMITED_SETTING_KEYS,
   numberingSettingSchema,
   SETTING_DEFINITIONS,
   SETTING_KEYS,
@@ -129,6 +130,51 @@ export async function listSettings(
   ) as ISettings;
 }
 
+const NETWORK_KEYS: readonly TSettingKey[] = [
+  'network.localUrl',
+  'network.tunnelUrl',
+];
+
+/**
+ * The settings as one signed-in person may see them (security review, 29 Dec 2026):
+ * - `discount.limits` in full only with `role.manage` (the owner); anyone else gets their own
+ *   role's limit alone, which is all a bill screen needs.
+ * - `network.*` only with `settings.manage` or `device.manage`; anyone else gets the default and
+ *   `hidden: true`.
+ */
+export async function listSettingsFor(
+  db: TDb,
+  staff: IStaffContext,
+): Promise<ISettings> {
+  const settings = await listSettings(db, staff.branchId);
+  const may = new Set(staff.permissions);
+
+  if (!may.has('role.manage')) {
+    const limits = settings['discount.limits'].value as Record<
+      string,
+      TDiscountLimit
+    >;
+    const own = limits[staff.roleId];
+
+    settings['discount.limits'] = {
+      ...settings['discount.limits'],
+      value: own ? { [staff.roleId]: own } : {},
+    };
+  }
+
+  if (!may.has('settings.manage') && !may.has('device.manage')) {
+    for (const key of NETWORK_KEYS) {
+      settings[key] = {
+        ...settings[key],
+        value: getDefinition(key).defaultValue,
+        hidden: true,
+      };
+    }
+  }
+
+  return settings;
+}
+
 /** The tax settings that apply to this branch, for working out a bill's totals. */
 export async function readTaxSetup(
   db: TDb | TTx,
@@ -225,11 +271,10 @@ export async function saveSetting(
       version: saved.version,
       scope: 'branch',
     };
-    const payload: ISettingChangedPayload = {
-      key,
-      value,
-      version: saved.version,
-    };
+    // Every device of the branch hears this event, so a value not everyone may read stays out of it
+    const payload: ISettingChangedPayload = LIMITED_SETTING_KEYS.includes(key)
+      ? { key, version: saved.version }
+      : { key, value, version: saved.version };
 
     await writeAuditLog(tx, {
       branchId: actor.branchId,
@@ -238,7 +283,7 @@ export async function saveSetting(
       action: 'setting.save',
       userId: actor.staffId,
       before: { key, value: before.value, version: before.version },
-      after: payload,
+      after: { key, value, version: saved.version },
     });
     await saveAndEmitEvent(tx, {
       branchId: actor.branchId,

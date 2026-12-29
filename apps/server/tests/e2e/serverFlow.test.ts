@@ -228,9 +228,12 @@ describe('the server, start to finish', () => {
       'device.not_approved',
     );
 
-    // 6. The owner approves it, and the cashier signs in with a PIN
+    // 6. The owner approves it as a captain phone, and the cashier signs in with a PIN
     const approved = await json<IDevice>(
-      await call('POST', `/devices/${joined.deviceId}/approve`, { token }),
+      await call('POST', `/devices/${joined.deviceId}/approve`, {
+        token,
+        body: { kind: 'captain' },
+      }),
     );
     const pad = await json<IPinPadPerson[]>(
       await call('GET', '/auth/pin-pad', { device: joined.secret }),
@@ -242,17 +245,22 @@ describe('the server, start to finish', () => {
         body: { staffId, pin: '4321' },
       }),
     );
+    // A PIN sign-in works only together with the device it was made on
     const readByCashier = await call('GET', '/business', {
       token: cashier.token,
+      device: joined.secret,
     });
+    const tokenAlone = await call('GET', '/business', { token: cashier.token });
     const writeByCashier = await call('PUT', '/tax-rates', {
       token: cashier.token,
+      device: joined.secret,
       body: { rates: [{ id: newId(), name: 'GST 12%', rateBp: 1200 }] },
     });
 
     expect(approved.status).toBe('approved');
     expect(pad.map((person) => person.id)).toContain(staffId);
     expect(readByCashier.status).toBe(200);
+    expect(tokenAlone.status).toBe(401);
     expect(writeByCashier.status).toBe(403);
 
     // 7. The owner blocks the phone: even its signed-in token stops working

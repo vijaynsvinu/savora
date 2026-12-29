@@ -3,22 +3,28 @@ import type { AddressInfo } from 'node:net';
 
 import {
   SOCKET_EVENTS,
+  TOKEN_LIFETIME_HOURS,
   type IPresenceClient,
   type TClientKind,
+  type TPermission,
 } from '@savora/shared';
 import { Server } from 'socket.io';
 import { io as connect, type Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { createSocketAuthenticator } from '../../src/lib/deviceAuth';
+import { signStaffToken } from '../../src/lib/jwt';
 import { saveAndEmitEvent, setEventEmitter } from '../../src/lib/events';
 import {
   disconnectDevice,
+  disconnectStaff,
   registerRealtime,
   setDeviceDisconnecter,
+  setStaffDisconnecter,
 } from '../../src/lib/realtime';
 import { runInTransaction } from '../../src/lib/transaction';
-import { createDevice } from '../helpers/seed';
+import { createDevice, createStaff } from '../helpers/seed';
+import { testEnv } from '../helpers/testApp';
 import { createTestDb, type ITestDb } from '../helpers/testDb';
 
 let testDb: ITestDb;
@@ -54,7 +60,7 @@ beforeAll(async () => {
   realtime = registerRealtime({
     io,
     db: testDb.db,
-    authenticate: createSocketAuthenticator(testDb.db),
+    authenticate: createSocketAuthenticator(testDb.db, testEnv.JWT_SECRET),
     presence: { quietMs: 50, maxWaitMs: 250 },
   });
 
@@ -73,6 +79,7 @@ afterEach(() => {
 afterAll(async () => {
   setEventEmitter(() => {});
   setDeviceDisconnecter(() => {});
+  setStaffDisconnecter(() => {});
   realtime.stop();
   await new Promise<void>((resolve) => io.close(() => resolve()));
   await testDb.cleanup();
@@ -119,6 +126,41 @@ function listWith(
   });
 }
 
+type TTestDevice = Awaited<ReturnType<typeof createDevice>>;
+
+interface ISignInOptions {
+  permissions?: TPermission[];
+  /** Sign the token as if made this long ago, so it ends sooner. */
+  madeMsAgo?: number;
+}
+
+/**
+ * What a screen sends when it connects: its device secret and, as a staff screen does, the sign-in
+ * token of a person who signed in on it with a PIN. A cashier's permissions by default.
+ */
+async function signedIn(
+  device: TTestDevice,
+  { permissions = ['bill.create'], madeMsAgo = 0 }: ISignInOptions = {},
+): Promise<{ deviceToken: string; token: string; staffId: string }> {
+  const staff = await createStaff(testDb.db, {
+    branchId: device.request.branchId,
+    permissions,
+  });
+  const { token } = await signStaffToken(
+    testEnv.JWT_SECRET,
+    {
+      staffId: staff.id,
+      branchId: staff.branchId,
+      roleId: staff.roleId,
+      permissions,
+      deviceId: device.id,
+    },
+    new Date(Date.now() - madeMsAgo),
+  );
+
+  return { deviceToken: device.secret, token, staffId: staff.id };
+}
+
 interface IDeviceToConnect {
   branchId: string;
   name?: string;
@@ -130,9 +172,10 @@ async function connected({
   branchId,
   name,
   kind,
-}: IDeviceToConnect): Promise<Socket> {
+  permissions,
+}: IDeviceToConnect & ISignInOptions): Promise<Socket> {
   const device = await createDevice(testDb.db, branchId, { name, kind });
-  const client = connectClient({ deviceToken: device.secret });
+  const client = connectClient(await signedIn(device, { permissions }));
 
   await waitFor(client, 'connect');
 
@@ -156,7 +199,7 @@ describe('connecting', () => {
   it('refuses a device that is waiting for approval or blocked', async () => {
     for (const status of ['pending', 'blocked'] as const) {
       const device = await createDevice(testDb.db, branchA, { status });
-      const client = connectClient({ deviceToken: device.secret });
+      const client = connectClient(await signedIn(device));
 
       await expect(
         waitFor<Error>(client, 'connect_error'),
@@ -187,7 +230,7 @@ describe('connecting', () => {
 
   it('cuts a device the moment it is blocked', async () => {
     const device = await createDevice(testDb.db, branchA);
-    const client = connectClient({ deviceToken: device.secret });
+    const client = connectClient(await signedIn(device));
 
     await waitFor(client, 'connect');
 
@@ -203,7 +246,10 @@ describe('connecting', () => {
 describe('a device blocked while it connects', () => {
   it('is cut once it has joined', async () => {
     const device = await createDevice(testDb.db, branchA);
-    const authenticate = createSocketAuthenticator(testDb.db);
+    const authenticate = createSocketAuthenticator(
+      testDb.db,
+      testEnv.JWT_SECRET,
+    );
     const server = createServer();
     const other = new Server(server);
     // Blocked after the sign-in check passed, before the device is in its room
@@ -228,7 +274,7 @@ describe('a device blocked while it connects', () => {
 
     const { port } = server.address() as AddressInfo;
     const client = connect(`http://127.0.0.1:${port}`, {
-      auth: { deviceToken: device.secret },
+      auth: await signedIn(device),
       reconnection: false,
     });
 
@@ -285,7 +331,7 @@ describe('a token screen and a check-in kiosk', () => {
 
     for (const kind of ['counter', 'token_screen', 'kiosk'] as const) {
       const device = await createDevice(testDb.db, branchA, { kind });
-      const client = connectClient({ deviceToken: device.secret });
+      const client = connectClient(await signedIn(device));
 
       await waitFor(client, 'connect');
       client.on(SOCKET_EVENTS.event, (event: { type: string }) =>
@@ -325,7 +371,7 @@ describe('bill events', () => {
 
     for (const kind of ['counter', 'captain', 'kitchen'] as const) {
       const device = await createDevice(testDb.db, branchA, { kind });
-      const client = connectClient({ deviceToken: device.secret });
+      const client = connectClient(await signedIn(device));
 
       await waitFor(client, 'connect');
       client.on(SOCKET_EVENTS.event, (event: { type: string }) =>
@@ -398,7 +444,7 @@ describe('presence', () => {
       ),
     );
     const lists: IPresenceClient[][] = [];
-    const first = connectClient({ deviceToken: devices[0]!.secret });
+    const first = connectClient(await signedIn(devices[0]!));
 
     first.on(SOCKET_EVENTS.presence, (list: IPresenceClient[]) =>
       lists.push(list),
@@ -408,7 +454,7 @@ describe('presence', () => {
     const complete = listWith(first, (names) => names.length === 20);
 
     for (const device of devices.slice(1)) {
-      connectClient({ deviceToken: device.secret });
+      connectClient(await signedIn(device));
     }
 
     await complete;
@@ -423,13 +469,13 @@ describe('presence', () => {
     const device = await createDevice(testDb.db, branchId, { name: 'Phone' });
     const watcher = await connected({ branchId, name: 'Watcher' });
     const both = listWith(watcher, (names) => names.length === 2);
-    const old = connectClient({ deviceToken: device.secret });
+    const old = connectClient(await signedIn(device));
 
     await waitFor(old, 'connect');
     await both;
 
     const newer = listWith(watcher, (names) => names.length === 2);
-    const again = connectClient({ deviceToken: device.secret });
+    const again = connectClient(await signedIn(device));
 
     await waitFor(again, 'connect');
 
@@ -452,7 +498,7 @@ describe('presence', () => {
     await new Promise((resolve) => setTimeout(resolve, 150));
 
     const device = await createDevice(testDb.db, branchId, { name: 'Late' });
-    const late = connectClient({ deviceToken: device.secret });
+    const late = connectClient(await signedIn(device));
     const list = await waitFor<IPresenceClient[]>(late, SOCKET_EVENTS.presence);
 
     expect(list.map((entry) => entry.name)).toEqual(['First']);
@@ -472,5 +518,176 @@ describe('presence', () => {
     await new Promise((resolve) => setTimeout(resolve, 150));
 
     expect(seen.flat().map((client) => client.name)).not.toContain('Stranger');
+  });
+});
+
+// Security review, 29 Dec 2026 (M2): a staff screen hears only what its signed-in person may see
+describe('a staff screen with nobody signed in', () => {
+  it('is refused without a sign-in token, for the counter, the captain and the owner phone', async () => {
+    for (const kind of ['counter', 'captain', 'owner'] as const) {
+      const device = await createDevice(testDb.db, branchA, { kind });
+      const client = connectClient({ deviceToken: device.secret });
+
+      await expect(
+        waitFor<Error>(client, 'connect_error'),
+      ).resolves.toMatchObject({ message: 'unauthorized' });
+    }
+  });
+
+  it('is refused with a token made on another device, or for another branch', async () => {
+    const mine = await createDevice(testDb.db, branchA);
+    const other = await createDevice(testDb.db, branchA);
+    const elsewhere = await createDevice(testDb.db, branchB);
+    const fromOther = await signedIn(other);
+    const fromElsewhere = await signedIn(elsewhere);
+
+    for (const token of [fromOther.token, fromElsewhere.token, 'nonsense']) {
+      const client = connectClient({ deviceToken: mine.secret, token });
+
+      await expect(
+        waitFor<Error>(client, 'connect_error'),
+      ).resolves.toMatchObject({ message: 'unauthorized' });
+    }
+  });
+
+  it('is refused once the person signed out (their token version went up)', async () => {
+    const device = await createDevice(testDb.db, branchA);
+    const auth = await signedIn(device);
+
+    await testDb.db.staff.update({
+      where: { id: auth.staffId },
+      data: { tokenVersion: { increment: 1 } },
+    });
+
+    const client = connectClient(auth);
+
+    await expect(
+      waitFor<Error>(client, 'connect_error'),
+    ).resolves.toMatchObject({ message: 'unauthorized' });
+  });
+
+  it('lets a kitchen screen in with its device secret alone', async () => {
+    const device = await createDevice(testDb.db, branchA, { kind: 'kitchen' });
+    const client = connectClient({ deviceToken: device.secret });
+
+    await expect(waitFor(client, 'connect')).resolves.toBeUndefined();
+  });
+});
+
+describe('a signed-in connection', () => {
+  it('is cut when the person signs out', async () => {
+    const device = await createDevice(testDb.db, branchA);
+    const auth = await signedIn(device);
+    const client = connectClient(auth);
+
+    await waitFor(client, 'connect');
+
+    const closed = waitFor<string>(client, 'disconnect');
+
+    setStaffDisconnecter(realtime.disconnectStaff);
+    disconnectStaff(auth.staffId);
+
+    await expect(closed).resolves.toBe('io server disconnect');
+  });
+
+  it('is cut when its sign-in token ends', async () => {
+    const device = await createDevice(testDb.db, branchA);
+    // Made almost a whole shift ago, so it ends in about half a second
+    const auth = await signedIn(device, {
+      madeMsAgo: TOKEN_LIFETIME_HOURS * 60 * 60 * 1000 - 1500,
+    });
+    const client = connectClient(auth);
+
+    await waitFor(client, 'connect');
+
+    await expect(waitFor<string>(client, 'disconnect', 4000)).resolves.toBe(
+      'io server disconnect',
+    );
+  });
+});
+
+describe('events by permission', () => {
+  async function emit(
+    type: 'bill.created' | 'payment.taken' | 'device.changed' | 'menu.changed',
+    entityId = 'test',
+  ) {
+    await runInTransaction(testDb.db, (tx) =>
+      saveAndEmitEvent(tx, {
+        branchId: branchA,
+        type,
+        entity: 'test',
+        entityId,
+        payload: {},
+      }),
+    );
+  }
+
+  it('sends bills and payments only to people who may make bills', async () => {
+    const heard: string[] = [];
+    const cashier = await connected({
+      branchId: branchA,
+      permissions: ['bill.create'],
+    });
+    const viewer = await connected({
+      branchId: branchA,
+      kind: 'owner',
+      permissions: ['report.view'],
+    });
+
+    cashier.on(SOCKET_EVENTS.event, (event: { type: string }) =>
+      heard.push(`cashier:${event.type}`),
+    );
+    viewer.on(SOCKET_EVENTS.event, (event: { type: string }) =>
+      heard.push(`viewer:${event.type}`),
+    );
+
+    await emit('bill.created');
+    await emit('payment.taken');
+    await emit('menu.changed');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(heard.sort()).toEqual([
+      'cashier:bill.created',
+      'cashier:menu.changed',
+      'cashier:payment.taken',
+      'viewer:menu.changed',
+    ]);
+  });
+
+  it('sends a device change only to people who manage devices and to that device', async () => {
+    const heard: string[] = [];
+    const changed = await createDevice(testDb.db, branchA, {
+      kind: 'kitchen',
+    });
+    const itself = connectClient({ deviceToken: changed.secret });
+
+    await waitFor(itself, 'connect');
+
+    const manager = await connected({
+      branchId: branchA,
+      permissions: ['device.manage'],
+    });
+    const cashier = await connected({
+      branchId: branchA,
+      permissions: ['bill.create'],
+    });
+
+    for (const [name, client] of [
+      ['itself', itself],
+      ['manager', manager],
+      ['cashier', cashier],
+    ] as const) {
+      client.on(SOCKET_EVENTS.event, (event: { type: string }) =>
+        heard.push(`${name}:${event.type}`),
+      );
+    }
+
+    await emit('device.changed', changed.id);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(heard.sort()).toEqual([
+      'itself:device.changed',
+      'manager:device.changed',
+    ]);
   });
 });

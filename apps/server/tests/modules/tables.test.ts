@@ -21,7 +21,9 @@ import {
   readErrorBody,
   startTestServer,
   type ITestServer,
+  testEnv,
 } from '../helpers/testApp';
+import { liveAuthFor } from '../helpers/liveAuth';
 import { createTestDb, type ITestDb } from '../helpers/testDb';
 
 let testDb: ITestDb;
@@ -520,14 +522,14 @@ describe('moving a party', () => {
     const realtime = registerRealtime({
       io,
       db: testDb.db,
-      authenticate: createSocketAuthenticator(testDb.db),
+      authenticate: createSocketAuthenticator(testDb.db, testEnv.JWT_SECRET),
     });
     const clients: Socket[] = [];
 
     async function listen(kind: TClientKind) {
       const device = await createDevice(testDb.db, branchId, { kind });
       const client = connect(server.baseUrl, {
-        auth: { deviceToken: device.secret },
+        auth: await liveAuthFor(server.baseUrl, testDb.db, device),
         reconnection: false,
       });
       const events: { type: string; payload: unknown }[] = [];

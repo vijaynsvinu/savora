@@ -22,6 +22,7 @@ import {
   attachLiveUpdates,
   registerRealtime,
   setDeviceDisconnecter,
+  setStaffDisconnecter,
 } from './lib/realtime';
 import { ensureServerId } from './lib/serverId';
 import { createShutdown } from './lib/shutdown';
@@ -80,11 +81,12 @@ attachLiveUpdates(io, shopServer);
 const realtime = registerRealtime({
   io,
   db,
-  authenticate: createSocketAuthenticator(db),
+  authenticate: createSocketAuthenticator(db, env.JWT_SECRET),
 });
 
 setEventEmitter(realtime.emitToBranch);
 setDeviceDisconnecter(realtime.disconnectDevice);
+setStaffDisconnecter(realtime.disconnectStaff);
 
 // Set below, once the job is started; shutdown stops it first
 let stopAvailabilityJob: () => Promise<void> = async () => {};

@@ -21,7 +21,9 @@ import {
   readErrorBody,
   startTestServer,
   type ITestServer,
+  testEnv,
 } from '../helpers/testApp';
+import { liveAuthFor } from '../helpers/liveAuth';
 import { createTestDb, type ITestDb } from '../helpers/testDb';
 
 let testDb: ITestDb;
@@ -1011,11 +1013,11 @@ describe('changing and removing a line', () => {
     const realtime = registerRealtime({
       io,
       db: testDb.db,
-      authenticate: createSocketAuthenticator(testDb.db),
+      authenticate: createSocketAuthenticator(testDb.db, testEnv.JWT_SECRET),
     });
     const device = await createDevice(testDb.db, branchId);
     const client = connect(server.baseUrl, {
-      auth: { deviceToken: device.secret },
+      auth: await liveAuthFor(server.baseUrl, testDb.db, device),
       reconnection: false,
     });
     const events: { type: string }[] = [];
