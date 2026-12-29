@@ -180,8 +180,8 @@ interface IBill {
 - **Prices with or without tax** and **round-off** (none, or nearest rupee)
   are the tax setup saved on the order when it was opened.
 - **Refused:** a held order (409 `order.held`), one with no dishes (409
-  `order.empty`), a billed or cancelled one (409 `order.closed`), no open
-  bill number that fits (409
+  `order.empty`), a billed or cancelled one (409 `order.closed`), a bill
+  number that no longer fits (409
   `bill.number_too_long`) and a branch with no FSSAI number (409
   `branch.fssai_missing`).
 - **Business day** (D12): a bill before 4 AM counts in the day before. The
