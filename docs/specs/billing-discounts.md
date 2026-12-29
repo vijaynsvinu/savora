@@ -173,7 +173,9 @@ interface IOrderDiscount {
   without that dish's own, so it can't hide them. So someone who may give no discount, such as a captain, can't
   make such a change; a cashier within their limit can.
   More of a dish with its own percent may still reach that percent. A change
-  that leaves the share as it was, or smaller, is always allowed. A removed
+  within that person's limit is always allowed. For anyone else, the other
+  discounts must not become a bigger share either, even when the total share
+  falls. A removed
   dish takes its own discount with it, and the audit log of the removal keeps
   it.
 - **Approval** can be typed on any approved device. A password sign-in with no
