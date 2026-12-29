@@ -1273,6 +1273,7 @@ const buildHistory = (): ISampleHistory => {
           lineId: null,
           type: spec.billDiscount.type,
           value: spec.billDiscount.value,
+          capPaise: null,
           amountPaise: totals.discountPaise,
           reason: spec.billDiscount.reason,
           givenById: cashier.id,

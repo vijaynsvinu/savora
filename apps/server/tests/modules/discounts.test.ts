@@ -360,7 +360,7 @@ describe('limits and the manager', () => {
 
     expect((await give(bill.id, flat(5000))).status).toBe(400);
     expect(await errorCode(await give(bill.id, percent(5000)))).toBe(
-      'discount.needs_approval',
+      'discount.too_large',
     );
   });
 
@@ -452,7 +452,50 @@ describe('limits and the manager', () => {
     );
   });
 
-  it('lets an approved dish percent cover more of that dish', async () => {
+  const addDishes = async (orderId: string, quantity: number) => {
+    const response = await call('POST', `/orders/${orderId}/lines`, {
+      lineId: newId(),
+      variantId,
+      quantity,
+    });
+
+    return (await response.json()) as IOrder;
+  };
+
+  it('keeps a large percent at its rupees until a PIN gives it again', async () => {
+    const bill = await billWith(1);
+    const half = await given(
+      await give(bill.id, percent(5000, approvedBy(manager))),
+    );
+    const more = await addDishes(bill.id, 50);
+
+    expect(more.totals.discountPaise).toBe(half.totals.discountPaise);
+    expect((await give(bill.id, percent(5000))).status).toBe(403);
+
+    const again = await given(
+      await give(bill.id, percent(5000, approvedBy(manager))),
+    );
+
+    expect(again.discounts).toHaveLength(1);
+    expect(again.totals.discountPaise).toBe(255_000);
+  });
+
+  it('lets a percent within the cashier limit cover added dishes', async () => {
+    const bill = await billWith(1);
+
+    await given(await give(bill.id, percent(1000)));
+
+    expect((await addDishes(bill.id, 4)).totals.discountPaise).toBe(5000);
+  });
+
+  it('wants dishes on the bill before a large percent', async () => {
+    const bill = await billWith();
+    const response = await give(bill.id, percent(5000, approvedBy(manager)));
+
+    expect(await errorCode(response)).toBe('discount.too_large');
+  });
+
+  it('allows more of a dish with an approved percent, at the same rupees', async () => {
     const bill = await billWith(1, 10);
     const lineId = bill.lines[0]!.id;
 

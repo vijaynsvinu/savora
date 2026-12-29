@@ -163,8 +163,12 @@ interface IOrderDiscount {
   it can't be given on an empty bill and take effect later. A discount that
   would leave another flat amount partly unused is refused the same way (400
   `discount.too_large`).
-- **A percent discount stays** when dishes or quantity are added later: it
-  covers them too, with no new approval.
+- **Dishes added later.** A percent up to the cashier's limit (the smallest
+  percent any role may give) covers them too. A larger percent stays at the
+  rupees it took off when it was given (`BillDiscount.capPaise`), and adding
+  dishes is never refused; giving it again, with a manager's PIN, covers the
+  new total. A larger percent on a bill with nothing to take off is 400
+  `discount.too_large`.
 - **Changing dishes on a discounted bill** (raising, lowering or removing) is
   refused with 409 `discount.remove_first` if a flat amount would be more than
   what is left, or if the discounts become a bigger share of the bill than the
@@ -214,6 +218,8 @@ interface IOrderDiscount {
       a manager's PIN, can remove it.
 - [x] Raising, lowering or removing a dish gives 409 `discount.remove_first`
       when the discounts would become more than the person may give.
+- [x] After dishes are added, a percent above the cashier's limit takes off
+      the same rupees until it is given again; one within it grows.
 - [x] Each change writes AuditLog with before and after, and sends
       `bill.updated`.
 

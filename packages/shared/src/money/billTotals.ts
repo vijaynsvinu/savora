@@ -74,6 +74,10 @@ const assertDiscount = (discount: IDiscount, name: string): void => {
     name,
     discount.type === 'percent' ? 10000 : Number.MAX_SAFE_INTEGER,
   );
+
+  if (discount.capPaise !== undefined && discount.capPaise !== null) {
+    assertInRange(discount.capPaise, name, Number.MAX_SAFE_INTEGER);
+  }
 };
 
 const assertBillInput = (input: IBillTotalsInput): void => {

@@ -1091,3 +1091,8 @@ decisions answer the installation questions left open in decision 141, in
        may give; an earlier approval does not count. More of a dish with its own
        percent may still reach that percent. First-run setup saves the limits; a
        shop set up earlier saves the setting once.
+195. **A large percent discount stays at its rupees** (Vijay, Dec 30, 2026).
+     A percent above the smallest percent limit of any role (the cashier's,
+     10%) takes off no more than it did when it was given. Dishes added later
+     are never refused; a manager's PIN gives the discount again on the new
+     total. A percent within that limit keeps covering new dishes.

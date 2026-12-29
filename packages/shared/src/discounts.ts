@@ -39,6 +39,8 @@ export interface IOrderDiscount {
   lineId: string | null;
   type: TDiscountType;
   value: number;
+  /** A large percent takes off no more than this (decision 195). Empty when it has no cap. */
+  capPaise: number | null;
   /** What it takes off the bill as it is now. */
   amountPaise: number;
   reason: string;

@@ -1,4 +1,5 @@
 import {
+  getUncappedPercentBp,
   isDiscountWithinLimit,
   type IOrder,
   type IOrderDiscount,
@@ -19,6 +20,7 @@ import {
   recordOrderChange,
 } from '../orders/billChange';
 import { presentOrder, readOrder } from '../orders/orderReader';
+import { readDiscountLimits } from '../settings/settings.service';
 import { readLimitsOf } from './discountLimits';
 
 const PERMISSION = 'bill.discount';
@@ -65,7 +67,11 @@ async function tryDiscount(
   actor: IStaffContext,
   orderId: string,
   body: TAddDiscountBody,
-): Promise<{ order: IOrder; replaced: IOrderDiscount | undefined }> {
+): Promise<{
+  order: IOrder;
+  replaced: IOrderDiscount | undefined;
+  capPaise: number | null;
+}> {
   const row = await readBranchOrder(tx, orderId, actor.branchId);
 
   assertOrderOpen(row);
@@ -98,6 +104,7 @@ async function tryDiscount(
         lineId,
         type: body.type,
         value: body.value,
+        capPaise: null,
         reason: body.reason,
         givenBy: person,
         approvedBy: null,
@@ -105,15 +112,21 @@ async function tryDiscount(
     ],
   });
 
-  if (hasFlatWaiting(order)) {
-    throw new AppError(
-      400,
-      'discount.too_large',
-      'The discount is more than the amount it comes off.',
-    );
-  }
+  if (hasFlatWaiting(order)) throw tooLarge();
 
-  return { order, replaced };
+  // A large percent is for the dishes there now: what is added later needs a new approval
+  const limits = await readDiscountLimits(tx, actor.branchId);
+  const isCapped =
+    body.type === 'percent' && body.value > getUncappedPercentBp(limits);
+
+  if (!isCapped) return { order, replaced, capPaise: null };
+
+  const { amountPaise } = order.discounts.find((each) => each.id === body.id)!;
+
+  // Nothing to take off yet, so it would stay at nothing
+  if (amountPaise === 0) throw tooLarge();
+
+  return { order, replaced, capPaise: amountPaise };
 }
 
 /** Who needs no one's help: they may give discounts, and their limit covers the whole bill's. */
@@ -127,6 +140,14 @@ async function canGiveAlone(
     actor.permissions.includes(PERMISSION) && isCovered(limit, order);
 
   return { covered, limit };
+}
+
+function tooLarge(): AppError {
+  return new AppError(
+    400,
+    'discount.too_large',
+    'The discount is more than the amount it comes off.',
+  );
 }
 
 function removeFirst(): AppError {
@@ -210,7 +231,12 @@ export async function addDiscount(
   return runInTransaction(db, async (tx) => {
     if (await findResend(tx, orderId, body.id)) return resent(tx);
 
-    const { order, replaced } = await tryDiscount(tx, actor, orderId, body);
+    const { order, replaced, capPaise } = await tryDiscount(
+      tx,
+      actor,
+      orderId,
+      body,
+    );
 
     if (approvedById) {
       const [limit] = await readLimitsOf(tx, actor.branchId, [approvedById]);
@@ -245,6 +271,7 @@ export async function addDiscount(
         lineId,
         type,
         value,
+        capPaise,
         reason,
         givenById: actor.staffId,
         approvedById,
@@ -256,7 +283,7 @@ export async function addDiscount(
       action: 'order.discount.add',
       event: 'bill.updated',
       before: replaced,
-      after: { id, lineId, type, value, reason, approvedById },
+      after: { id, lineId, type, value, capPaise, reason, approvedById },
     });
 
     return { order: saved, isNew: true };

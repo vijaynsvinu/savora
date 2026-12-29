@@ -10,7 +10,8 @@ screen.
 | Manager | 50% or ₹1,000        |
 | Cashier | 10% or ₹100          |
 
-The limit covers all the discounts of a bill together.
+The limit covers all the discounts of a bill together. A percent above the
+cashier’s limit stays at its rupees when dishes are added.
 
 ## Try it
 
@@ -26,6 +27,8 @@ top to bottom, on a freshly seeded database.
 | 10     | 20% with the owner's PIN `1111` | `201`, approved by the owner  |
 | 11     | Remove it                       | `200`, the first total again  |
 | 12     | ₹50,000 off                     | `400 discount.too_large`      |
+| 13     | Owner approves 20%              | `201`, ₹64 off                |
+| 14     | 4 more dosa                     | `201`, still ₹64 off          |
 
 A shop that was set up before this has no limits saved, so every discount asks
 for a PIN that no one can satisfy. The owner saves the `discount.limits`
