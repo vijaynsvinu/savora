@@ -379,3 +379,171 @@ describe('reading and reprinting a bill', () => {
     expect((await readErrorBody(response)).error.code).toBe('auth.forbidden');
   });
 });
+
+describe('printing a pre-bill', () => {
+  const preBill = (orderId: string, as = headers) =>
+    call('POST', `/orders/${orderId}/pre-bill`, undefined, as);
+
+  // Sending to the kitchen is not built yet (5.1), so the tests mark it sent
+  const sendAll = async (orderId: string) => {
+    for (const line of await testDb.db.orderLine.findMany({
+      where: { orderId },
+    })) {
+      await testDb.db.orderLine.update({
+        where: { id: line.id },
+        data: { sentQuantity: line.quantity },
+      });
+    }
+  };
+
+  async function openOrderOfType(body: object): Promise<IOrder> {
+    const opened = await call('POST', '/orders', { id: newId(), ...body });
+    const { id } = (await opened.json()) as IOrder;
+    const added = await call('POST', `/orders/${id}/lines`, {
+      lineId: newId(),
+      variantId,
+      quantity: 2,
+    });
+
+    return (await added.json()) as IOrder;
+  }
+
+  async function seat() {
+    const area = await testDb.db.diningArea.create({
+      data: { branchId, name: 'Hall', sortOrder: 1 },
+    });
+    const table = await testDb.db.diningTable.create({
+      data: {
+        branchId,
+        areaId: area.id,
+        label: 'T1',
+        seats: 4,
+        shape: 'square',
+        x: 0,
+        y: 0,
+        width: 140,
+        height: 110,
+      },
+    });
+    const order = await openOrderOfType({
+      orderType: 'table',
+      tableId: table.id,
+    });
+
+    return { order, tableId: table.id };
+  }
+
+  const readTable = (id: string) =>
+    testDb.db.diningTable.findUniqueOrThrow({ where: { id } });
+  const countStatusEvents = () =>
+    testDb.db.event.count({ where: { type: 'table.status' } });
+  const countAudits = () =>
+    testDb.db.auditLog.count({ where: { action: 'order.pre_bill' } });
+
+  it('refuses dishes not yet sent to the kitchen, and changes nothing', async () => {
+    const { order, tableId } = await seat();
+    const response = await preBill(order.id);
+
+    expect(response.status).toBe(409);
+    expect((await readErrorBody(response)).error.code).toBe(
+      'order.unsent_items',
+    );
+    expect((await readTable(tableId)).status).toBe('ordering');
+    expect(await countAudits()).toBe(0);
+  });
+
+  it('turns the table wants_bill and sends table.status once', async () => {
+    const { order, tableId } = await seat();
+
+    await sendAll(order.id);
+
+    const before = await countStatusEvents();
+    const first = await preBill(order.id);
+    const second = await preBill(order.id);
+
+    expect([first.status, second.status]).toEqual([200, 200]);
+    expect((await readTable(tableId)).status).toBe('wants_bill');
+    expect((await countStatusEvents()) - before).toBe(1);
+    expect(await countAudits()).toBe(2);
+    expect(await testDb.db.bill.count()).toBe(0);
+    expect(
+      await testDb.db.numberSequence.count({
+        where: { series: 'bill' },
+      }),
+    ).toBe(0);
+  });
+
+  it('keeps a late table late', async () => {
+    const { order, tableId } = await seat();
+
+    await sendAll(order.id);
+    await testDb.db.diningTable.update({
+      where: { id: tableId },
+      data: { status: 'late' },
+    });
+    await preBill(order.id);
+
+    expect((await readTable(tableId)).status).toBe('late');
+  });
+
+  it('touches no table for a token order, and needs no FSSAI number', async () => {
+    const order = await openOrderOfType({ orderType: 'token' });
+
+    await sendAll(order.id);
+    await testDb.db.branch.update({
+      where: { id: branchId },
+      data: { fssaiNo: null },
+    });
+
+    const response = await preBill(order.id);
+
+    expect(response.status).toBe(200);
+    expect(await countStatusEvents()).toBe(0);
+    expect(await countAudits()).toBe(1);
+  });
+
+  it('refuses a held, empty or billed order', async () => {
+    const held = await openOrder(1);
+    const empty = await openOrder();
+    const billed = await openOrder(1);
+
+    await sendAll(held.id);
+    await sendAll(billed.id);
+    await call('POST', `/orders/${held.id}/hold`);
+    await issue(billed.id);
+
+    const codes: string[] = [];
+
+    for (const order of [held, empty, billed]) {
+      codes.push((await readErrorBody(await preBill(order.id))).error.code);
+    }
+
+    expect(codes).toEqual(['order.held', 'order.empty', 'order.closed']);
+    expect(await countAudits()).toBe(0);
+  });
+
+  it('needs bill.create, in the order branch', async () => {
+    const order = await openOrder(1);
+    const waiter = await signIn(['bill.edit']);
+    const stranger = await signIn(EDIT, await createBranch(testDb.db));
+
+    await sendAll(order.id);
+
+    expect((await preBill(order.id, waiter.headers)).status).toBe(403);
+    expect((await preBill(order.id, stranger.headers)).status).toBe(404);
+  });
+
+  it('hides the customer from someone without customer.manage', async () => {
+    const order = await openOrder(1);
+
+    await sendAll(order.id);
+    await testDb.db.order.update({
+      where: { id: order.id },
+      data: { customerName: 'Meera', customerPhone: '9800000001' },
+    });
+
+    const answer = (await (await preBill(order.id)).json()) as IOrder;
+
+    expect(answer.customer).toBeNull();
+  });
+});

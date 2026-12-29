@@ -269,11 +269,11 @@ carries the customer's details only for `customer.manage`.
 
 ## Built in 4.3, and what is left
 
-4.3 gives the plan, seating and moving, so a table is free or ordering.
+4.3 gives the plan, seating and moving, so a table is free or ordering, and 4.6
+adds wants the bill.
 
 | Left for later                                             | Item |
 | ---------------------------------------------------------- | ---- |
-| Pre-bill, wants the bill                                   | 4.6  |
 | Payment frees the table                                    | 4.7  |
 | Cancelling an open bill frees its table (never a paid one) | 4.8  |
 | Eating on the first KOT, and back from wants bill          | 5.1  |

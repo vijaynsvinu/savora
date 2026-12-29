@@ -107,7 +107,7 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [x] 4.3 `feature/tables-status`
 - [x] 4.4 `feature/customers-and-points`
 - [x] 4.5 `feature/discounts`
-- [ ] 4.6 `feature/bills-and-tax` (issue, read and reprint built; the pre-bill is left)
+- [x] 4.6 `feature/bills-and-tax` (the pre-bill and bill prints come with 6.1)
 - [ ] 4.7 `feature/payments`
 - [ ] 4.8 `feature/bill-changes`
 - [ ] 4.9 `feature/shifts-and-day-close`
