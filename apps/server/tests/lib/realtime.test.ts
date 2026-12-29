@@ -451,11 +451,13 @@ describe('presence', () => {
     );
     await waitFor(first, 'connect');
 
+    // Signed in first, so the 19 connections really come at once
+    const auths = await Promise.all(
+      devices.slice(1).map((device) => signedIn(device)),
+    );
     const complete = listWith(first, (names) => names.length === 20);
 
-    for (const device of devices.slice(1)) {
-      connectClient(await signedIn(device));
-    }
+    for (const auth of auths) connectClient(auth);
 
     await complete;
     await new Promise((resolve) => setTimeout(resolve, 100));
