@@ -124,7 +124,7 @@ flowchart TD
   n15 --> n16
 ```
 
-**Data:** Bill: id, kind (table, token, parcel, delivery), table or token number, guests, customer, items (dish code, qty, note, sent qty), discount, status (open, held, printed, paid), payments.
+**Data:** Bill: id, kind (table, token, parcel, delivery), table or token number, guests, customer, items (dish code, qty, note, sent qty), discount, status (open, held, billed, cancelled; the numbered bill is paid or cancelled), payments.
 
 **Rules:**
 

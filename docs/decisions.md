@@ -1105,7 +1105,14 @@ decisions answer the installation questions left open in decision 141, in
      are never refused; a manager's PIN gives the discount again on the new
      total. A percent within that limit keeps covering new dishes.
 
-196. **Security fixes before bills and tax** (from the security review of
+196. **Bills** (Vijay, Dec 29, 2026). The GST bill number is given at payment;
+     a copy printed before that has none. All order types share one number
+     series. A bill before 4 AM counts in the day before (D12 and decision 119
+     stand); `billing.rules.businessDate` is not used and goes with 4.9. Built
+     with it: the bill keeps the table's label, each discount keeps what it took
+     off, and a branch needs its FSSAI number before its first bill.
+
+197. **Security fixes before bills and tax** (from the security review of
      29 Dec 2026, the checklist's "before 4.6" group). Vijay asked for them in
      one pull request. Where his docs left a choice, Claude took the safer one,
      marked below.

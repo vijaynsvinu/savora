@@ -34,6 +34,18 @@ export function getBusinessDate(
   return shifted.toISOString().slice(0, 10);
 }
 
+/** A bill before this hour counts in the day before. A branch setting from 4.9 (D12). */
+export const DEFAULT_DAY_CUTOFF_HOUR = 4;
+
+/** The day a bill counts in for sales, which runs past midnight up to the cut-off hour. */
+export function getBusinessDay(
+  date: Date,
+  cutoffHour: number = DEFAULT_DAY_CUTOFF_HOUR,
+  utcOffsetMinutes: number = INDIA_UTC_OFFSET_MINUTES,
+): string {
+  return getBusinessDate(date, utcOffsetMinutes - cutoffHour * 60);
+}
+
 /**
  * The moment the branch's calendar day ends (its next midnight), as a UTC time. At 23:30 in India
  * that is 30 minutes away; at 00:10 it is almost 24 hours away.

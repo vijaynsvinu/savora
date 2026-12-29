@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   getBusinessDate,
+  getBusinessDay,
   getEndOfBusinessDay,
   getFinancialYear,
   parseUtcIso,
@@ -86,5 +87,13 @@ describe('getEndOfBusinessDay', () => {
     expect(
       getEndOfBusinessDay(new Date('2026-12-22T10:00:00Z'), 0).toISOString(),
     ).toBe('2026-12-23T00:00:00.000Z');
+  });
+});
+
+describe('getBusinessDay', () => {
+  it('keeps a bill before 4 AM in India on the day before', () => {
+    // 03:59 and 04:00 in India on 2 January
+    expect(getBusinessDay(new Date('2027-01-01T22:29:00Z'))).toBe('2027-01-01');
+    expect(getBusinessDay(new Date('2027-01-01T22:30:00Z'))).toBe('2027-01-02');
   });
 });

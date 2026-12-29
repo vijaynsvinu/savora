@@ -47,6 +47,15 @@ function isAllowedText(text: string): boolean {
   );
 }
 
+/** False once a series has grown so far that its number passes the 16 characters. */
+export function fitsBillNumber(
+  format: IBillNumberFormat,
+  businessDate: string,
+  number: number,
+): boolean {
+  return isAllowedText(build(format, businessDate, number));
+}
+
 /** `MN/26-27/00001`. Refuses a number the GST rules would not accept. `businessDate` is like `2026-12-22`. */
 export function formatBillNumber(
   format: IBillNumberFormat,

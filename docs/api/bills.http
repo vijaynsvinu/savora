@@ -1,0 +1,23 @@
+@baseUrl = http://localhost:3000/api/v1
+# Needs the REST Client extension for VS Code. Click "Send Request" above a call.
+# Guide: docs/features/server/modules/bills.md
+# A bill is made by payment (build plan 4.7), so put a real bill id here.
+@billId = 00000000-0000-7000-8000-000000000000
+
+### 1. The owner signs in
+# @name owner
+POST {{baseUrl}}/auth/password
+Content-Type: application/json
+
+{ "username": "owner", "password": "owner-password-1" }
+
+### 2. Read a bill
+GET {{baseUrl}}/bills/{{billId}}
+Authorization: Bearer {{owner.response.body.$.token}}
+
+### 3. Count a reprint; sending the same requestId again counts nothing
+POST {{baseUrl}}/bills/{{billId}}/reprint
+Authorization: Bearer {{owner.response.body.$.token}}
+Content-Type: application/json
+
+{ "requestId": "01a2b000-0000-7000-8000-000000000401" }

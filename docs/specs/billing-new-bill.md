@@ -401,9 +401,6 @@ own feeds are built.
 
 ## Open questions
 
-- **Bill number series per order type.** Feature plan item 1 says "each type
-  has its own bill number series", but `NumberSequence` has one `bill`
-  series. Separate series per order type, or one series?
 - **Changing the order type** of an open bill (the dropdown in the bill
   header): which changes are allowed (table to parcel?), and are the line
   prices worked out again for the new type?

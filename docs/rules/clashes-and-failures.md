@@ -103,13 +103,13 @@ the owner's phone outside and cloud backups.
 
 ## Time and dates
 
-| Id    | Rule                                                                                                                                                                                 |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| TD-01 | Every time is saved in UTC. The branch's own day comes from `getBusinessDate` (India, UTC + 5:30)                                                                                    |
-| TD-02 | A bill after midnight belongs to the business date of its shift (setting `billing.rules.businessDate`, default `shift_opened`), so a shift that closes at 1 AM is one day in reports |
-| TD-03 | The financial year for bill numbers and the GST report is April to March (decision D9)                                                                                               |
-| TD-04 | "Late" is checked by the server's clock, never a screen's, so every device agrees                                                                                                    |
-| TD-05 | After a server restart, the first late check catches up every KOT that turned late while it was down                                                                                 |
+| Id    | Rule                                                                                                                           |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------ |
+| TD-01 | Every time is saved in UTC. The branch's own day comes from `getBusinessDate` (India, UTC + 5:30)                              |
+| TD-02 | A bill after midnight and before the cut-off hour (4 AM, D12) belongs to the day before, so a late night is one day in reports |
+| TD-03 | The financial year for bill numbers and the GST report is April to March (decision D9)                                         |
+| TD-04 | "Late" is checked by the server's clock, never a screen's, so every device agrees                                              |
+| TD-05 | After a server restart, the first late check catches up every KOT that turned late while it was down                           |
 
 ## Stock
 
