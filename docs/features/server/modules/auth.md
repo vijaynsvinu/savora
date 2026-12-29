@@ -56,6 +56,12 @@ Send **"Who the token says you are"**. You should see **200** with the staff id,
 
 In the file this call uses the token from call 1 automatically. With curl, put your token after `Bearer `.
 
+A PIN token belongs to the device it was made on: every call with it also sends that device's `X-Device-Token`. Send **"REFUSED: the cashier's PIN token without the device"**: you should see **401** `auth.unauthorized`. A token copied off a counter is no use anywhere else. The owner's password token needs no device.
+
+### 3b. Sign out
+
+Send **"Sign out"**. You should see **204**. Now send **"Who the token says you are"** again: **401**. Signing out ends every token the person holds, on every device, and cuts their live connection. Sign in again (call 1) to carry on.
+
 ### 4. Things that must be refused
 
 Each of these must fail, and the answer always has the same shape: `{ "error": { "code": "...", "message": "..." } }`.
@@ -67,6 +73,7 @@ Each of these must fail, and the answer always has the same shape: `{ "error": {
 | A staff id that does not exist                              | **401** `auth.invalid_pin`, the same as a wrong PIN (so nobody can find out who works here) |
 | Wrong password                                              | **401** `auth.invalid_credentials`                                                          |
 | "Who the token says you are" with no token, or `Bearer abc` | **401** `auth.unauthorized` "Please sign in."                                               |
+| A PIN token with no `X-Device-Token`, or another device's   | **401** `auth.unauthorized`                                                                 |
 
 ### 5. The 5 minute lock
 
@@ -96,6 +103,8 @@ You can skip retesting these (35 tests, in `apps/server/tests/modules/auth.test.
 - the lock: exact timing (3rd wrong try, minutes left counting down, free again after 5 minutes), counted correctly when tries arrive at the same moment, and a count left full by a request that failed half way still ends after 5 minutes
 - the device lock: the 10th wrong PIN across five names locks the PIN pad for 15 minutes (even for another name's right PIN), other devices still work, unknown and other-branch names count, a right PIN in between does not clear the count, the count starts again after 15 minutes, a burst of guesses on one name does not lock the device, a sign-in refused over the limit sets no lock and costs the name nothing, a name already locked does not count
 - a token that is changed, signed with another secret, signed another way, made with a permission that does not exist, or past 12 hours is refused
+- a PIN token works only with its own device's secret, and stops at once when that device is blocked
+- sign out ends that token and every other token of the person, PIN or password, and writes `auth.sign_out`
 - the PIN is stored only as a salted hash, never the PIN itself
 
 ## Good to know, and not built yet

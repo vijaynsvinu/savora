@@ -82,8 +82,8 @@ and snapshots each option's name and extra charge into `OrderLineChoice`.
 
 | Method | Path                    | Permission    | Body                  | Answer        |
 | ------ | ----------------------- | ------------- | --------------------- | ------------- |
-| GET    | `/combos`               | `menu.view`   | none                  | `IComboRow[]` |
-| GET    | `/combos/:comboId`      | `menu.view`   | none                  | `ICombo`      |
+| GET    | `/combos`               | `menu.manage` | none                  | `IComboRow[]` |
+| GET    | `/combos/:comboId`      | `menu.manage` | none                  | `ICombo`      |
 | POST   | `/combos`               | `menu.manage` | `saveComboBodySchema` | `201 ICombo`  |
 | PUT    | `/combos/:comboId`      | `menu.manage` | `saveComboBodySchema` | `ICombo`      |
 | POST   | `/combos/:comboId/copy` | `menu.manage` | `{ newId }`           | `201 ICombo`  |
@@ -166,7 +166,9 @@ option its dish, name and whether it is sold out.
 
 ## Permissions
 
-`menu.manage` to change, `menu.view` to read.
+`menu.manage` to change and to read the editor's combo lists, which hold every
+branch's prices (security review, 29 Dec 2026). Billing reads combos in the catalogue on
+`menu.view`.
 
 ## Rules and edge cases
 

@@ -1,12 +1,12 @@
 # Sign in
 
-| Key        | Value                                                                                                                                                                                                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Module     | Everyday screens (feature plan, item 1); Staff item 3                                                                                                                                                                                                                                      |
-| Build plan | 1.4 `feature/auth-schema-and-pin` (built), 1.5 (PIN pad names), W0 and M0 (screens)                                                                                                                                                                                                        |
-| Screens    | Sign in at the counter `common-signin`, phone sign in `common-ph-signin`                                                                                                                                                                                                                   |
-| Depends on | [Device pairing](everyday-device-pairing.md) (the PIN pad's names need an approved device)                                                                                                                                                                                                 |
-| Status     | Built in PR #12 and #15: PIN and password sign in, 12 hour token, 5 minute lock. Built in 1.5: the PIN pad names and the approved-device check on PIN sign in. Built in PR (API review): 15 minute device lock after 10 wrong PINs within 15 minutes. Not built: sign out, and the screens |
+| Key        | Value                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | Everyday screens (feature plan, item 1); Staff item 3                                                                                                                                                                                                                                                                                                                             |
+| Build plan | 1.4 `feature/auth-schema-and-pin` (built), 1.5 (PIN pad names), W0 and M0 (screens)                                                                                                                                                                                                                                                                                               |
+| Screens    | Sign in at the counter `common-signin`, phone sign in `common-ph-signin`                                                                                                                                                                                                                                                                                                          |
+| Depends on | [Device pairing](everyday-device-pairing.md) (the PIN pad's names need an approved device)                                                                                                                                                                                                                                                                                        |
+| Status     | Built in PR #12 and #15: PIN and password sign in, 12 hour token, 5 minute lock. Built in 1.5: the PIN pad names and the approved-device check on PIN sign in. Built in PR (API review): 15 minute device lock after 10 wrong PINs within 15 minutes. Built in the security fixes (29 Dec 2026): a PIN token works only with its own device, and sign out. Not built: the screens |
 
 ## What it does
 
@@ -39,6 +39,8 @@ flowchart TD
   sh --> home
   home --> t1{"12 hours passed?"}
   t1 -->|Yes| s1
+  home --> so["Sign out: every sign-in of this person ends"]
+  so --> s1
 ```
 
 1. The counter shows "Who is at the counter? Pick your name and enter your
@@ -88,6 +90,15 @@ sequenceDiagram
     SVC-->>UI: 200 ISignInResponse (token, expiresAt, staff, permissions)
   end
   UI->>UI: Keeps the token in memory (secure store on phones), hides what the permissions do not allow
+  UI->>API: Every later call: Bearer token and the same device's X-Device-Token
+  alt Token made on another device, or no device secret
+    API-->>UI: 401 auth.unauthorized
+  end
+  P->>UI: Sign out
+  UI->>API: POST /auth/sign-out
+  API->>SVC: signOut(staff)
+  SVC->>DB: Staff tokenVersion + 1, AuditLog auth.sign_out
+  SVC-->>UI: 204, every token of the person and their live connections end
 ```
 
 ## API
@@ -115,7 +126,8 @@ interface IPinPadPerson {
 
 | Table                | Reads or writes | What changes                                                             |
 | -------------------- | --------------- | ------------------------------------------------------------------------ |
-| Staff                | reads, writes   | `failedPinCount`, `pinLockedUntil`                                       |
+| Staff                | reads, writes   | `failedPinCount`, `pinLockedUntil`, `tokenVersion` (sign out)            |
+| AuditLog             | writes          | `auth.sign_out`                                                          |
 | UserAccount          | reads           | Username and password hash                                               |
 | Role, RolePermission | reads           | Permissions for the token                                                |
 | Device               | reads, writes   | Approved (from 1.5); `failedPinCount`, `pinTriesSince`, `pinLockedUntil` |
@@ -148,8 +160,17 @@ internet too.
   one name stops at that name's lock and never reaches the device's count.
 - **The PIN pad names** are shown only to an approved device (1.5), so nobody
   on the Wi-Fi can list the staff.
-- **Sign out** on a shared counter: the next person signs in over it; the
-  token is dropped from the screen.
+- **A PIN sign-in belongs to its device** (security review, 29 Dec 2026). Its
+  token names the device, and works only when that device's secret comes with
+  it in `X-Device-Token`. A token copied off a shared counter is no use on
+  another computer or through the tunnel (401 `auth.unauthorized`). The owner's
+  password sign-in names no device and works from anywhere, as before.
+- **Sign out** (`POST /auth/sign-out`) raises the person's `tokenVersion`,
+  which every token carries, so the token stops working at once, and so does
+  every other token the person holds (a phone and a counter alike); their live
+  connections are cut. The next person on a shared counter signs in over it.
+  The staff screens (8.x) call the same `endStaffSessions` when a PIN or
+  password changes. A token made before this field existed counts as version 0.
 - **Offline device:** sign in needs the main computer; the screen shows "Main
   computer not reachable".
 
@@ -164,6 +185,11 @@ internet too.
       staff with a PIN (people on shift first comes with attendance).
 - [ ] The screens hide what the token's permissions do not allow.
 - [ ] After 12 hours a call gives 401 and the screen goes back to sign in.
+- [x] A PIN token works only with the secret of the device it was made on, and
+      is 403 `device.not_approved` once that device is blocked.
+- [x] Sign out answers 204, ends that token and every other token of the
+      person (PIN or password), writes `auth.sign_out`, and the person can sign
+      in again at once.
 
 ## Open questions
 

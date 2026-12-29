@@ -58,7 +58,7 @@ Content-Type: application/json
   "translations": [{ "language": "kn", "field": "name", "value": "ಮಸಾಲೆ ದೋಸೆ" }]
 }
 
-### 4. The dish list, with a search on name or code
+### 4. The dish list, with a search on name or code (menu.manage: it is the editor's list)
 GET {{baseUrl}}/menu-items?q=msd
 Authorization: Bearer {{owner.response.body.$.token}}
 
@@ -222,7 +222,7 @@ Content-Type: application/json
   "translations": []
 }
 
-### 9f. The combos list, then one combo
+### 9f. The combos list, then one combo (menu.manage)
 GET {{baseUrl}}/combos
 Authorization: Bearer {{owner.response.body.$.token}}
 
@@ -246,7 +246,7 @@ Authorization: Bearer {{owner.response.body.$.token}}
 DELETE {{baseUrl}}/menu-items/{{itemId}}
 Authorization: Bearer {{owner.response.body.$.token}}
 
-### 9i2. The menu as an Excel file (save the response body as menu.xlsx)
+### 9i2. The menu as an Excel file (save the response body as menu.xlsx; menu.manage)
 GET {{baseUrl}}/menu/export?translations=true
 Authorization: Bearer {{owner.response.body.$.token}}
 

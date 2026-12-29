@@ -27,7 +27,7 @@ Open [docs/api/devices.http](../../../api/devices.http) and send the calls from 
 | 3    | New phone joins with the code               | **201** `{ deviceId, secret }`. Keep the secret: it is never shown again       |
 | 4    | `GET /devices/me`                           | `"status": "pending"`, `"localUrl": null`                                      |
 | 5    | `GET /auth/pin-pad` (waiting)               | **403** `device.not_approved`                                                  |
-| 6    | Approve                                     | `"status": "approved"`                                                         |
+| 6    | Approve, with the kind                      | `"status": "approved"`, and the kind you sent                                  |
 | 7    | `GET /auth/pin-pad`                         | **200**, the names: Asha, Owner, Ravi                                          |
 | 8    | Block                                       | `"status": "blocked"`                                                          |
 | 9    | `GET /auth/pin-pad`                         | **403** `device.not_approved` again, at once                                   |
@@ -87,6 +87,7 @@ The screens come with the web and phone apps. Try the server side with [devices.
 - a waiting or blocked device is refused on the PIN pad, PIN sign-in and live connection; an unknown secret is a plain 401
 - the secret is not stored or returned in plain form
 - approve a waiting device, or a blocked one that was found again; only in your branch; approving one that is already approved gives 409
+- the approver sets the kind (it must be sent); what the phone asked for when it joined has no effect
 - a blocked device's sign-in token stops working at once; its live connections are cut (25 milliseconds in a real run)
 - the PIN pad lists only active people of the branch who have a PIN, and nothing secret
 - a made-inactive or removed person is cut off at once

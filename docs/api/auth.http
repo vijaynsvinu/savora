@@ -32,6 +32,7 @@ X-Device-Token: {{deviceSecret}}
 ### Who the token says you are (uses the token from the cashier sign-in above)
 GET {{baseUrl}}/auth/me
 Authorization: Bearer {{cashierSignIn.response.body.$.token}}
+X-Device-Token: {{deviceSecret}}
 
 ### REFUSED: wrong PIN for the cook. Send it 3 times to see the 5 minute lock
 # 1st and 2nd: 401 auth.invalid_pin    3rd: 429 auth.pin_locked
@@ -67,3 +68,14 @@ Content-Type: application/json
 ### REFUSED: no token
 # 401 auth.unauthorized
 GET {{baseUrl}}/auth/me
+
+### REFUSED: the cashier's PIN token without the device it was made on
+# 401 auth.unauthorized
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{cashierSignIn.response.body.$.token}}
+
+### Sign out: ends every sign-in of the cashier (send the /auth/me call above again: 401)
+# 204
+POST {{baseUrl}}/auth/sign-out
+Authorization: Bearer {{cashierSignIn.response.body.$.token}}
+X-Device-Token: {{deviceSecret}}

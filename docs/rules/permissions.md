@@ -16,6 +16,9 @@ confirmed yet.
 - **Permissions are read from the database on every request** (decision 43),
   so a change to a role takes effect on that person's next request.
   Deactivating a person or blocking a device cuts them off at once too.
+- **A PIN sign-in belongs to its device:** its token works only with that
+  device's `X-Device-Token`, and signing out ends every token of the person
+  (security review, 29 Dec 2026).
 - **Owner is locked:** it always has every permission, can't be edited or
   removed, and there is always at least one active owner.
 - **Manager PIN on the spot:** for the actions in `APPROVABLE_PERMISSIONS`
@@ -94,6 +97,8 @@ on the spot works for someone without the key.
 | Move tickets, tick dishes, call a token          | `kot.update`                                                         |                                                                    |
 | Mark a dish sold out or back                     | `dish.availability`                                                  | Phone or counter                                                   |
 | Change the menu, prices, combos                  | `menu.manage`                                                        |                                                                    |
+| Open the menu editor's lists, or export the menu | `menu.manage`                                                        | Every branch's prices; billing reads the catalogue on `menu.view`  |
+| See the billing catalogue and what is sold out   | `menu.view`                                                          |                                                                    |
 | Start of shift, day close                        | `payment.take`                                                       | Who checks a count: open question                                  |
 | Add an expense                                   | `expense.add`                                                        |                                                                    |
 | Edit or delete an expense, recurring expenses    | `expense.manage`                                                     |                                                                    |
@@ -108,7 +113,10 @@ on the spot works for someone without the key.
 | Refresh report totals                            | `report.refresh`                                                     | Without `branch.all`: own branch, a year                           |
 | Financial year month, view old records (Later)   | `data.archive`                                                       | Owner only                                                         |
 | Settings, printers, service style, designs       | `settings.manage`                                                    |                                                                    |
-| Approve or block a device                        | `device.manage`                                                      |                                                                    |
+| Approve or block a device                        | `device.manage`                                                      | The approver sets the device's kind                                |
+| See every role's discount limits                 | `role.manage`                                                        | Others see only their own role's limit                             |
+| See the shop's network addresses                 | `settings.manage` or `device.manage`                                 | Others get the default and `hidden`                                |
+| Sign out (ends every sign-in of the person)      | signed in                                                            |                                                                    |
 | Change what a role may do                        | `role.manage`                                                        | Owner only                                                         |
 
 ## Discount limits (setting `discount.limits`)
