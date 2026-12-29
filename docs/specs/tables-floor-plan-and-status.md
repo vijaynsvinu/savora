@@ -111,6 +111,8 @@ sequenceDiagram
   SVC-->>UI: IFloorPlanView
   RT-)UI: table.status, table.seated, table.moved
   UI->>UI: Recolour or move that table in place
+  RT-)UI: bill.updated, bill.item_added, bill.item_changed (a table bill)
+  UI->>UI: Read the plan again (guest name, amount)
   RT-)UI: layout.saved
   UI->>UI: Reload the plan (tables added, moved or removed)
 ```
@@ -215,6 +217,7 @@ interface ITableView {
     id: string;
     guests: number | null; // a bill opened without a guest count
     totalPaise: number;
+    guestName: string | null; // only with customer.manage
     captainName: string;
     openedAt: string;
     lateSince: string | null; // added with late detection (5.3)
@@ -262,21 +265,20 @@ interface IFloorPlanView {
 
 `table.manage` to seat, move and mark served (seating also needs
 `bill.create`). Anyone with `bill.create` can see the plan. A move's answer
-carries the customer's details only for `bill.create`.
+carries the customer's details only for `customer.manage`.
 
 ## Built in 4.3, and what is left
 
 4.3 gives the plan, seating and moving, so a table is free or ordering.
 
-| Left for later                                        | Item |
-| ----------------------------------------------------- | ---- |
-| Pre-bill, wants the bill                              | 4.6  |
-| Payment frees the table                               | 4.7  |
-| Cancelling an open or paid bill frees the table       | 4.8  |
-| Eating on the first KOT, and back from wants bill     | 5.1  |
-| Food ready, Served and `POST /tables/:tableId/served` | 5.2  |
-| Late and `lateSince`                                  | 5.3  |
-| Search by guest name (needs it in `ITableView`)       | 4.4  |
+| Left for later                                             | Item |
+| ---------------------------------------------------------- | ---- |
+| Pre-bill, wants the bill                                   | 4.6  |
+| Payment frees the table                                    | 4.7  |
+| Cancelling an open bill frees its table (never a paid one) | 4.8  |
+| Eating on the first KOT, and back from wants bill          | 5.1  |
+| Food ready, Served and `POST /tables/:tableId/served`      | 5.2  |
+| Late and `lateSince`                                       | 5.3  |
 
 ## Rules and edge cases
 

@@ -19,7 +19,10 @@ export function createTablesRouter(
   const canManage = [requireStaff, requirePermission('table.manage')];
 
   router.get('/tables', ...canSee, async (req, res) => {
-    res.json(await listTables(db, getSignedInStaff(req).branchId));
+    const { branchId, permissions } = getSignedInStaff(req);
+    const showGuests = permissions.includes('customer.manage');
+
+    res.json(await listTables(db, branchId, showGuests));
   });
 
   // A short form of POST /orders for a table, with the same checks
@@ -33,7 +36,7 @@ export function createTablesRouter(
       const staff = getSignedInStaff(req);
       const { order, isNew } = await seatParty(db, staff, tableId, body);
 
-      res.status(isNew ? 201 : 200).json(order);
+      res.status(isNew ? 201 : 200).json(answerFor(staff, order));
     },
   );
 

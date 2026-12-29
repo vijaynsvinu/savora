@@ -1,0 +1,48 @@
+@baseUrl = http://localhost:3000/api/v1
+# Needs the REST Client extension for VS Code. Click "Send Request" above a call.
+# Guide: docs/features/server/modules/customers.md
+# Run `pnpm db:migrate`, `pnpm db:seed` and `pnpm dev` first. Send the calls from top to bottom.
+
+### 1. Asha, the cashier, signs in on the sample counter
+# @name asha
+POST {{baseUrl}}/auth/pin
+X-Device-Token: sample-counter-secret-for-trying-things-out-only
+Content-Type: application/json
+
+{ "staffId": "00000000-0000-4000-8000-000000000102", "pin": "1234" }
+
+### 2. Open the shift (409 shift.already_open is fine)
+POST {{baseUrl}}/shifts
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "openingCashPaise": 453000 }
+
+### 3. Look up a sample customer
+GET {{baseUrl}}/customers/lookup?phone=9811111111
+Authorization: Bearer {{asha.response.body.$.token}}
+
+### 4. A token bill
+POST {{baseUrl}}/orders
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000201", "orderType": "token" }
+
+### 5. Add the customer to it
+PUT {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000201/customer
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "phone": "9811111111" }
+
+### 6. Take the customer off
+DELETE {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000201/customer
+Authorization: Bearer {{asha.response.body.$.token}}
+
+### 7. REFUSED: not a mobile number, 400
+PUT {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000201/customer
+Authorization: Bearer {{asha.response.body.$.token}}
+Content-Type: application/json
+
+{ "phone": "12345" }

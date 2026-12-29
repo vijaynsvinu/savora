@@ -218,7 +218,11 @@ describe('a new bill', () => {
       where: { type: 'bill.created' },
     });
 
-    expect(order.customer).toEqual({ name: 'Meena', phone: '9876543210' });
+    expect(order.customer).toEqual({
+      id: expect.any(String),
+      name: 'Meena',
+      phone: '9876543210',
+    });
     expect(order.deliveryAddress).toBe('12 Temple Street');
     expect(order.tokenNo).toBeNull();
     expect(JSON.parse(event.payload).order.id).toBe(order.id);

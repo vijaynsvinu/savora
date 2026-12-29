@@ -6,7 +6,7 @@
 | Build plan | 4.4 `feature/customers-and-points`                                                       |
 | Screens    | Counter `f-bill` ("Add customer phone for points and a WhatsApp bill" in the bill panel) |
 | Depends on | [New bill](billing-new-bill.md), [Payment](billing-payment.md)                           |
-| Status     | Not built                                                                                |
+| Status     | Partly built (4.4): the customer on a bill. Visits and points: 4.5, 4.7, 4.8             |
 
 ## What it does
 
@@ -28,16 +28,20 @@ flowchart TD
   d1 -->|Yes| d2{"Known customer?"}
   d2 -->|Yes| k1["App: Name, 6th visit, 120 points, usually Masala dosa"]
   d2 -->|No| k2["Type a name (optional), Save"]
-  k1 --> k3["App: Customer line stays on the bill on every device"]
-  k2 --> k3
+  k1 --> d0{"Bill still open?"}
+  k2 --> d0
+  d0 -->|No| e2["App: This bill is already closed"]
+  d0 -->|Yes| k3["App: Customer line stays on the bill on every device"]
   k3 --> d3{"Remove?"}
-  d3 -->|Yes| k4(["App: Customer taken off"])
+  d3 -->|Yes| d5{"A delivery?"}
+  d5 -->|Yes| e3["App: A delivery keeps its phone. Change it instead"]
+  d5 -->|No| k4(["App: Customer taken off"])
   d3 -->|No| pay[["Take payment (f-pay)"]]
-  pay --> d4{"Points rule set?"}
+  pay --> d4{"Points rule on?"}
   d4 -->|Yes| p1["App: Visit counted, points earned"]
   d4 -->|No| p2["App: Visit counted only"]
-  p1 --> e2(["WhatsApp bill can go to this phone"])
-  p2 --> e2
+  p1 --> e4(["WhatsApp bill can go to this phone"])
+  p2 --> e4
 ```
 
 1. In the bill panel, tap **Add customer phone for points and a WhatsApp
@@ -47,8 +51,7 @@ flowchart TD
    type a name (optional) and save.
 3. The customer line stays on the bill; **Remove** takes it off.
 4. On payment, points are earned and the visit count goes up.
-5. If points can be used, a **Use points** option shows in payment (see open
-   questions).
+5. With enough points, **Use points** takes them off the bill as a discount.
 
 ## Data flow
 
@@ -64,31 +67,38 @@ sequenceDiagram
   participant O as Other screens with this bill
   P->>UI: Types 98xxxxxx10
   UI->>API: GET /customers/lookup?phone=98xxxxxx10
-  API->>SVC: lookupCustomer(staff, phone)
-  SVC->>DB: Customer by phone, last bills for the usual dish
+  API->>SVC: lookupCustomer(phone)
+  SVC->>DB: Customer by phone, last 10 paid bills for the usual dish
   SVC-->>UI: ICustomerCard or null
   P->>UI: Save (name Arjun K for a new customer)
   UI->>API: PUT /orders/:orderId/customer (phone, name)
   API->>SVC: setOrderCustomer(staff, orderId, body)
-  SVC->>DB: Transaction: Customer created if new, Order.customerId, customerName, customerPhone, AuditLog, Event
-  SVC-->>UI: IOrder with customer
-  SVC-)RT: After commit: bill.updated
-  RT-)O: The customer line shows on the bill
-  Note over SVC,DB: On payment, inside the payment transaction: Customer.visitCount + 1, lastVisitAt, CustomerPoints row (+ points earned), pointsBalance
+  SVC->>DB: Begin one transaction and read the bill
+  alt Billed or cancelled
+    SVC-->>UI: 409 order.closed
+  else This customer is on the bill already (a resend)
+    SVC-->>UI: 200 IOrder, nothing written
+  else
+    SVC->>DB: Customer created if new, Order customer fields, AuditLog, Event, commit
+    SVC-->>UI: IOrder with customer
+    SVC-)RT: After commit: bill.updated (no phone or name)
+    RT-)O: They read the bill again and show the customer line
+  end
+  Note over SVC,DB: A delivery bill makes its customer in POST /orders. Payment (4.7) counts the visit and the points in its own transaction
 ```
 
 ## API
 
-| Method | Path                            | Permission        | Body                         | Answer                  |
-| ------ | ------------------------------- | ----------------- | ---------------------------- | ----------------------- |
-| GET    | `/customers/lookup?phone=`      | `customer.manage` | none                         | `ICustomerCard \| null` |
-| PUT    | `/orders/:orderId/customer`     | `customer.manage` | `setOrderCustomerBodySchema` | `IOrder`                |
-| DELETE | `/orders/:orderId/customer`     | `customer.manage` | none                         | `IOrder`                |
-| GET    | `/customers/:customerId/points` | `customer.manage` | none                         | `ICustomerPointsRow[]`  |
+| Method | Path                            | Permission        | Body                         | Answer                       |
+| ------ | ------------------------------- | ----------------- | ---------------------------- | ---------------------------- |
+| GET    | `/customers/lookup?phone=`      | `customer.manage` | none                         | `ICustomerCard \| null`      |
+| PUT    | `/orders/:orderId/customer`     | `customer.manage` | `setOrderCustomerBodySchema` | `IOrder`                     |
+| DELETE | `/orders/:orderId/customer`     | `customer.manage` | none                         | `IOrder`                     |
+| GET    | `/customers/:customerId/points` | `customer.manage` | none                         | `ICustomerPointsRow[]` (4.7) |
 
 ```ts
-setOrderCustomerBodySchema = z.object({
-  phone: z.string().regex(/^[6-9]\d{9}$/), // Indian mobile number
+setOrderCustomerBodySchema = z.strictObject({
+  phone: phoneSchema, // Indian mobile number
   name: z.string().trim().max(80).optional(),
 });
 
@@ -96,25 +106,30 @@ interface ICustomerCard {
   id: string;
   phone: string;
   name: string | null;
-  visitCount: number; // shown as the next visit: "6th visit"
+  visitCount: number; // paid visits, so this one is the next: "6th visit"
   pointsBalance: number;
-  usualDish: string | null; // the dish on most of their last 10 bills
+  usualDish: string | null; // the dish (any size) on most of their last 10 paid bills
   lastVisitAt: string | null;
 }
 
-type IOrderCustomer = ICustomerCard;
+// On a bill: IOrder.customer
+type TOrderCustomer = {
+  id: string | null; // none on a delivery opened before 4.4
+  name: string | null;
+  phone: string;
+} | null;
 ```
 
 ## Data
 
-| Table                       | Reads or writes | What changes                                                                                         |
-| --------------------------- | --------------- | ---------------------------------------------------------------------------------------------------- |
-| Customer                    | reads, writes   | New customer (with `phoneLast4` for search); on payment `visitCount`, `lastVisitAt`, `pointsBalance` |
-| CustomerPoints              | writes          | One row per earning (plus) or use (minus), with the bill id                                          |
-| Order                       | writes          | `customerId`, `customerName`, `customerPhone`                                                        |
-| Bill, OrderLine             | reads           | The usual dish                                                                                       |
-| Setting                     | reads           | `customer.points` rules                                                                              |
-| AuditLog, Event, SyncOutbox | writes          | One each                                                                                             |
+| Table            | Reads or writes | What changes                                                                          |
+| ---------------- | --------------- | ------------------------------------------------------------------------------------- |
+| Customer         | reads, writes   | New customer (with `phoneLast4` for search); on payment visits, points and last visit |
+| CustomerPoints   | writes (4.7)    | One row per earning (plus) or use (minus), with the bill id                           |
+| Order            | writes          | `customerId`, `customerName`, `customerPhone`                                         |
+| Order, OrderLine | reads           | The usual dish                                                                        |
+| Setting          | reads (4.7)     | `customer.points` rules                                                               |
+| AuditLog, Event  | writes          | One each, with ids only                                                               |
 
 ## Live events
 
@@ -126,38 +141,52 @@ Points earned on payment travel inside `payment.taken`.
 
 ## Permissions
 
-`customer.manage`. Without it the customer line is hidden.
+`customer.manage` to look up, add and remove, and to see the customer on a
+bill or table. A delivery's name, phone and address also show to
+`bill.create`, which opens the bill. Opening a delivery needs no
+`customer.manage`.
 
 ## Rules and edge cases
 
 - **Phone is the key:** one Customer per phone number, shared by every
   branch (Customer has no `branchId`).
+- **Names:** optional. A typed name fills an empty one on the Customer and
+  never replaces a saved one. The bill keeps its own name while the phone is
+  the same, and a delivery keeps it when its phone is corrected.
+- **Delivery:** the phone typed in New bill makes the customer. It can be
+  changed, not removed.
 - **Privacy:** the phone number is shown in full only on the bill it belongs
-  to; lists and reports show the last 4 digits.
+  to; lists and reports show the last 4 digits. Events and audit rows carry
+  the customer's id only, and request logs leave out the query.
+- **Points rule** (off until the owner turns it on): 1 point per ₹100 of the
+  total with GST, rounded down; 1 point is ₹1 off, as a discount, from 50
+  points.
 - **Points are a ledger:** `pointsBalance` is a cached total of
   `CustomerPoints` rows and can be rebuilt from them.
 - **Cancelled bill:** the points it earned (and any it used) are reversed by
   a new `CustomerPoints` row (see [Bill changes](billing-bill-changes.md)).
-- **No earning rule set:** until the `customer.points` setting holds a rule,
-  no points are earned and the points line is hidden; visits still count.
-- **Delivery orders** use the phone typed in New bill as the customer.
+- **No earning rule on:** no points are earned and the points line is hidden;
+  visits still count.
+
+## Built in 4.4, and what is left
+
+| Left for later                                      | Item |
+| --------------------------------------------------- | ---- |
+| Using points as a discount                          | 4.5  |
+| Visit count, `CustomerPoints`, earning, points list | 4.7  |
+| Reversing a cancelled bill's points                 | 4.8  |
 
 ## Done when
 
-- [ ] Lookup by phone returns the card with the next visit number, balance and
-      usual dish.
-- [ ] A new phone creates one Customer; the same phone twice never makes two.
-- [ ] A wrong phone format gives 400.
+- [x] Lookup by phone returns the card with visits, balance and usual dish.
+- [x] A new phone creates one Customer; the same phone twice never makes two.
+- [x] A wrong phone format gives 400.
 - [ ] Payment adds one visit and one points row, and the balance equals the
-      sum of the rows.
-- [ ] A cancelled bill reverses its points.
-- [ ] With no points rule, no points rows are written.
+      sum of the rows. (4.7)
+- [ ] A cancelled bill reverses its points. (4.8)
+- [ ] With no points rule, no points rows are written. (4.7)
 
 ## Open questions
 
-- **How customers earn and use points** (this is the open item from the plan):
-  for example, 1 point per ₹100 spent, and 1 point worth ₹1 off, used from a
-  set balance. The `customer.points` setting holds whatever is chosen.
-- **Using points:** is it a discount line, a payment method, or not in V1?
-- **Does a points earning count on the GST total or the amount before tax?**
-- **Is the customer's name required** for a new phone?
+None. Answered by Vijay on Dec 28, 2026 (decision 193): the points rule above,
+and the name is optional.

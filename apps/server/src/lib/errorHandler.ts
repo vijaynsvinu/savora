@@ -78,7 +78,8 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
   const { statusCode, body } = toErrorResponse(error);
 
   if (statusCode >= 500) {
-    logger.error(`${req.method} ${req.originalUrl} failed`, error);
+    // Without the query, which can hold a phone number
+    logger.error(`${req.method} ${req.baseUrl}${req.path} failed`, error);
   }
 
   res.status(statusCode).json(body);

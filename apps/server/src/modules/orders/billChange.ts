@@ -35,6 +35,8 @@ interface IOrderChange {
     | 'order.line.add'
     | 'order.line.change'
     | 'order.line.remove'
+    | 'order.customer.set'
+    | 'order.customer.remove'
     | 'order.hold'
     | 'order.resume';
   event: 'bill.item_added' | 'bill.item_changed' | 'bill.updated';

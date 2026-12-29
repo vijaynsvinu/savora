@@ -18,6 +18,7 @@ import { saveAndEmitEvent } from '../../lib/events';
 import { raiseNumber, takeNextNumber } from '../../lib/numbering';
 import { idReused } from '../../lib/ownIds';
 import { runInTransaction, type TTx } from '../../lib/transaction';
+import { findOrCreateCustomer } from '../customers/customers.service';
 import { getTokenSeries } from '../settings/serviceStyle';
 import { readServiceStyle, readTaxSetup } from '../settings/settings.service';
 import { findOpenShift } from '../shifts/shifts.service';
@@ -160,11 +161,17 @@ export async function createOrder(
 
     const tokenKind = TOKEN_KIND_BY_TYPE[body.orderType] ?? null;
     const tax = await readTaxSetup(tx, branchId);
+    // A delivery's phone makes its customer, with no extra permission
+    const customer =
+      body.orderType === 'delivery'
+        ? await findOrCreateCustomer(tx, body.customerPhone, body.customerName)
+        : null;
 
     await tx.order.create({
       data: {
         ...tax,
         ...body,
+        customerId: customer?.id,
         branchId,
         createdById: staffId,
         shiftId: shift.id,
@@ -186,7 +193,11 @@ export async function createOrder(
       entityId: order.id,
       action: 'order.create',
       userId: staffId,
-      after: order,
+      // The customer by id only: their name, phone and address stay out of the log
+      after: {
+        ...toSharedOrder(order),
+        customerId: order.customer?.id ?? null,
+      },
     });
     await saveAndEmitEvent(tx, {
       branchId,

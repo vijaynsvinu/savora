@@ -12,6 +12,7 @@ Mirrors `apps/server/`. Each guide sits where its code sits, so to read about a 
 | `src/lib/clientRequests.ts`                                          | [lib/safe-resends.md](lib/safe-resends.md)               | A change sent twice is done once                           |
 | `src/modules/settings/`                                              | [modules/settings.md](modules/settings.md)               | Saving settings with versions, defaults, 409 on a clash    |
 | `src/modules/business/`                                              | [modules/business.md](modules/business.md)               | Business, branch, GST rates and the numbering preview      |
+| `src/modules/customers/`                                             | [modules/customers.md](modules/customers.md)             | Customers on a bill, found by phone                        |
 | `src/modules/menu/`                                                  | [modules/menu.md](modules/menu.md)                       | Categories, dishes with sizes, translations, the catalogue |
 | `src/modules/floor/`                                                 | [modules/floor-plan.md](modules/floor-plan.md)           | Dining areas, tables and where they sit                    |
 | `src/modules/printing/`                                              | [modules/printing.md](modules/printing.md)               | Printers and kitchen stations                              |

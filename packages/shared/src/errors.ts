@@ -50,6 +50,7 @@ export const ERROR_CODES = [
   'table.occupied',
   'order.no_table',
   'order.moved',
+  'order.delivery_needs_phone',
   'order.closed',
   'order.not_open',
   'order.not_held',

@@ -1,5 +1,9 @@
 import { PERMISSIONS, type TPermission } from '@savora/shared';
-import { sampleAreas, sampleTables } from '@savora/shared/fixtures';
+import {
+  sampleAreas,
+  sampleCustomers,
+  sampleTables,
+} from '@savora/shared/fixtures';
 
 import type { TDb } from '../lib/db';
 import { hashDeviceSecret } from '../lib/deviceSecret';
@@ -329,6 +333,14 @@ async function writeSampleData(db: TTx): Promise<void> {
       where: { id: area.id },
       create: data,
       update: data,
+    });
+  }
+  // By phone, so a customer already made by trying a delivery is left as they are
+  for (const { id, phone, name } of sampleCustomers) {
+    await db.customer.upsert({
+      where: { phone },
+      create: { id, phone, name, phoneLast4: phone.slice(-4) },
+      update: {},
     });
   }
   for (const { status, currentOrderId, ...table } of sampleTables) {
