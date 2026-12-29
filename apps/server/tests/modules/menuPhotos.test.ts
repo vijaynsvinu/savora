@@ -181,7 +181,7 @@ describe('uploading a dish photo', () => {
       Buffer.from(await served.arrayBuffer()),
     ).metadata();
     const detail = await json<IMenuItemDetail>(
-      await call('GET', `/menu-items/${item.id}`, { token: viewerToken }),
+      await call('GET', `/menu-items/${item.id}`, { token: ownerToken }),
     );
 
     expect(saved.photoUrl).toMatch(/^\/media\/menu\/.+\.webp$/);
@@ -282,7 +282,7 @@ describe('uploading a dish photo', () => {
     }>(await call('GET', '/menu/catalogue', { token: viewerToken }));
     const rows = await json<{ id: string; photoUrl: string | null }[]>(
       await call('GET', `/menu-items?categoryId=${categoryId}`, {
-        token: viewerToken,
+        token: ownerToken,
       }),
     );
 
@@ -335,7 +335,7 @@ describe('refusing a picture that cannot be used', () => {
     }
 
     const detail = await json<IMenuItemDetail>(
-      await call('GET', `/menu-items/${item.id}`, { token: viewerToken }),
+      await call('GET', `/menu-items/${item.id}`, { token: ownerToken }),
     );
 
     expect(detail.photoUrl).toBeNull();
@@ -420,7 +420,7 @@ describe('taking a photo off', () => {
       token: ownerToken,
     });
     const detail = await json<IMenuItemDetail>(
-      await call('GET', `/menu-items/${item.id}`, { token: viewerToken }),
+      await call('GET', `/menu-items/${item.id}`, { token: ownerToken }),
     );
 
     expect(removed.status).toBe(204);

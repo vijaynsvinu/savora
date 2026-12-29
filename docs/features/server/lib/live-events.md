@@ -23,7 +23,7 @@ The server also keeps a list of **who is connected** (counters, kitchen screen, 
 You need three terminals. Do the one-time steps in the [README](../../README.md#before-you-try-anything-one-time-about-5-minutes) first.
 
 1. **Terminal 1:** `pnpm dev` (the server).
-2. **Terminal 2:** run `pnpm live:listen`. It connects with the secret of the **Sample counter** (an approved device made by `pnpm db:seed`) and prints:
+2. **Terminal 2:** run `pnpm live:listen`. It signs the sample owner in on the **Sample counter** (an approved device made by `pnpm db:seed`) with their PIN, connects with the counter's secret and that sign-in, and prints:
 
    ```text
    Connected to http://localhost:3000 with an approved device.
@@ -48,11 +48,15 @@ That is the live list working: it changes about a second after someone joins or 
 - who is connected updates on joining and leaving, and never shows another branch's screens
 - 20 devices connecting at once give far fewer lists than 20, each device shows once, and nothing is sent while the server shuts down (`realtime.test.ts`, `presence.test.ts`)
 - a connection with no secret, an unknown secret, a waiting device or a blocked device is refused, and a branch sent by the screen opens nothing
+- a counter, captain or owner phone needs someone signed in on it: no token, an ended token or a token made on another device is refused; a kitchen screen needs only its secret
+- the connection is cut when the person signs out and when their token ends
+- bills and payments reach only people who may make bills, a device change only people who manage devices and that device, and a change to discount limits or addresses carries no value
 - the branch, name and kind come from the device, and a blocked device is cut at once
 
 ## Good to know, and not built yet
 
 - **Live connections need an approved device** (item 1.5). The temporary sign-in is gone, so live updates now also work in production.
+- **A staff screen's live connection needs a signed-in person too** (security review, 29 Dec 2026). The screen sends `{ deviceToken, token }` and connects again after each sign-in. It hears only what that person may see (see [the spec](../../../specs/everyday-live-updates.md#permissions)). A change to a role's permissions takes effect on the next connection.
 - Token screens and check-in kiosks get no live events yet. Their own narrow stream is built with those screens.
 - Kitchen screens get no bill events, which carry amounts; they still get table and menu events.
 - Event numbers go up across all branches, so one branch sees gaps in its own numbers. This is harmless.

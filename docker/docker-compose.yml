@@ -13,7 +13,11 @@ services:
       dockerfile: docker/Dockerfile
     restart: unless-stopped
     ports:
-      - '${SAVORA_PORT:-3000}:3000'
+      # Plain http, only for a screen on this computer. Never on the Wi-Fi: PINs, passwords and sign-in
+      # tokens would go over it unencrypted. Phones use 3443, and cloudflared reaches the app over the
+      # Compose network, so neither needs this port. Needs Docker Engine 28 or later: older ones let a
+      # machine on the same network reach a port published on 127.0.0.1.
+      - '127.0.0.1:${SAVORA_PORT:-3000}:3000'
       # Phones on the shop's Wi-Fi. The same number inside and out, because the QR carries it
       - '${SAVORA_HTTPS_PORT:-3443}:${SAVORA_HTTPS_PORT:-3443}'
     environment:

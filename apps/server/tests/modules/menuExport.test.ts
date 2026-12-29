@@ -362,7 +362,7 @@ describe('GET /menu/import/template', () => {
 
 describe('GET /menu/export', () => {
   it('holds dishes, sizes, prices, add-ons and combos', async () => {
-    const { response, sheets } = await download('/menu/export', viewerToken);
+    const { response, sheets } = await download('/menu/export', token);
 
     expect(response.headers.get('content-disposition')).toBe(
       'attachment; filename=menu.xlsx',
@@ -452,10 +452,13 @@ describe('GET /menu/export', () => {
     expect(response.status).toBe(400);
   });
 
-  it('needs menu.view', async () => {
-    expect(
-      (await call('GET', '/menu/export', undefined, cookToken)).status,
-    ).toBe(403);
+  // The file holds every branch's names and prices (security review, 29 Dec 2026)
+  it('needs menu.manage', async () => {
+    for (const as of [cookToken, viewerToken]) {
+      expect((await call('GET', '/menu/export', undefined, as)).status).toBe(
+        403,
+      );
+    }
     expect((await call('GET', '/menu/export', undefined, '')).status).toBe(401);
   });
 });

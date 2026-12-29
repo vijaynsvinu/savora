@@ -6,6 +6,7 @@ import {
 import type { Request, RequestHandler } from 'express';
 
 import { AppError } from './AppError';
+import { checkStaffSession } from './auth';
 import type { TDb } from './db';
 import { hashDeviceSecret } from './deviceSecret';
 import { logger } from './logger';
@@ -123,10 +124,27 @@ export function getRequestDevice(req: Request): IRequestDevice {
 }
 
 /**
- * Lets a live connection in only if it brings the secret of an approved device. The branch, the name
- * and the kind come from the device on the server, never from what the connection says.
+ * Screens where a person signs in. Their live connection needs that person's sign-in token as well
+ * as the device secret, and hears only what the person may see (security review, 29 Dec 2026;
+ * docs/specs/everyday-live-updates.md). Kitchen screens, token screens and kiosks run with nobody
+ * signed in and get their own narrow feeds instead.
  */
-export function createSocketAuthenticator(db: TDb): TSocketAuthenticator {
+export const STAFF_SCREEN_KINDS: readonly TClientKind[] = [
+  'counter',
+  'captain',
+  'owner',
+];
+
+/**
+ * Lets a live connection in only if it brings the secret of an approved device and, for a staff
+ * screen, a sign-in token that is still good for this device. The branch, the name and the kind
+ * come from the device on the server, and the permissions from the database, never from what the
+ * connection says.
+ */
+export function createSocketAuthenticator(
+  db: TDb,
+  jwtSecret: string,
+): TSocketAuthenticator {
   return async (handshakeAuth): Promise<ISocketIdentity> => {
     const device = await findDeviceBySecret(
       db,
@@ -135,11 +153,35 @@ export function createSocketAuthenticator(db: TDb): TSocketAuthenticator {
 
     if (device?.status !== 'approved') throw new Error('Device not approved.');
 
-    return {
+    const identity: ISocketIdentity = {
       branchId: device.branchId,
       deviceId: device.id,
       name: device.name,
       kind: device.kind,
+    };
+
+    if (!STAFF_SCREEN_KINDS.includes(device.kind)) return identity;
+
+    // Throws when the token is missing, ended, for another branch or carried from another device
+    const { staff, tokenVersion, expiresAt } = await checkStaffSession(
+      db,
+      jwtSecret,
+      String(handshakeAuth.token ?? ''),
+      async () => device,
+    );
+
+    if (staff.branchId !== device.branchId) {
+      throw new Error('Signed in for another branch.');
+    }
+
+    return {
+      ...identity,
+      staff: {
+        staffId: staff.staffId,
+        permissions: staff.permissions,
+        tokenVersion,
+        expiresAt,
+      },
     };
   };
 }

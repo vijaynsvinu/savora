@@ -386,6 +386,98 @@ describe('settings that need more than settings.manage', () => {
   });
 });
 
+// Security review, 29 Dec 2026: each role sees only the settings its screens need
+describe('who sees which setting', () => {
+  it("shows every role's discount limits only to the owner, and each other person their own role's", async () => {
+    const owner = await createStaff(testDb.db, {
+      branchId,
+      permissions: ['settings.manage', 'role.manage'],
+      account: { username: 'limits-owner', password: 'limits-owner-pw-1' },
+    });
+    const cashier = await createStaff(testDb.db, {
+      branchId,
+      permissions: ['bill.create', 'bill.discount'],
+      account: { username: 'limits-till', password: 'limits-till-pw-1' },
+    });
+    const ownerSession = await signIn('limits-owner', 'limits-owner-pw-1');
+    const limits = {
+      [cashier.roleId]: { maxPercentBp: 1000, maxFlatPaise: 5000 },
+      [owner.roleId]: { maxPercentBp: 10000, maxFlatPaise: null },
+    };
+    const version = (await getAll(ownerSession))['discount.limits'].version;
+
+    expect(
+      (await save('discount.limits', limits, version, ownerSession)).status,
+    ).toBe(200);
+
+    const seenByOwner = (await getAll(ownerSession))['discount.limits'];
+    const seenByCashier = (
+      await getAll(await signIn('limits-till', 'limits-till-pw-1'))
+    )['discount.limits'];
+    // A manager may change settings but not roles: they see no other role's limit either
+    const seenByManager = (await getAll())['discount.limits'];
+
+    expect(seenByOwner.value).toEqual(limits);
+    expect(seenByCashier.value).toEqual({
+      [cashier.roleId]: limits[cashier.roleId],
+    });
+    expect(seenByCashier.version).toBe(seenByOwner.version);
+    expect(seenByManager.value).toEqual({});
+  });
+
+  it('shows the network addresses only to people who manage settings or devices', async () => {
+    const tunnel = 'https://shop.example.com';
+    const version = (await getAll())['network.tunnelUrl'].version;
+
+    expect((await save('network.tunnelUrl', tunnel, version)).status).toBe(200);
+
+    const seenByManager = await getAll();
+    const seenByCashier = await getAll(cashierToken);
+
+    expect(seenByManager['network.tunnelUrl']).toMatchObject({
+      value: tunnel,
+    });
+    expect(seenByManager['network.tunnelUrl'].hidden).toBeUndefined();
+
+    for (const key of ['network.tunnelUrl', 'network.localUrl'] as const) {
+      expect(seenByCashier[key]).toMatchObject({ value: '', hidden: true });
+    }
+  });
+
+  it('sends no value in the live event for those settings, and the full value for the rest', async () => {
+    const sent: { type: string; payload: unknown }[] = [];
+
+    setEventEmitter((_branch, event) => sent.push(event));
+
+    const settings = await getAll();
+
+    await save(
+      'network.localUrl',
+      'https://192.168.1.9',
+      settings['network.localUrl'].version,
+    );
+    await save('numbering', DEFAULT_NUMBERING, settings.numbering.version);
+
+    expect(sent.map((event) => event.payload)).toEqual([
+      { key: 'network.localUrl', version: expect.any(Number) },
+      {
+        key: 'numbering',
+        value: DEFAULT_NUMBERING,
+        version: expect.any(Number),
+      },
+    ]);
+
+    // The saved event row is what devices could ever be sent: it holds no address either
+    const row = await testDb.db.event.findFirst({
+      where: { type: 'setting.changed' },
+      orderBy: { seq: 'desc' },
+      skip: 1,
+    });
+
+    expect(row?.payload).not.toContain('192.168.1.9');
+  });
+});
+
 describe('changing the yearly restart of bill numbers', () => {
   const never = {
     ...DEFAULT_NUMBERING,

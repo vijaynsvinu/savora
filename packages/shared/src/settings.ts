@@ -173,6 +173,11 @@ export interface ISetting {
   /** 0 until this branch saves the setting once. Send it back with the next save. */
   version: number;
   scope: TSettingScope;
+  /**
+   * True when the person may not see this setting's value, so `value` is the default and not what
+   * is saved. Shops' network addresses are shown only to people who manage settings or devices.
+   */
+  hidden?: true;
 }
 
 export type ISettings = Record<TSettingKey, ISetting>;
@@ -185,9 +190,24 @@ export const saveSettingBodySchema = z.object({
 
 export type TSaveSettingBody = z.infer<typeof saveSettingBodySchema>;
 
-/** What `setting.changed` carries, so every device updates at once. */
+/**
+ * Settings that not every role may read in full (security review, 29 Dec 2026): every role's
+ * discount limits (only `role.manage` sees them all; others see their own role's), and the shop's
+ * network addresses (only `settings.manage` or `device.manage`). Their `setting.changed` event
+ * carries no value, and screens read `GET /settings` again.
+ */
+export const LIMITED_SETTING_KEYS: readonly TSettingKey[] = [
+  'discount.limits',
+  'network.localUrl',
+  'network.tunnelUrl',
+];
+
+/**
+ * What `setting.changed` carries, so every device updates at once. `value` is left out for the
+ * keys in `LIMITED_SETTING_KEYS`: the screen reads `GET /settings` again for what it may see.
+ */
 export interface ISettingChangedPayload {
   key: TSettingKey;
-  value: unknown;
+  value?: unknown;
   version: number;
 }

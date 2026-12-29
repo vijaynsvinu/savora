@@ -1,4 +1,5 @@
 import {
+  approveDeviceBodySchema,
   focusExitBodySchema,
   joinDeviceBodySchema,
   updateDeviceBodySchema,
@@ -96,10 +97,12 @@ export function createDevicesRouter(
     res.json(await listDevices(db, getSignedInStaff(req).branchId));
   });
 
+  // The approver sets the kind; what the device asked for when it joined is only a suggestion
   router.post('/devices/:deviceId/approve', ...canManage, async (req, res) => {
     const deviceId = deviceIdSchema.parse(req.params.deviceId);
+    const body = approveDeviceBodySchema.parse(req.body);
 
-    res.json(await approveDevice(db, getSignedInStaff(req), deviceId));
+    res.json(await approveDevice(db, getSignedInStaff(req), deviceId, body));
   });
 
   router.post('/devices/:deviceId/block', ...canManage, async (req, res) => {

@@ -127,6 +127,7 @@ describe('making a pairing code', () => {
     );
     const cashierTry = await call('POST', '/devices/pairing-code', {
       token: session.token,
+      device: counter.secret,
     });
 
     expect(nobody.status).toBe(401);
@@ -342,6 +343,7 @@ describe('approving and blocking', () => {
     const approved = await json<IDevice>(
       await call('POST', `/devices/${joined.deviceId}/approve`, {
         token: ownerToken,
+        body: { kind: 'captain' },
       }),
     );
     const pad = await json<IPinPadPerson[]>(
@@ -379,6 +381,7 @@ describe('approving and blocking', () => {
 
     await call('POST', `/devices/${joined.deviceId}/approve`, {
       token: ownerToken,
+      body: { kind: 'captain' },
     });
     await call('POST', `/devices/${joined.deviceId}/block`, {
       token: ownerToken,
@@ -409,10 +412,12 @@ describe('approving and blocking', () => {
 
     await call('POST', `/devices/${joined.deviceId}/approve`, {
       token: ownerToken,
+      body: { kind: 'captain' },
     });
 
     const again = await call('POST', `/devices/${joined.deviceId}/approve`, {
       token: ownerToken,
+      body: { kind: 'captain' },
     });
     const otherBranch = await createBranch(testDb.db);
     const stranger = await createDevice(testDb.db, otherBranch, {
@@ -420,6 +425,7 @@ describe('approving and blocking', () => {
     });
     const crossBranch = await call('POST', `/devices/${stranger.id}/approve`, {
       token: ownerToken,
+      body: { kind: 'captain' },
     });
 
     expect(again.status).toBe(409);
@@ -436,6 +442,7 @@ describe('approving and blocking', () => {
 
     await call('POST', `/devices/${joined.deviceId}/approve`, {
       token: ownerToken,
+      body: { kind: 'captain' },
     });
 
     const session = await json<ISignInResponse>(
@@ -444,13 +451,19 @@ describe('approving and blocking', () => {
         body: { staffId: staff.id, pin: '1234' },
       }),
     );
-    const meBefore = await call('GET', '/auth/me', { token: session.token });
+    const meBefore = await call('GET', '/auth/me', {
+      token: session.token,
+      device: joined.secret,
+    });
 
     await call('POST', `/devices/${joined.deviceId}/block`, {
       token: ownerToken,
     });
 
-    const meAfter = await call('GET', '/auth/me', { token: session.token });
+    const meAfter = await call('GET', '/auth/me', {
+      token: session.token,
+      device: joined.secret,
+    });
     const padAfter = await call('GET', '/auth/pin-pad', {
       device: joined.secret,
     });
@@ -485,6 +498,7 @@ describe('approving and blocking', () => {
     const approve = await json<IDevice>(
       await call('POST', `/devices/${joined.deviceId}/approve`, {
         token: ownerToken,
+        body: { kind: 'captain' },
       }),
     );
     const pad = await call('GET', '/auth/pin-pad', { device: joined.secret });
@@ -593,15 +607,84 @@ describe('an early cut-off for a person', () => {
       );
 
       expect(
-        (await call('GET', '/auth/me', { token: session.token })).status,
+        (
+          await call('GET', '/auth/me', {
+            token: session.token,
+            device: counter.secret,
+          })
+        ).status,
       ).toBe(200);
 
       await testDb.db.staff.update({ where: { id: staff.id }, data: change });
 
       expect(
-        (await call('GET', '/auth/me', { token: session.token })).status,
+        (
+          await call('GET', '/auth/me', {
+            token: session.token,
+            device: counter.secret,
+          })
+        ).status,
       ).toBe(401);
     }
+  });
+});
+
+// Security review, 29 Dec 2026 (L2): what a phone asks to be is only a suggestion
+describe('the kind of a device', () => {
+  async function joinAs(kind: string): Promise<IJoinDeviceResponse> {
+    const { code } = await makeCode();
+
+    return json<IJoinDeviceResponse>(
+      await call('POST', '/devices/join', {
+        body: { ...joinBody(code, 'Kitchen'), kind },
+      }),
+    );
+  }
+
+  it('is set by the person who approves it, not by what the device asked for', async () => {
+    const joined = await joinAs('owner');
+    const waiting = await testDb.db.device.findUniqueOrThrow({
+      where: { id: joined.deviceId },
+    });
+
+    // Shown on the Devices list as what it asked for, to be confirmed
+    expect(waiting.kind).toBe('owner');
+
+    const approved = await json<IDevice>(
+      await call('POST', `/devices/${joined.deviceId}/approve`, {
+        token: ownerToken,
+        body: { kind: 'kitchen' },
+      }),
+    );
+
+    expect(approved).toMatchObject({
+      kind: 'kitchen',
+      status: 'approved',
+      // The kind the approver chose brings its own focus default
+      startsInFocus: true,
+    });
+  });
+
+  it('must be given to approve, and must be a known kind', async () => {
+    const joined = await joinAs('counter');
+
+    for (const body of [undefined, {}, { kind: 'admin' }]) {
+      const response = await call(
+        'POST',
+        `/devices/${joined.deviceId}/approve`,
+        { token: ownerToken, body },
+      );
+
+      expect(response.status).toBe(400);
+    }
+
+    expect(
+      (
+        await testDb.db.device.findUniqueOrThrow({
+          where: { id: joined.deviceId },
+        })
+      ).status,
+    ).toBe('pending');
   });
 });
 

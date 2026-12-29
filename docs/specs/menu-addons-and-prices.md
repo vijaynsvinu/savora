@@ -72,7 +72,7 @@ the same way.
 
 | Method | Path                          | Permission    | Body                        | Answer            |
 | ------ | ----------------------------- | ------------- | --------------------------- | ----------------- |
-| GET    | `/addon-groups`               | `menu.view`   | none                        | `IAddonGroup[]`   |
+| GET    | `/addon-groups`               | `menu.manage` | none                        | `IAddonGroup[]`   |
 | POST   | `/addon-groups`               | `menu.manage` | `saveAddonGroupBodySchema`  | `201 IAddonGroup` |
 | PUT    | `/addon-groups/:groupId`      | `menu.manage` | `saveAddonGroupBodySchema`  | `IAddonGroup`     |
 | DELETE | `/addon-groups/:groupId`      | `menu.manage` | none                        | `204`             |
@@ -147,7 +147,7 @@ interface IAddonGroup {
 
 ## Permissions
 
-`menu.manage` to change; `menu.view` to read. Prices by branch and hiding are for **the person's own branch only**, unless they hold `branch.all` (the Owner): another branch, or "every branch", answers 403 (decision 94).
+`menu.manage` to change and to read the editor's lists (billing reads add-ons in the catalogue on `menu.view`) (security review, 29 Dec 2026). Prices by branch and hiding are for **the person's own branch only**, unless they hold `branch.all` (the Owner): another branch, or "every branch", answers 403 (decision 94).
 
 ## Rules and edge cases
 

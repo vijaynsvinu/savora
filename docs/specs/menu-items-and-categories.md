@@ -107,13 +107,13 @@ sequenceDiagram
 | Method | Path                                    | Permission    | Body                          | Answer                |
 | ------ | --------------------------------------- | ------------- | ----------------------------- | --------------------- |
 | GET    | `/menu/catalogue?orderType=&lang=`      | `menu.view`   | none                          | `IMenuCatalogue`      |
-| GET    | `/categories`                           | `menu.view`   | none                          | `ICategory[]`         |
+| GET    | `/categories`                           | `menu.manage` | none                          | `ICategory[]`         |
 | POST   | `/categories`                           | `menu.manage` | `saveCategoryBodySchema`      | `201 ICategory`       |
 | PUT    | `/categories/:categoryId`               | `menu.manage` | `saveCategoryBodySchema`      | `ICategory`           |
 | PUT    | `/category-order`                       | `menu.manage` | `reorderCategoriesBodySchema` | `ICategory[]`         |
 | DELETE | `/categories/:categoryId`               | `menu.manage` | none                          | `204`                 |
-| GET    | `/menu-items?categoryId=&stationId=&q=` | `menu.view`   | none                          | `IMenuItemRow[]`      |
-| GET    | `/menu-items/:itemId`                   | `menu.view`   | none                          | `IMenuItemDetail`     |
+| GET    | `/menu-items?categoryId=&stationId=&q=` | `menu.manage` | none                          | `IMenuItemRow[]`      |
+| GET    | `/menu-items/:itemId`                   | `menu.manage` | none                          | `IMenuItemDetail`     |
 | POST   | `/menu-items`                           | `menu.manage` | `saveMenuItemBodySchema`      | `201 IMenuItemDetail` |
 | PUT    | `/menu-items/:itemId`                   | `menu.manage` | `saveMenuItemBodySchema`      | `IMenuItemDetail`     |
 | DELETE | `/menu-items/:itemId`                   | `menu.manage` | none                          | `204`                 |
@@ -227,7 +227,11 @@ or remove a combo, or to remove a dish or size a combo uses (see the
 
 ## Permissions
 
-`menu.view` to see the menu and the catalogue; `menu.manage` to change it.
+`menu.view` to see the billing catalogue (`/menu/catalogue`) and what is sold
+out (`/menu/availability`); `menu.manage` to change the menu and to read the
+editor's lists (`/categories`, `/menu-items`, `/menu-items/:itemId`), which hold
+every branch's prices, hidden lists, codes and translations that billing,
+captains and the kitchen don't use (security review, 29 Dec 2026).
 
 ## Rules and edge cases
 

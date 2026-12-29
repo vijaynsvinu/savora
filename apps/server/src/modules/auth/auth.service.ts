@@ -2,15 +2,19 @@ import {
   isPermission,
   type IPinPadPerson,
   type ISignInResponse,
+  type IStaffContext,
   type TPasswordSignInBody,
   type TPinSignInBody,
 } from '@savora/shared';
 
 import { AppError } from '../../lib/AppError';
+import { writeAuditLog } from '../../lib/audit';
 import type { TDb } from '../../lib/db';
 import type { IRequestDevice } from '../../lib/deviceAuth';
 import { signStaffToken } from '../../lib/jwt';
 import { hashSecret, verifySecret } from '../../lib/passwords';
+import { disconnectStaff } from '../../lib/realtime';
+import { afterCommit, runInTransaction, type TTx } from '../../lib/transaction';
 import {
   claimTry,
   deviceTryCounter,
@@ -68,6 +72,7 @@ async function startSession(
       ...(deviceId ? { deviceId } : {}),
     },
     now,
+    staff.tokenVersion,
   );
 
   return {
@@ -226,4 +231,40 @@ export async function signInWithPassword(
   await staffTryCounter(db, staff.id).clearTries();
 
   return startSession(db, jwtSecret, staff, now);
+}
+
+/**
+ * Ends every sign-in token the person holds, on every device, and cuts their live connections once
+ * the change is saved. For sign-out now; the staff screens (8.x) call it too when a PIN or password
+ * changes, and when someone is made inactive
+ * or removed: requests refuse them anyway, but an open live connection is only cut by this.
+ */
+export async function endStaffSessions(
+  tx: TTx,
+  staffId: string,
+): Promise<void> {
+  await tx.staff.update({
+    where: { id: staffId },
+    data: { tokenVersion: { increment: 1 } },
+  });
+  afterCommit(tx, () => disconnectStaff(staffId));
+}
+
+/**
+ * Signs the person out. Their token stops working at once, and so does every other token they hold
+ * (a phone and a counter alike), because tokens are ended by a version per person (security review,
+ * 29 Dec 2026). The next person on a shared counter signs in as usual.
+ */
+export async function signOut(db: TDb, staff: IStaffContext): Promise<void> {
+  await runInTransaction(db, async (tx) => {
+    await endStaffSessions(tx, staff.staffId);
+    await writeAuditLog(tx, {
+      branchId: staff.branchId,
+      entity: 'staff',
+      entityId: staff.staffId,
+      action: 'auth.sign_out',
+      userId: staff.staffId,
+      ...(staff.deviceId ? { after: { deviceId: staff.deviceId } } : {}),
+    });
+  });
 }
