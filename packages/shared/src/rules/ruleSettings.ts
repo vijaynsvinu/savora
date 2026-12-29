@@ -35,14 +35,12 @@ export const DEFAULT_DISCOUNT_LIMITS = {
 
 /**
  * A percent up to this keeps covering dishes added later. Above it, the discount stays at the
- * rupees it was given for. It is the smallest percent any role may give, so the cashier's.
+ * rupees it was given for. It is the smallest percent of any saved limit, so the cashier's.
  */
 export const getUncappedPercentBp = (
   limits: Readonly<Record<string, TDiscountLimit>>,
 ): number => {
-  const percents = Object.values(limits)
-    .map((limit) => limit.maxPercentBp)
-    .filter((percent) => percent > 0);
+  const percents = Object.values(limits).map((limit) => limit.maxPercentBp);
 
   return percents.length ? Math.min(...percents) : 0;
 };

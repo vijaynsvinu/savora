@@ -123,8 +123,14 @@ async function tryDiscount(
 
   const { amountPaise } = order.discounts.find((each) => each.id === body.id)!;
 
-  // Nothing to take off yet, so it would stay at nothing
-  if (amountPaise === 0) throw tooLarge();
+  // It would stay at nothing
+  if (amountPaise === 0) {
+    throw new AppError(
+      400,
+      'discount.too_large',
+      'There is nothing on the bill to discount yet.',
+    );
+  }
 
   return { order, replaced, capPaise: amountPaise };
 }
@@ -337,16 +343,30 @@ export async function removeDiscount(
       data: { deletedAt: new Date() },
     });
 
-    const { lineId, type, value, reason } = current;
+    const { lineId, type, value, capPaise, reason } = current;
 
     return recordOrderChange(tx, actor, {
       orderId,
       action: 'order.discount.remove',
       event: 'bill.updated',
-      before: { id: discountId, lineId, type, value, reason },
+      before: { id: discountId, lineId, type, value, capPaise, reason },
       after: { approvedById },
     });
   });
+}
+
+/**
+ * The bill without its capped discounts. Those were approved in percent and rupees and can pass
+ * neither, so dish changes never need to check them again.
+ */
+function withoutCapped(order: IOrder): IOrder {
+  const discounts = order.discounts.filter((each) => each.capPaise === null);
+  const discountPaise = discounts.reduce(
+    (sum, each) => sum + each.amountPaise,
+    0,
+  );
+
+  return { ...order, discounts, totals: { ...order.totals, discountPaise } };
 }
 
 /**
@@ -362,12 +382,15 @@ export async function removeDiscount(
 export async function assertDiscountsStillCovered(
   tx: TTx,
   actor: IStaffContext,
-  before: IOrder,
+  beforeChange: IOrder,
   change: { lineId: string; isRaised: boolean },
 ): Promise<void> {
-  const after = presentOrder((await readOrder(tx, before.id))!);
+  const changed = presentOrder((await readOrder(tx, beforeChange.id))!);
 
-  if (hasFlatWaiting(after)) throw removeFirst();
+  if (hasFlatWaiting(changed)) throw removeFirst();
+
+  const before = withoutCapped(beforeChange);
+  const after = withoutCapped(changed);
 
   const rounding = after.discounts.length;
   const grew = (beforePaise: number, afterPaise: number) =>

@@ -127,6 +127,9 @@ rupees can't get round the percent cap (₹100 off a ₹150 bill is 67%, which a
 cashier may not give alone). `isDiscountWithinLimit` takes the bill's totals and
 all its discounts for this.
 
+A percent above the smallest of these percents takes off no more than it did
+when it was given, however many dishes are added (decision 195).
+
 A role with `bill.discount` but no row may give no discount without a PIN.
 `isDiscountWithinLimit` does the check; the server runs it, the screen uses it
 to decide whether to show the PIN pad first.

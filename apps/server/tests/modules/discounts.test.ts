@@ -480,6 +480,18 @@ describe('limits and the manager', () => {
     expect(again.totals.discountPaise).toBe(255_000);
   });
 
+  it('lets a dish added after a capped discount be taken off again', async () => {
+    const bill = await billWith(1);
+
+    await given(await give(bill.id, percent(5000, approvedBy(manager))));
+
+    const added = (await addDishes(bill.id, 10)).lines.at(-1)!;
+    const path = `/orders/${bill.id}/lines/${added.id}`;
+
+    expect((await setQuantity(bill.id, added.id, 2)).status).toBe(200);
+    expect((await call('DELETE', path, undefined, captain)).status).toBe(200);
+  });
+
   it('lets a percent within the cashier limit cover added dishes', async () => {
     const bill = await billWith(1);
 
@@ -682,6 +694,20 @@ describe('removing a discount', () => {
 });
 
 describe('what is recorded', () => {
+  it('keeps the cap of a removed discount in the audit log', async () => {
+    const bill = await billWith(2);
+    const body = percent(5000, approvedBy(manager));
+
+    await given(await give(bill.id, body));
+    await remove(bill.id, body.id);
+
+    const audit = await testDb.db.auditLog.findFirstOrThrow({
+      where: { action: 'order.discount.remove' },
+    });
+
+    expect(audit.before).toContain('"capPaise":10000');
+  });
+
   it('keeps the replaced discount in the audit log', async () => {
     const bill = await billWith(2);
 
