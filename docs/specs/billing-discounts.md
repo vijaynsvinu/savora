@@ -165,12 +165,15 @@ interface IOrderDiscount {
   `discount.too_large`).
 - **A percent discount stays** when dishes or quantity are added later: it
   covers them too, with no new approval.
-- **Taking dishes off** (lowering or removing) is refused with 409
-  `discount.remove_first` if a flat amount would be more than what is left, or
-  if the discounts become a bigger share of the bill than anyone who gave or
-  approved one may give. A limit lowered since does not stop a change that
-  leaves the share as it was. A removed dish takes its own discount with it,
-  and the audit log of the removal keeps it.
+- **Changing dishes on a discounted bill** (raising, lowering or removing) is
+  refused with 409 `discount.remove_first` if a flat amount would be more than
+  what is left, or if the discounts become a bigger share of the bill than the
+  person making the change may give. An approval given earlier does not count. So someone who may give no discount, such as a captain, can't
+  make such a change; a cashier within their limit can.
+  More of a dish with its own percent may still reach that percent. A change
+  that leaves the share as it was, or smaller, is always allowed. A removed
+  dish takes its own discount with it, and the audit log of the removal keeps
+  it.
 - **Approval** can be typed on any approved device. A password sign-in with no
   device can't take a manager's PIN.
 - **Limits are saved** by first-run setup: owner any, manager 50% or ₹1,000,

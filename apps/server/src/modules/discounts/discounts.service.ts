@@ -129,6 +129,14 @@ async function canGiveAlone(
   return { covered, limit };
 }
 
+function removeFirst(): AppError {
+  return new AppError(
+    409,
+    'discount.remove_first',
+    'The discount would be too large. Remove it first.',
+  );
+}
+
 function needsApproval(limit: TDiscountLimit | undefined): AppError {
   return new AppError(403, 'discount.needs_approval', 'This needs a manager.', {
     limit: limit ?? null,
@@ -315,34 +323,41 @@ export async function removeDiscount(
 }
 
 /**
- * After dishes are taken off or lowered. Refuses the change if a flat amount would be left
- * waiting for later dishes, or if the discounts become a bigger share of the bill than anyone
- * who gave or approved one may give.
+ * After a quantity changes or dishes are taken off. Refuses the change if a flat amount would be
+ * left waiting for later dishes, or if the discounts become a bigger share of the bill than the
+ * person making the change may give. Someone else's approval does not count: they approved the
+ * bill as it was.
+ *
+ * More of a discounted dish may still reach that dish's own percent, which was already checked.
  */
 export async function assertDiscountsStillCovered(
   tx: TTx,
-  branchId: string,
+  actor: IStaffContext,
   before: IOrder,
+  raisedLineId?: string,
 ): Promise<void> {
   const after = presentOrder((await readOrder(tx, before.id))!);
-  const people = after.discounts.map(
-    (each) => (each.approvedBy ?? each.givenBy).id,
-  );
-  const limits = await readLimitsOf(tx, branchId, people);
-  // A limit lowered since must not stop a change that leaves the share as it was
+
+  if (hasFlatWaiting(after)) throw removeFirst();
+
+  const rounding = after.discounts.length;
   const isBigger =
     after.totals.discountPaise * before.totals.subtotalPaise >
-    (before.totals.discountPaise + after.discounts.length) *
-      after.totals.subtotalPaise;
-  const isCoveredByOne =
-    after.discounts.length === 0 ||
-    limits.some((limit) => isCovered(limit, after));
+    (before.totals.discountPaise + rounding) * after.totals.subtotalPaise;
 
-  if (hasFlatWaiting(after) || (isBigger && !isCoveredByOne)) {
-    throw new AppError(
-      409,
-      'discount.remove_first',
-      'The discount would be too large. Remove it first.',
-    );
-  }
+  if (!isBigger) return;
+
+  const own = after.discounts.find(
+    (each) => each.lineId === raisedLineId && each.type === 'percent',
+  );
+  const isWithinOwnPercent =
+    own !== undefined &&
+    after.totals.discountPaise <=
+      Math.round((after.totals.subtotalPaise * own.value) / 10_000) + rounding;
+
+  if (isWithinOwnPercent) return;
+
+  const { covered } = await canGiveAlone(tx, actor, after);
+
+  if (!covered) throw removeFirst();
 }

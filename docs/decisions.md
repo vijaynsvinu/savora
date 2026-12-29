@@ -1085,7 +1085,9 @@ decisions answer the installation questions left open in decision 141, in
        worked out from the lines, not stored (the bill saves it when issued).
        A percent discount, once given, also covers dishes or quantity added
        later.
-       A flat amount above what it comes off is refused. Taking dishes off is
-       refused (409 `discount.remove_first`) if what is left would be above
-       every giver's and approver's limit. First-run setup saves the limits; a
+       A flat amount above what it comes off is refused. Raising, lowering or
+       removing a dish is refused (409 `discount.remove_first`) if the discounts
+       would become a bigger share of the bill than the person making the change
+       may give; an earlier approval does not count. More of a dish with its own
+       percent may still reach that percent. First-run setup saves the limits; a
        shop set up earlier saves the setting once.

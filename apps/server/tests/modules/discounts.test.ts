@@ -398,13 +398,12 @@ describe('limits and the manager', () => {
 
     expect(((await unchanged.json()) as IOrder).totals).toEqual(order.totals);
 
-    const fine = await call(
-      'DELETE',
-      `/orders/${bill.id}/lines/${small!.id}`,
-      undefined,
-      captain,
-    );
+    const path = `/orders/${bill.id}/lines/${small!.id}`;
+    // A captain may give no discount, so may not make one a bigger share
+    const byCaptain = await call('DELETE', path, undefined, captain);
+    const fine = await call('DELETE', path);
 
+    expect(await errorCode(byCaptain)).toBe('discount.remove_first');
     expect(fine.status).toBe(200);
   });
 
@@ -436,6 +435,48 @@ describe('limits and the manager', () => {
     );
 
     expect(response.status).toBe(200);
+  });
+
+  const setQuantity = (orderId: string, lineId: string, quantity: number) =>
+    call('PATCH', `/orders/${orderId}/lines/${lineId}`, { quantity });
+
+  it('stops stacked percents growing with the quantity', async () => {
+    const bill = await billWith(1, 10);
+    const lineId = bill.lines[0]!.id;
+
+    await given(await give(bill.id, percent(1000, { lineId })));
+    await given(await give(bill.id, percent(900)));
+
+    expect(await errorCode(await setQuantity(bill.id, lineId, 50))).toBe(
+      'discount.remove_first',
+    );
+  });
+
+  it('lets an approved dish percent cover more of that dish', async () => {
+    const bill = await billWith(1, 10);
+    const lineId = bill.lines[0]!.id;
+
+    await given(
+      await give(bill.id, percent(4000, { lineId, ...approvedBy(manager) })),
+    );
+
+    expect((await setQuantity(bill.id, lineId, 50)).status).toBe(200);
+  });
+
+  it('does not lend a small approval to the whole bill', async () => {
+    const bill = await billWith(9, 1, 1);
+
+    await given(await give(bill.id, flat(10_000)));
+    await given(
+      await give(
+        bill.id,
+        percent(1500, { lineId: bill.lines[2]!.id, ...approvedBy(manager) }),
+      ),
+    );
+
+    expect(
+      await errorCode(await setQuantity(bill.id, bill.lines[0]!.id, 1)),
+    ).toBe('discount.remove_first');
   });
 
   it('takes a dish discount away with its dish', async () => {

@@ -39,5 +39,5 @@ setting once, or starts again from a fresh database.
 | `401 auth.invalid_pin`        | Wrong manager PIN; it counts towards their lock |
 | `403 discount.needs_approval` | Above your limit, or you may not give discounts |
 | `403 discount.over_limit`     | The manager's own limit is too low              |
-| `409 discount.remove_first`   | Taking dishes off would leave too much discount |
+| `409 discount.remove_first`   | A dish change would leave too much discount     |
 | `409 order.closed`            | The bill is billed or cancelled                 |
