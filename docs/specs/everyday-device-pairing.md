@@ -32,7 +32,8 @@ flowchart TD
   b4 --> a2["Owner sees the request in Devices"]
   a2 --> d2{"Approve?"}
   d2 -->|Decline| b8(["App: The phone is told, start again"])
-  d2 -->|Approve| b5["App: The phone gets its device token, then sign in with a PIN"]
+  d2 -->|Approve| k1["Confirm or change the kind of device"]
+  k1 --> b5["App: The phone gets its device token, then sign in with a PIN"]
   b5 --> b6["App: Picks the local or tunnel address at each start (Connecting in the shop or from outside)"]
   a2 --> x1["Later: Block a lost phone"]
   x1 --> x2(["App: Its connections are cut at once, every call refused"])

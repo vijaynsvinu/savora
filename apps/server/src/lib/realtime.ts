@@ -27,6 +27,8 @@ export interface ISocketIdentity {
   staff?: {
     staffId: string;
     permissions: TPermission[];
+    /** The person's version when the token was checked. It goes up when they sign out. */
+    tokenVersion: number;
     /** When the sign-in token ends. The connection is cut then. */
     expiresAt: Date;
   };
@@ -211,6 +213,29 @@ export function registerRealtime({
     }
   }
 
+  // The same for a person who signed out while their screen was connecting
+  async function dropIfSignedOut(
+    socket: Socket,
+    { staffId, tokenVersion }: { staffId: string; tokenVersion: number },
+  ): Promise<void> {
+    try {
+      const current = await db.staff.findFirst({
+        where: {
+          id: staffId,
+          tokenVersion,
+          status: 'active',
+          deletedAt: null,
+        },
+        select: { id: true },
+      });
+
+      if (!current) socket.disconnect(true);
+    } catch (error) {
+      logger.error('Could not check a person who just connected.', error);
+      socket.disconnect(true);
+    }
+  }
+
   io.use(async (socket, next) => {
     try {
       socket.data.identity = await authenticate(socket.handshake.auth);
@@ -241,6 +266,7 @@ export function registerRealtime({
 
     if (identity.staff) {
       void socket.join(getStaffRoom(identity.staff.staffId));
+      void dropIfSignedOut(socket, identity.staff);
       for (const permission of identity.staff.permissions) {
         void socket.join(getPermissionRoom(identity.branchId, permission));
       }
@@ -270,13 +296,14 @@ export function registerRealtime({
 
   return {
     emitToBranch: (branchId, event, entityId) => {
-      const skipped = [getNarrowRoom(branchId)];
+      const audience = getEventAudience(branchId, event, entityId);
+      // A token screen or kiosk hears nothing, except a change about itself
+      const isOwnDevice = event.type === 'device.changed' && audience !== null;
+      const skipped = isOwnDevice ? [] : [getNarrowRoom(branchId)];
 
       if (/^(bill|payment)\./.test(event.type)) {
         skipped.push(getKitchenRoom(branchId));
       }
-
-      const audience = getEventAudience(branchId, event, entityId);
 
       io.to(audience ?? getBranchRoom(branchId))
         .except(skipped)

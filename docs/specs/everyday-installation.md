@@ -122,7 +122,7 @@ flowchart TD
 
 1. The email's download page offers one command for a technical helper:
    `curl -fsSL https://get.<our domain>/install.sh | sh -s -- --code K7M2-9QXA`.
-2. The script checks the system, installs Docker Engine if missing, writes
+2. The script checks the system, installs Docker Engine (28 or later) if missing, writes
    `/opt/savora/compose.yml` and `/opt/savora/.env` (made by the script, with
    fresh secrets), starts the stack and prints the setup QR in the terminal and
    the setup address.

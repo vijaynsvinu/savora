@@ -163,7 +163,7 @@ export function createSocketAuthenticator(
     if (!STAFF_SCREEN_KINDS.includes(device.kind)) return identity;
 
     // Throws when the token is missing, ended, for another branch or carried from another device
-    const { staff, expiresAt } = await checkStaffSession(
+    const { staff, tokenVersion, expiresAt } = await checkStaffSession(
       db,
       jwtSecret,
       String(handshakeAuth.token ?? ''),
@@ -179,6 +179,7 @@ export function createSocketAuthenticator(
       staff: {
         staffId: staff.staffId,
         permissions: staff.permissions,
+        tokenVersion,
         expiresAt,
       },
     };

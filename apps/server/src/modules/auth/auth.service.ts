@@ -236,7 +236,8 @@ export async function signInWithPassword(
 /**
  * Ends every sign-in token the person holds, on every device, and cuts their live connections once
  * the change is saved. For sign-out now; the staff screens (8.x) call it too when a PIN or password
- * changes. Making someone inactive needs no call: an inactive person is refused on every request.
+ * changes, and when someone is made inactive
+ * or removed: requests refuse them anyway, but an open live connection is only cut by this.
  */
 export async function endStaffSessions(
   tx: TTx,

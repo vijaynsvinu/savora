@@ -78,8 +78,9 @@ sequenceDiagram
   SVC->>EV: saveAndEmitEvent(tx, branchId, type, payload)
   EV->>DB: Event row (seq goes up)
   TX-->>SVC: Committed
-  EV-)RT: After commit: emit event to branch room
-  RT-)B: event (seq, type, payload, createdAt)
+  Note over B,RT: A staff screen connects with its device secret and sign-in token, checked again once joined
+  EV-)RT: After commit: emit event
+  RT-)B: event (bills and payments only to people who may make bills, device changes to managers and that device)
   B->>B: Apply in place
   RT->>PS: A device joins or leaves
   PS->>PS: Wait for a quiet second (5 seconds at most)

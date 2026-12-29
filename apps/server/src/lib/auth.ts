@@ -31,6 +31,7 @@ interface IPresentedDevice {
 /** A checked sign-in, with when its token ends. */
 export interface ISignedInSession {
   staff: IStaffContext;
+  tokenVersion: number;
   expiresAt: Date;
 }
 
@@ -121,6 +122,7 @@ export async function checkStaffSession(
         .filter(isPermission)
         .sort(),
     },
+    tokenVersion,
     expiresAt,
   };
 }

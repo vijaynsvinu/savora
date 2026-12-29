@@ -290,6 +290,53 @@ describe('a device blocked while it connects', () => {
   });
 });
 
+describe('a person who signs out while their screen connects', () => {
+  it('is cut once it has joined', async () => {
+    const device = await createDevice(testDb.db, branchA);
+    const authenticate = createSocketAuthenticator(
+      testDb.db,
+      testEnv.JWT_SECRET,
+    );
+    const server = createServer();
+    const other = new Server(server);
+    // Signed out after the sign-in check passed, before the screen is in the person\'s room
+    const late = registerRealtime({
+      io: other,
+      db: testDb.db,
+      authenticate: async (auth) => {
+        const identity = await authenticate(auth);
+
+        await testDb.db.staff.update({
+          where: { id: identity.staff!.staffId },
+          data: { tokenVersion: { increment: 1 } },
+        });
+
+        return identity;
+      },
+    });
+
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+
+    const { port } = server.address() as AddressInfo;
+    const client = connect(`http://127.0.0.1:${port}`, {
+      auth: await signedIn(device),
+      reconnection: false,
+    });
+
+    try {
+      await expect(waitFor<string>(client, 'disconnect')).resolves.toBe(
+        'io server disconnect',
+      );
+    } finally {
+      client.disconnect();
+      late.stop();
+      await new Promise<void>((resolve) => other.close(() => resolve()));
+    }
+  });
+});
+
 describe('live events', () => {
   it('reaches the devices of the branch and no other branch', async () => {
     const counter = await connected({ branchId: branchA, name: 'Counter' });
@@ -659,7 +706,7 @@ describe('events by permission', () => {
   it('sends a device change only to people who manage devices and to that device', async () => {
     const heard: string[] = [];
     const changed = await createDevice(testDb.db, branchA, {
-      kind: 'kitchen',
+      kind: 'token_screen',
     });
     const itself = connectClient({ deviceToken: changed.secret });
 
