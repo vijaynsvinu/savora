@@ -69,8 +69,7 @@ Source: CBIC, [CGST Rules, Rule 46 (tax invoice)](https://taxinformation.cbic.go
 - No gaps from failures: a number is taken inside the payment transaction, so
   a failed payment uses no number. A cancelled bill keeps its number. A
   pre-bill has no number and says "Not a tax invoice".
-- Whether each order type gets its own series (allowed: "one or more series")
-  is an open question; one series is the default.
+- All order types share one series (decision 196).
 - KOT and token numbers are not invoices, so they can restart each day.
 
 ## FSSAI number

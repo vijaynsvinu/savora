@@ -38,7 +38,7 @@ Savora is a local-first restaurant management app for a food hotel (no accommoda
 
 ## Module 1: Billing (counter POS)
 
-1. **\[V1\] New bill and order types:** New bill asks Table, Token, Parcel or Delivery. A table bill takes a table and guests, a delivery takes the customer’s phone, name and address, and each type has its own bill number series.
+1. **\[V1\] New bill and order types:** New bill asks Table, Token, Parcel or Delivery. A table bill takes a table and guests, a delivery takes the customer’s phone, name and address, and all types share one bill number series (decision 196).
 2. **\[V1\] Open bills:** every running table and token sits along the top with its amount, and one tap switches between them.
 3. **\[V1\] Fast item entry:** search by name or short code, quick keys 1 to 0 for the best sellers, category tabs, favourites, a quantity box between − and + that takes a typed number, and a note on each item.
 4. **\[V1\] Modifiers:** sizes like half or full, and add-ons with their own prices.

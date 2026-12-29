@@ -107,7 +107,7 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [x] 4.3 `feature/tables-status`
 - [x] 4.4 `feature/customers-and-points`
 - [x] 4.5 `feature/discounts`
-- [ ] 4.6 `feature/bills-and-tax`
+- [ ] 4.6 `feature/bills-and-tax` (issue, read and reprint built; the pre-bill is left)
 - [ ] 4.7 `feature/payments`
 - [ ] 4.8 `feature/bill-changes`
 - [ ] 4.9 `feature/shifts-and-day-close`
@@ -454,7 +454,7 @@ Vijay left the choice to Claude, and B was chosen. The pull request list does no
 | D9  | Financial year for GST numbering: April to March.                                                                        | 1.6           | Yes.                                                                                                                             |
 | D10 | ~~Stacked pull requests.~~                                                                                               | now           | **Decided: yes, one deep, with the review loop in section 1.**                                                                   |
 | D11 | Multi-branch sync stays out of V1, but `SyncOutbox` rows are written from Phase 1 so nothing is lost later.              | 1.1           | Yes.                                                                                                                             |
-| D12 | Business day cut-off hour for bills after midnight (report totals, day close, token numbers).                            | 4.9, 9.2c     | **Decided: a setting per branch, 4 AM by default.**                                                                              |
+| D12 | Business day cut-off hour for bills after midnight (report totals, day close, token numbers).                            | 4.9, 9.2c     | **Decided: a setting per branch, 4 AM by default.** For bills see decision 196.                                                  |
 | D13 | Image registry: GitHub Container Registry (today) or Docker Hub (Vijay mentioned it), public or with a pull key.         | 10.6          | GHCR, public package, pulled by digest.                                                                                          |
 | D14 | Code-signing certificate for the Windows files (a yearly cost, key on a hardware token or a cloud signing service).      | 10.6, 10.7    | Buy an organisation certificate before the first shop installs it.                                                               |
 | D15 | Where the Savora cloud runs, and whether it lives in this repo.                                                          | C1            | Cloudflare Workers with D1 and R2, in `apps/cloud`.                                                                              |

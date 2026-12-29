@@ -64,7 +64,7 @@ merged.
 | 1.5           | [Device pairing and approval](everyday-device-pairing.md)                                                          | Server built                     |
 | 1.9, M0       | [Connecting in the shop or from outside](everyday-connection.md)                                                   | Server built (phone: M0)         |
 | W0, M0        | [Focus mode](everyday-focus-mode.md)                                                                               | Server built (screens: W0, M0)   |
-| 1.6, 4.6      | [Bill, GST and numbering](billing-bill-and-tax.md)                                                                 | Numbering helper built (1.6)     |
+| 1.6, 4.6      | [Bill, GST and numbering](billing-bill-and-tax.md)                                                                 | Issue and reprint built (4.6)    |
 | 1.6, 8.6      | [Activity log](staff-activity-log.md)                                                                              | Not built                        |
 | 1.7           | [Business details, tax setup and numbering](settings-business-tax-numbering.md) (also how every setting is stored) | Business built (1.7b)            |
 | 1.7           | [Service style](settings-service-style.md)                                                                         | Server built (4.1e)              |
@@ -189,7 +189,7 @@ the data model, so they are worth answering first.
    before it (this set of specs), or when the bill is printed before payment?
    ([Bill, GST and numbering](billing-bill-and-tax.md))
 2. **Bill number series per order type** or one series?
-   ([New bill](billing-new-bill.md))
+   ([New bill](billing-new-bill.md)) **Decided (decision 196):** one series.
 3. **How customers earn and use points.**
    ([Customers and points](billing-customers-and-points.md))
 4. **Default permissions for manager, captain and helper** (table above).

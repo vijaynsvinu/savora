@@ -45,7 +45,6 @@ Vijay's answer**, then a line in `docs/decisions.md`.
 | `billing.rules.sentDishCancelNeedsApproval` | Yes                                                                                      | Does taking a dish off after it reached the kitchen need a manager PIN?           |
 | `billing.rules.billCancelMaxDaysBack`       | 0 (today only)                                                                           | How far back may a paid bill be cancelled?                                        |
 | `billing.rules.cancelledBillMoney`          | Given back (cash leaves the drawer)                                                      | On a cancel, is the money handed back, or carried to the corrected bill?          |
-| `billing.rules.businessDate`                | The date the shift opened                                                                | If the restaurant closes after midnight, which date do late bills belong to?      |
 | `billing.rules.cardNeedsReference`          | No                                                                                       | Must a card payment carry the slip's reference number?                            |
 | `leave.rules`                               | Year from January, half days allowed, no carry forward                                   | When does the leave year start, are half days allowed, do unused days carry over? |
 

@@ -122,6 +122,7 @@ model Branch {
   orders Order[]
 
   @@unique([businessId, code])
+  bills           Bill[]
 }
 
 model TaxRate {
@@ -448,6 +449,7 @@ model Staff {
   orders Order[]
   discountsGiven    BillDiscount[] @relation("discountGivenBy")
   discountsApproved BillDiscount[] @relation("discountApprovedBy")
+  billsIssued     Bill[]
 
   @@unique([branchId, staffCode])
   @@index([branchId, status])
@@ -830,6 +832,7 @@ model Order {
   createdBy       Staff        @relation(fields: [createdById], references: [id])
   lines OrderLine[]
   discounts       BillDiscount[]
+  bill            Bill?
 
   @@index([branchId, status])
   @@index([customerId])
@@ -941,6 +944,49 @@ model BillDiscount {
   givenBy      Staff      @relation("discountGivenBy", fields: [givenById], references: [id])
   approvedById String?
   approvedBy   Staff?     @relation("discountApprovedBy", fields: [approvedById], references: [id])
+  billId       String?
+  bill         Bill?      @relation(fields: [billId], references: [id])
+  amountPaise  Int?
 
   @@index([orderId])
+}
+
+/// The numbered GST bill. Never edited or deleted after it is issued, except to count prints.
+model Bill {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  branchId          String
+  branch            Branch         @relation(fields: [branchId], references: [id])
+  orderId           String         @unique
+  order             Order          @relation(fields: [orderId], references: [id])
+  billNo            String
+  financialYear     String
+  billSeq           Int
+  businessDay       String
+  invoiceDate       String
+  tableLabel        String?
+  subtotalPaise     Int
+  discountPaise     Int
+  taxableValuePaise Int
+  cgstPaise         Int
+  sgstPaise         Int
+  roundOffPaise     Int
+  totalPaise        Int
+  status            String         @default("paid")
+  printCount        Int            @default(1)
+  issuedAt          DateTime
+  issuedById        String
+  issuedBy          Staff          @relation(fields: [issuedById], references: [id])
+  cancelledAt       DateTime?
+  cancelReason      String?
+  sentOnWhatsAppAt  DateTime?
+  discounts         BillDiscount[]
+
+  @@unique([branchId, financialYear, billNo])
+  @@index([branchId, billSeq])
+  @@index([branchId, businessDay])
+  @@index([branchId, invoiceDate])
 }
