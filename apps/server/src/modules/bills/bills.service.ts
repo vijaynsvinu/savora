@@ -1,4 +1,5 @@
 import {
+  deriveTableStatus,
   formatBillNumber,
   getBusinessDate,
   getBusinessDay,
@@ -7,6 +8,7 @@ import {
   type IBill,
   type IOrder,
   type IStaffContext,
+  type ITableStatusChange,
   type TBillStatus,
   type TOrderStatus,
   type TReprintBillBody,
@@ -16,8 +18,9 @@ import { AppError } from '../../lib/AppError';
 import { writeAuditLog } from '../../lib/audit';
 import { runOnce } from '../../lib/clientRequests';
 import type { TDb } from '../../lib/db';
+import { saveAndEmitEvent } from '../../lib/events';
 import { getPeriodKey, takeNextNumber } from '../../lib/numbering';
-import type { TTx } from '../../lib/transaction';
+import { runInTransaction, type TTx } from '../../lib/transaction';
 import { assertOrderOpen, readBranchOrder } from '../orders/billChange';
 import { presentOrder, readOrder } from '../orders/orderReader';
 import { readNumbering } from '../settings/settings.service';
@@ -84,12 +87,10 @@ export async function readBill(
   };
 }
 
-async function assertCanBill(
-  tx: TTx,
-  branchId: string,
-  status: TOrderStatus,
-  order: IOrder,
-): Promise<void> {
+/** A pre-bill and a bill both need a running bill with dishes on it. */
+function assertBillable(order: IOrder): void {
+  const status: TOrderStatus = order.status;
+
   assertOrderOpen(order);
 
   if (!orderLifecycle.canMove(status, 'billed')) {
@@ -99,6 +100,14 @@ async function assertCanBill(
   if (!order.lines.some((line) => line.status === 'active')) {
     throw new AppError(409, 'order.empty', 'This bill has no dishes.');
   }
+}
+
+async function assertCanBill(
+  tx: TTx,
+  branchId: string,
+  order: IOrder,
+): Promise<void> {
+  assertBillable(order);
 
   const branch = await tx.branch.findUniqueOrThrow({
     where: { id: branchId },
@@ -115,6 +124,86 @@ async function assertCanBill(
   }
 }
 
+/** The table now waits for its bill. A late kitchen ticket still shows first. */
+async function markWantsBill(
+  tx: TTx,
+  actor: IStaffContext,
+  tableId: string,
+  orderId: string,
+): Promise<void> {
+  const { branchId, staffId } = actor;
+  const table = await tx.diningTable.findFirstOrThrow({
+    where: { id: tableId, branchId, currentOrderId: orderId },
+    select: { status: true },
+  });
+  const status = deriveTableStatus({
+    hasOrder: true,
+    // Nothing is left to send, so every dish has gone to the kitchen
+    hasSentKot: true,
+    hasReadyKot: table.status === 'food_ready',
+    hasLateKot: table.status === 'late',
+    preBillPrinted: true,
+  });
+
+  if (status === table.status) return;
+
+  const change: ITableStatusChange = { tableId, status, orderId };
+
+  await tx.diningTable.update({ where: { id: tableId }, data: { status } });
+  await saveAndEmitEvent(tx, {
+    branchId,
+    type: 'table.status',
+    entity: 'table',
+    entityId: tableId,
+    payload: change,
+    userId: staffId,
+  });
+}
+
+/**
+ * The bill a guest checks before paying: it takes no number and saves no totals. The print itself
+ * comes with the printing work (6.1).
+ */
+export async function printPreBill(
+  db: TDb,
+  actor: IStaffContext,
+  orderId: string,
+): Promise<IOrder> {
+  const { branchId, staffId } = actor;
+
+  return runInTransaction(db, async (tx) => {
+    const row = await readBranchOrder(tx, orderId, branchId);
+    const order = presentOrder(row);
+
+    assertBillable(order);
+
+    // A table's dishes must all be in the kitchen, as for payment. A token or parcel paid first
+    // goes there only when paid, so it can't be asked to send first
+    if (row.tableId && order.unsentCount > 0) {
+      throw new AppError(
+        409,
+        'order.unsent_items',
+        'Send the dishes to the kitchen first.',
+      );
+    }
+
+    if (row.tableId) {
+      await markWantsBill(tx, actor, row.tableId, orderId);
+    }
+
+    await writeAuditLog(tx, {
+      branchId,
+      entity: 'order',
+      entityId: orderId,
+      action: 'order.pre_bill',
+      userId: staffId,
+      after: { totalPaise: order.totals.totalPaise },
+    });
+
+    return order;
+  });
+}
+
 /**
  * Gives the order its bill number and saves its totals. Payment calls this inside its own
  * transaction, so a payment that fails uses no number, and sends `payment.taken` for the screens.
@@ -129,7 +218,7 @@ export async function issueBill(
   const row = await readBranchOrder(tx, orderId, branchId);
   const order = presentOrder(row);
 
-  await assertCanBill(tx, branchId, order.status, order);
+  await assertCanBill(tx, branchId, order);
 
   const numbering = await readNumbering(tx, branchId);
   // The GST invoice date, year and number go by the calendar in India, never by the shift

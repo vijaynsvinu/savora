@@ -2,8 +2,8 @@
 
 The server gives every table by area with its colour, its bill and the counts,
 seats a party (which opens its bill) and moves a party to a free table. For
-now a table is only free or ordering. The other colours arrive with the kitchen
-tickets, the pre-bill and payment.
+now a table is free or ordering, and "wants bill" after a pre-bill. The other
+colours arrive with the kitchen tickets and payment.
 
 ## Try it
 

@@ -6,7 +6,7 @@
 | Build plan | 1.6 `feature/audit-and-numbering`, 4.6 `feature/bills-and-tax`                                                                      |
 | Screens    | Counter `f-bill` (totals), Take payment `f-pay` (Print bill), Tables `f-tables` (Print bill), printed bill `common-prints`          |
 | Depends on | [New bill](billing-new-bill.md), [Discounts](billing-discounts.md), [Business and tax settings](settings-business-tax-numbering.md) |
-| Status     | Issue, read and reprint built. Pre-bill and printing not built                                                                      |
+| Status     | Issue, read, reprint and pre-bill built. Printing not built (6.1)                                                                   |
 
 ## What it does
 
@@ -24,7 +24,7 @@ flowchart TD
   s1[["Bill panel (f-bill)"]] --> a1["App: Subtotal, discount, CGST, SGST, round-off, total, worked out live"]
   a1 --> d1{"Table bill, guest wants to check it?"}
   d1 -->|Yes| p1["Print bill"]
-  p1 --> d2{"Dishes not yet sent to the kitchen?"}
+  p1 --> d2{"Table dishes not yet sent to the kitchen?"}
   d2 -->|Yes| p2["App: Send to kitchen first"]
   p2 --> p1
   d2 -->|No| p3["App: Pre-bill prints, no bill number, UPI QR, table turns yellow"]
@@ -69,9 +69,9 @@ sequenceDiagram
   P->>UI: Print bill
   UI->>API: no body
   API->>SVC: printPreBill(staff, orderId)
-  SVC->>DB: Read Order, lines, discounts, tax and bill design settings
-  alt Lines not yet sent to the kitchen
-    SVC-->>UI: 409 order.unsent_items, screen offers Send to kitchen first
+  SVC->>DB: Read Order (with its saved tax setup), lines, discounts
+  alt Held, closed or empty order, or table lines not yet sent to the kitchen
+    SVC-->>UI: 409, nothing saved (order.unsent_items offers Send to kitchen first)
   end
   SVC->>SVC: calculateBillTotals
   alt Table order
@@ -79,9 +79,9 @@ sequenceDiagram
   else Token, parcel or delivery (no table)
     SVC->>DB: Transaction: AuditLog only (no table, no table event)
   end
-  SVC-)PR: After commit: print the pre-bill (no bill number, UPI QR)
+  SVC-)PR: After commit: print the pre-bill (6.1; no bill number, UPI QR)
   SVC-->>UI: 200 IOrder
-  SVC-)RT: After commit: table.status
+  SVC-)RT: After commit: table.status, only if the colour changed
   RT-)O: The table turns yellow
 ```
 
@@ -184,6 +184,13 @@ interface IBill {
   number that no longer fits (409
   `bill.number_too_long`) and a branch with no FSSAI number (409
   `branch.fssai_missing`).
+- **Pre-bill refused:** a held order (409 `order.held`), one with no dishes
+  (409 `order.empty`), a billed or cancelled one (409 `order.closed`) and one
+  at a table with dishes not yet sent (409 `order.unsent_items`). A token,
+  parcel or delivery order is not held back for that, as one paid first goes to
+  the kitchen only when paid (decision 198). It needs no FSSAI
+  number. A late table stays red, as late shows before wants bill. Printing it
+  again writes another audit row and no event.
 - **Business day** (D12): a bill before 4 AM counts in the day before. The
   hour becomes a branch setting with day close (4.9).
 - **Bill numbers:** from `lib/numbering`, increased inside the payment
@@ -217,10 +224,10 @@ interface IBill {
 - [x] CGST plus SGST equals the GST for each rate.
 - [x] An issued bill refuses every edit.
 - [ ] A reprint increases `printCount` and the print says "Duplicate".
-- [ ] A pre-bill with unsent lines gives 409 `order.unsent_items`.
-- [ ] A pre-bill turns the table `wants_bill` and sends `table.status`.
-- [ ] A pre-bill of a token, parcel or delivery order only prints, and touches
-      no table.
+- [x] A table pre-bill with unsent lines gives 409 `order.unsent_items`.
+- [x] A pre-bill turns the table `wants_bill` and sends `table.status`.
+- [x] A pre-bill of a token, parcel or delivery order touches no table (its
+      print comes with 6.1).
 
 ## Open questions
 

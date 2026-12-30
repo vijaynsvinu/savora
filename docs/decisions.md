@@ -1146,3 +1146,9 @@ decisions answer the installation questions left open in decision 141, in
        joined is only shown as a suggestion. Claude's pick: no new column, the
        asked-for kind is kept in `kind` while the device waits, since a waiting
        device can do nothing with it.
+
+198. **The pre-bill** (4.6).
+     - Claude's picks, for Vijay to confirm: only a table bill is refused for
+       dishes not yet sent, as payment refuses it; a token or parcel paid first
+       goes to the kitchen only when paid. A held bill is refused. A late table
+       stays red, as late ranks above wants bill.

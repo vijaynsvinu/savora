@@ -9,10 +9,14 @@ import { z } from 'zod';
 import { getSignedInStaff, type IRouteAuth } from '../../lib/auth';
 import type { TDb } from '../../lib/db';
 import { requirePermission } from '../../lib/permissions';
-import { canSeeCustomer } from '../orders/orderReader';
-import { readBill, reprintBill } from './bills.service';
+import {
+  answerFor as answerForOrder,
+  canSeeCustomer,
+} from '../orders/orderReader';
+import { printPreBill, readBill, reprintBill } from './bills.service';
 
 const billPathSchema = z.object({ billId: z.uuid() });
+const orderPathSchema = z.object({ orderId: z.uuid() });
 
 // The same people see the customer on a bill as on its order
 function answerFor(staff: IStaffContext, bill: IBill): IBill {
@@ -24,6 +28,18 @@ export function createBillsRouter(
   { requireStaff }: IRouteAuth,
 ): Router {
   const router = Router();
+
+  router.post(
+    '/orders/:orderId/pre-bill',
+    requireStaff,
+    requirePermission('bill.create'),
+    async (req, res) => {
+      const { orderId } = orderPathSchema.parse(req.params);
+      const staff = getSignedInStaff(req);
+
+      res.json(answerForOrder(staff, await printPreBill(db, staff, orderId)));
+    },
+  );
 
   router.get(
     '/bills/:billId',
