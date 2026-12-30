@@ -111,6 +111,8 @@ export async function readBill(
     businessDay: bill.businessDay,
     issuedAt: bill.issuedAt.toISOString(),
     issuedBy: bill.issuedBy,
+    cancelledAt: bill.cancelledAt?.toISOString() ?? null,
+    cancelReason: bill.cancelReason,
   };
 }
 

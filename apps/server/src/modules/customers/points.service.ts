@@ -228,6 +228,51 @@ export async function settleCustomer(
   }
 }
 
+/**
+ * When a paid bill is cancelled, in its transaction: one visit less, and what the bill earned and
+ * used put back as saved, whatever the rule says today. The balance may go below zero.
+ */
+export async function reverseCustomer(
+  tx: TTx,
+  actor: IStaffContext,
+  customerId: string,
+  billId: string,
+): Promise<void> {
+  const rows = await tx.customerPoints.findMany({
+    where: { billId, reason: { in: ['earned', 'used'] }, deletedAt: null },
+    select: { points: true },
+  });
+  const points = -rows.reduce((sum, row) => sum + row.points, 0);
+  const { pointsBalance } = await tx.customer.update({
+    where: { id: customerId },
+    data: {
+      pointsBalance: { increment: points },
+      visitCount: { decrement: 1 },
+    },
+    select: { pointsBalance: true },
+  });
+
+  if (points === 0) return;
+
+  const reason: TCustomerPointsReason = 'bill_cancelled';
+
+  await tx.customerPoints.create({
+    data: { customerId, billId, points, reason },
+  });
+
+  if (points < 0) {
+    const rule = await readCustomerPoints(tx, actor.branchId);
+
+    await updateOtherBills(
+      tx,
+      actor,
+      customerId,
+      pointsBalance,
+      rule.minPointsToUse,
+    );
+  }
+}
+
 /** The latest rows. Customers are shared by every branch, so there is no branch filter. */
 export async function listPoints(
   db: TDb,

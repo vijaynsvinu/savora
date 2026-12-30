@@ -60,7 +60,7 @@ async function findFreeTable(tx: TTx, branchId: string, tableId: string) {
 }
 
 /** The next token: one after the last, and never below the first number set. */
-async function takeToken(
+export async function takeToken(
   tx: TTx,
   branchId: string,
   tokens: TServiceStyle['tokens'],
@@ -77,16 +77,17 @@ const TOKEN_KIND_BY_TYPE: Partial<Record<TOrderType, TTokenKind>> = {
   parcel: 'parcel',
 };
 
-async function seatTable(
+export async function seatTable(
   tx: TTx,
   actor: IStaffContext,
   order: IOrder & { table: { id: string } },
+  hasSentKot = false,
 ): Promise<void> {
   const { branchId, staffId } = actor;
   const tableId = order.table.id;
   const status = deriveTableStatus({
     hasOrder: true,
-    hasSentKot: false,
+    hasSentKot,
     hasReadyKot: false,
     hasLateKot: false,
     preBillPrinted: false,

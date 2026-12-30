@@ -109,7 +109,7 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [x] 4.5 `feature/discounts`
 - [x] 4.6 `feature/bills-and-tax` (the pre-bill and bill prints come with 6.1)
 - [x] 4.7 `feature/payments` (pay-first KOT with 5.1, stock in Phase 7, prints in Phase 6)
-- [ ] 4.8 `feature/bill-changes`
+- [x] 4.8 `feature/bill-changes` (Cancelled KOTs with 5.1, stock with 7.3, reports in Phase 9)
 - [ ] 4.9 `feature/shifts-and-day-close`
 - [ ] 4.10 `feature/tokens-and-captains`
 - [ ] 4.11 `feature/search`
@@ -318,11 +318,11 @@ Folder layout and the pattern for a module are in the `savora-project-rules` ski
 
 ### Phase 5: kitchen
 
-| #   | Branch                   | What                                                                                                                                                                                                                                                                             | Size |
-| --- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 5.1 | `feature/kot-create`     | Refuses a held bill (409 `order.held`). Kot and KotLine, split by station, additional and cancel KOTs, `kot.created`. A combo line keeps the picks but not the combo's fixed dishes: decide here (decision 188). The first KOT turns the table eating, and back from wants bill. | M    |
-| 5.2 | `feature/kot-lanes`      | New, Cooking, Ready, Picked up. Done marks per dish, "make now" totals, `kot.status`. Food ready colour, and `POST /tables/:tableId/served`.                                                                                                                                     | M    |
-| 5.3 | `feature/kitchen-alerts` | Late after 20 minutes (configurable), ready alerts to the captain phone and token screen, notifications. Late table colour and `lateSince`.                                                                                                                                      | S    |
+| #   | Branch                   | What                                                                                                                                                                                                                                                                                                                                                                           | Size |
+| --- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| 5.1 | `feature/kot-create`     | Refuses a held bill (409 `order.held`). Kot and KotLine, split by station, additional and cancel KOTs, `kot.created`. A combo line keeps the picks but not the combo's fixed dishes: decide here (decision 188). The first KOT turns the table eating, and back from wants bill. Also: a cancelled open order sends Cancelled KOTs and its cooked dishes become wastage (4.8). | M    |
+| 5.2 | `feature/kot-lanes`      | New, Cooking, Ready, Picked up. Done marks per dish, "make now" totals, `kot.status`. Food ready colour, and `POST /tables/:tableId/served`.                                                                                                                                                                                                                                   | M    |
+| 5.3 | `feature/kitchen-alerts` | Late after 20 minutes (configurable), ready alerts to the captain phone and token screen, notifications. Late table colour and `lateSince`.                                                                                                                                                                                                                                    | S    |
 
 ### Phase 6: printing and WhatsApp
 
@@ -335,13 +335,13 @@ Folder layout and the pattern for a module are in the `savora-project-rules` ski
 
 ### Phase 7: inventory
 
-| #   | Branch                          | What                                                                                                                                                | Size |
-| --- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 7.1 | `feature/inventory-schema`      | RawMaterial, MaterialUnit, Supplier, StockMovement, StockBalance. Ledger rules and rebuild of balances. Adds materials to the Ctrl K search (4.11). | M    |
-| 7.2 | `feature/purchases`             | Full invoices with credit, quick market buys with bill photo, supplier payments and amounts owed.                                                   | M    |
-| 7.3 | `feature/recipes-and-deduction` | Recipe lines, stock deducted when a bill is made, reversed on cancel, negative stock flagged but never blocking.                                    | M    |
-| 7.4 | `feature/wastage-and-count`     | Wastage with reason, physical count and the difference as an adjustment.                                                                            | M    |
-| 7.5 | `feature/low-stock-costing`     | Low-stock list, purchase order draft, food cost and margin per dish.                                                                                | M    |
+| #   | Branch                          | What                                                                                                                                                               | Size |
+| --- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| 7.1 | `feature/inventory-schema`      | RawMaterial, MaterialUnit, Supplier, StockMovement, StockBalance. Ledger rules and rebuild of balances. Adds materials to the Ctrl K search (4.11).                | M    |
+| 7.2 | `feature/purchases`             | Full invoices with credit, quick market buys with bill photo, supplier payments and amounts owed.                                                                  | M    |
+| 7.3 | `feature/recipes-and-deduction` | Recipe lines, stock deducted when a bill is made, reversed on cancel, negative stock flagged but never blocking. A cancelled bill or order (4.8) is reversed here. | M    |
+| 7.4 | `feature/wastage-and-count`     | Wastage with reason, physical count and the difference as an adjustment.                                                                                           | M    |
+| 7.5 | `feature/low-stock-costing`     | Low-stock list, purchase order draft, food cost and margin per dish.                                                                                               | M    |
 
 ### Phase 8: staff
 

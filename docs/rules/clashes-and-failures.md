@@ -71,16 +71,16 @@ the owner's phone outside and cloud backups.
 
 ## Payments and money
 
-| Id    | Given                                                      | When                                       | Then                                                                                                                                                           |
-| ----- | ---------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PM-01 | Payment for T3 was sent                                    | The answer is lost and the counter resends | Same payment id, so the saved bill is returned; one bill, one number, one set of payments                                                                      |
-| PM-02 | A payment transaction fails half way                       | Anything inside it errors                  | Nothing is saved, the bill number is not used (no gap), no event, no print                                                                                     |
-| PM-03 | Payments don't add up to the total                         | Pay is pressed                             | 409 `payment.amount_mismatch`; nothing saved                                                                                                                   |
-| PM-04 | UPI is chosen                                              | The QR is shown                            | V1 has no gateway check: the cashier taps Done once the money shows on the shop's phone                                                                        |
-| PM-05 | A paid cash bill is cancelled                              | The cancel is saved                        | The cash given back is taken from the **current** shift's expected cash, even if the bill was from a closed shift (setting `billing.rules.cancelledBillMoney`) |
-| PM-06 | A bill is older than `billing.rules.billCancelMaxDaysBack` | Someone tries to cancel it                 | 409; only the owner can change the setting                                                                                                                     |
-| PM-07 | The day close count is short                               | The cashier closes                         | Allowed with a reason; the difference shows on the cash book and the owner's day                                                                               |
-| PM-08 | Bills are open or held                                     | Day close is pressed                       | 409, with the list of open bills                                                                                                                               |
+| Id    | Given                                | When                                       | Then                                                                                                              |
+| ----- | ------------------------------------ | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| PM-01 | Payment for T3 was sent              | The answer is lost and the counter resends | Same payment id, so the saved bill is returned; one bill, one number, one set of payments                         |
+| PM-02 | A payment transaction fails half way | Anything inside it errors                  | Nothing is saved, the bill number is not used (no gap), no event, no print                                        |
+| PM-03 | Payments don't add up to the total   | Pay is pressed                             | 409 `payment.amount_mismatch`; nothing saved                                                                      |
+| PM-04 | UPI is chosen                        | The QR is shown                            | V1 has no gateway check: the cashier taps Done once the money shows on the shop's phone                           |
+| PM-05 | A paid cash bill is cancelled        | The cancel is saved                        | The cash given back is taken from the **current** shift's expected cash, even if the bill was from a closed shift |
+| PM-06 | A bill is from an earlier day        | Someone cancels it                         | Allowed with `bill.cancel` or a manager PIN, and audited                                                          |
+| PM-07 | The day close count is short         | The cashier closes                         | Allowed with a reason; the difference shows on the cash book and the owner's day                                  |
+| PM-08 | Bills are open or held               | Day close is pressed                       | 409, with the list of open bills                                                                                  |
 
 ## Numbers
 

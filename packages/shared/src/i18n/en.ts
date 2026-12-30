@@ -76,6 +76,9 @@ export const en = {
   'errors.table.occupied': 'This table already has a bill.',
   'errors.order.no_table': 'This bill is not at a table.',
   'errors.order.moved': 'This party has already moved to another table.',
+  'errors.bill.already_cancelled': 'This bill is already cancelled.',
+  'errors.cancel.needs_approval': 'Cancelling a bill needs a manager.',
+  'errors.cancel.reason_unknown': 'Pick a reason from the list.',
   'errors.discount.needs_approval': 'This needs a manager.',
   'errors.discount.over_limit': 'This is more than they can give.',
   'errors.discount.too_large':

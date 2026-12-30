@@ -6,7 +6,7 @@
 | Build plan | 4.8 `feature/bill-changes`                                                                                                             |
 | Screens    | Bills today `bill-today` (Cancel, Cancel and copy), counter `f-bill` (Cancel bill), manager PIN card in `common-states`                |
 | Depends on | [Payment](billing-payment.md), [Sign in](everyday-sign-in.md) (PIN check), [Recipes and deduction](inventory-recipes-and-deduction.md) |
-| Status     | Not built                                                                                                                              |
+| Status     | Built                                                                                                                                  |
 
 ## What it does
 
@@ -42,8 +42,7 @@ flowchart TD
 
 1. In **Bills today**, open the bill and tap **Cancel** or **Cancel and
    copy**.
-2. Pick a reason (wrong dish, wrong amount, customer left, other) and type a
-   note if needed.
+2. Pick a reason from the owner's list (billing rules); "Other" needs a note.
 3. If the cashier lacks `bill.cancel`, the card "Cancelling a bill needs a
    manager" shows a PIN pad; a manager picks their name and types their PIN.
 4. The bill shows **Cancelled** everywhere. With Cancel and copy, a new open
@@ -105,22 +104,23 @@ the manager whose PIN comes in the body. The route never uses
 before the manager could approve.
 
 ```ts
-cancelBillBodySchema = z.object({
-  reason: z.enum(['wrong_dish', 'wrong_amount', 'customer_left', 'other']),
-  note: z.string().max(200).optional(), // required when reason is other
-  copy: z.boolean(),
-  newOrderId: z.uuid().optional(), // made on the device when copy is true
+cancelOrderBodySchema = z.strictObject({
+  requestId: z.uuid(), // made on the device: a resend cancels once
+  reason: z.string().max(60), // one of billing.rules.cancelReasons
+  note: z.string().max(200).optional(), // required when reason is Other
   approverStaffId: z.uuid().optional(), // when the caller lacks bill.cancel
   approverPin: z.string().regex(PIN_PATTERN).optional(),
 });
 
-cancelOrderBodySchema = z.object({
-  reason: z.enum(['customer_left', 'wrong_order', 'other']),
-  note: z.string().max(200).optional(),
-  approverStaffId: z.uuid().optional(),
-  approverPin: z.string().regex(PIN_PATTERN).optional(),
-});
+cancelBillBodySchema = cancelOrderBodySchema and {
+  copy: z.boolean(),
+  newOrderId: z.uuid().optional(), // made on the device; required with copy
+};
 ```
+
+Errors: 403 `cancel.needs_approval` (no manager sent), 400
+`cancel.reason_unknown`, 409 `bill.already_cancelled`, 409 `shift.not_open`
+(copy with no open shift; nothing is cancelled).
 
 ## Data
 
@@ -156,8 +156,13 @@ manager who types their PIN, checked in the service.
   and payments, so GST numbers stay unique and in order.
 - **Reports:** cancelled bills count in no sales, GST or cash total, and are
   listed in "discounts and cancels by person".
-- **Money:** this V1 spec treats the money as given back in the same way it
-  came (cash leaves the drawer). The copy is paid again in the normal way.
+- **Money** is always given back the way it came (cash leaves the open
+  shift's drawer). The copy is paid again in the normal way.
+- **Copy:** same dishes, prices and tax settings, marked as sent; no
+  discounts or points. A table bill whose table is taken or removed is copied
+  as a parcel with a new token.
+- **Not built yet:** Cancelled KOTs, wastage and taking a sent dish off a copy
+  come with the kitchen (5.1); stock reversal with 7.3; reports with 9.x.
 - **A bill from an earlier, closed shift** can be cancelled, but its shift's
   numbers are not changed; the cash given back goes against the current
   shift.
@@ -184,10 +189,5 @@ manager who types their PIN, checked in the service.
 
 ## Open questions
 
-- **How money moves on a cancel.** Is cash always handed back, or does the
-  money carry over to the corrected bill (no cash moves)? This decides what
-  the day close and cash book show.
-- **Cancelling a bill from an earlier day:** allowed, or only today's bills?
-- **The list of reasons** is this spec's proposal.
-- **Removing a sent dish from an open bill** (before payment): does it need
-  a manager PIN too, or only a reason?
+None. Answered in decision 201; a sent dish is taken off with a manager PIN
+when `billing.rules.sentDishCancelNeedsApproval` is on (built in 5.1).

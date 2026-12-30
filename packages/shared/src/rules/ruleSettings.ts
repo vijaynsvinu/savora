@@ -144,10 +144,6 @@ export const CANCEL_REASONS = [
 export const billingRulesSettingSchema = z.object({
   /** Taking a dish off after it was sent to the kitchen needs a manager PIN as well as a reason. */
   sentDishCancelNeedsApproval: z.boolean(),
-  /** How many business days back a paid bill may be cancelled. 0 means today only. */
-  billCancelMaxDaysBack: z.number().int().min(0).max(365),
-  /** When a paid bill is cancelled, how the money is treated in the cash book and day close. */
-  cancelledBillMoney: z.enum(['given_back', 'moved_to_new_bill']),
   /** Which date a bill after midnight belongs to: the date its shift opened, or the calendar date. */
   businessDate: z.enum(['shift_opened', 'calendar']),
   /** Card payments must carry the slip's reference number. */
@@ -160,8 +156,6 @@ export type TBillingRulesSetting = z.infer<typeof billingRulesSettingSchema>;
 
 export const DEFAULT_BILLING_RULES: TBillingRulesSetting = {
   sentDishCancelNeedsApproval: true,
-  billCancelMaxDaysBack: 0,
-  cancelledBillMoney: 'given_back',
   businessDate: 'shift_opened',
   cardNeedsReference: false,
   cancelReasons: [...CANCEL_REASONS],

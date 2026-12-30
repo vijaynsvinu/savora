@@ -43,8 +43,6 @@ Vijay's answer**, then a line in `docs/decisions.md`.
 | `discount.limits`                           | Cashier 10% or ₹100, manager 50% or ₹1,000, owner no limit                               | What may each role give without a manager PIN?                                    |
 | `customer.points`                           | Off. When on: 1 point per ₹100 of the total, 1 point = ₹1 off, at least 50 points to use | How do customers earn and use points?                                             |
 | `billing.rules.sentDishCancelNeedsApproval` | Yes                                                                                      | Does taking a dish off after it reached the kitchen need a manager PIN?           |
-| `billing.rules.billCancelMaxDaysBack`       | 0 (today only)                                                                           | How far back may a paid bill be cancelled?                                        |
-| `billing.rules.cancelledBillMoney`          | Given back (cash leaves the drawer)                                                      | On a cancel, is the money handed back, or carried to the corrected bill?          |
 | `billing.rules.cardNeedsReference`          | No                                                                                       | Must a card payment carry the slip's reference number?                            |
 | `leave.rules`                               | Year from January, half days allowed, no carry forward                                   | When does the leave year start, are half days allowed, do unused days carry over? |
 

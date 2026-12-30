@@ -86,7 +86,7 @@ merged.
 | 4.5           | [Discounts](billing-discounts.md)                                                                                  | Built, server only (4.5)         |
 | 4.6           | [Bills today](billing-bills-today.md)                                                                              | Not built                        |
 | 4.7           | [Take payment](billing-payment.md)                                                                                 | Built                            |
-| 4.8           | [Cancel or change a bill](billing-bill-changes.md)                                                                 | Not built                        |
+| 4.8           | [Cancel or change a bill](billing-bill-changes.md)                                                                 | Built                            |
 | 4.10, M1      | [Captain orders on the phone](tables-captain-orders.md)                                                            | Not built                        |
 | 4.10, W4      | [Tokens and the customer token screen](tokens-counter-and-token-screen.md)                                         | Not built                        |
 | 5.1           | [KOT creation and routing by station](kitchen-kot-creation-and-routing.md)                                         | Not built                        |

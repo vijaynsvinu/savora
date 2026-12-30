@@ -38,3 +38,10 @@ comes with 5.1.
 
 Visits and points, the kitchen ticket of a pay-first token, stock, printing and
 WhatsApp.
+
+## Cancel a bill (4.8)
+
+Calls 5 and 6 in `docs/api/payments.http`. A manager (or anyone with a
+manager's PIN) cancels a paid bill: it keeps its number, the cash leaves the
+drawer and points go back. With `copy`, a new running bill has the same dishes.
+`/orders/:orderId/cancel` throws away a bill not yet paid and frees its table.
