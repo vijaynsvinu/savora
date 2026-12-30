@@ -504,6 +504,20 @@ describe('printing a pre-bill', () => {
     },
   );
 
+  it('touches no table for a delivery sent to the kitchen', async () => {
+    const order = await openOrderOfType({
+      orderType: 'delivery',
+      customerPhone: '9800000002',
+      customerName: 'Meera',
+      deliveryAddress: '1 MG Road',
+    });
+
+    await sendAll(order.id);
+
+    expect((await preBill(order.id)).status).toBe(200);
+    expect(await countStatusEvents()).toBe(0);
+  });
+
   it('refuses a held, empty or billed order', async () => {
     const held = await openOrder(1);
     const empty = await openOrder();

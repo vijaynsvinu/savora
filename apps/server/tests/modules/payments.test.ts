@@ -402,6 +402,15 @@ describe('taking a payment', () => {
     await expectNothingSaved();
   });
 
+  it('says a paid bill is closed even after the shift is', async () => {
+    const order = await openOrder();
+
+    await pay(order);
+    await testDb.db.shift.updateMany({ data: { closedAt: new Date() } });
+
+    expect(await readCode(await pay(order))).toBe('order.closed');
+  });
+
   it('needs payment.take, in the order branch', async () => {
     const order = await openOrder();
     const waiter = await signIn(['bill.create']);

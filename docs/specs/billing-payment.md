@@ -87,10 +87,10 @@ sequenceDiagram
   SVC->>DB: First: is this paymentId already used? (runOnce) Then the order in this branch, and the open Shift
   alt paymentId already used (a resend after a lost reply)
     SVC-->>UI: 200 the saved IBill, nothing new written
-  else No open shift
-    SVC-->>UI: 409 shift.not_open, rolled back
   else A bill exists (paid on another counter)
     SVC-->>UI: 409 order.closed with who paid and where, rolled back
+  else No open shift
+    SVC-->>UI: 409 shift.not_open, rolled back
   end
   SVC->>BILL: issueBill(tx, staff, orderId), which sets the order to billed
   alt Cancelled, held or empty order, dishes not sent (except pay first), or no FSSAI number
