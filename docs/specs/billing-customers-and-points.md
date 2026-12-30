@@ -3,10 +3,10 @@
 | Key        | Value                                                                                    |
 | ---------- | ---------------------------------------------------------------------------------------- |
 | Module     | Billing (feature plan, Module 1, item 15)                                                |
-| Build plan | 4.4 `feature/customers-and-points`                                                       |
+| Build plan | 4.4, 4.7 `feature/customer-points`                                                       |
 | Screens    | Counter `f-bill` ("Add customer phone for points and a WhatsApp bill" in the bill panel) |
 | Depends on | [New bill](billing-new-bill.md), [Payment](billing-payment.md)                           |
-| Status     | Partly built (4.4): the customer on a bill. Visits and points: 4.7, 4.8                  |
+| Status     | Built, server only (4.4, 4.7). Reversing a cancelled bill: 4.8                           |
 
 ## What it does
 
@@ -51,7 +51,8 @@ flowchart TD
    type a name (optional) and save.
 3. The customer line stays on the bill; **Remove** takes it off.
 4. On payment, points are earned and the visit count goes up.
-5. With enough points, **Use points** takes them off the bill as a discount.
+5. With enough points, **Use points** takes them off the bill: all of them, or
+   only as many as the bill needs. They can be taken off again until payment.
 
 ## Data flow
 
@@ -85,16 +86,28 @@ sequenceDiagram
     RT-)O: They read the bill again and show the customer line
   end
   Note over SVC,DB: A delivery bill makes its customer in POST /orders. Payment (4.7) counts the visit and the points in its own transaction
+  P->>UI: Use points
+  UI->>API: PUT /orders/:orderId/points (no body)
+  API->>SVC: usePoints(staff, orderId)
+  alt No customer, rule off or too few points
+    SVC-->>UI: 409 order.no_customer, points.off or points.too_few
+  else
+    SVC->>DB: Order keeps the balance and point value, AuditLog, Event
+    SVC-->>UI: IOrder with totals.pointsUsed
+  end
+  Note over SVC,DB: On payment, in its transaction: points used are taken off (409 points.too_few if spent elsewhere), one visit, points earned
 ```
 
 ## API
 
-| Method | Path                            | Permission        | Body                         | Answer                       |
-| ------ | ------------------------------- | ----------------- | ---------------------------- | ---------------------------- |
-| GET    | `/customers/lookup?phone=`      | `customer.manage` | none                         | `ICustomerCard \| null`      |
-| PUT    | `/orders/:orderId/customer`     | `customer.manage` | `setOrderCustomerBodySchema` | `IOrder`                     |
-| DELETE | `/orders/:orderId/customer`     | `customer.manage` | none                         | `IOrder`                     |
-| GET    | `/customers/:customerId/points` | `customer.manage` | none                         | `ICustomerPointsRow[]` (4.7) |
+| Method | Path                            | Permission        | Body                         | Answer                             |
+| ------ | ------------------------------- | ----------------- | ---------------------------- | ---------------------------------- |
+| GET    | `/customers/lookup?phone=`      | `customer.manage` | none                         | `ICustomerCard \| null`            |
+| PUT    | `/orders/:orderId/customer`     | `customer.manage` | `setOrderCustomerBodySchema` | `IOrder`                           |
+| DELETE | `/orders/:orderId/customer`     | `customer.manage` | none                         | `IOrder`                           |
+| PUT    | `/orders/:orderId/points`       | `customer.manage` | none                         | `IOrder`                           |
+| DELETE | `/orders/:orderId/points`       | `customer.manage` | none                         | `IOrder`                           |
+| GET    | `/customers/:customerId/points` | `customer.manage` | none                         | `ICustomerPointsRow[]` (newest 50) |
 
 ```ts
 setOrderCustomerBodySchema = z.strictObject({
@@ -137,7 +150,8 @@ type TOrderCustomer = {
 | -------------------- | ------------------------------ | ---------------------------- |
 | `bill.updated` (new) | A customer is added or removed | The bill wherever it is open |
 
-Points earned on payment travel inside `payment.taken`.
+Points earned on payment are in the `IBill` answer (`pointsEarned`); using or
+removing points sends `bill.updated`.
 
 ## Permissions
 
@@ -161,6 +175,10 @@ bill or table. A delivery's name, phone and address also show to
 - **Points rule** (off until the owner turns it on): 1 point per ₹100 of the
   total with GST, rounded down; 1 point is ₹1 off, as a discount, from 50
   points.
+- **Using points:** all the balance, or only what the bill needs, in whole
+  points, after any discount and before GST. They do not count towards a
+  discount limit and need no PIN. The minimum is checked when **Use points** is
+  tapped. A change of customer takes them off (decision 200).
 - **Points are a ledger:** `pointsBalance` is a cached total of
   `CustomerPoints` rows and can be rebuilt from them.
 - **Cancelled bill:** the points it earned (and any it used) are reversed by
@@ -168,23 +186,21 @@ bill or table. A delivery's name, phone and address also show to
 - **No earning rule on:** no points are earned and the points line is hidden;
   visits still count.
 
-## Built in 4.4, and what is left
+## Left for later
 
-| Left for later                                      | Item |
-| --------------------------------------------------- | ---- |
-| Using points as a discount                          | 4.7  |
-| Visit count, `CustomerPoints`, earning, points list | 4.7  |
-| Reversing a cancelled bill's points                 | 4.8  |
+Reversing a cancelled bill's points (4.8).
 
 ## Done when
 
 - [x] Lookup by phone returns the card with visits, balance and usual dish.
 - [x] A new phone creates one Customer; the same phone twice never makes two.
 - [x] A wrong phone format gives 400.
-- [ ] Payment adds one visit and one points row, and the balance equals the
-      sum of the rows. (4.7)
+- [x] Payment adds one visit and the points rows, and the balance equals the
+      sum of the rows.
 - [ ] A cancelled bill reverses its points. (4.8)
-- [ ] With no points rule, no points rows are written. (4.7)
+- [x] With no points rule, no points rows are written.
+- [x] Used points come off before GST, stay out of the discount limits and are
+      spent only once.
 
 ## Open questions
 

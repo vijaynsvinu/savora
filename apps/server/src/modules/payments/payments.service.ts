@@ -13,6 +13,7 @@ import type { TDb } from '../../lib/db';
 import { saveAndEmitEvent } from '../../lib/events';
 import type { TTx } from '../../lib/transaction';
 import { issueBill, readBill } from '../bills/bills.service';
+import { settleCustomer } from '../customers/points.service';
 import { readBranchOrder } from '../orders/billChange';
 import { findOpenShift } from '../shifts/shifts.service';
 
@@ -98,7 +99,7 @@ async function takePayment(
   const { branchId, staffId, deviceId } = actor;
 
   // 404s for another branch before its bill can be named
-  await readBranchOrder(tx, orderId, branchId);
+  const { customerId } = await readBranchOrder(tx, orderId, branchId);
 
   // Before the shift check: a bill paid elsewhere says so, even after that day is closed
   await assertNotPaid(tx, orderId);
@@ -112,6 +113,8 @@ async function takePayment(
   const bill = await issueBill(tx, actor, orderId);
 
   assertAmounts(bill, body);
+
+  if (customerId) await settleCustomer(tx, branchId, customerId, bill);
 
   for (const payment of body.payments) {
     await tx.payment.create({

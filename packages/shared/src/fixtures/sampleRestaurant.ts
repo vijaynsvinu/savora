@@ -1254,6 +1254,7 @@ const buildHistory = (): ISampleHistory => {
         invoiceDate: day.date,
         subtotalPaise: totals.subtotalPaise,
         discountPaise: totals.discountPaise,
+        pointsPaise: totals.pointsPaise,
         taxableValuePaise: totals.taxableValuePaise,
         cgstPaise: totals.cgstPaise,
         sgstPaise: totals.sgstPaise,

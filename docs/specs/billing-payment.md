@@ -6,7 +6,7 @@
 | Build plan | 4.7 `feature/payments`                                                                               |
 | Screens    | Take payment `f-pay` (opens inside billing), split dialog in `bill-dialogs`, phone `bill-sheet`      |
 | Depends on | [Bill, GST and numbering](billing-bill-and-tax.md), [Start of shift](billing-shift-and-day-close.md) |
-| Status     | Paying is built (4.7). Visits and points, pay-first KOT, stock, printing and WhatsApp not built      |
+| Status     | Paying, visits and points built (4.7). Pay-first KOT, stock, printing and WhatsApp not built         |
 
 ## What it does
 

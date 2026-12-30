@@ -176,6 +176,8 @@ export const billSchema = z
     invoiceDate: z.iso.date(),
     subtotalPaise: amountPaiseSchema,
     discountPaise: amountPaiseSchema,
+    /** Taken off with the customer's points, apart from discounts. */
+    pointsPaise: amountPaiseSchema,
     taxableValuePaise: amountPaiseSchema,
     cgstPaise: amountPaiseSchema,
     sgstPaise: amountPaiseSchema,

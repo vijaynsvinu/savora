@@ -15,7 +15,10 @@ interface IExample {
   id: string;
   title: string;
   input: IBillTotalsInput;
-  expected: Omit<IBillTotals, 'gstByRate' | 'lineNetAmountsPaise'> & {
+  expected: Omit<
+    IBillTotals,
+    'gstByRate' | 'lineNetAmountsPaise' | 'pointsUsed' | 'pointsPaise'
+  > & {
     lineNetAmountsPaise?: number[];
     gstByRate?: IBillTotals['gstByRate'];
   };
@@ -410,5 +413,41 @@ describe('BE-12 a split payment on the BE-06 bill', () => {
     expect(cash.amountPaise + upi.amountPaise).toBe(totalPaise);
     expect(calculateChangePaise(cash)).toBe(30000);
     expect(calculateChangePaise(upi)).toBe(0);
+  });
+});
+
+describe('BE-16: a bill paid partly with points', () => {
+  const bill = {
+    lines: [line(20_000, 1), line(10_000, 1, 1800)],
+    points: { available: 120, valuePaise: 100 },
+    ...exclusive,
+  };
+
+  it('takes the points off before GST, shared by amount', () => {
+    expect(calculateBillTotals(bill)).toMatchObject({
+      subtotalPaise: 30_000,
+      discountPaise: 0,
+      pointsUsed: 120,
+      pointsPaise: 12_000,
+      lineNetAmountsPaise: [12_000, 6_000],
+      taxableValuePaise: 18_000,
+      totalPaise: 19_700,
+    });
+  });
+
+  it('uses only what is left after a line and a bill discount', () => {
+    const totals = calculateBillTotals({
+      lines: [line(20_000, 1, 500, { type: 'flat', value: 5_000 })],
+      billDiscount: { type: 'percent', value: 1000 },
+      points: { available: 500, valuePaise: 100 },
+      ...inclusive,
+    });
+
+    expect(totals).toMatchObject({
+      discountPaise: 6_500,
+      pointsUsed: 135,
+      pointsPaise: 13_500,
+      totalPaise: 0,
+    });
   });
 });

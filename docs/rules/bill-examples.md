@@ -275,3 +275,17 @@ Not in version 1. Indian consumer rules forbid adding a service charge to a
 bill by default (see [Indian billing](indian-billing.md#service-charge)), so
 if it is ever added, it must be something the guest chooses, unticked to
 start with, and GST applies to it. This is an open question, not a setting.
+
+## BE-16 Points on a bill
+
+Exclusive prices. A ₹200 dish at 5% and a ₹100 dish at 18%, with 120 points
+used (₹1 each).
+
+| Step                     | Amount      |
+| ------------------------ | ----------- |
+| Subtotal                 | ₹300.00     |
+| Points, shared 80 : 40   | −₹120.00    |
+| Taxable: ₹120 + ₹60      | ₹180.00     |
+| CGST + SGST: ₹6 + ₹10.80 | ₹16.80      |
+| Round-off                | +₹0.20      |
+| **Total**                | **₹197.00** |

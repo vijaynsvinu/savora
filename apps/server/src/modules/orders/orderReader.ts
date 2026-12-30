@@ -99,6 +99,10 @@ export function presentOrder(row: TOrderRow): IOrder {
     // Every line goes in, so lineNetAmountsPaise lines up with the list
     lines: priced,
     billDiscount: ofLine(null),
+    points:
+      row.pointsAvailable && row.pointValuePaise
+        ? { available: row.pointsAvailable, valuePaise: row.pointValuePaise }
+        : undefined,
     // The CHECKs in the migration keep these to the settings' own values
     priceMode: row.priceMode as TTaxSetup['priceMode'],
     roundOffMode: row.roundOff as TTaxSetup['roundOff'],

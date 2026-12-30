@@ -17,6 +17,7 @@ import {
   type TSaveSettingBody,
   type TDiscountLimit,
   type TServiceStyle,
+  type TCustomerPointsSetting,
   type TTaxSetup,
   type TSettingKey,
 } from '@savora/shared';
@@ -216,6 +217,16 @@ export async function readDiscountLimits(
     string,
     TDiscountLimit
   >;
+}
+
+export async function readCustomerPoints(
+  db: TDb | TTx,
+  branchId: string,
+): Promise<TCustomerPointsSetting> {
+  const rows = await findRows(db, branchId, ['customer.points']);
+
+  return pickSetting('customer.points', branchId, rows)
+    .value as TCustomerPointsSetting;
 }
 
 export async function readServiceStyle(
