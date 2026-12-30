@@ -1,4 +1,5 @@
 import {
+  isOrderTypeOffered,
   newId,
   orderLifecycle,
   type IBillCancelledPayload,
@@ -110,21 +111,23 @@ async function copyOrder(
   }
 
   const old = (await readOrder(tx, orderId))!;
-  const table = old.tableId
-    ? await tx.diningTable.findFirst({
-        where: {
-          id: old.tableId,
-          branchId,
-          deletedAt: null,
-          currentOrderId: null,
-        },
-        select: { id: true },
-      })
-    : null;
+  const { style, tokens } = await readServiceStyle(tx, branchId);
+  // A table bill stays at its table only while tables are still in use
+  const table =
+    old.tableId && isOrderTypeOffered(style, 'table')
+      ? await tx.diningTable.findFirst({
+          where: {
+            id: old.tableId,
+            branchId,
+            deletedAt: null,
+            currentOrderId: null,
+          },
+          select: { id: true },
+        })
+      : null;
   const isMoved = old.orderType === 'table' && !table;
   const orderType = isMoved ? 'parcel' : old.orderType;
   const hasToken = orderType === 'token' || orderType === 'parcel';
-  const { tokens } = await readServiceStyle(tx, branchId);
 
   await tx.order.create({
     data: {
@@ -319,6 +322,16 @@ export async function cancelBill(
   body: TCancelBillBody,
 ): Promise<void> {
   const { branchId } = actor;
+
+  // The copy opens a bill, which the route's permission alone does not allow
+  if (body.copy && !actor.permissions.includes('bill.create')) {
+    throw new AppError(
+      403,
+      'auth.forbidden',
+      'You are not allowed to do this.',
+    );
+  }
+
   const bill = await db.bill.findFirst({
     where: { id: billId, branchId, deletedAt: null },
     select: { status: true },

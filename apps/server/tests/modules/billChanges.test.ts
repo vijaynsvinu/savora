@@ -196,7 +196,33 @@ const countEvents = (type: string) =>
 
 describe('cancelling a paid bill', () => {
   beforeEach(async () => {
-    manager = await signIn(['bill.edit', 'bill.cancel']);
+    manager = await signIn(['bill.edit', 'bill.create', 'bill.cancel']);
+  });
+
+  it('PM-06: cancels a bill of an earlier day, and audits it', async () => {
+    const bill = await payNew();
+
+    await testDb.db.bill.update({
+      where: { id: bill.id },
+      data: { businessDay: '2026-01-01' },
+    });
+
+    expect((await cancel(bill)).status).toBe(200);
+    expect(
+      await testDb.db.auditLog.count({ where: { action: 'bill.cancel' } }),
+    ).toBe(1);
+  });
+
+  it('needs bill.create to copy', async () => {
+    const bill = await payNew();
+    const editor = await signIn(['bill.edit', 'bill.cancel']);
+    const response = await cancel(
+      bill,
+      cancelBody({ copy: true, newOrderId: newId() }),
+      editor,
+    );
+
+    expect(response.status).toBe(403);
   });
 
   it('keeps the number and totals, gives the cash back and writes one audit row', async () => {

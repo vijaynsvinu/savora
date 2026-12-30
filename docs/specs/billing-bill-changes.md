@@ -30,14 +30,14 @@ flowchart TD
   d3 -->|No| m2["App: Refused, tries left before the lock"]
   m2 --> m1
   d3 -->|Yes| c1
-  d2 -->|Yes| c1["App: Bill marked Cancelled, keeps its number, stock and points put back, audit row"]
+  d2 -->|Yes| c1["App: Bill marked Cancelled, keeps its number, points put back (stock with 7.3), audit row"]
   c1 --> d4{"Copy?"}
   d4 -->|Yes| c2["App: New open bill with the same dishes, not sent to the kitchen again"]
   c2 --> c3["Fix it and take payment again"]
   d4 -->|No| c4(["Done: reports and cash book leave the bill out"])
   c3 --> c4
   o1[["Bill panel, an open bill (f-bill)"]] --> o2["Cancel bill, reason"]
-  o2 --> o3["App: Cancelled KOT to each station, cooked dishes to wastage, table free"]
+  o2 --> o3["App: table free (Cancelled KOT and wastage with 5.1)"]
 ```
 
 1. In **Bills today**, open the bill and tap **Cancel** or **Cancel and
@@ -64,10 +64,10 @@ sequenceDiagram
   participant DB as SQLite (Prisma)
   participant RT as Socket.IO
   participant O as Every other device
-  P->>UI: Cancel and copy, reason Wrong dish
+  P->>UI: Cancel and copy, reason Wrong item entered
   UI->>M: Manager PIN pad (cashier lacks bill.cancel)
   M->>UI: Name and PIN
-  UI->>API: cancelBillBodySchema (reason, note, copy, approverStaffId, approverPin, newOrderId)
+  UI->>API: cancelBillBodySchema (requestId, reason, note, copy, approverStaffId, approverPin, newOrderId)
   API->>SVC: cancelBill(staff, billId, body)
   SVC->>AUTH: verifyStaffPin, approver must hold bill.cancel
   alt Wrong PIN or no permission
@@ -75,7 +75,7 @@ sequenceDiagram
   else Already cancelled
     SVC-->>UI: 409 bill.already_cancelled
   end
-  SVC->>DB: Transaction: Bill.status cancelled + reason, reverse StockMovement rows, reverse CustomerPoints, Shift.expectedCash down by the cash paid, AuditLog (before and after)
+  SVC->>DB: Transaction: Bill.status cancelled + reason, reverse StockMovement rows (with 7.3), reverse CustomerPoints, Shift.expectedCash down by the cash paid, AuditLog (before and after)
   opt copy is true
     SVC->>DB: New Order (newOrderId) with copied lines, sentQuantity = quantity
   end
@@ -159,8 +159,9 @@ manager who types their PIN, checked in the service.
 - **Money** is always given back the way it came (cash leaves the open
   shift's drawer). The copy is paid again in the normal way.
 - **Copy:** same dishes, prices and tax settings, marked as sent; no
-  discounts or points. A table bill whose table is taken or removed is copied
-  as a parcel with a new token.
+  discounts or points. A table bill whose table is taken or removed, or when
+  tables are turned off, is copied as a parcel with a new token. Copying also
+  needs `bill.create`.
 - **Not built yet:** Cancelled KOTs, wastage and taking a sent dish off a copy
   come with the kitchen (5.1); stock reversal with 7.3; reports with 9.x.
 - **A bill from an earlier, closed shift** can be cancelled, but its shift's
