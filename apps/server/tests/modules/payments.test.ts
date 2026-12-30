@@ -1,4 +1,5 @@
 import {
+  DEFAULT_SERVICE_STYLE,
   DEVICE_TOKEN_HEADER,
   newId,
   type IBill,
@@ -229,7 +230,8 @@ describe('taking a payment', () => {
     const order = await openOrder();
     const body = payment(order);
     const first = await readBill(await pay(order, body));
-    const again = await pay(order, body);
+    // Print unticked before the retry: still the same payment
+    const again = await pay(order, { ...body, print: false });
 
     expect(again.status).toBe(200);
     expect(await readBill(again)).toEqual(first);
@@ -239,7 +241,7 @@ describe('taking a payment', () => {
     );
   });
 
-  it('makes one bill of two payments at once, and names the counter', async () => {
+  it('CL-04: makes one bill of two payments at once, and names the counter', async () => {
     const order = await openOrder();
     const answers = await Promise.all([pay(order), pay(order)]);
     const refused = answers.find((each) => each.status === 409)!;
@@ -336,6 +338,55 @@ describe('taking a payment', () => {
 
     expect(await readCode(await pay(order))).toBe('order.unsent_items');
     await expectNothingSaved();
+  });
+
+  it.each([
+    { orderType: 'token', payFirst: false },
+    { orderType: 'parcel', payFirst: false },
+    {
+      orderType: 'delivery',
+      payFirst: true,
+      customerPhone: '9800000002',
+      customerName: 'Meera',
+      deliveryAddress: '1 MG Road',
+    },
+  ])(
+    'refuses unsent dishes on a $orderType bill (pay first: $payFirst)',
+    async ({ payFirst, ...body }) => {
+      await testDb.db.setting.create({
+        data: {
+          branchId,
+          key: 'service.style',
+          value: JSON.stringify({
+            style: 'both',
+            tokens: { ...DEFAULT_SERVICE_STYLE.tokens, payFirst },
+          }),
+        },
+      });
+
+      const order = await openOrder(1, body);
+
+      expect(await readCode(await pay(order))).toBe('order.unsent_items');
+      await expectNothingSaved();
+    },
+  );
+
+  it('hides a payment reference from someone who takes no payments, and refuses a card number', async () => {
+    const order = await openOrder();
+    const amountPaise = order.totals.totalPaise;
+    const card = (reference: string) =>
+      payment(order, {
+        payments: [{ method: 'card', amountPaise, reference }],
+      });
+
+    expect((await pay(order, card('4111 1111 1111 1111'))).status).toBe(400);
+
+    const bill = await readBill(await pay(order, card('slip 4421')));
+    const captain = await signIn(['bill.create']);
+    const seen = await call('GET', `/bills/${bill.id}`, undefined, captain);
+
+    expect(bill.payments[0]!.reference).toBe('slip 4421');
+    expect((await readBill(seen)).payments[0]!.reference).toBeNull();
   });
 
   it('refuses a held bill, and any bill with no open shift', async () => {

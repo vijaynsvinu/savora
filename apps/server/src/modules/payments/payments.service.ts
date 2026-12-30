@@ -100,20 +100,27 @@ async function takePayment(
   // 404s for another branch before its bill can be named
   await readBranchOrder(tx, orderId, branchId);
 
+  // Before the shift check: a bill paid elsewhere says so, even after that day is closed
+  await assertNotPaid(tx, orderId);
+
   const shift = await findOpenShift(tx, branchId);
 
   if (!shift) {
     throw new AppError(409, 'shift.not_open', 'No shift is open.');
   }
 
-  await assertNotPaid(tx, orderId);
-
   const bill = await issueBill(tx, actor, orderId);
 
   assertAmounts(bill, body);
 
   for (const payment of body.payments) {
-    await tx.payment.create({ data: { ...payment, billId: bill.id } });
+    await tx.payment.create({
+      data: {
+        ...payment,
+        reference: payment.reference || null,
+        billId: bill.id,
+      },
+    });
   }
 
   const cashPaise = body.payments
@@ -183,7 +190,15 @@ export async function payOrder(
       id: body.paymentId,
       branchId,
       kind: 'order.pay',
-      body: { orderId, ...body },
+      // Only the money: a retry with Print unticked is still the same payment
+      body: {
+        orderId,
+        expectedTotalPaise: body.expectedTotalPaise,
+        payments: body.payments.map(({ method, amountPaise }) => ({
+          method,
+          amountPaise,
+        })),
+      },
     },
     async (tx) => {
       await takePayment(tx, actor, orderId, body);

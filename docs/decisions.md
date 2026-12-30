@@ -1156,7 +1156,11 @@ decisions answer the installation questions left open in decision 141, in
 199. **Taking payment** (4.7, Vijay, Dec 30, 2026). A card reference is
      optional. A split is cash plus UPI only, with no split by guests. A refund
      is only a bill cancel.
+     - Vijay: every dish is sent to the kitchen before the bill or pre-bill,
+       delivery included, except on a token or parcel with pay first on. This
+       replaces the table-only pick of 198.
      - Claude's picks: a resend of a payment id answers 200. Payments that do
        not add up answer 409 `payment.amount_mismatch`, not 400. The bill
-       keeps the device it was paid on. Visits and points follow in their own
+       keeps the device it was paid on. A resend is compared on the money only. A
+       card reference with a whole card number is refused. Visits and points follow in their own
        pull request.

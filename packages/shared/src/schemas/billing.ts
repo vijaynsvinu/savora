@@ -187,6 +187,8 @@ export const billSchema = z
     cancelledAt: isoTime.nullable(),
     cancelReason: z.string().trim().max(200).nullable(),
     sentOnWhatsAppAt: isoTime.nullable(),
+    /** Where it was paid. None for the owner's password sign-in. */
+    paidOnDeviceId: uuidSchema.nullable(),
   })
   .refine((bill) => bill.cgstPaise === bill.sgstPaise, {
     message: 'CGST and SGST are always equal.',

@@ -1265,6 +1265,7 @@ const buildHistory = (): ISampleHistory => {
         cancelledAt: spec.cancel ? indiaToUtc(day.date, spec.at, 70) : null,
         cancelReason: spec.cancel?.reason ?? null,
         sentOnWhatsAppAt: null,
+        paidOnDeviceId: null,
       });
 
       if (spec.billDiscount) {

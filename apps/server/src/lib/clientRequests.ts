@@ -84,8 +84,8 @@ function isDuplicateIdError(error: unknown): boolean {
  * writes nothing, so a phone that lost the reply can safely send again.
  *
  * Use it for a change that makes no row of its own with the device's id, like a send to the kitchen
- * or a cancel. Where the device's id is the new row's id (an order, a payment), the service looks
- * that row up first instead.
+ * a cancel or a payment (which may make two rows, or none). Where the device's id is the new row's
+ * id (an order), the service looks that row up first instead.
  *
  * The answer is saved as JSON text and BOTH calls return it read back from that text, so the first
  * call and a resend get the same shape (dates as ISO strings, as on the wire). Type `T` as the shared

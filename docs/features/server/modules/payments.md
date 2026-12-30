@@ -18,8 +18,9 @@ Run `pnpm db:migrate`, `pnpm db:seed` and `pnpm dev`, then send the calls in
 
 Put the dish id and the total from your own answers into the file first.
 
-A table bill can't be paid by hand yet: its dishes must be sent to the kitchen
-first, which comes with 5.1.
+With pay first on (the default), a token or parcel can be paid by hand. A table
+or delivery bill can't yet: its dishes must be sent to the kitchen first, which
+comes with 5.1.
 
 ## What is refused
 
@@ -30,7 +31,7 @@ first, which comes with 5.1.
 | `409 shift.not_open`          | No open shift                                    |
 | `409 order.closed`            | Already paid: the answer says where              |
 | `409 order.held`              | The bill is on hold                              |
-| `409 order.unsent_items`      | A table bill with dishes not sent                |
+| `409 order.unsent_items`      | Dishes not sent, unless paid first               |
 | `409 payment.amount_mismatch` | The total changed, or the sum is wrong           |
 
 ## Not built yet

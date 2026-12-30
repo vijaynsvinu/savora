@@ -486,16 +486,7 @@ describe('printing a pre-bill', () => {
     expect((await readTable(tableId)).status).toBe('late');
   });
 
-  it.each([
-    { orderType: 'token' },
-    { orderType: 'parcel' },
-    {
-      orderType: 'delivery',
-      customerPhone: '9800000002',
-      customerName: 'Meera',
-      deliveryAddress: '1 MG Road',
-    },
-  ])(
+  it.each([{ orderType: 'token' }, { orderType: 'parcel' }])(
     'touches no table for an unsent $orderType order, and needs no FSSAI number',
     async (body) => {
       const order = await openOrderOfType(body);

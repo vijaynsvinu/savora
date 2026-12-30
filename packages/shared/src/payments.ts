@@ -18,6 +18,9 @@ const paymentLineSchema = z.strictObject({
   reference: z.string().trim().max(60).optional(),
 });
 
+// A whole card number must never be stored: only its last digits or a slip number
+const CARD_NUMBER = /(?:\d[ -]?){13,19}/;
+
 export const payOrderBodySchema = z
   .strictObject({
     /** Made on the device: a resend returns the saved bill. */
@@ -44,6 +47,14 @@ export const payOrderBodySchema = z
       message: 'Cash given is only for cash, and at least the amount',
       path: ['payments'],
     },
+  )
+  .refine(
+    (body) =>
+      body.payments.every(
+        (each) =>
+          each.method !== 'card' || !CARD_NUMBER.test(each.reference ?? ''),
+      ),
+    { message: 'Type only the last digits of the card', path: ['payments'] },
   )
   .refine(
     (body) =>

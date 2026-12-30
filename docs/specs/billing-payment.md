@@ -93,7 +93,7 @@ sequenceDiagram
     SVC-->>UI: 409 order.closed with who paid and where, rolled back
   end
   SVC->>BILL: issueBill(tx, staff, orderId), which sets the order to billed
-  alt Cancelled, held or empty order, table dishes not sent, or no FSSAI number
+  alt Cancelled, held or empty order, dishes not sent (except pay first), or no FSSAI number
     BILL-->>UI: 409, rolled back
   else Payments do not add up, or expectedTotalPaise differs
     SVC-->>UI: 409 payment.amount_mismatch with the total, rolled back (bill number not used)
@@ -200,6 +200,11 @@ printed as a pre-bill.
 
 ## Rules and edge cases
 
+- **Sent to the kitchen first:** every dish must be sent before payment (409
+  `order.unsent_items`), except on a token or parcel with pay first on, which
+  goes to the kitchen at payment (decision 199).
+- **Card reference:** 13 to 19 digits in a row are refused (400), so a whole
+  card number is never stored. References show only with `payment.take`.
 - **A ₹0 bill** (100% discount) is paid with no payment rows: the panel shows
   "Nothing to pay" and Done issues the bill.
 - **The sum must match:** the payments' `amountPaise` add up to exactly the
