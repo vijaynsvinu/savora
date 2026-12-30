@@ -13,7 +13,7 @@ import { AppError } from '../../lib/AppError';
 import type { TDb } from '../../lib/db';
 import { idReused } from '../../lib/ownIds';
 import { runInTransaction, type TTx } from '../../lib/transaction';
-import { verifyStaffPin } from '../auth/auth.service';
+import { verifyApprover } from '../auth/approver';
 import {
   assertOrderOpen,
   readBranchOrder,
@@ -174,37 +174,6 @@ function needsApproval(limit: TDiscountLimit | undefined): AppError {
   });
 }
 
-/** The manager whose PIN was typed on the person's own device. Never inside a transaction. */
-async function verifyApprover(
-  db: TDb,
-  actor: IStaffContext,
-  body: TRemoveDiscountBody,
-): Promise<string | null> {
-  const { approverStaffId, approverPin } = body;
-
-  // The owner's password sign-in from the internet has no device to count wrong PINs on
-  if (!approverStaffId || !approverPin || !actor.deviceId) return null;
-
-  const approver = await verifyStaffPin(
-    db,
-    { id: actor.deviceId, branchId: actor.branchId },
-    { staffId: approverStaffId, pin: approverPin },
-  );
-  const mayDiscount = approver.role.permissions.some(
-    (row) => row.permission === PERMISSION,
-  );
-
-  if (!mayDiscount) {
-    throw new AppError(
-      403,
-      'auth.forbidden',
-      'You are not allowed to do this.',
-    );
-  }
-
-  return approver.id;
-}
-
 export async function addDiscount(
   db: TDb,
   actor: IStaffContext,
@@ -233,7 +202,7 @@ export async function addDiscount(
 
   const approvedById = first.covered
     ? null
-    : await verifyApprover(db, actor, body);
+    : await verifyApprover(db, actor, body, PERMISSION);
 
   if (!first.covered && !approvedById) throw needsApproval(first.limit);
 
@@ -328,7 +297,9 @@ export async function removeDiscount(
     discount.givenById === actor.staffId ||
     actor.permissions.includes(PERMISSION);
   const approvedById =
-    isOwn || discount.deletedAt ? null : await verifyApprover(db, actor, body);
+    isOwn || discount.deletedAt
+      ? null
+      : await verifyApprover(db, actor, body, PERMISSION);
 
   if (!isOwn && !discount.deletedAt && !approvedById) {
     throw needsApproval(undefined);

@@ -24,7 +24,13 @@ async function findUsualDish(
   customerId: string,
 ): Promise<string | null> {
   const orders = await db.order.findMany({
-    where: { customerId, status: 'billed', deletedAt: null },
+    // A cancelled bill's order stays billed, so the bill says whether it counts
+    where: {
+      customerId,
+      status: 'billed',
+      deletedAt: null,
+      NOT: { bill: { is: { status: 'cancelled' } } },
+    },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: USUAL_DISH_BILLS,
     select: {

@@ -51,3 +51,33 @@ Content-Type: application/json
   "print": false,
   "sendWhatsApp": false
 }
+
+
+### 5. Cancel the paid bill and copy it. Put the id from the pay answer in the path
+# Asha needs a manager: Meena's PIN goes in the body
+POST {{baseUrl}}/bills/00000000-0000-7000-8000-000000000000/cancel
+Authorization: Bearer {{asha.response.body.$.token}}
+X-Device-Token: {{device}}
+Content-Type: application/json
+
+{
+  "requestId": "01a2b000-0000-7000-8000-000000000504",
+  "reason": "Wrong item entered",
+  "copy": true,
+  "newOrderId": "01a2b000-0000-7000-8000-000000000505",
+  "approverStaffId": "00000000-0000-4000-8000-000000000104",
+  "approverPin": "2222"
+}
+
+### 6. Cancel the copy before paying it
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000505/cancel
+Authorization: Bearer {{asha.response.body.$.token}}
+X-Device-Token: {{device}}
+Content-Type: application/json
+
+{
+  "requestId": "01a2b000-0000-7000-8000-000000000506",
+  "reason": "Customer changed their mind",
+  "approverStaffId": "00000000-0000-4000-8000-000000000104",
+  "approverPin": "2222"
+}

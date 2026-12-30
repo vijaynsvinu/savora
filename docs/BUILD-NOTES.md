@@ -61,6 +61,7 @@ The app must work like a chat app: when anyone does something on one device, eve
 | Event                                            | Sent by                                    | Updates                                                                     |
 | ------------------------------------------------ | ------------------------------------------ | --------------------------------------------------------------------------- |
 | bill.created, bill.item_added, bill.item_changed | Counter, captain phone                     | Billing open bills, table colour, owner today                               |
+| bill.cancelled                                   | Counter                                    | Bills today, owner today, cash book, day close                              |
 | kot.created                                      | Counter, captain phone, payment of a token | Kitchen New lane (with sound), table colour                                 |
 | kot.status (cooking, ready, picked up)           | Kitchen screen                             | Kitchen lanes, table colour, token screen, captain phone                    |
 | table.status, table.seated, table.moved          | Counter, captain phone                     | Tables floor plan and list, New bill table picker                           |

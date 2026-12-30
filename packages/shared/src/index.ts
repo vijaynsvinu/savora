@@ -12,6 +12,7 @@ export * from './combos';
 export * from './customers';
 export * from './bills';
 export * from './payments';
+export * from './billChanges';
 export * from './discounts';
 export * from './connection';
 export * from './menuSheet';

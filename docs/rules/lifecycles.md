@@ -154,7 +154,7 @@ stateDiagram-v2
   and print "Duplicate". WhatsApp only sets `sentOnWhatsAppAt`.
 - A cancelled bill keeps its number, totals and payments; it is left out of
   sales, GST and cash totals; its stock is reversed and its points taken back.
-  How far back a bill may be cancelled is `billing.rules.billCancelMaxDaysBack`.
+  A bill of any day may be cancelled.
 
 ## Payment
 

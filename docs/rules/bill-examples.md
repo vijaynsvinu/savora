@@ -253,12 +253,12 @@ discount. Subtotal ₹647.00, discount ₹50.00, taxable ₹597.00, CGST and SGS
 
 ## What happens to the money and stock after payment
 
-| Event                 | Sales and GST report         | Cash in the drawer                                                 | Stock                        | Points (when on)        |
-| --------------------- | ---------------------------- | ------------------------------------------------------------------ | ---------------------------- | ----------------------- |
-| Bill paid             | Counted on its business date | Cash parts only                                                    | Recipe quantities deducted   | Earned on the total     |
-| Bill cancelled (paid) | Not counted                  | Cash parts given back (setting `billing.rules.cancelledBillMoney`) | Sale reversed                | Taken back by a new row |
-| Open order cancelled  | Nothing to count             | Nothing                                                            | Cooked dishes become wastage | Nothing                 |
-| Reprint               | Nothing changes              | Nothing                                                            | Nothing                      | Nothing                 |
+| Event                 | Sales and GST report         | Cash in the drawer    | Stock                        | Points (when on)        |
+| --------------------- | ---------------------------- | --------------------- | ---------------------------- | ----------------------- |
+| Bill paid             | Counted on its business date | Cash parts only       | Recipe quantities deducted   | Earned on the total     |
+| Bill cancelled (paid) | Not counted                  | Cash parts given back | Sale reversed                | Taken back by a new row |
+| Open order cancelled  | Nothing to count             | Nothing               | Cooked dishes become wastage | Nothing                 |
+| Reprint               | Nothing changes              | Nothing               | Nothing                      | Nothing                 |
 
 ## Points (only once switched on)
 

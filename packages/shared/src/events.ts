@@ -6,6 +6,7 @@ export const LIVE_EVENT_TYPES = [
   'bill.item_added',
   'bill.item_changed',
   'bill.updated',
+  'bill.cancelled',
   'kot.created',
   'kot.status',
   'table.status',

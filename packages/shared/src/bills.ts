@@ -39,4 +39,6 @@ export interface IBill {
   businessDay: string;
   issuedAt: string;
   issuedBy: { id: string; name: string };
+  cancelledAt: string | null;
+  cancelReason: string | null;
 }

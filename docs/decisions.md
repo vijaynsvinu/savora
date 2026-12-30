@@ -1175,3 +1175,14 @@ decisions answer the installation questions left open in decision 141, in
        change the points rule. Spending points on one bill lowers them on the
        customer's other running bills. Points tapped before the rule was turned
        off are still honoured.
+
+201. **Cancelling a bill** (4.8, Vijay, Dec 30, 2026). The money is always
+     given back the way it came, never carried to the corrected bill. A paid
+     bill of any day may be cancelled. The reasons are the owner's list in the
+     billing rules, for paid and unpaid bills. "Cancel and copy" carries no
+     discount or points, and a table bill whose table is taken is copied as a
+     parcel. This drops the settings `billCancelMaxDaysBack` and
+     `cancelledBillMoney`.
+     - Claude's picks: "Other" needs a note. Cash comes out of the open shift;
+       with none open a plain cancel still saves, but a copy needs a shift. A
+       copy keeps the old prices and tax settings and takes a new token.

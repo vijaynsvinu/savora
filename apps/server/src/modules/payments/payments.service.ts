@@ -2,7 +2,6 @@ import {
   type IBill,
   type IPaymentTakenPayload,
   type IStaffContext,
-  type ITableStatusChange,
   type TPayOrderBody,
 } from '@savora/shared';
 
@@ -15,6 +14,7 @@ import type { TTx } from '../../lib/transaction';
 import { issueBill, readBill } from '../bills/bills.service';
 import { settleCustomer } from '../customers/points.service';
 import { readBranchOrder } from '../orders/billChange';
+import { freeTable } from '../tables/freeTable';
 import { findOpenShift } from '../shifts/shifts.service';
 
 /** A second payment is refused, saying who took the first and where. */
@@ -53,41 +53,6 @@ function assertAmounts(bill: IBill, body: TPayOrderBody): void {
       { totalPaise },
     );
   }
-}
-
-async function freeTable(
-  tx: TTx,
-  actor: IStaffContext,
-  orderId: string,
-): Promise<string | null> {
-  const { branchId, staffId } = actor;
-  const table = await tx.diningTable.findFirst({
-    where: { branchId, currentOrderId: orderId },
-    select: { id: true },
-  });
-
-  if (!table) return null;
-
-  const change: ITableStatusChange = {
-    tableId: table.id,
-    status: 'free',
-    orderId: null,
-  };
-
-  await tx.diningTable.update({
-    where: { id: table.id },
-    data: { currentOrderId: null, status: 'free' },
-  });
-  await saveAndEmitEvent(tx, {
-    branchId,
-    type: 'table.status',
-    entity: 'table',
-    entityId: table.id,
-    payload: change,
-    userId: staffId,
-  });
-
-  return table.id;
 }
 
 async function takePayment(
