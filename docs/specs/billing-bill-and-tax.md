@@ -96,7 +96,7 @@ sequenceDiagram
   participant DB as SQLite (Prisma)
   PAY->>SVC: issueBill(tx, staff, orderId)
   SVC->>DB: Read Order (with the tax settings saved when it was opened), active lines, discounts, FSSAI number
-  alt Held, closed or empty order, no FSSAI number, or number too long
+  alt Held, closed or empty order, table dishes not sent, no FSSAI number, or number too long
     SVC-->>PAY: 409, nothing saved
   end
   SVC->>SVC: calculateBillTotals (same helper as the screen)
@@ -139,7 +139,7 @@ interface IBill {
   lines: IOrderLine[]; // the active lines, as snapshotted
   totals: IBillTotals; // with gstByRate for the tax lines
   discounts: IOrderDiscount[];
-  // payments are added with the payment spec (build plan 4.7)
+  payments: IPayment[]; // see the payment spec
   customer: TOrderCustomer;
   printCount: number;
   invoiceDate: string; // calendar date in India
@@ -180,7 +180,8 @@ interface IBill {
 - **Prices with or without tax** and **round-off** (none, or nearest rupee)
   are the tax setup saved on the order when it was opened.
 - **Refused:** a held order (409 `order.held`), one with no dishes (409
-  `order.empty`), a billed or cancelled one (409 `order.closed`), a bill
+  `order.empty`), a billed or cancelled one (409 `order.closed`), a table one
+  with dishes not yet sent (409 `order.unsent_items`), a bill
   number that no longer fits (409
   `bill.number_too_long`) and a branch with no FSSAI number (409
   `branch.fssai_missing`).

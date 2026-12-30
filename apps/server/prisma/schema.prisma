@@ -358,6 +358,7 @@ model Device {
   pinTriesSince  DateTime?
   pinLockedUntil DateTime?
   events         Event[]
+  paidBills      Bill[]
 
   @@index([branchId, status])
 }
@@ -987,9 +988,29 @@ model Bill {
   cancelReason      String?
   sentOnWhatsAppAt  DateTime?
   discounts         BillDiscount[]
+  payments          Payment[]
+  paidOnDeviceId    String?
+  paidOnDevice      Device?        @relation(fields: [paidOnDeviceId], references: [id], onDelete: Restrict)
 
   @@unique([branchId, financialYear, billNo])
   @@index([branchId, billSeq])
   @@index([branchId, businessDay])
   @@index([branchId, invoiceDate])
+}
+
+// One per method on a bill; a split is cash and UPI. A CHECK keeps tendered to cash.
+model Payment {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  billId        String
+  bill          Bill    @relation(fields: [billId], references: [id])
+  method        String
+  amountPaise   Int
+  tenderedPaise Int?
+  reference     String?
+
+  @@index([billId])
 }

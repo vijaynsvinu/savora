@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { IOrderDiscount } from './discounts';
 import type { IBillTotals } from './money/billTotals';
 import type { IOrder, IOrderLine } from './orders';
+import type { IPayment } from './payments';
 import type { TBillStatus } from './rules/lifecycles';
 import type { TOrderType } from './status';
 
@@ -27,6 +28,7 @@ export interface IBill {
   lines: IOrderLine[];
   totals: IBillTotals;
   discounts: IOrderDiscount[];
+  payments: IPayment[];
   customer: IOrder['customer'];
   printCount: number;
   /** The calendar date in India when issued, which the GST invoice carries. */

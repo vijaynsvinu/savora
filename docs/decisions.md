@@ -1152,3 +1152,11 @@ decisions answer the installation questions left open in decision 141, in
        dishes not yet sent, as payment refuses it; a token or parcel paid first
        goes to the kitchen only when paid. A held bill is refused. A late table
        stays red, as late ranks above wants bill.
+
+199. **Taking payment** (4.7, Vijay, Dec 30, 2026). A card reference is
+     optional. A split is cash plus UPI only, with no split by guests. A refund
+     is only a bill cancel.
+     - Claude's picks: a resend of a payment id answers 200. Payments that do
+       not add up answer 409 `payment.amount_mismatch`, not 400. The bill
+       keeps the device it was paid on. Visits and points follow in their own
+       pull request.

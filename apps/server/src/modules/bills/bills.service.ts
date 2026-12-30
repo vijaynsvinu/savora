@@ -11,6 +11,7 @@ import {
   type ITableStatusChange,
   type TBillStatus,
   type TOrderStatus,
+  type TPaymentMethod,
   type TReprintBillBody,
 } from '@savora/shared';
 
@@ -36,6 +37,17 @@ export async function readBill(
     include: {
       issuedBy: { select: { id: true, name: true } },
       discounts: { select: { id: true, amountPaise: true } },
+      payments: {
+        where: { deletedAt: null },
+        orderBy: { id: 'asc' },
+        select: {
+          id: true,
+          method: true,
+          amountPaise: true,
+          tenderedPaise: true,
+          reference: true,
+        },
+      },
     },
   });
 
@@ -78,6 +90,14 @@ export async function readBill(
       ...each,
       amountPaise: savedPaise.get(each.id) ?? each.amountPaise,
     })),
+    payments: bill.payments.map((each) => ({
+      ...each,
+      // The CHECK in the migration keeps it to the three
+      method: each.method as TPaymentMethod,
+      changePaise: each.tenderedPaise
+        ? each.tenderedPaise - each.amountPaise
+        : 0,
+    })),
     customer: order.customer,
     printCount: bill.printCount,
     invoiceDate: bill.invoiceDate,
@@ -99,6 +119,16 @@ function assertBillable(order: IOrder): void {
 
   if (!order.lines.some((line) => line.status === 'active')) {
     throw new AppError(409, 'order.empty', 'This bill has no dishes.');
+  }
+
+  // A table's dishes must all be in the kitchen. A token or parcel paid first goes there only
+  // when paid, so it can't be asked to send first
+  if (order.table && order.unsentCount > 0) {
+    throw new AppError(
+      409,
+      'order.unsent_items',
+      'Send the dishes to the kitchen first.',
+    );
   }
 }
 
@@ -176,16 +206,6 @@ export async function printPreBill(
     const order = presentOrder(row);
 
     assertBillable(order);
-
-    // A table's dishes must all be in the kitchen, as for payment. A token or parcel paid first
-    // goes there only when paid, so it can't be asked to send first
-    if (row.tableId && order.unsentCount > 0) {
-      throw new AppError(
-        409,
-        'order.unsent_items',
-        'Send the dishes to the kitchen first.',
-      );
-    }
 
     if (row.tableId) {
       await markWantsBill(tx, actor, row.tableId, orderId);

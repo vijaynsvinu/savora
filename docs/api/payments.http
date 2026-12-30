@@ -1,0 +1,53 @@
+@baseUrl = http://localhost:3000/api/v1
+# Needs the REST Client extension for VS Code. Click "Send Request" above a call.
+# Guide: docs/features/server/modules/payments.md
+# Run `pnpm db:seed` and `pnpm dev` first. Send the calls from top to bottom.
+@device = sample-counter-secret-for-trying-things-out-only
+# A dish size from GET /menu/catalogue
+@variantId = 00000000-0000-7000-8000-000000000000
+
+### 1. Asha, the cashier, signs in
+# @name asha
+POST {{baseUrl}}/auth/pin
+X-Device-Token: {{device}}
+Content-Type: application/json
+
+{ "staffId": "00000000-0000-4000-8000-000000000102", "pin": "1234" }
+
+### 2. Open the shift (409 shift.already_open is fine)
+POST {{baseUrl}}/shifts
+Authorization: Bearer {{asha.response.body.$.token}}
+X-Device-Token: {{device}}
+Content-Type: application/json
+
+{ "openingCashPaise": 453000 }
+
+### 3. A parcel bill
+POST {{baseUrl}}/orders
+Authorization: Bearer {{asha.response.body.$.token}}
+X-Device-Token: {{device}}
+Content-Type: application/json
+
+{ "id": "01a2b000-0000-7000-8000-000000000501", "orderType": "parcel" }
+
+### 3b. Add a dish; note totals.totalPaise in the answer
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000501/lines
+Authorization: Bearer {{asha.response.body.$.token}}
+X-Device-Token: {{device}}
+Content-Type: application/json
+
+{ "lineId": "01a2b000-0000-7000-8000-000000000502", "variantId": "{{variantId}}", "quantity": 1 }
+
+### 4. Pay in cash: put the total in both places. Send again for the same bill
+POST {{baseUrl}}/orders/01a2b000-0000-7000-8000-000000000501/pay
+Authorization: Bearer {{asha.response.body.$.token}}
+X-Device-Token: {{device}}
+Content-Type: application/json
+
+{
+  "paymentId": "01a2b000-0000-7000-8000-000000000503",
+  "payments": [{ "method": "cash", "amountPaise": 10000, "tenderedPaise": 20000 }],
+  "expectedTotalPaise": 10000,
+  "print": false,
+  "sendWhatsApp": false
+}

@@ -6,7 +6,7 @@
 | Build plan | 4.7 `feature/payments`                                                                               |
 | Screens    | Take payment `f-pay` (opens inside billing), split dialog in `bill-dialogs`, phone `bill-sheet`      |
 | Depends on | [Bill, GST and numbering](billing-bill-and-tax.md), [Start of shift](billing-shift-and-day-close.md) |
-| Status     | Not built                                                                                            |
+| Status     | Paying is built (4.7). Visits and points, pay-first KOT, stock, printing and WhatsApp not built      |
 
 ## What it does
 
@@ -84,28 +84,23 @@ sequenceDiagram
   UI->>API: payOrderBodySchema (payments, print, sendWhatsApp, expectedTotalPaise)
   API->>SVC: payOrder(staff, orderId, body)
   SVC->>DB: Begin one transaction (every step below is inside it)
-  SVC->>DB: First: is this paymentId already saved? Then read the order's status inside the transaction, set it from open to billed only if still open (conditional update), read the open Shift
-  alt paymentId already saved (a resend after a lost reply)
-    SVC-->>UI: 201 the saved IBill, nothing new written
+  SVC->>DB: First: is this paymentId already used? (runOnce) Then the order in this branch, and the open Shift
+  alt paymentId already used (a resend after a lost reply)
+    SVC-->>UI: 200 the saved IBill, nothing new written
   else No open shift
     SVC-->>UI: 409 shift.not_open, rolled back
+  else A bill exists (paid on another counter)
+    SVC-->>UI: 409 order.closed with who paid and where, rolled back
   end
-  alt Status is billed (paid on another counter), or the update changed no row
-    SVC-->>UI: 409 order.closed with who paid and where, transaction rolled back
-  else Status is held
-    SVC-->>UI: 409 order.held, rolled back
-  else Table lines not yet sent
-    SVC-->>UI: 409 order.unsent_items, rolled back
-  else Status changed to billed
-    SVC->>BILL: issueBill(tx, staff, orderId)
-    BILL-->>SVC: IBill (number, totals)
-    alt Payments do not add up, or expectedTotalPaise differs
-      SVC-->>UI: 409 payment.amount_mismatch, rolled back (bill number not used)
-    else Amounts match
-      SVC->>DB: Payment rows, Shift.expectedCash, table free, token KOT if pay first, AuditLog, Events
-      DB-->>SVC: Committed
-      SVC-->>UI: 201 IBill with changePaise
-    end
+  SVC->>BILL: issueBill(tx, staff, orderId), which sets the order to billed
+  alt Cancelled, held or empty order, table dishes not sent, or no FSSAI number
+    BILL-->>UI: 409, rolled back
+  else Payments do not add up, or expectedTotalPaise differs
+    SVC-->>UI: 409 payment.amount_mismatch with the total, rolled back (bill number not used)
+  else All good
+    SVC->>DB: Payment rows, Shift.expectedCash, Bill.paidOnDevice, table free, AuditLog, Events (token KOT if pay first: 5.1)
+    DB-->>SVC: Committed
+    SVC-->>UI: 201 IBill with changePaise on the cash payment
   end
   SVC-)PR: After commit: print the bill (and the token KOT)
   SVC-)RT: After commit: payment.taken, table.status, kot.created
@@ -117,6 +112,9 @@ sequenceDiagram
 | Method | Path                   | Permission     | Body                 | Answer      |
 | ------ | ---------------------- | -------------- | -------------------- | ----------- |
 | POST   | `/orders/:orderId/pay` | `payment.take` | `payOrderBodySchema` | `201 IBill` |
+
+A resend of the same `paymentId` answers `200` with the same bill. `print` and
+`sendWhatsApp` are accepted and do nothing until printing and WhatsApp are built.
 
 ```ts
 payOrderBodySchema = z
@@ -232,28 +230,25 @@ printed as a pre-bill.
 
 ## Done when
 
-- [ ] Cash, UPI, card and cash plus UPI payments each issue one bill and the
+- [x] Cash, UPI, card and cash plus UPI payments each issue one bill and the
       right Payment rows.
-- [ ] A bill with a total of 0 is issued with no payments.
-- [ ] Payments that do not add up give 409 and save nothing, and the bill
+- [x] A bill with a total of 0 is issued with no payments.
+- [x] Payments that do not add up give 409 and save nothing, and the bill
       number is not used.
-- [ ] A changed total since the cashier looked gives 409 with the new total.
-- [ ] Two payments of one order at the same moment make one bill.
-- [ ] Resending the same `paymentId` after a lost reply returns the same bill.
-- [ ] Cash given below the amount, cash given on UPI or card, and a split
+- [x] A changed total since the cashier looked gives 409 with the new total.
+- [x] Two payments of one order at the same moment make one bill.
+- [x] Resending the same `paymentId` after a lost reply returns the same bill.
+- [x] Cash given below the amount, cash given on UPI or card, and a split
       other than cash plus UPI give 400.
-- [ ] A payment with no open shift gives 409 `shift.not_open`.
-- [ ] The table turns free and `currentOrderId` is cleared.
-- [ ] The shift's expected cash goes up by the cash part only.
+- [x] A payment with no open shift gives 409 `shift.not_open`.
+- [x] The table turns free and `currentOrderId` is cleared.
+- [x] The shift's expected cash goes up by the cash part only.
 - [ ] A pay-first token makes its KOT in the same transaction.
 - [ ] `payment.taken`, `table.status` and `kot.created` reach other devices.
 - [ ] A forced failure halfway (stock posting) rolls everything back.
 
 ## Open questions
 
-- **Card payments:** is a reference needed, or only the method?
-- **Split by guests** (two people paying for their own dishes) is not in the
-  plan or the prototype; this spec has only a split by payment method.
-  Confirm it is not needed in V1.
-- **Refunds:** `payment.refund` exists as a permission, but no refund flow
-  is described. Is a refund only a [bill cancel](billing-bill-changes.md)?
+None. Answered by Vijay on Dec 30, 2026 (decision 199): a card reference is
+optional, a split is cash plus UPI only (no split by guests), and a refund is
+only a [bill cancel](billing-bill-changes.md).

@@ -1,11 +1,6 @@
 # Bills
 
-The numbered GST bill. It is made by payment, which is not built yet (4.7), so
-today there is no way to make one by hand. The pre-bill, the bill a guest checks
-before paying, can be tried on a token, parcel or delivery order. A table bill
-needs every dish sent to the kitchen, which comes with 5.1, so by hand it answers
-`409 order.unsent_items` for now. The tests in
-`apps/server/tests/modules/bills.test.ts` cover it.
+The numbered GST bill. It is made by [payment](payments.md).
 
 ## What it does
 

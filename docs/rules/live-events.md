@@ -51,7 +51,7 @@ where they name an event, this page uses the same name and the same senders.
 | `shift.opened`      | Built  | Start of shift                                     | `{ shiftId, openedByName }`                                   | Counters (billing unlocks), owner today                                                              |
 | `shift.closed`      | New    | Day close                                          | `{ shiftId, expectedCashPaise, countedCashPaise }`            | Counters (billing locks), owner today, cash book                                                     |
 
-Every `bill.*` event, and `payment.taken` when it is built, carries amounts:
+Every `bill.*` event, and `payment.taken`, carries amounts:
 kitchen screens, token screens and kiosks get none of them (decision 186).
 
 ```ts
@@ -70,7 +70,7 @@ interface IPaymentTakenPayload {
   methods: ('cash' | 'upi' | 'card')[];
   tableId: string | null; // the table that turns free
   tokenNo: number | null;
-  paidOnDeviceName: string; // "Counter 2", for "This bill was paid on Counter 2"
+  paidOnDeviceName: string | null; // "Counter 2"; none for the owner's password sign-in
 }
 ```
 

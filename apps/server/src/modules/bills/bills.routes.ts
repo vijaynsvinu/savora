@@ -18,8 +18,8 @@ import { printPreBill, readBill, reprintBill } from './bills.service';
 const billPathSchema = z.object({ billId: z.uuid() });
 const orderPathSchema = z.object({ orderId: z.uuid() });
 
-// The same people see the customer on a bill as on its order
-function answerFor(staff: IStaffContext, bill: IBill): IBill {
+/** The same people see the customer on a bill as on its order. */
+export function answerFor(staff: IStaffContext, bill: IBill): IBill {
   return canSeeCustomer(staff, bill) ? bill : { ...bill, customer: null };
 }
 
