@@ -141,6 +141,7 @@ interface IBill {
   discounts: IOrderDiscount[];
   payments: IPayment[]; // see the payment spec
   customer: TOrderCustomer;
+  pointsEarned: number; // points the customer earned on this bill
   printCount: number;
   invoiceDate: string; // calendar date in India
   businessDay: string; // the day it counts in

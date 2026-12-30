@@ -114,7 +114,7 @@ async function takePayment(
 
   assertAmounts(bill, body);
 
-  if (customerId) await settleCustomer(tx, branchId, customerId, bill);
+  if (customerId) await settleCustomer(tx, actor, customerId, bill);
 
   for (const payment of body.payments) {
     await tx.payment.create({

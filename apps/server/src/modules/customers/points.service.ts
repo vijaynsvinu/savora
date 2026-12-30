@@ -67,13 +67,20 @@ export async function usePoints(
       pointsAvailable: pointsBalance,
       pointValuePaise: rule.pointValuePaise,
     };
-    const usable =
-      pointsBalance > 0
-        ? presentOrder({ ...row, ...use }).totals.pointsUsed
-        : 0;
+    const minimum = Math.max(1, rule.minPointsToUse);
 
-    if (usable < Math.max(1, rule.minPointsToUse)) {
+    if (pointsBalance < minimum) {
       throw tooFew(pointsBalance, rule.minPointsToUse);
+    }
+
+    const usable = presentOrder({ ...row, ...use }).totals.pointsUsed;
+
+    if (usable < minimum) {
+      throw new AppError(
+        409,
+        'points.bill_too_small',
+        'This bill is too small to use points.',
+      );
     }
 
     if (
@@ -120,15 +127,58 @@ export async function removePoints(
 }
 
 /**
+ * Points spent on one bill must not stay taken off the customer's other running bills: each is
+ * brought down to what is left, or has its points removed, and its screens are told.
+ */
+async function updateOtherBills(
+  tx: TTx,
+  actor: IStaffContext,
+  customerId: string,
+  balance: number,
+  minPointsToUse: number,
+): Promise<void> {
+  const orders = await tx.order.findMany({
+    where: {
+      customerId,
+      status: { in: ['open', 'held'] },
+      pointsAvailable: { gt: balance },
+      deletedAt: null,
+    },
+    select: { id: true, branchId: true },
+  });
+  const isEnough = balance >= Math.max(1, minPointsToUse);
+
+  for (const { id, branchId } of orders) {
+    await tx.order.update({
+      where: { id },
+      data: isEnough
+        ? { pointsAvailable: balance }
+        : { pointsAvailable: null, pointValuePaise: null },
+    });
+    // The customer is shared, so the bill may be another branch's
+    await recordOrderChange(
+      tx,
+      { ...actor, branchId },
+      {
+        orderId: id,
+        action: isEnough ? 'order.points.use' : 'order.points.remove',
+        event: 'bill.updated',
+      },
+    );
+  }
+}
+
+/**
  * On payment, in its transaction: one more visit, the points used taken off and the points this
  * bill earns added. The balance is checked as it is taken, so two bills can't spend the same points.
  */
 export async function settleCustomer(
   tx: TTx,
-  branchId: string,
+  actor: IStaffContext,
   customerId: string,
   bill: { id: string; totals: IBillTotals },
 ): Promise<void> {
+  const { branchId } = actor;
   const rule = await readCustomerPoints(tx, branchId);
   const used = bill.totals.pointsUsed;
   const earned = calculatePointsEarned(rule, bill.totals);
@@ -143,12 +193,12 @@ export async function settleCustomer(
   });
 
   if (count === 0) {
-    const { pointsBalance } = await tx.customer.findUniqueOrThrow({
-      where: { id: customerId },
-      select: { pointsBalance: true },
-    });
-
-    throw tooFew(pointsBalance, rule.minPointsToUse);
+    // No balance here: whoever takes payments need not see the customer
+    throw new AppError(
+      409,
+      'points.too_few',
+      'There are not enough points to use.',
+    );
   }
 
   const rows: { points: number; reason: TCustomerPointsReason }[] = [
@@ -160,6 +210,21 @@ export async function settleCustomer(
     await tx.customerPoints.create({
       data: { ...row, customerId, billId: bill.id },
     });
+  }
+
+  if (used) {
+    const { pointsBalance } = await tx.customer.findUniqueOrThrow({
+      where: { id: customerId },
+      select: { pointsBalance: true },
+    });
+
+    await updateOtherBills(
+      tx,
+      actor,
+      customerId,
+      pointsBalance,
+      rule.minPointsToUse,
+    );
   }
 }
 

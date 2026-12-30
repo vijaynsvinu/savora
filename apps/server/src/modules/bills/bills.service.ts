@@ -323,6 +323,7 @@ export async function issueBill(
       billNo: bill.billNo,
       totalPaise: totals.totalPaise,
       discountPaise: totals.discountPaise,
+      pointsPaise: totals.pointsPaise,
     },
   });
 

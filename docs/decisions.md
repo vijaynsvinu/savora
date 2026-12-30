@@ -1171,4 +1171,7 @@ decisions answer the installation questions left open in decision 141, in
      - Claude's picks: points come off after every discount and before GST. The
        bill keeps the balance and point value seen at the tap, and payment
        refuses points already spent elsewhere. The minimum is checked at the
-       tap only. A change of customer takes the points off.
+       tap only. A change of customer takes the points off. Only the owner may
+       change the points rule. Spending points on one bill lowers them on the
+       customer's other running bills. Points tapped before the rule was turned
+       off are still honoured.

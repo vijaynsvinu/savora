@@ -36,7 +36,13 @@ flowchart TD
   d3 -->|Yes| d5{"A delivery?"}
   d5 -->|Yes| e3["App: A delivery keeps its phone. Change it instead"]
   d5 -->|No| k4(["App: Customer taken off"])
-  d3 -->|No| pay[["Take payment (f-pay)"]]
+  d3 -->|No| u1{"Use points?"}
+  u1 -->|Yes| u2{"Rule on, enough points and bill large enough?"}
+  u2 -->|No| e5["App: Says why, nothing changes"]
+  u2 -->|Yes| u3["App: Points come off the bill, can be taken off again"]
+  e5 --> pay
+  u3 --> pay
+  u1 -->|No| pay[["Take payment (f-pay)"]]
   pay --> d4{"Points rule on?"}
   d4 -->|Yes| p1["App: Visit counted, points earned"]
   d4 -->|No| p2["App: Visit counted only"]
@@ -179,6 +185,10 @@ bill or table. A delivery's name, phone and address also show to
   points, after any discount and before GST. They do not count towards a
   discount limit and need no PIN. The minimum is checked when **Use points** is
   tapped. A change of customer takes them off (decision 200).
+- **Other running bills:** when points are spent, the customer's other open
+  bills drop to what is left, or lose their points, and send `bill.updated`.
+- **Who sets the rule:** only the owner (`role.manage`), as points are money
+  off with no limit.
 - **Points are a ledger:** `pointsBalance` is a cached total of
   `CustomerPoints` rows and can be rebuilt from them.
 - **Cancelled bill:** the points it earned (and any it used) are reversed by

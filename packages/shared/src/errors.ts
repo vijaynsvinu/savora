@@ -64,6 +64,7 @@ export const ERROR_CODES = [
   'order.no_customer',
   'points.off',
   'points.too_few',
+  'points.bill_too_small',
   'payment.amount_mismatch',
   'bill.number_too_long',
   'branch.fssai_missing',

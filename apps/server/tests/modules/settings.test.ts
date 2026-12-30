@@ -1,8 +1,8 @@
 import {
   DEFAULT_BILLING_RULES,
-  DEFAULT_CUSTOMER_POINTS,
   DEFAULT_LEAVE_RULES,
   DEFAULT_NUMBERING,
+  DEFAULT_SERVICE_STYLE,
   DEFAULT_TAX_SETUP,
   SETTING_KEYS,
   type IPairingCode,
@@ -235,13 +235,7 @@ describe('saving a setting', () => {
     const sent: string[] = [];
     setEventEmitter((_branch, event) => sent.push(event.type));
 
-    await json(
-      await save(
-        'customer.points',
-        { ...DEFAULT_CUSTOMER_POINTS, enabled: true },
-        0,
-      ),
-    );
+    await json(await save('service.style', DEFAULT_SERVICE_STYLE, 0));
 
     const audit = await testDb.db.auditLog.findFirstOrThrow({
       where: { branchId, action: 'setting.save', entity: 'setting' },
@@ -253,11 +247,11 @@ describe('saving a setting', () => {
     });
 
     expect(JSON.parse(audit.after ?? '{}')).toMatchObject({
-      key: 'customer.points',
+      key: 'service.style',
       version: 1,
     });
     expect(JSON.parse(event.payload)).toMatchObject({
-      key: 'customer.points',
+      key: 'service.style',
       version: 1,
     });
     expect(sent).toEqual(['setting.changed']);

@@ -329,8 +329,14 @@ export async function saveSetting(
   });
 }
 
-/** Settings only the owner may change, because they change what other roles may do. */
-const OWNER_ONLY_SETTINGS: readonly string[] = ['discount.limits'];
+/**
+ * Settings only the owner may change: what each role may give away, and what a point is worth,
+ * since points are money off with no limit or PIN.
+ */
+const OWNER_ONLY_SETTINGS: readonly string[] = [
+  'discount.limits',
+  'customer.points',
+];
 
 /**
  * Discount limits are what each role may give away, so a manager (settings.manage) must not raise

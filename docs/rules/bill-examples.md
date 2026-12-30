@@ -265,8 +265,8 @@ discount. Subtotal ₹647.00, discount ₹50.00, taxable ₹597.00, CGST and SGS
 Points are off by default (`customer.points.enabled` is false), because no
 rule has been chosen yet. With the proposed rule (1 point for every ₹100 of
 the total, rounded down), the BE-06 bill of ₹389.00 earns **3 points**, and a
-₹99 bill earns none. Used points come off the bill as a discount, so GST is
-worked out on the lower amount. See the open questions in
+₹99 bill earns none. Used points come off the bill before GST, so GST is
+worked out on the lower amount; they are not counted as a discount (BE-19). See the open questions in
 [the rules index](README.md#open-questions).
 
 ## Service charge
@@ -276,7 +276,7 @@ bill by default (see [Indian billing](indian-billing.md#service-charge)), so
 if it is ever added, it must be something the guest chooses, unticked to
 start with, and GST applies to it. This is an open question, not a setting.
 
-## BE-16 Points on a bill
+## BE-19 Points on a bill
 
 Exclusive prices. A ₹200 dish at 5% and a ₹100 dish at 18%, with 120 points
 used (₹1 each).

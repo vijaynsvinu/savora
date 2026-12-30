@@ -1074,6 +1074,8 @@ const buildHistory = (): ISampleHistory => {
         customerName: customer?.name ?? null,
         customerPhone: customer?.phone ?? null,
         deliveryAddress: spec.delivery?.address ?? null,
+        pointsAvailable: null,
+        pointValuePaise: null,
         gstScheme: 'regular',
         priceMode: PRICE_MODE,
         roundOff: ROUND_OFF,

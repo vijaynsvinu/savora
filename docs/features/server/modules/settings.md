@@ -13,7 +13,7 @@ Every choice the owner makes in Settings is saved as a **setting**: a name (like
 - A save is written to the **audit log** and sends a **`setting.changed`** live event, so every other screen updates at once.
 - The value is checked against its own schema. A wrong value is **400**, an unknown setting name is **404**.
 
-The settings that exist now: `tax.setup` (GST scheme, prices with or without tax, round-off), `numbering` (bill and KOT numbers), `network.localUrl` and `network.tunnelUrl` (the addresses in the pairing QR), and the rule settings `discount.limits`, `customer.points`, `billing.rules` and `leave.rules`. Each feature adds its own settings when it is built.
+The settings that exist now: `tax.setup` (GST scheme, prices with or without tax, round-off), `numbering` (bill and KOT numbers), `network.localUrl` and `network.tunnelUrl` (the addresses in the pairing QR), and the rule settings `discount.limits`, `customer.points`, `billing.rules` and `leave.rules`. Only the owner may change `discount.limits` and `customer.points`. Each feature adds its own settings when it is built.
 
 ## Before you start
 

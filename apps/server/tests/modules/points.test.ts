@@ -282,9 +282,46 @@ describe('using points', () => {
     const second = await readOrder(await usePoints((await openOrder(2)).id));
 
     expect((await pay(first)).status).toBe(201);
-    expect(await readCode(await pay(second))).toBe('points.too_few');
+
+    // The other bill loses its points at once, so its old total is refused
+    const other = await readOrder(await call('GET', `/orders/${second.id}`));
+
+    expect(other.totals.pointsUsed).toBe(0);
+    expect(await readCode(await pay(second))).toBe('payment.amount_mismatch');
     expect(await testDb.db.bill.count()).toBe(1);
     await expectBalanceMatchesRows();
+  });
+
+  it('refuses points gone since the tap', async () => {
+    await givePoints(100);
+
+    const order = await readOrder(await usePoints((await openOrder(2)).id));
+
+    await testDb.db.customer.updateMany({ data: { pointsBalance: 10 } });
+
+    expect(await readCode(await pay(order))).toBe('points.too_few');
+    expect(await testDb.db.bill.count()).toBe(0);
+  });
+
+  it('says so when the bill is too small', async () => {
+    await givePoints(500);
+    await setRule({ minPointsToUse: 200 });
+
+    const { id } = await openOrder();
+
+    expect(await readCode(await usePoints(id))).toBe('points.bill_too_small');
+  });
+
+  it('lets only the owner change the points rule', async () => {
+    const manager = await signIn(['settings.manage']);
+    const response = await call(
+      'PUT',
+      '/settings/customer.points',
+      { value: DEFAULT_CUSTOMER_POINTS, version: 0 },
+      manager.headers,
+    );
+
+    expect(response.status).toBe(403);
   });
 
   it.each([

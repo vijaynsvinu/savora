@@ -416,7 +416,7 @@ describe('BE-12 a split payment on the BE-06 bill', () => {
   });
 });
 
-describe('BE-16: a bill paid partly with points', () => {
+describe('BE-19: a bill paid partly with points', () => {
   const bill = {
     lines: [line(20_000, 1), line(10_000, 1, 1800)],
     points: { available: 120, valuePaise: 100 },

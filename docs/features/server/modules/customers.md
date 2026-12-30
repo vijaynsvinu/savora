@@ -42,8 +42,11 @@ customer, `PUT /orders/:orderId/points` takes their points off and
 `DELETE` puts them back. Paying counts the visit and earns points, listed by
 `GET /customers/:customerId/points`.
 
-| Answer                  | When                                |
-| ----------------------- | ----------------------------------- |
-| `409 order.no_customer` | No customer on the bill             |
-| `409 points.off`        | The points rule is off              |
-| `409 points.too_few`    | Under the minimum, or spent already |
+| Answer                      | When                                  |
+| --------------------------- | ------------------------------------- |
+| `409 order.no_customer`     | No customer on the bill               |
+| `409 points.off`            | The points rule is off                |
+| `409 points.too_few`        | Under the minimum, or spent already   |
+| `409 points.bill_too_small` | The bill needs fewer than the minimum |
+
+Only the owner may change the points rule.

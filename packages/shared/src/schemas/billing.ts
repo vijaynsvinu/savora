@@ -62,6 +62,9 @@ export const orderSchema = z
     customerName: z.string().trim().max(80).nullable(),
     customerPhone: phoneSchema.nullable(),
     deliveryAddress: z.string().trim().max(300).nullable(),
+    /** The balance and point value seen when "Use points" was tapped. */
+    pointsAvailable: z.number().int().positive().nullable(),
+    pointValuePaise: z.number().int().positive().nullable(),
     /** The tax settings when the bill was opened. */
     gstScheme: taxSetupSchema.shape.gstScheme,
     priceMode: taxSetupSchema.shape.priceMode,
