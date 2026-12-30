@@ -62,6 +62,9 @@ export const orderSchema = z
     customerName: z.string().trim().max(80).nullable(),
     customerPhone: phoneSchema.nullable(),
     deliveryAddress: z.string().trim().max(300).nullable(),
+    /** The balance and point value seen when "Use points" was tapped. */
+    pointsAvailable: z.number().int().positive().nullable(),
+    pointValuePaise: z.number().int().positive().nullable(),
     /** The tax settings when the bill was opened. */
     gstScheme: taxSetupSchema.shape.gstScheme,
     priceMode: taxSetupSchema.shape.priceMode,
@@ -176,6 +179,8 @@ export const billSchema = z
     invoiceDate: z.iso.date(),
     subtotalPaise: amountPaiseSchema,
     discountPaise: amountPaiseSchema,
+    /** Taken off with the customer's points, apart from discounts. */
+    pointsPaise: amountPaiseSchema,
     taxableValuePaise: amountPaiseSchema,
     cgstPaise: amountPaiseSchema,
     sgstPaise: amountPaiseSchema,

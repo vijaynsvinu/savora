@@ -25,3 +25,15 @@ export interface ICustomerCard {
   usualDish: string | null;
   lastVisitAt: string | null;
 }
+
+export type TCustomerPointsReason =
+  'earned' | 'used' | 'bill_cancelled' | 'adjusted';
+
+export interface ICustomerPointsRow {
+  id: string;
+  /** Plus when earned, minus when used or taken back. */
+  points: number;
+  reason: TCustomerPointsReason;
+  billNo: string | null;
+  createdAt: string;
+}

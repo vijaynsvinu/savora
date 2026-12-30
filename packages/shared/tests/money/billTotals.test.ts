@@ -29,6 +29,8 @@ describe('calculateBillTotals, tax added on top', () => {
     expect(totals).toMatchObject({
       subtotalPaise: 27000,
       discountPaise: 0,
+      pointsUsed: 0,
+      pointsPaise: 0,
       taxableValuePaise: 27000,
       cgstPaise: 675,
       sgstPaise: 675,
@@ -153,6 +155,8 @@ describe('calculateBillTotals, tax added on top', () => {
     ).toEqual({
       subtotalPaise: 0,
       discountPaise: 0,
+      pointsUsed: 0,
+      pointsPaise: 0,
       taxableValuePaise: 0,
       cgstPaise: 0,
       sgstPaise: 0,

@@ -29,6 +29,8 @@ export interface IBill {
   totals: IBillTotals;
   discounts: IOrderDiscount[];
   payments: IPayment[];
+  /** Points the customer earned on this bill. */
+  pointsEarned: number;
   customer: IOrder['customer'];
   printCount: number;
   /** The calendar date in India when issued, which the GST invoice carries. */

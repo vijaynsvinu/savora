@@ -14,8 +14,10 @@ import {
   removeOrderCustomer,
   setOrderCustomer,
 } from './customers.service';
+import { listPoints, removePoints, usePoints } from './points.service';
 
 const orderIdSchema = z.uuid();
+const customerIdSchema = z.uuid();
 
 export function createCustomersRouter(
   db: TDb,
@@ -45,6 +47,30 @@ export function createCustomersRouter(
 
     res.json(answerFor(staff, await removeOrderCustomer(db, staff, orderId)));
   });
+
+  router.put('/orders/:orderId/points', ...canManage, async (req, res) => {
+    const orderId = orderIdSchema.parse(req.params.orderId);
+    const staff = getSignedInStaff(req);
+
+    res.json(answerFor(staff, await usePoints(db, staff, orderId)));
+  });
+
+  router.delete('/orders/:orderId/points', ...canManage, async (req, res) => {
+    const orderId = orderIdSchema.parse(req.params.orderId);
+    const staff = getSignedInStaff(req);
+
+    res.json(answerFor(staff, await removePoints(db, staff, orderId)));
+  });
+
+  router.get(
+    '/customers/:customerId/points',
+    ...canManage,
+    async (req, res) => {
+      const customerId = customerIdSchema.parse(req.params.customerId);
+
+      res.json(await listPoints(db, customerId));
+    },
+  );
 
   return router;
 }

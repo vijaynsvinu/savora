@@ -5,8 +5,9 @@ import { calculateGst, type TPriceMode } from './tax';
 // How a bill total is worked out, in this order:
 // 1. Each line: unit price times quantity, minus the line's own discount.
 // 2. The bill discount is shared over the lines, by their amounts.
-// 3. GST is worked out once for each tax rate, on that rate's total.
-// 4. The total is rounded to the nearest rupee, and the difference is the
+// 3. A customer's points come off what is left, shared over the lines too.
+// 4. GST is worked out once for each tax rate, on that rate's total.
+// 5. The total is rounded to the nearest rupee, and the difference is the
 //    round-off.
 
 /**
@@ -27,6 +28,8 @@ export interface IBillLineInput {
 export interface IBillTotalsInput {
   lines: IBillLineInput[];
   billDiscount?: IDiscount;
+  /** The customer's points to use, as many of them as the bill needs. */
+  points?: { available: number; valuePaise: number };
   priceMode: TPriceMode;
   roundOffMode: TRoundOffMode;
 }
@@ -41,8 +44,10 @@ export interface IGstByRate {
 export interface IBillTotals {
   /** Before any discount. With inclusive prices this includes the tax. */
   subtotalPaise: number;
-  /** Line discounts plus the bill discount. */
+  /** Line discounts plus the bill discount. Points are not in it. */
   discountPaise: number;
+  pointsUsed: number;
+  pointsPaise: number;
   taxableValuePaise: number;
   cgstPaise: number;
   sgstPaise: number;
@@ -97,6 +102,15 @@ const assertBillInput = (input: IBillTotalsInput): void => {
   if (input.billDiscount) {
     assertDiscount(input.billDiscount, 'bill discount value');
   }
+
+  if (input.points) {
+    const { available, valuePaise } = input.points;
+
+    assertInRange(available, 'points', Number.MAX_SAFE_INTEGER);
+    assertInRange(valuePaise, 'point value', Number.MAX_SAFE_INTEGER);
+
+    if (valuePaise === 0) throw new Error('point value must be above 0');
+  }
 };
 
 const calculateRoundedTotalPaise = (
@@ -142,11 +156,31 @@ export const calculateBillTotals = (input: IBillTotalsInput): IBillTotals => {
     amountsAfterLineDiscountPaise,
   );
 
-  const lineNetAmountsPaise = amountsAfterLineDiscountPaise.map(
+  const amountsAfterDiscountsPaise = amountsAfterLineDiscountPaise.map(
     (amount, index) => amount - (billDiscountSharesPaise[index] ?? 0),
   );
 
-  // 3. GST for each tax rate
+  // 3. Points: whole points only, never more than what is left to pay
+  const { points } = input;
+  const pointsUsed = points
+    ? Math.min(
+        points.available,
+        Math.floor(
+          (amountAfterLineDiscountsPaise - billDiscountPaise) /
+            points.valuePaise,
+        ),
+      )
+    : 0;
+  const pointsPaise = pointsUsed * (points?.valuePaise ?? 0);
+  const pointsSharesPaise = allocateProportionally(
+    pointsPaise,
+    amountsAfterDiscountsPaise,
+  );
+  const lineNetAmountsPaise = amountsAfterDiscountsPaise.map(
+    (amount, index) => amount - (pointsSharesPaise[index] ?? 0),
+  );
+
+  // 4. GST for each tax rate
   const netAmountByRate = new Map<number, number>();
 
   input.lines.forEach((line, index) => {
@@ -179,7 +213,7 @@ export const calculateBillTotals = (input: IBillTotalsInput): IBillTotals => {
     sgstPaise += rate.sgstPaise;
   }
 
-  // 4. Total and round-off. Taxable value plus tax is the total in both price
+  // 5. Total and round-off. Taxable value plus tax is the total in both price
   // modes, because with inclusive prices the taxable value is the price minus tax.
   const totalBeforeRoundOffPaise = taxableValuePaise + cgstPaise + sgstPaise;
 
@@ -191,6 +225,8 @@ export const calculateBillTotals = (input: IBillTotalsInput): IBillTotals => {
   return {
     subtotalPaise,
     discountPaise: lineDiscountsPaise + billDiscountPaise,
+    pointsUsed,
+    pointsPaise,
     taxableValuePaise,
     cgstPaise,
     sgstPaise,

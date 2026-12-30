@@ -39,6 +39,8 @@ interface IOrderChange {
     | 'order.discount.remove'
     | 'order.customer.set'
     | 'order.customer.remove'
+    | 'order.points.use'
+    | 'order.points.remove'
     | 'order.hold'
     | 'order.resume';
   event: 'bill.item_added' | 'bill.item_changed' | 'bill.updated';

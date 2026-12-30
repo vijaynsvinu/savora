@@ -82,10 +82,10 @@ merged.
 | 4.1b to 4.1d  | [New bill and adding dishes](billing-new-bill.md)                                                                  | Server built (to 4.1d)           |
 | 4.2           | [Open bills, hold and resume](billing-open-bills-and-hold.md)                                                      | Server built (4.2)               |
 | 4.3           | [Tables: floor plan, status and moving a party](tables-floor-plan-and-status.md)                                   | Partly built (4.3)               |
-| 4.4           | [Customers and points](billing-customers-and-points.md)                                                            | Partly built (4.4)               |
+| 4.4           | [Customers and points](billing-customers-and-points.md)                                                            | Built, server only               |
 | 4.5           | [Discounts](billing-discounts.md)                                                                                  | Built, server only (4.5)         |
 | 4.6           | [Bills today](billing-bills-today.md)                                                                              | Not built                        |
-| 4.7           | [Take payment](billing-payment.md)                                                                                 | Paying built                     |
+| 4.7           | [Take payment](billing-payment.md)                                                                                 | Built                            |
 | 4.8           | [Cancel or change a bill](billing-bill-changes.md)                                                                 | Not built                        |
 | 4.10, M1      | [Captain orders on the phone](tables-captain-orders.md)                                                            | Not built                        |
 | 4.10, W4      | [Tokens and the customer token screen](tokens-counter-and-token-screen.md)                                         | Not built                        |

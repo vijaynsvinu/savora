@@ -52,3 +52,20 @@ X-Device-Token: sample-counter-secret-for-trying-things-out-only
 Content-Type: application/json
 
 { "phone": "12345" }
+
+### Use the customer's points on a running bill (needs the points rule on and a customer)
+@orderId = 00000000-0000-7000-8000-000000000000
+PUT {{baseUrl}}/orders/{{orderId}}/points
+Authorization: Bearer {{asha.response.body.$.token}}
+X-Device-Token: sample-counter-secret-for-trying-things-out-only
+
+### Take them off again
+DELETE {{baseUrl}}/orders/{{orderId}}/points
+Authorization: Bearer {{asha.response.body.$.token}}
+X-Device-Token: sample-counter-secret-for-trying-things-out-only
+
+### A customer's points, newest first
+@customerId = 00000000-0000-7000-8000-000000000000
+GET {{baseUrl}}/customers/{{customerId}}/points
+Authorization: Bearer {{asha.response.body.$.token}}
+X-Device-Token: sample-counter-secret-for-trying-things-out-only

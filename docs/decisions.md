@@ -1164,3 +1164,14 @@ decisions answer the installation questions left open in decision 141, in
        keeps the device it was paid on. A resend is compared on the money only. A
        card reference with a whole card number is refused. Visits and points follow in their own
        pull request.
+
+200. **Using customer points** (4.7, Vijay, Dec 30, 2026). "Use points" takes
+     the whole balance, or only what the bill needs, with nothing to type. Used
+     points do not count towards anyone's discount limit.
+     - Claude's picks: points come off after every discount and before GST. The
+       bill keeps the balance and point value seen at the tap, and payment
+       refuses points already spent elsewhere. The minimum is checked at the
+       tap only. A change of customer takes the points off. Only the owner may
+       change the points rule. Spending points on one bill lowers them on the
+       customer's other running bills. Points tapped before the rule was turned
+       off are still honoured.

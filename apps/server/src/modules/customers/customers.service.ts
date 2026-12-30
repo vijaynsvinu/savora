@@ -16,6 +16,7 @@ import {
 import { presentOrder } from '../orders/orderReader';
 
 const USUAL_DISH_BILLS = 10;
+const NO_POINTS = { pointsAvailable: null, pointValuePaise: null };
 
 /** The dish on most of the last paid bills. Of two as common, the one eaten most recently. */
 async function findUsualDish(
@@ -153,6 +154,8 @@ export async function setOrderCustomer(
         customerId: customer.id,
         customerName: billName,
         customerPhone: phone,
+        // One customer's points never pay for another's bill
+        ...(row.customerId !== customer.id && NO_POINTS),
       },
     });
 
@@ -189,7 +192,12 @@ export async function removeOrderCustomer(
 
     await tx.order.update({
       where: { id: orderId },
-      data: { customerId: null, customerName: null, customerPhone: null },
+      data: {
+        customerId: null,
+        customerName: null,
+        customerPhone: null,
+        ...NO_POINTS,
+      },
     });
 
     return recordOrderChange(tx, actor, {

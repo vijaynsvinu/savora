@@ -55,6 +55,11 @@ export async function readBill(
     throw new AppError(404, 'request.not_found', 'Bill not found.');
   }
 
+  // No relation: the points rows keep only the bill's id
+  const earned = await db.customerPoints.findMany({
+    where: { billId, reason: 'earned', deletedAt: null },
+    select: { points: true },
+  });
   const order = presentOrder((await readOrder(db, bill.orderId))!);
   // A cancelled dish is not on the bill, so its place in the net amounts goes too
   const charged = order.lines.map((line) => line.status === 'active');
@@ -80,6 +85,7 @@ export async function readBill(
       ),
       subtotalPaise: bill.subtotalPaise,
       discountPaise: bill.discountPaise,
+      pointsPaise: bill.pointsPaise,
       taxableValuePaise: bill.taxableValuePaise,
       cgstPaise: bill.cgstPaise,
       sgstPaise: bill.sgstPaise,
@@ -98,6 +104,7 @@ export async function readBill(
         ? each.tenderedPaise - each.amountPaise
         : 0,
     })),
+    pointsEarned: earned.reduce((sum, each) => sum + each.points, 0),
     customer: order.customer,
     printCount: bill.printCount,
     invoiceDate: bill.invoiceDate,
@@ -282,6 +289,7 @@ export async function issueBill(
       tableLabel: order.table?.label ?? null,
       subtotalPaise: totals.subtotalPaise,
       discountPaise: totals.discountPaise,
+      pointsPaise: totals.pointsPaise,
       taxableValuePaise: totals.taxableValuePaise,
       cgstPaise: totals.cgstPaise,
       sgstPaise: totals.sgstPaise,
@@ -315,6 +323,7 @@ export async function issueBill(
       billNo: bill.billNo,
       totalPaise: totals.totalPaise,
       discountPaise: totals.discountPaise,
+      pointsPaise: totals.pointsPaise,
     },
   });
 

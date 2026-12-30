@@ -826,6 +826,9 @@ model Order {
   customerName    String?
   customerPhone   String?
   deliveryAddress String?
+  // What "Use points" saw when tapped: the balance and what one point was worth
+  pointsAvailable Int?
+  pointValuePaise Int?
   // The tax settings when the bill was opened, so a later change never alters it
   gstScheme       String       @default("regular")
   priceMode       String       @default("exclusive")
@@ -855,6 +858,7 @@ model Customer {
   name          String?
   visitCount    Int       @default(0)
   pointsBalance Int       @default(0)
+  points        CustomerPoints[]
   lastVisitAt   DateTime?
   orders        Order[]
 
@@ -974,6 +978,7 @@ model Bill {
   tableLabel        String?
   subtotalPaise     Int
   discountPaise     Int
+  pointsPaise       Int            @default(0)
   taxableValuePaise Int
   cgstPaise         Int
   sgstPaise         Int
@@ -1012,5 +1017,22 @@ model Payment {
   tenderedPaise Int?
   reference     String?
 
+  @@index([billId])
+}
+
+// One per earning or use of points. A CHECK keeps the reason to its list.
+model CustomerPoints {
+  id        String    @id @default(uuid(7))
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+  billId     String?
+  points     Int
+  reason     String
+
+  @@index([customerId])
   @@index([billId])
 }

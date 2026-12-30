@@ -90,6 +90,10 @@ export const en = {
   'errors.order.held': 'Resume this bill first.',
   'errors.order.empty': 'This bill has no dishes.',
   'errors.order.unsent_items': 'Send the dishes to the kitchen first.',
+  'errors.order.no_customer': 'Add the customer to this bill first.',
+  'errors.points.off': 'Customer points are turned off.',
+  'errors.points.too_few': 'There are not enough points to use.',
+  'errors.points.bill_too_small': 'This bill is too small to use points.',
   'errors.payment.amount_mismatch': 'The payment does not match the total.',
   'errors.bill.number_too_long':
     'The bill number is too long. Shorten its format in Settings.',

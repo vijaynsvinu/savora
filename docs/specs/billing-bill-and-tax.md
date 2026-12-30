@@ -141,6 +141,7 @@ interface IBill {
   discounts: IOrderDiscount[];
   payments: IPayment[]; // see the payment spec
   customer: TOrderCustomer;
+  pointsEarned: number; // points the customer earned on this bill
   printCount: number;
   invoiceDate: string; // calendar date in India
   businessDay: string; // the day it counts in
@@ -177,6 +178,9 @@ interface IBill {
 - **Money:** every amount is integer paise. Tax rates are basis points. GST
   is split equally into CGST and SGST for each rate (`calculateGst`). The odd
   paisa rule is the shared helper's, never re-written here.
+- **Order of the totals:** line discounts, the bill discount, then the
+  customer's points, then GST for each rate, then round-off. The points are in
+  `pointsPaise`, not `discountPaise`.
 - **Prices with or without tax** and **round-off** (none, or nearest rupee)
   are the tax setup saved on the order when it was opened.
 - **Refused:** a held order (409 `order.held`), one with no dishes (409
