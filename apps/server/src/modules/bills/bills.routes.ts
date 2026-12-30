@@ -18,9 +18,20 @@ import { printPreBill, readBill, reprintBill } from './bills.service';
 const billPathSchema = z.object({ billId: z.uuid() });
 const orderPathSchema = z.object({ orderId: z.uuid() });
 
-// The same people see the customer on a bill as on its order
-function answerFor(staff: IStaffContext, bill: IBill): IBill {
-  return canSeeCustomer(staff, bill) ? bill : { ...bill, customer: null };
+/**
+ * The same people see the customer on a bill as on its order. Payment references are for those
+ * who take payments.
+ */
+export function answerFor(staff: IStaffContext, bill: IBill): IBill {
+  const takesPayments = staff.permissions.includes('payment.take');
+
+  return {
+    ...bill,
+    customer: canSeeCustomer(staff, bill) ? bill.customer : null,
+    payments: takesPayments
+      ? bill.payments
+      : bill.payments.map((each) => ({ ...each, reference: null })),
+  };
 }
 
 export function createBillsRouter(

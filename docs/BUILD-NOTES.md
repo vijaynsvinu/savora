@@ -110,9 +110,9 @@ flowchart TD
   n10{"When does the kitchen get it?"}
   n9 --> n10
   n11["Tap Send to kitchen, a KOT prints"]
-  n10 -->|Table bill| n11
+  n10 -->|"Table, delivery, or pay later"| n11
   n12["App: Sent after payment"]
-  n10 -->|Token, parcel, delivery| n12
+  n10 -->|"Token or parcel, pay first"| n12
   n13[["Take payment, inside billing (f-pay)"]]
   n11 --> n13
   n12 --> n13

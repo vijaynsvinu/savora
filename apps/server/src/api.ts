@@ -15,6 +15,7 @@ import { createHelloRouter } from './modules/hello/hello.routes';
 import { createMenuRouter } from './modules/menu/menu.routes';
 import { createCustomersRouter } from './modules/customers/customers.routes';
 import { createBillsRouter } from './modules/bills/bills.routes';
+import { createPaymentsRouter } from './modules/payments/payments.routes';
 import { createDiscountsRouter } from './modules/discounts/discounts.routes';
 import { createOrdersRouter } from './modules/orders/orders.routes';
 import { createTablesRouter } from './modules/tables/tables.routes';
@@ -77,6 +78,7 @@ export function createApiRouter({
   router.use(createOrdersRouter(db, auth));
   router.use(createDiscountsRouter(db, auth));
   router.use(createBillsRouter(db, auth));
+  router.use(createPaymentsRouter(db, auth));
   router.use(createCustomersRouter(db, auth));
   router.use(createTablesRouter(db, auth));
   router.use(createSetupRouter(db, setupCode, limits));

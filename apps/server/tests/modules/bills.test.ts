@@ -486,16 +486,7 @@ describe('printing a pre-bill', () => {
     expect((await readTable(tableId)).status).toBe('late');
   });
 
-  it.each([
-    { orderType: 'token' },
-    { orderType: 'parcel' },
-    {
-      orderType: 'delivery',
-      customerPhone: '9800000002',
-      customerName: 'Meera',
-      deliveryAddress: '1 MG Road',
-    },
-  ])(
+  it.each([{ orderType: 'token' }, { orderType: 'parcel' }])(
     'touches no table for an unsent $orderType order, and needs no FSSAI number',
     async (body) => {
       const order = await openOrderOfType(body);
@@ -512,6 +503,20 @@ describe('printing a pre-bill', () => {
       expect(await countAudits()).toBe(1);
     },
   );
+
+  it('touches no table for a delivery sent to the kitchen', async () => {
+    const order = await openOrderOfType({
+      orderType: 'delivery',
+      customerPhone: '9800000002',
+      customerName: 'Meera',
+      deliveryAddress: '1 MG Road',
+    });
+
+    await sendAll(order.id);
+
+    expect((await preBill(order.id)).status).toBe(200);
+    expect(await countStatusEvents()).toBe(0);
+  });
 
   it('refuses a held, empty or billed order', async () => {
     const held = await openOrder(1);

@@ -108,7 +108,7 @@ Tick a box when the item is merged into `develop`. Claude ticks it in the pull r
 - [x] 4.4 `feature/customers-and-points`
 - [x] 4.5 `feature/discounts`
 - [x] 4.6 `feature/bills-and-tax` (the pre-bill and bill prints come with 6.1)
-- [ ] 4.7 `feature/payments`
+- [ ] 4.7 `feature/payments` (paying built; visits and points are left)
 - [ ] 4.8 `feature/bill-changes`
 - [ ] 4.9 `feature/shifts-and-day-close`
 - [ ] 4.10 `feature/tokens-and-captains`

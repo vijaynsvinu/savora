@@ -404,6 +404,5 @@ own feeds are built.
 - **Changing the order type** of an open bill (the dropdown in the bill
   header): which changes are allowed (table to parcel?), and are the line
   prices worked out again for the new type?
-- **Delivery orders and the kitchen.** BUILD-NOTES sends token, parcel and
-  delivery KOTs after payment, but delivery is often paid on arrival. When
-  does a delivery KOT go?
+- **Delivery orders and the kitchen.** Answered by Vijay (decision 199): a
+  delivery is sent to the kitchen before it is billed or paid.

@@ -1,11 +1,6 @@
 # Bills
 
-The numbered GST bill. It is made by payment, which is not built yet (4.7), so
-today there is no way to make one by hand. The pre-bill, the bill a guest checks
-before paying, can be tried on a token, parcel or delivery order. A table bill
-needs every dish sent to the kitchen, which comes with 5.1, so by hand it answers
-`409 order.unsent_items` for now. The tests in
-`apps/server/tests/modules/bills.test.ts` cover it.
+The numbered GST bill. It is made by [payment](payments.md).
 
 ## What it does
 
@@ -15,6 +10,8 @@ needs every dish sent to the kitchen, which comes with 5.1, so by hand it answer
 - Locks the order: no dish, discount or hold change after it.
 - A pre-bill takes no number. It turns a table to "wants bill"; a token, parcel
   or delivery order touches no table. Its print comes with 6.1.
+- A bill or pre-bill needs every dish sent to the kitchen (5.1), except a token
+  or parcel with pay first on. By hand, others answer `409 order.unsent_items`.
 - A reprint counts one more print. Printing itself comes with 6.1.
 
 ## Calls
@@ -30,7 +27,7 @@ needs every dish sent to the kitchen, which comes with 5.1, so by hand it answer
 | Answer                     | When                                     |
 | -------------------------- | ---------------------------------------- |
 | `404 request.not_found`    | No such bill or order in your branch     |
-| `409 order.unsent_items`   | A table pre-bill with dishes not sent    |
+| `409 order.unsent_items`   | Dishes not sent, unless paid first       |
 | `409 order.held`           | A bill or pre-bill from a held order     |
 | `409 order.empty`          | The order has no dishes                  |
 | `409 order.closed`         | Already billed or cancelled              |

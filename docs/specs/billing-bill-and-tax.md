@@ -24,7 +24,7 @@ flowchart TD
   s1[["Bill panel (f-bill)"]] --> a1["App: Subtotal, discount, CGST, SGST, round-off, total, worked out live"]
   a1 --> d1{"Table bill, guest wants to check it?"}
   d1 -->|Yes| p1["Print bill"]
-  p1 --> d2{"Table dishes not yet sent to the kitchen?"}
+  p1 --> d2{"Dishes not sent (and not pay first)?"}
   d2 -->|Yes| p2["App: Send to kitchen first"]
   p2 --> p1
   d2 -->|No| p3["App: Pre-bill prints, no bill number, UPI QR, table turns yellow"]
@@ -70,7 +70,7 @@ sequenceDiagram
   UI->>API: no body
   API->>SVC: printPreBill(staff, orderId)
   SVC->>DB: Read Order (with its saved tax setup), lines, discounts
-  alt Held, closed or empty order, or table lines not yet sent to the kitchen
+  alt Held, closed or empty order, or lines not sent to the kitchen (except pay first)
     SVC-->>UI: 409, nothing saved (order.unsent_items offers Send to kitchen first)
   end
   SVC->>SVC: calculateBillTotals
@@ -96,7 +96,7 @@ sequenceDiagram
   participant DB as SQLite (Prisma)
   PAY->>SVC: issueBill(tx, staff, orderId)
   SVC->>DB: Read Order (with the tax settings saved when it was opened), active lines, discounts, FSSAI number
-  alt Held, closed or empty order, no FSSAI number, or number too long
+  alt Held, closed or empty order, dishes not sent (except pay first), no FSSAI number, or number too long
     SVC-->>PAY: 409, nothing saved
   end
   SVC->>SVC: calculateBillTotals (same helper as the screen)
@@ -139,7 +139,7 @@ interface IBill {
   lines: IOrderLine[]; // the active lines, as snapshotted
   totals: IBillTotals; // with gstByRate for the tax lines
   discounts: IOrderDiscount[];
-  // payments are added with the payment spec (build plan 4.7)
+  payments: IPayment[]; // see the payment spec
   customer: TOrderCustomer;
   printCount: number;
   invoiceDate: string; // calendar date in India
@@ -180,15 +180,16 @@ interface IBill {
 - **Prices with or without tax** and **round-off** (none, or nearest rupee)
   are the tax setup saved on the order when it was opened.
 - **Refused:** a held order (409 `order.held`), one with no dishes (409
-  `order.empty`), a billed or cancelled one (409 `order.closed`), a bill
+  `order.empty`), a billed or cancelled one (409 `order.closed`), one with
+  dishes not yet sent, unless paid first (409 `order.unsent_items`), a bill
   number that no longer fits (409
   `bill.number_too_long`) and a branch with no FSSAI number (409
   `branch.fssai_missing`).
 - **Pre-bill refused:** a held order (409 `order.held`), one with no dishes
   (409 `order.empty`), a billed or cancelled one (409 `order.closed`) and one
-  at a table with dishes not yet sent (409 `order.unsent_items`). A token,
-  parcel or delivery order is not held back for that, as one paid first goes to
-  the kitchen only when paid (decision 198). It needs no FSSAI
+  with dishes not yet sent (409 `order.unsent_items`), except a token or parcel
+  with pay first on, which goes to the kitchen when paid (decision 199). It
+  needs no FSSAI
   number. A late table stays red, as late shows before wants bill. Printing it
   again writes another audit row and no event.
 - **Business day** (D12): a bill before 4 AM counts in the day before. The
@@ -224,7 +225,7 @@ interface IBill {
 - [x] CGST plus SGST equals the GST for each rate.
 - [x] An issued bill refuses every edit.
 - [ ] A reprint increases `printCount` and the print says "Duplicate".
-- [x] A table pre-bill with unsent lines gives 409 `order.unsent_items`.
+- [x] A pre-bill with unsent lines, other than a pay-first one, gives 409 `order.unsent_items`.
 - [x] A pre-bill turns the table `wants_bill` and sends `table.status`.
 - [x] A pre-bill of a token, parcel or delivery order touches no table (its
       print comes with 6.1).

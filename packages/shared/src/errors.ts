@@ -61,6 +61,7 @@ export const ERROR_CODES = [
   'order.held',
   'order.empty',
   'order.unsent_items',
+  'payment.amount_mismatch',
   'bill.number_too_long',
   'branch.fssai_missing',
   'line.sent',
